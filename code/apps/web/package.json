@@ -1,0 +1,28 @@
+{
+  "name": "@tutor/web",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "@tutor/domain": "workspace:*",
+    "@tutor/core": "workspace:*",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "alchemy": "2.0.0-beta.88",
+    "@tutor/design-system": "workspace:*",
+    "@effect-diagram/board": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/core": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/layout": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/scene": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/text": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/types": "0.1.0-v2phases.150bfa5"
+  }
+}

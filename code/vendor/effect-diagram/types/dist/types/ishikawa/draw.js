@@ -1,0 +1,236 @@
+import * as D from "@effect-diagram/core/kit/Draw";
+import * as Kit from "@effect-diagram/core/kit/Graph";
+import { kidsOf } from "@effect-diagram/core/kit/Tree";
+import * as Kernel from "@effect-diagram/doc/Kernel";
+import * as Layout from "@effect-diagram/layout/Layout";
+import * as Scene from "@effect-diagram/scene/Scene";
+import * as Array from "effect/Array";
+import * as String from "effect/String";
+const SLANT = 0.5;
+const FIRST = 14;
+const GAP = 6;
+const END = 8;
+const STEP = 22;
+const STUB = 18;
+const TEXT = 5;
+const PAIR = 26;
+const HEAD = 34;
+const TAIL = 28;
+const ARROW = 8;
+const LEN = 1.118033988749895;
+/** The effect stressed in the list, and each category bold, under the author's rules. */
+const EFFECT = { fill: "accentTint", stroke: "accentLine", weight: 600 };
+const CATEGORY = { weight: 600 };
+// pattern-exception: PAT-04 — the categories' ids (bench: ishikawa draw 1.020 with Effect's map here and in withCategory, 0.991 native)
+// oxlint-disable-next-line effecttsgo/prefer-effect-array
+const rootIds = (kids) => new Set((kids.get(undefined) ?? []).map((c) => c.id));
+const withCategory = (model, kids = kidsOf(model.causes)) => {
+    const top = rootIds(kids);
+    // pattern-exception: PAT-04 — every cause, marked a category or not (bench: ishikawa draw 1.020 with Effect's map here and in rootIds, 0.991 native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-array
+    return model.causes.map((c) => (top.has(c.id) ? { ...c, category: true } : c));
+};
+const derive = (model) => ({ ...model, causes: withCategory(model) });
+/** Alt text: the effect, the counts, and the categories. */
+export const describe = (model) => {
+    const cats = kidsOf(model.causes).get(undefined) ?? [];
+    return D.says({
+        title: model.title,
+        kind: "Ishikawa diagram",
+        counts: [[model.causes.length - cats.length, "cause", "causes"]],
+        within: [cats.length, "category", "categories"],
+        detail: model.effect === undefined ? "" : `, for the effect ${model.effect}`,
+        items: D.namesOf(cats)
+    });
+};
+const arrange = (cat, up, kids, measure, body, small) => {
+    const label = measure(cat.label ?? cat.id, body, 180);
+    const bones = [];
+    const rows = [];
+    const stack = [];
+    const seen = new Set([cat.id]);
+    const push = (list, depth, parent) => {
+        for (let slot = list.length - 1; slot >= 0; slot--) {
+            const c = list[up ? list.length - 1 - slot : slot];
+            if (c === undefined || seen.has(c.id))
+                continue;
+            seen.add(c.id);
+            stack.push({ c, depth, parent, slot, bone: -1 });
+        }
+    };
+    push(kids.get(cat.id) ?? [], 2, -1);
+    for (let f = stack.pop(); f !== undefined; f = stack.pop()) {
+        if (f.bone !== -1) {
+            rows.push(f.bone);
+            continue;
+        }
+        const index = bones.length;
+        const list = kids.get(f.c.id) ?? [];
+        const box = measure(f.c.label ?? f.c.id, small, 200);
+        const { c, depth, parent, slot } = f;
+        bones.push({ c, depth, parent, slot, kids: list.length, box, rise: 0, at: 0, end: 0 });
+        if (f.depth % 2 === 0)
+            rows.push(index);
+        else
+            stack.push({ ...f, bone: index });
+        push(list, f.depth + 1, index);
+    }
+    let rise = FIRST;
+    for (const i of rows) {
+        const b = bones[i];
+        if (b === undefined)
+            continue;
+        const h = Math.max(b.box.height, small.size * 1.5) + GAP;
+        b.rise = rise + h / 2;
+        rise += h;
+    }
+    const boxW = label.width + 20;
+    let reach = boxW / 2;
+    for (const b of bones) {
+        const p = bones[b.parent];
+        b.at = b.depth % 2 === 0 ? (p?.at ?? 0) : (p?.at ?? 0) - ((p?.kids ?? 0) - b.slot) * STEP;
+        b.end = b.at - (b.depth % 2 === 1 ? 0 : b.kids > 0 ? (b.kids + 1) * STEP : STUB) - TEXT;
+        reach = Math.max(reach, b.box.width - b.end);
+    }
+    return { cat, label, boxW, boxH: label.height + 10, bones, rise: rise + END, reach };
+};
+const fish = (model, context, kids) => {
+    const m = context.look.metrics;
+    const body = D.fontOf(m, "body");
+    const small = D.fontOf(m, "label");
+    const bold = D.fontOf(m, "body", { weight: 600 });
+    const measure = (text, f, maxWidth) => context.measure({ text, font: f, maxWidth });
+    const marks = [];
+    const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge };
+    const stroke = (id, part, ...xy) => marks.push(D.path(id, "edge", part, D.poly(xy), ink));
+    const arrow = (id, part, x, y, dx, dy) => marks.push(D.arrowHead(id, part, "decoration", x, y, dx, dy, ARROW, "edge"));
+    const text = (id, box, font, x, mid, anchor, fill = "text") => {
+        const part = String.startsWith(id, "causes/") ? String.split(id, "#")[0] : undefined;
+        marks.push(D.text(id, part, "label", box, font, [x, mid - box.height / 2], fill, anchor));
+    };
+    const head = measure(model.effect ?? "", bold, 200);
+    const headH = Math.max(head.height + 24, 48);
+    const headW = head.width + 24 + headH / 2;
+    const cats = Array.map(kids.get(undefined) ?? [], (c, i) => arrange(c, i % 2 === 0, kids, measure, body, small));
+    for (const c of cats)
+        c.rise = Math.max(c.rise, headH / 2 + 14);
+    const xs = [];
+    let x = -HEAD;
+    for (let i = 0; i < cats.length; i += 2) {
+        const gap = (s) => (cats[i - 2 + s]?.reach ?? 0) + (cats[i + s]?.boxW ?? 0) / 2;
+        if (i > 0)
+            x -= Math.max(gap(0), gap(1)) + PAIR;
+        xs.push(x, x);
+    }
+    stroke("spine", undefined, cats.length > 0 ? x - TAIL : -HEAD, 0, 1 - ARROW, 0);
+    arrow("spine#head", undefined, 0, 0, 1, 0);
+    const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border };
+    const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border };
+    Array.forEach(cats, (cat, i) => {
+        const sign = i % 2 === 0 ? -1 : 1;
+        const ax = xs[i] ?? 0;
+        const key = `causes/${cat.cat.id}`;
+        const px = (at, rise) => ax + at - rise * SLANT;
+        const endX = px(0, cat.rise);
+        const endY = sign * cat.rise;
+        const trim = ARROW - 1;
+        stroke(key, key, ax - (SLANT / LEN) * trim, (sign * trim) / LEN, endX, endY);
+        arrow(`${key}#head`, key, ax, 0, SLANT / LEN, -sign / LEN);
+        for (const b of cat.bones) {
+            const y = sign * b.rise;
+            const part = `causes/${b.c.id}`;
+            const from = cat.bones[b.parent]?.rise ?? 0;
+            if (b.depth % 2 === 0)
+                stroke(part, part, px(b.at, b.rise), y, px(b.end + TEXT, b.rise), y);
+            else
+                stroke(part, part, px(b.at, from), sign * from, px(b.at, b.rise), y);
+            text(`${part}#label`, b.box, small, px(b.end, b.rise), y, "end", b.depth > 2 ? "text2" : "text");
+        }
+        const boxY = endY + (sign * cat.boxH) / 2;
+        marks.push(D.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4));
+        text(`${key}#label`, cat.label, body, endX, boxY, "middle");
+    });
+    marks.push(D.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2));
+    text("effect#label", head, bold, headW / 2, 0, "middle");
+    const up = new Map(Array.flatMap([...kids], ([p, cs]) => (p === undefined ? [] : Array.map(cs, (c) => [c.id, `causes/${p}`]))));
+    const keyed = Array.map(withCategory(model, kids), (c) => ["causes", c.id, c, `causes/${c.id}`]);
+    const moved = D.nudge("ishikawa", context, { marks, points: {} }, {
+        parts: keyed,
+        ends: (k) => (k.id === k.part ? [up.get(String.slice(k.id, 7)) ?? "", k.id] : undefined),
+        fixed: (k) => String.endsWith(k.id, "#head")
+    });
+    const margin = D.marginOf(m, context.width);
+    return D.frameScene("ishikawa", m, context.measure, context.width, margin, Scene.bounds(moved.marks), moved.marks, {
+        title: model.title,
+        description: model.description ?? describe(model),
+        titleMaxWidth: 4000,
+        layout: moved.problems
+    });
+};
+/** The list: the effect as the root of an outline, each category under it, each cause under its own. */
+const list = (model, context, kids) => {
+    const head = {
+        key: "effect",
+        id: "effect",
+        element: undefined,
+        label: model.effect ?? "",
+        shape: "stadium"
+    };
+    const top = model.effect === undefined ? [] : [head];
+    const nodes = Array.map(withCategory(model, kids), (c) => ({
+        key: `causes/${c.id}`,
+        id: c.id,
+        element: c,
+        label: c.label ?? c.id,
+        shape: "text"
+    }));
+    const line = { line: "solid", head: "none", tail: "none", element: undefined };
+    const edges = Array.flatMap(globalThis.Array.from(kids), ([p, cs]) => p === undefined && top.length === 0 ? [] : Array.map(cs, (c) => ({
+        ...line,
+        key: `lines/${c.id}`,
+        part: `causes/${c.id}`,
+        id: c.id,
+        from: p === undefined ? "effect" : `causes/${p}`,
+        to: `causes/${c.id}`
+    })));
+    const m = context.look.metrics;
+    const look = {
+        ...context.look,
+        metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] } }
+    };
+    const spec = {
+        type: "ishikawa",
+        title: model.title,
+        description: model.description ?? describe(model),
+        nodes: [...top, ...nodes],
+        edges,
+        groups: []
+    };
+    return Kernel.map(Kit.draw(spec, { ...context, look }), (scene) => ({
+        ...scene,
+        marks: Array.map(scene.marks, (k) => (k.part === "effect" ? { ...k, part: undefined } : k))
+    }));
+};
+export const drawing = (model, context) => {
+    const kids = kidsOf(model.causes);
+    return context.settings.engine === undefined ? Kernel.done(fish(model, context, kids)) : list(model, context, kids);
+};
+export const forms = [
+    { name: "fish", settings: () => ({}), tight: false },
+    { name: "list", settings: () => ({ engine: "tree", spacing: { node: 3, rank: 20 } }), tight: false }
+];
+/** The tree engine for the list (the default), then layered and manual, for a model that names one. */
+export const engines = [Layout.tree, Layout.layered, Layout.manual];
+export const drawable = {
+    name: "ishikawa",
+    describe,
+    drawing,
+    forms,
+    engines,
+    draws: (scene) => (scene.engine === "none" ? [] : Kit.DRAWS),
+    derive,
+    styles: (model) => [
+        ["effect", EFFECT],
+        ...Array.map(kidsOf(model.causes).get(undefined) ?? [], (c) => [`causes/${c.id}`, CATEGORY])
+    ]
+};

@@ -1,0 +1,24 @@
+{"id": "@effect/platform-node", "status": "skip", "where": [], "how": "Everything runs on Workers; only apps/cli runs on Node.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/platform-node/NodeClusterHttp", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeClusterSocket", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeDns", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeFileSystem", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeHttpClient", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeHttpIncomingMessage", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeHttpPlatform", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeHttpServer", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeHttpServer#layer", "status": "skip", "where": ["apps/api"], "how": "Follows the module row.", "source": ["effect-sketches/src/mcp.ts:65"]}
+{"id": "@effect/platform-node/NodeHttpServerRequest", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeMultipart", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeMultipartParser", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodePath", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeRedis", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeRuntime", "status": "maybe", "where": ["apps/cli"], "how": "runMain for apps/cli, which calls the web API over HTTP (settled Effect question 26).", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md", "Proposal 2026-12-17"]}
+{"id": "@effect/platform-node/NodeRuntime#runMain", "status": "maybe", "where": [], "how": "", "source": ["effect.md:92"]}
+{"id": "@effect/platform-node/NodeServices", "status": "maybe", "where": ["apps/cli"], "how": "File system and terminal services for apps/cli.", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md", "Proposal 2026-12-17"]}
+{"id": "@effect/platform-node/NodeSocket", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeStdio", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeTerminal", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeWS", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeWorker", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/platform-node/NodeWorkerRunner", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}

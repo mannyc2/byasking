@@ -1,0 +1,5 @@
+{"id": "@effect/sql-pg", "status": "skip", "where": [], "how": "No Postgres in the design; the old sketch used it before the Durable Object store.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/sql-pg/PgClient#PgClient", "status": "skip", "where": ["learner-store"], "how": "Follows the module row.", "source": ["effect-sketches/src/repo.ts:100"]}
+{"id": "@effect/sql-pg/PgClient#layerConfig", "status": "skip", "where": ["learner-store"], "how": "Follows the module row.", "source": ["effect-sketches/src/repo.ts:8", "effect.md:140", "effect.md:327"]}
+{"id": "@effect/sql-pg/PgMigrator#fromRecord", "status": "skip", "where": [], "how": "Follows the module row.", "source": ["effect.md:327"]}
+{"id": "@effect/sql-pg/PgMigrator#layer", "status": "skip", "where": ["learner-store"], "how": "Follows the module row.", "source": ["effect-sketches/src/repo.ts:13", "effect.md:141"]}

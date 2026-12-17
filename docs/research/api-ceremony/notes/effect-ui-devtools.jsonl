@@ -1,0 +1,6 @@
+{"id": "@effect/ui-devtools", "status": "use", "where": ["apps/web"], "how": "Dev only (system design, Frontend). Not wired into the M0 web spike yet.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/ui-devtools/DevTools", "status": "use", "where": ["apps/web"], "how": "Inspector overlay in dev builds only.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/ui-devtools/DevToolsHeadless", "status": "maybe", "where": ["apps/cli"], "how": "Only if apps/cli grows an Effect UI terminal app.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/ui-devtools/Inspector", "status": "skip", "where": [], "how": "Internal core of the inspector; we use the overlay and the Vite plugin.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/ui-devtools/node/DevToolsServer", "status": "maybe", "where": ["apps/web"], "how": "Only if we run the DevTools server outside Vite.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/ui-devtools/node/DevToolsVite", "status": "use", "where": ["apps/web"], "how": "Vite plugin for dev, so an agent can read the app's message log over MCP.", "source": ["Proposal 2026-12-17"]}

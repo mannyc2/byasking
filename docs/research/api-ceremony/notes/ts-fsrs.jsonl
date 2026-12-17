@@ -1,0 +1,9 @@
+{"id": "ts-fsrs", "status": "use", "where": ["scheduler"], "how": "Not in M0 (the ladder scheduler is). FSRS-6 behind ReviewScheduler from M4, pinned to 5.4.2.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#Card", "status": "use", "where": ["learner-store", "scheduler"], "how": "Stored in the projection as the FSRS card.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#DefaultInitSeedStrategy", "status": "use", "where": ["scheduler"], "how": "Fuzz is seeded from the review time, reps and difficulty times stability, so the same card and time give the same interval on replay (read from the 5.4.2 source, not run). Answers the design's open question on fuzz.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#FSRS5_DEFAULT_DECAY", "status": "skip", "where": [], "how": "FSRS-5 constant; we use FSRS-6.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#GenSeedStrategyWithCardId", "status": "skip", "where": [], "how": "The default seed already replays the same way.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#Rating", "status": "use", "where": ["domain", "scheduler"], "how": "The rating map from check results.", "source": ["system-design-notes/srs-mastery-events.md:249", "system-design-notes/srs-mastery-events.md:85", "system-design.md:119", "Proposal 2026-12-17"]}
+{"id": "ts-fsrs#createEmptyCard", "status": "use", "where": ["scheduler"], "how": "A skill's first card.", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#fsrs", "status": "use", "where": ["scheduler"], "how": "Builds the scheduler: retention 0.90, maximum interval 365, fuzz on (system design, Scheduler).", "source": ["Proposal 2026-12-17"]}
+{"id": "ts-fsrs#generatorParameters", "status": "use", "where": ["scheduler"], "how": "Parameters for fsrs().", "source": ["Proposal 2026-12-17"]}

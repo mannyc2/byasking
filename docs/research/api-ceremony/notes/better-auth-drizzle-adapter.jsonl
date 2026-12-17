@@ -1,0 +1,1 @@
+{"id": "@better-auth/drizzle-adapter", "status": "skip", "where": [], "how": "Better Auth uses CloudflareD1 from @alchemy.run/better-auth instead; M0 lists the package but never imports it.", "source": ["Proposal 2026-12-17"]}

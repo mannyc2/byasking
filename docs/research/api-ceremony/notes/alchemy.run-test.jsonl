@@ -1,0 +1,24 @@
+{"id": "@alchemy.run/test", "status": "maybe", "where": ["apps/api"], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Alchemy#getWhenReady", "status": "use", "where": ["apps/api"], "how": "Retries through the cold-start window when a test calls a freshly deployed Worker.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Alchemy#guardedFetchLayer", "status": "maybe", "where": ["apps/api"], "how": "HttpClient for deployed-stage tests that ignores edge-generated bodies.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Api", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Bun", "status": "skip", "where": [], "how": "We run tests on Vitest.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Capture", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Core", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/DevCli", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Expect", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/FileLog", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Http", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Model", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/PlainReporter", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Plan", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Registry", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Reporter", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Runner", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/StrayOutput", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Tags", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/TestState", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Tui", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/Vitest#make", "status": "use", "where": ["apps/api", "apps/infra"], "how": "The design's Test.make({ dev: true }): MCP flows against a local stack, then the pr-<n> stage in CI. M0 lists the package but has no deployed-stage tests yet.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/WorktreeStage", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/test/cli", "status": "skip", "where": [], "how": "Internals of Alchemy's test runner; we run tests on @effect/vitest and use only Vitest.make.", "source": ["Proposal 2026-12-17"]}

@@ -1,0 +1,1 @@
+{"id": "@effect/sql-sqlite-do", "status": "skip", "where": [], "how": "The Learner engine runs synchronous SQL inside transactionSync (settled Effect question 9); this client is async. M0 has its own SyncSql.", "source": ["Proposal 2026-12-17"]}

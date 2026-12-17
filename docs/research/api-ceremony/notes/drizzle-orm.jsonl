@@ -1,0 +1,2 @@
+{"id": "drizzle-orm", "status": "skip", "where": [], "how": "M0 writes its migrations by hand in SQL and imports nothing from Drizzle; see the Drizzle question.", "source": ["Proposal 2026-12-17"]}
+{"id": "drizzle-orm#SQL", "status": "skip", "where": [], "how": "Follows the module row.", "source": ["alchemy-notes/neon-sql-ci.md:192", "alchemy-notes/neon-sql-ci.md:499", "alchemy.md:258"]}

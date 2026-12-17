@@ -1,0 +1,44 @@
+{
+  "name": "@effect-diagram/core",
+  "version": "0.1.0-v2phases.150bfa5",
+  "description": "The diagram kit: Diagram, Fit, Mermaid and the type kit (kit/*) a diagram type of your own is written with.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Diagram": {
+      "types": "./dist/Diagram.d.ts",
+      "default": "./dist/Diagram.js"
+    },
+    "./Fit": {
+      "types": "./dist/Fit.d.ts",
+      "default": "./dist/Fit.js"
+    },
+    "./Mermaid": {
+      "types": "./dist/Mermaid.d.ts",
+      "default": "./dist/Mermaid.js"
+    },
+    "./Story": {
+      "types": "./dist/Story.d.ts",
+      "default": "./dist/Story.js"
+    },
+    "./kit/*": {
+      "types": "./dist/kit/*.d.ts",
+      "default": "./dist/kit/*.js"
+    },
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@effect-diagram/doc": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/drag": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/grammar": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/layout": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/morph": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/motion": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/scene": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/text": "0.1.0-v2phases.150bfa5"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

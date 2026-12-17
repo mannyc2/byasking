@@ -1,0 +1,14 @@
+{"id": "@alchemy.run/better-auth", "status": "maybe", "where": ["apps/api"], "how": "M0 uses BetterAuth and CloudflareD1.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth#BetterAuth", "status": "use", "where": ["apps/api"], "how": "Builds the Better Auth instance in the API Worker for magic-link sign-in.", "source": ["tutor M0 code: tutor/apps/api/src/worker.ts:2", "tutor M0 code: tutor/apps/api/src/worker.ts:76"]}
+{"id": "@alchemy.run/better-auth/AuroraDataApi", "status": "skip", "where": [], "how": "AWS only.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/CloudflareD1#CloudflareD1", "status": "use", "where": ["apps/api"], "how": "Better Auth's database on the global D1 binding; Alchemy migrates Better Auth's own tables at deploy.", "source": ["tutor M0 code: tutor/apps/api/src/worker.ts:166", "tutor M0 code: tutor/apps/api/src/worker.ts:3"]}
+{"id": "@alchemy.run/better-auth/CloudflareHyperdrive", "status": "skip", "where": [], "how": "No external database.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/Drizzle", "status": "skip", "where": [], "how": "M0 uses CloudflareD1 with no Drizzle; see the Drizzle question.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/Drizzle#Drizzle", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:168", "alchemy-notes/cloudflare.md:826", "alchemy-notes/cloudflare.md:833", "alchemy-notes/cloudflare.md:835", "alchemy-notes/neon-sql-ci.md:126", "alchemy-notes/neon-sql-ci.md:240", "and 9 more"]}
+{"id": "@alchemy.run/better-auth/Migrate", "status": "maybe", "where": ["apps/infra"], "how": "Applies Better Auth's tables at deploy; M0 relies on it implicitly.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/MySQL", "status": "skip", "where": [], "how": "No MySQL.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/Neon", "status": "skip", "where": [], "how": "No Postgres in the design.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/Neon#Neon", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:828", "alchemy-notes/cloudflare.md:829", "alchemy-notes/neon-sql-ci.md:114", "alchemy-notes/neon-sql-ci.md:123", "alchemy-notes/neon-sql-ci.md:157", "alchemy-notes/neon-sql-ci.md:176", "and 14 more"]}
+{"id": "@alchemy.run/better-auth/Postgres", "status": "skip", "where": [], "how": "No Postgres.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/SQLite", "status": "skip", "where": [], "how": "Better Auth lives on D1 (CloudflareD1).", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/better-auth/SQLite#SQLite", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/neon-sql-ci.md:235"]}

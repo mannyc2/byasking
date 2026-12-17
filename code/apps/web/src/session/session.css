@@ -1,0 +1,31 @@
+/* The session screen's layout, from the design system's reference screen.
+   Colours, type and the primitives' own looks come from tutor.css. */
+.t-session { max-width: 1100px; margin: 0 auto; padding: var(--sp-4) var(--sp-5) var(--sp-8); }
+.t-session-top { min-height: 56px; padding-inline: var(--sp-2); }
+.t-session-stage { padding: var(--sp-6) var(--sp-8) var(--sp-5); gap: var(--sp-5); min-height: 560px; }
+.t-session-stage .p-scene-body { justify-content: flex-start; padding-top: var(--sp-1); }
+.t-session-map { width: 100%; max-width: 900px; margin: 0 auto; }
+/* The picture is effect-diagram's drawing; its parts sit under it as buttons. */
+.t-session-picture { width: 100%; }
+.t-session-drawing { min-height: 200px; }
+.t-session-parts { list-style: none; margin: 0; padding: 0; align-items: start; }
+.t-session-choices, .t-session-note { padding-top: var(--sp-2); }
+.t-session-captions { margin-top: auto; padding-top: var(--sp-4); }
+.t-session-count { width: 10rem; }
+.t-session-steps > .p-dots { flex: 0 1 360px; }
+
+/* Decision 22: the live dot. A 6 px ink dot with a 1.2 s pulse; it stays
+   still under reduced motion, and goes hollow while connecting. */
+.t-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--n-action); animation: t-live-pulse 1.2s ease-in-out infinite; }
+.t-live[data-connecting] .t-live-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--n-text-muted); }
+@keyframes t-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .t-live-dot { animation: none; } }
+
+@media (max-width: 720px) {
+  .t-session { padding: var(--sp-2) var(--sp-3) var(--sp-4); }
+  .t-session-stage { padding: var(--sp-4); min-height: 0; }
+  .t-session-parts { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .t-session-count { display: none; }
+  .t-session-steps > .p-dots { flex: 1 1 auto; }
+  .t-session .p-node { font-size: 15px; }
+}

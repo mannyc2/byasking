@@ -1,0 +1,23 @@
+{
+  "about": "Where seed-usage.mjs looks for existing uses of the exported APIs. status is what a hit pre-fills: use for the current design and code that builds, maybe for research sketches written before later decisions. where maps a file to the repo package named in the system design's layout. Paths are relative to research/api-ceremony.",
+  "sources": [
+    { "path": "sources/system-design@rev23.md", "status": "use", "label": "system design rev 23" },
+    { "path": "../design-system/src", "status": "use", "label": "design system (typechecks)", "where": "apps/web" },
+    { "path": "../effect-sketches/src", "status": "maybe", "label": "effect sketches (not all type-check)",
+      "where_by_file": { "domain.ts": "domain", "scheduler.ts": "scheduler", "repo.ts": "learner-store", "tools.ts": "core",
+        "mcp.ts": "apps/api", "api-worker.ts": "apps/api", "agent.ts": "agent", "workflows.ts": "apps/api",
+        "web-worker.ts": "apps/web", "website.ts": "apps/infra", "tutor.test.ts": "tests" } },
+    { "path": "../effect.md", "status": "maybe", "label": "research: Effect" },
+    { "path": "../alchemy.md", "status": "maybe", "label": "research: Alchemy" },
+    { "path": "../ratstack.md", "status": "maybe", "label": "research: Ratstack" },
+    { "path": "../effect-institute.md", "status": "maybe", "label": "research: Effect Institute" },
+    { "path": "../system-design.md", "status": "maybe", "label": "research: system design" },
+    { "path": "../alchemy-notes", "status": "maybe", "label": "research: Alchemy notes" },
+    { "path": "../system-design-notes", "status": "maybe", "label": "research: system design notes" }
+  ],
+  "module_verdicts": {
+    "path": "../effect-export-index/effect-4.2.0-exports.jsonl",
+    "label": "Tutor API design export index (earlier proposal)",
+    "map": { "Use": "use", "Later": "maybe", "No": "skip" }
+  }
+}

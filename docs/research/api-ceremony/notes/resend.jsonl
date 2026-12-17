@@ -1,0 +1,1 @@
+{"id": "resend", "status": "skip", "where": [], "how": "M0 sends mail with one fetch to Resend's REST endpoint (apps/api/src/worker.ts:60); the SDK adds nothing for one call. Drops out entirely if mail moves off Resend.", "source": ["Proposal 2026-12-17"]}

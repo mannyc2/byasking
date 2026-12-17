@@ -1,0 +1,189 @@
+/**
+ * The catalog's drags as specs (s1's generator, on the new drag's algebra): every state is a `fixed` with a guess read
+ * from the scene on screen in one pass, or a `vary`. A part gets one spec per gesture it has, and `all`, the default.
+ * Also what the target reads off the catalog for a drag's ends: whether a part is grabbed by its ends, and which part
+ * is held once an end has moved. Moved from v1's drag (B7). Plain.
+ */
+import * as Part from "@effect-diagram/doc/Part";
+import * as Drag from "@effect-diagram/drag/Drag";
+import * as Array from "effect/Array";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import { contextOf, fixed } from "./context.js";
+import { endSpecs, intoSpecs, orderSpecs } from "./gestures.js";
+import { moveSpecs } from "./moves.js";
+import { valueOf } from "./values.js";
+/** A press at the middle of a part's main mark: what `generate` reads with no press. */
+export const CENTER = { _tag: "Body", u: 0.5, v: 0.5 };
+/** The part where it is: no edit. */
+export const STAY = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] };
+/**
+ * The engines a move's drawing may be laid out by. The fit draws the first of the type's forms that fits the room
+ * (`Fit.run`), and which form a model fits is known only once it is laid out, so a move from the scene may come out in
+ * any of them: each lays out with the engine the author names, else its own, else the type's first (what `Layout.pick`
+ * falls back on). The author's settings are the model's with `layer` over them, the settings a host lays every state
+ * out with (`DrawOptions.layout`: later settings win). Where the author draws the model as written, the author's
+ * settings alone are drawn. The scene's own engine is among them.
+ */
+export const drawnBy = (forms, engines, model, scene, layer) => {
+    const layout = Predicate.isObject(model) ? model["layout"] : undefined;
+    const authored = Predicate.isObject(layout) ? layout : {};
+    const named = layer?.engine ?? (Predicate.isString(authored["engine"]) ? authored["engine"] : undefined);
+    const asked = layer?.forms ?? authored["forms"];
+    const asWritten = Array.isArray(asked) && Array.contains(asked, "as-written");
+    const own = Array.map(asWritten ? [] : forms, (f) => f.settings?.(model, scene.fit.given ?? 0).engine);
+    const fallback = engines[0]?.name ?? "layered";
+    return Array.dedupe([scene.engine, ...Array.map(own.length === 0 ? [undefined] : own, (e) => named ?? e ?? fallback)]);
+};
+/**
+ * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
+ * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
+ * from the press: a board's first move, matched before any render lands, finds it as it finds every other state. A
+ * line's end is judged by every form the fit may draw a move in (`forms`, `drawnBy`), under the host's `layer`. A move
+ * into a parent or of a line's end that the type's drawing gives the part no place in (`placeless`) is left out.
+ */
+export const generate = (catalog, engines, forms, join, model, scene, part, grab, layer, placeless) => {
+    const stay = fixed(STAY, Drag.grabPoint(scene, Part.key(part), grab));
+    const cx = contextOf(catalog, model, scene, part, grab);
+    if (cx === undefined) {
+        return {
+            stay,
+            into: undefined,
+            order: undefined,
+            move: undefined,
+            value: undefined,
+            end: undefined,
+            all: stay,
+            join
+        };
+    }
+    // A move the type's drawing gives the part no place in is never offered (`Diagram.Options.placeless`).
+    const placed = (specs) => placeless === undefined
+        ? specs
+        : Array.filter(specs, (s) => !Array.some(Drag.reach(s), (c) => placeless(model, part, c)));
+    const { free, places } = moveSpecs(cx, engines);
+    const into = placed(intoSpecs(cx));
+    const order = orderSpecs(cx);
+    const end = placed(endSpecs(cx, engines, drawnBy(forms, engines, model, scene, layer)));
+    const value = valueOf(cx);
+    const some = (specs) => (specs.length === 0 ? undefined : Drag.closest(specs));
+    // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
+    // all of them the part floats where it was, or moves freely (a pin, a value). Far is the feel's: past its `farPx`,
+    // back inside that less its stickiness, read from the feel in effect at the press, as `whenFar` reads a gap left out
+    // (D6), so a host's `Drag.layerFeel` reaches it.
+    const discrete = [...into, ...order, ...places, ...end];
+    const roaming = free ?? value;
+    const near = Drag.withFloating(Drag.closest([stay, ...discrete]));
+    const all = discrete.length === 0 && roaming !== undefined
+        ? roaming
+        : Drag.whenFar(near, roaming ?? Drag.withFloating(stay), {});
+    return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join };
+};
+/** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
+const PLACED = /^#(0|[1-9]\d*)$/;
+/**
+ * Whether a part has ends a drag can move (a line's `from` and `to`): its collection's parts may, and it is not known
+ * by its place. A part keyed by its place has no id and not both ends (`Part.keysOf`): in a collection that holds
+ * lines and other steps, as a sequence's does, an else or a note is a step, pressed by its body.
+ */
+export const hasEnds = (catalog, part) => Array.some(Part.refsFrom(catalog, part.collection), (r) => r.end !== undefined) && !PLACED.test(part.id);
+/**
+ * Whether the part has ends in `model`, what a press on it is read by: its collection's parts may (`hasEnds`), and its
+ * element holds its collection's end fields. A key says nothing of ends where a collection holds lines and other parts
+ * with ids alike: in a sequence's steps a message with an id is a line, an else or a note with one is not.
+ */
+export const endsIn = (catalog, part, model) => {
+    const keyings = Part.keyings(catalog);
+    const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? [];
+    const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)];
+    return hasEnds(catalog, part) && ends.length > 0 && Predicate.isObject(element) &&
+        Array.every(ends, (field) => element[field] !== undefined);
+};
+/**
+ * Whether a line in `model` has a body a press moves (D7): it has ends there (`endsIn`), and its collection gives its
+ * parts places, kept in order or held by a part of their own (a sequence's steps, by their block), and holds another
+ * part. A flowchart's lines keep no order and nothing holds them: a press anywhere on one takes an end.
+ */
+export const bodyIn = (catalog, part, model) => endsIn(catalog, part, model) && Part.elementsOf(model, part.collection).length > 1 &&
+    (Array.some(catalog.collections, (c) => c.key === part.collection && c.order) ||
+        Option.isSome(Part.parentRef(catalog, part.collection)));
+/** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
+const INDEX = /^#*(0|[1-9]\d*)$/;
+/**
+ * The index an element token names in a list, as a patch resolves it against the list each operation finds: a part's
+ * key wins, then `-`, the end (where an add appends), then an index token.
+ */
+const indexIn = (elements, keying, token) => {
+    const i = Part.keysOf(elements, keying).indexOf(token);
+    if (i >= 0)
+        return Option.some(i);
+    if (token === "-")
+        return Option.some(elements.length);
+    return Option.map(Option.fromNullishOr(INDEX.exec(token)?.[1]), (n) => globalThis.Number(n));
+};
+/**
+ * The element's place once an operation on the element at `j` lands: one added or removed before it shifts it, one
+ * removing it takes it out (undefined), and while it is out the next one added puts it back at `j`.
+ */
+const shifted = (at, op, j) => {
+    if (at === undefined)
+        return op === "add" ? j : undefined;
+    if (op === "add")
+        return j <= at ? at + 1 : at;
+    if (op !== "remove" || j > at)
+        return at;
+    return j === at ? undefined : at - 1;
+};
+/**
+ * One operation on the held part's list: an element added or removed moves the list, and the held element with it
+ * (`shifted`); one replaced keeps its place; a field written changes its element, and so may change its key (its id,
+ * an end); anything deeper changes no key, nor does an operation on another list. None where the operation writes the
+ * whole list, or the whole model, or names no element of the list.
+ */
+const step = (keying, collection) => (walk, op) => {
+    const [head, token, field, ...deeper] = Option.getOrElse(Part.tokens(op.path), () => []);
+    if (head === undefined)
+        return Option.none();
+    if (head !== collection || deeper.length > 0)
+        return Option.some(walk);
+    const { elements, at } = walk;
+    const j = token === undefined ? Option.none() : indexIn(elements, keying, token);
+    if (field !== undefined) {
+        return Option.flatMap(j, (j) => Option.flatMap(Option.filter(Array.get(elements, j), Predicate.isObject), (element) => Option.map(Array.replace(elements, j, { ...element, [field]: op.op === "remove" ? undefined : op.value }), (written) => ({ elements: written, at }))));
+    }
+    return Option.flatMap(j, (j) => {
+        switch (op.op) {
+            case "add":
+                return Option.map(Array.insertAt(elements, j, op.value), (added) => ({
+                    elements: added,
+                    at: shifted(at, "add", j)
+                }));
+            case "remove":
+                return j < elements.length
+                    ? Option.some({ elements: Array.remove(elements, j), at: shifted(at, "remove", j) })
+                    : Option.none();
+            case "replace":
+                return Option.map(Array.replace(elements, j, op.value), (replaced) => ({ elements: replaced, at }));
+        }
+    });
+};
+/**
+ * The held part's key once `choice` is drawn from `state`, the model it applies to: the key the drawing gives the
+ * held element (`Part.keysOf`) once the choice's whole patch lands, each operation in turn as the patch applies it,
+ * so two moves chained as one (a switch's, from the start) and an operation on another part first are read as they
+ * land. A part known by its place takes the key of its new place (an order move puts `cards/#1` first: `cards/#0`); a
+ * line keyed by its ends takes `from->to` once an end moves, or `from->to#n` where it is the nth line to join those
+ * ends with no id of its own, a repeat counted among the lines before it (as an order move past another such line
+ * swaps their `#n`); a part with an id keeps it. Where the patch writes the part's whole list, or takes the part out
+ * and puts nothing back, or names an element its list does not hold, it keeps its key.
+ */
+export const heldAfter = (catalog, part, choice, state) => Option.getOrElse(Option.gen(function* () {
+    const ref = yield* Part.fromKey(part);
+    const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === ref.collection);
+    const elements = Part.elementsOf(state, ref.collection);
+    const start = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id);
+    const walk = yield* Array.reduce(choice.patch, Option.some({ elements, at: start }), (w, op) => Option.flatMap(w, (w) => step(keying, ref.collection)(w, op)));
+    const at = yield* Option.fromUndefinedOr(walk.at);
+    const id = yield* Array.get(Part.keysOf(walk.elements, keying), at);
+    return Part.key({ collection: ref.collection, id });
+}), () => part);

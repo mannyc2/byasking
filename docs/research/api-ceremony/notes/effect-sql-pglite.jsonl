@@ -1,0 +1,1 @@
+{"id": "@effect/sql-pglite", "status": "skip", "where": [], "how": "No Postgres in the design.", "source": ["Proposal 2026-12-17"]}

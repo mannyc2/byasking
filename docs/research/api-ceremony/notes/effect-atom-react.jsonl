@@ -1,0 +1,5 @@
+{"id": "@effect/atom-react", "status": "skip", "where": [], "how": "No React; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/atom-react/Hooks", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/atom-react/ReactHydration", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/atom-react/RegistryContext", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/atom-react/ScopedAtom", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}

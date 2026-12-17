@@ -1,0 +1,6 @@
+{"id": "@alchemy.run/github", "status": "maybe", "where": ["apps/infra"], "how": "For the CI token and pr-<n> secrets once CI exists; M0 has no CI workflow yet.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/github#Comment", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/neon-sql-ci.md:342", "alchemy.md:350"]}
+{"id": "@alchemy.run/github#Environment", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/neon-sql-ci.md:326"]}
+{"id": "@alchemy.run/github#GitHubEnv", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/neon-sql-ci.md:340", "alchemy.md:348"]}
+{"id": "@alchemy.run/github#Secret", "status": "maybe", "where": ["apps/infra"], "how": "Puts the Cloudflare token for pr-<n> deploys into the repo secrets.", "source": ["alchemy-notes/neon-sql-ci.md:329", "alchemy.md:514", "alchemy.md:515", "Proposal 2026-12-17"]}
+{"id": "@alchemy.run/github#providers", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:339", "alchemy.md:507"]}

@@ -1,0 +1,1 @@
+{"id": "@open-spaced-repetition/binding", "status": "avoid", "where": [], "how": "A native Node addon (needs Node 24); it cannot run in a Worker. ts-fsrs is the scheduler.", "source": ["Proposal 2026-12-17"]}

@@ -1,0 +1,342 @@
+/**
+ * The board's session (`Board.make`): a live context the steps share, its document in one `TxRef` that only a commit
+ * writes (`commit.ts`), a mailbox read in order, and the drag the board holds. `makeRecorded` (`Board.makeRecorded`)
+ * also gives what a harness needs and no page does: a way to wait until the board is idle (every input handled, the
+ * drag's renders landed, no transition between frames), and a log of every event and frame.
+ */
+import * as Diagram from "@effect-diagram/core/Diagram";
+import * as Preferences from "@effect-diagram/motion/Preferences";
+import * as Svg from "@effect-diagram/render/Svg";
+import * as Look from "@effect-diagram/scene/Look";
+import * as Array from "effect/Array";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FiberHandle from "effect/FiberHandle";
+import * as Inspectable from "effect/Inspectable";
+import * as Latch from "effect/Latch";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Pipeable from "effect/Pipeable";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
+import * as Random from "effect/Random";
+import * as ScopedRef from "effect/ScopedRef";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as TxPubSub from "effect/TxPubSub";
+import * as TxQueue from "effect/TxQueue";
+import * as TxRef from "effect/TxRef";
+import * as Pointers from "../stage/pointers.js";
+import * as A11y from "./a11y.js";
+import { TypeId } from "./boardTypes.js";
+import * as Commits from "./commit.js";
+import * as Conflict from "./conflict.js";
+import * as Histories from "./history.js";
+import * as Hlc from "./hlc.js";
+import { stepped } from "./input.js";
+import { reform, retheme } from "./land.js";
+import { abortDrag, formed, IDLE, LIVE, movable, rehover, say, set, syncLatch } from "./live.js";
+import { Persistence } from "./persistence.js";
+import { dragCamera, home } from "./space.js";
+import { percentOf, zoomed } from "./words.js";
+export { pressedAt } from "./input.js";
+/** The events a slow reader of `events` may fall behind by before commits wait for it. */
+const CAPACITY = 256;
+const forkScoped = (effect) => Effect.forkScoped(effect);
+/**
+ * Whether the board is idle once the drag in hand, if any, has settled: every input handled, no transition computing
+ * a frame, and the drag's newest preview shown.
+ */
+const quiet = (live) => Effect.gen(function* () {
+    const d = live.held?.phase;
+    if (d === undefined || d._tag !== "Dragging")
+        return live.pending === 0 && !live.busy;
+    yield* d.session.awaitSettled;
+    const latest = yield* d.session.latest;
+    return live.pending === 0 && !live.busy && (live.held?.phase !== d || d.preview === latest);
+});
+/** The page's veto with the services it was made with: the board cannot name `R`'s services, so it keeps them all. */
+const closed = (accept, services) => (change) => Effect.provideContext(accept(change), services);
+/** The look a board starts in: the page's, else the host's live theme's, else the one in context. */
+const lookOf = (given, theme) => given === undefined
+    ? Option.match(theme, {
+        onNone: () => Effect.service(Look.Current),
+        onSome: (live) => SubscriptionRef.get(live.current)
+    })
+    : Effect.succeed(given);
+/**
+ * The board's voice: the page's announcer, where it gives one (`A11y.Announcer`, read optionally); else the board's
+ * own, `A11y.layerRef` over a ref of the board's (`heard`), whose words its view's live region shows. The waits of its
+ * windows run in the board's scope.
+ */
+const voiceOf = /*#__PURE__*/ Effect.gen(function* () {
+    const page = yield* Effect.serviceOption(A11y.Announcer);
+    if (Option.isSome(page))
+        return { voice: page.value, heard: undefined };
+    const heard = yield* SubscriptionRef.make(undefined);
+    return { voice: Context.get(yield* Layer.build(A11y.layerRef(heard)), A11y.Announcer), heard };
+});
+/** A board's live context, its first drawing made and its document at version 0. */
+const liveFor = (diagram, model, options, log, seams) => Effect.gen(function* () {
+    // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
+    const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none();
+    const look = yield* lookOf(options.look, theme);
+    const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width });
+    const replica = options.replica ?? `r${(yield* Random.nextIntBetween(0, 2 ** 30)).toString(36)}`;
+    const doc = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty };
+    const drawn = { scene: first.scene, problems: first.problems, width: options.width };
+    const preferences = yield* Effect.serviceOption(Preferences.Preferences);
+    const { voice, heard } = yield* voiceOf;
+    const accept = options.accept;
+    const camera = home(first.scene);
+    const state = {
+        model,
+        look,
+        scene: first.scene,
+        camera,
+        interaction: IDLE,
+        selection: [],
+        problems: first.problems,
+        version: 0,
+        hlc: doc.hlc,
+        canUndo: false,
+        canRedo: false,
+        width: options.width
+    };
+    const live = {
+        diagram,
+        options,
+        target: options.target ?? Diagram.dragTarget(diagram),
+        accept: accept === undefined ? undefined : closed(accept, yield* Effect.context()),
+        bindings: options.bindings ?? [],
+        rounds: seams.rounds ?? Commits.ROUNDS,
+        scope: yield* Effect.scope,
+        services: yield* Effect.context(),
+        mailbox: yield* Queue.unbounded(),
+        tools: Array.map(options.tools ?? [], (t) => t.start()),
+        camera: yield* SubscriptionRef.make(camera),
+        drag: yield* ScopedRef.make(() => Option.none()),
+        doc: yield* TxRef.make(doc),
+        drawn: yield* TxRef.make(drawn),
+        landed: yield* TxRef.make([]),
+        bus: yield* TxPubSub.bounded(seams.capacity ?? CAPACITY),
+        outbox: Option.isSome(yield* Effect.serviceOption(Persistence)) ? yield* TxQueue.unbounded() : undefined,
+        log,
+        ref: yield* SubscriptionRef.make(state),
+        voice,
+        heard,
+        frames: yield* PubSub.unbounded(),
+        shows: yield* PubSub.unbounded(),
+        shown: undefined,
+        playing: yield* FiberHandle.make(),
+        cap: Histories.capOf(options.history),
+        made: { model, look },
+        marks: seams.marks ?? Histories.byId,
+        commit: seams.commit ?? Commits.commit,
+        decide: seams.decide ?? Conflict.decide,
+        dragCamera: seams.camera ?? dragCamera,
+        reduced: () => Option.match(preferences, {
+            onNone: () => false,
+            onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
+        }),
+        onScreen: first.scene,
+        ending: false,
+        pointers: Pointers.make(),
+        own: new WeakSet(),
+        sizes: {},
+        moves: undefined,
+        pending: 0,
+        busy: false,
+        settled: Latch.makeUnsafe(true),
+        cost: { draws: 0, reached: 0 },
+        forms: undefined
+    };
+    return { live, theme };
+});
+/**
+ * The host's store keeps every commit, in commit order: a fiber of the board's appends each entry its commits offer
+ * (one begun is appended whole), and the board's close appends what is left. An entry leaves the outbox once the store
+ * has it, so an empty outbox says the store holds every commit made (an event log's sync waits for it as it ends).
+ */
+const keep = (live, fork) => Effect.gen(function* () {
+    const store = yield* Effect.serviceOption(Persistence);
+    const outbox = live.outbox;
+    if (Option.isNone(store) || outbox === undefined)
+        return;
+    const append = store.value.append;
+    yield* Effect.addFinalizer(() => Effect.flatMap(TxQueue.clear(outbox), (rest) => Effect.forEach(rest, append, { concurrency: 1, discard: true })));
+    yield* fork(Effect.forever(Effect.uninterruptibleMask((restore) => Effect.andThen(Effect.flatMap(restore(TxQueue.peek(outbox)), append), TxQueue.take(outbox)))));
+});
+/** Every event told from when it is read: the bus's own queue for the reader, ended when the board closes. */
+const eventsOf = (bus) => Stream.unwrap(Effect.map(TxPubSub.subscribe(bus), (queue) => Stream.fromEffectRepeat(TxQueue.take(queue)))).pipe(Stream.catchCause((cause) => (Cause.hasInterruptsOnly(cause) ? Stream.empty : Stream.failCause(cause))));
+/** Every form of the document the board stands at, while it has no width: drawn where the document changes (`formed`). */
+const formsOf = (live) => () => live.forms?.forms ?? [];
+/** What an agent sees when it looks: the document and its drawing as committed. */
+const snapshotOf = (live) => Effect.sync(() => {
+    const [doc, drawn] = [live.doc.value, live.drawn.value];
+    return {
+        model: doc.model,
+        version: doc.version,
+        problems: drawn.problems,
+        description: drawn.scene.description,
+        svg: Svg.write(drawn.scene)
+    };
+});
+/**
+ * What a view reads of the board (`Board.viewAdapter`). Its `changes` carry, beside the state's, the frames and a
+ * film's pictures, each new announcement of the board's own voice (`Live.heard`), which the view's live region shows:
+ * none where the page's announcer speaks, and none said before they are read.
+ */
+const adapterOf = (live, dispatch, resize) => {
+    const frames = Stream.fromPubSub(live.frames);
+    const heard = live.heard === undefined ? [] : [Stream.drop(SubscriptionRef.changes(live.heard), 1)];
+    const changes = [
+        SubscriptionRef.changes(live.ref),
+        frames,
+        Stream.fromPubSub(live.shows),
+        ...heard
+    ];
+    return {
+        state: live.ref,
+        frames,
+        onScreen: () => live.onScreen,
+        dispatch,
+        resize,
+        snapshot: snapshotOf(live),
+        moves: (part) => movable(live, SubscriptionRef.getUnsafe(live.ref), part),
+        pin: live.options.pin === true,
+        shown: () => Option.fromUndefinedOr(live.shown),
+        changes: Stream.mergeAll(changes, { concurrency: changes.length }),
+        forms: formsOf(live),
+        camera: live.camera,
+        wheelBehavior: live.options.camera?.wheelBehavior
+    };
+};
+/**
+ * The camera followed: each change the page or a minimap makes publishes the state, the hover read again under the
+ * mouse's last point (`rehover`); one the board made itself (`Live.own`: framing the drawing, an input's move), its
+ * state published already, is passed over once. A zoom not yet said is said in whole percent, as the board's view
+ * said it till M2.
+ */
+const followed = (live) => Effect.suspend(() => {
+    let said = percentOf(SubscriptionRef.getUnsafe(live.camera).zoom);
+    return Stream.runForEach(SubscriptionRef.changes(live.camera), (camera) => Effect.andThen(live.own.delete(camera) ? Effect.void : rehover(live), Effect.suspend(() => {
+        const zoom = percentOf(camera.zoom);
+        if (zoom === said)
+            return Effect.void;
+        said = zoom;
+        return say(live, zoomed(zoom), "zoom");
+    })));
+});
+/** What every board inherits: `pipe`. */
+class Piped extends /*#__PURE__*/ Pipeable.Class {
+}
+/** The board's handle: its fields reach the live context, so a copy or a wrapper that forwards them is a board too. */
+const boardOf = (live, input, resize, camera) => {
+    const edit = (target) => (patch, o) => Commits.change(live, { _tag: "Do", target, patch: () => Option.some(patch), base: o?.base, by: o?.by ?? "user" });
+    const update = (f, o) => Commits.change(live, {
+        _tag: "Do",
+        target: "model",
+        patch: (doc) => Option.liftPredicate(live.diagram.differ.diff(doc.model, f(doc.model)), Array.isReadonlyArrayNonEmpty),
+        base: undefined,
+        by: o?.by ?? "user"
+    });
+    const json = () => ({
+        _id: "Board",
+        version: live.doc.value.version,
+        hlc: live.doc.value.hlc,
+        selection: SubscriptionRef.getUnsafe(live.ref).selection
+    });
+    const own = {
+        [TypeId]: TypeId,
+        state: live.ref,
+        camera,
+        events: eventsOf(live.bus),
+        frames: Stream.fromPubSub(live.frames),
+        viewAdapter: adapterOf(live, input, resize),
+        edit: edit("model"),
+        update,
+        modify: (optic, f, o) => update(optic.modify(f), o),
+        restyle: edit("look"),
+        input,
+        select: (selection) => set(live, { selection }),
+        resize,
+        undo: Effect.ignore(Commits.change(live, { _tag: "Undo" })),
+        redo: Effect.ignore(Commits.change(live, { _tag: "Redo" })),
+        snapshot: snapshotOf(live),
+        batch: (effect, options) => Commits.batch(live, effect, options),
+        mark: (name) => Commits.mark(live, name),
+        squashToMark: (name) => Commits.squashToMark(live, name),
+        bailToMark: (name) => Commits.bailToMark(live, name),
+        toJSON: json,
+        toString: () => Inspectable.toStringUnknown(json()),
+        [Inspectable.NodeInspectSymbol]: json
+    };
+    return Object.assign(new Piped(), own, { [LIVE]: live });
+};
+/** A board for a model, and whether it is idle; it lives as long as the scope. */
+export const make = (diagram, model, options, log, seams = {}) => Effect.gen(function* () {
+    const { live, theme } = yield* liveFor(diagram, model, options, log, seams);
+    yield* formed(live);
+    const fork = seams.fork ?? forkScoped;
+    const mailbox = live.mailbox;
+    yield* Effect.addFinalizer(() => Effect.all([
+        abortDrag(live),
+        Queue.shutdown(mailbox),
+        TxPubSub.shutdown(live.bus),
+        PubSub.shutdown(live.frames),
+        PubSub.shutdown(live.shows)
+    ], { concurrency: 1, discard: true }));
+    yield* keep(live, fork);
+    const next = Effect.flatMap(Queue.take(mailbox), (input) => Effect.ensuring(stepped(live, input), Effect.sync(() => {
+        live.pending -= 1;
+        syncLatch(live);
+    })));
+    yield* fork(Effect.forever(next));
+    const input = (event) => Effect.suspend(() => {
+        live.pending += 1;
+        syncLatch(live);
+        return Effect.asVoid(Queue.offer(mailbox, event));
+    });
+    // A newer size interrupts the stale layout: one re-form at a time, the latest wins. Inside the page's `accept`,
+    // whose change waits on the drawing it read, a re-form is skipped.
+    const resizing = yield* FiberHandle.make();
+    const resize = (width, measured) => Effect.flatMap(Commits.accepting(live), (inside) => inside
+        ? Effect.void
+        : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid));
+    const camera = live.camera;
+    yield* fork(followed(live));
+    if (Option.isSome(theme)) {
+        yield* fork(Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next)));
+    }
+    return { board: boardOf(live, input, resize, camera), live };
+});
+/** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`), its mutants at `seams`. */
+export const makeRecorded = (diagram, model, options, seams = {}) => Effect.gen(function* () {
+    const log = { events: yield* TxQueue.unbounded(), told: [], frames: [] };
+    const { board, live } = yield* make(diagram, model, options, log, seams);
+    // Wait on the board's idle latch and the drag's settling, then confirm twice after yielding so newly forked drag
+    // fibers suspend.
+    const settle = Effect.gen(function* () {
+        for (let still = 0, n = 0; still < 2; n++) {
+            if (n > 100_000)
+                return yield* Effect.die(new Error("the board did not settle"));
+            yield* live.settled.await;
+            still = (yield* quiet(live)) ? still + 1 : 0;
+            yield* Effect.yieldNow;
+        }
+    });
+    const events = Effect.flatMap(TxQueue.clear(log.events), (fresh) => Effect.sync(() => {
+        log.told.push(...fresh);
+        return [...log.told];
+    }));
+    return {
+        board,
+        settle,
+        events,
+        frames: Effect.sync(() => [...log.frames]),
+        cost: () => ({ ...live.cost })
+    };
+});

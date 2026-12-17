@@ -1,0 +1,135 @@
+/**
+ * Layout's plain 2D geometry on its own tuple boxes and flat routes: cubic evaluation and sampling (on
+ * `@effect-diagram/scene/Geometry`), box overlap and growth, a corner rounder and a spatial grid.
+ */
+import * as Geometry from "@effect-diagram/scene/Geometry";
+/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius (`Geometry.KAPPA`). */
+export const K = Geometry.KAPPA;
+const NO_BOX = [0, 0, 0, 0];
+const at = (a, i) => a[i] ?? 0;
+const cellKey = (cx, cy) => (cx + 32_768) * 65_536 + cy + 32_768;
+/** One coordinate (`axis` 0 for x, 1 for y) at `t` of the cubic whose first handle is at index `i` of a route. */
+export const bezier = (r, i, t, axis) => {
+    const a = i + axis;
+    return Geometry.bernstein(at(r, a - 2), at(r, a), at(r, a + 2), at(r, a + 4), t);
+};
+export const cubicMid = (r, axis) => (at(r, axis) + 3 * at(r, axis + 2) + 3 * at(r, axis + 4) + at(r, axis + 6)) / 8;
+/** A route sampled as a polyline: `per` points along each cubic after its start; none for no route. */
+export const sample = (r, per = 6) => (r.length < 2 ? [] : Geometry.flatten(r, per));
+export const overlaps = (b, x0, y0, x1, y1, pad = 2) => x0 < b[2] - pad && x1 > b[0] + pad && y0 < b[3] - pad && y1 > b[1] + pad;
+export const grow = (b, x0, y0, x1, y1) => {
+    if (x0 < b[0])
+        b[0] = x0;
+    if (y0 < b[1])
+        b[1] = y0;
+    if (x1 > b[2])
+        b[2] = x1;
+    if (y1 > b[3])
+        b[3] = y1;
+};
+export const growBox = (b, cx, cy, w, h) => grow(b, cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+export const growPts = (b, p) => {
+    for (let i = 0; i + 1 < p.length; i += 2)
+        grow(b, at(p, i), at(p, i + 1), at(p, i), at(p, i + 1));
+};
+export const straight = (x0, y0, x1, y1) => {
+    const dx = (x1 - x0) / 3;
+    const dy = (y1 - y0) / 3;
+    return Float64Array.of(x0, y0, x0 + dx, y0 + dy, x0 + 2 * dx, y0 + 2 * dy, x1, y1);
+};
+/** A polyline as a chain of cubics: straight runs, corners rounded with `radius` using quarter-circle `K`. */
+export const rounded = (pts, radius) => {
+    let [cx, cy] = pts[0] ?? [0, 0];
+    const out = [cx, cy];
+    const line = (x, y) => {
+        const dx = (x - cx) / 3;
+        const dy = (y - cy) / 3;
+        out.push(cx + dx, cy + dy, cx + 2 * dx, cy + 2 * dy, x, y);
+        cx = x;
+        cy = y;
+    };
+    for (let i = 1; i < pts.length; i++) {
+        const [px, py] = pts[i] ?? [0, 0];
+        const next = pts[i + 1];
+        if (next === undefined) {
+            line(px, py);
+            break;
+        }
+        const l0 = Math.hypot(px - cx, py - cy);
+        const l1 = Math.hypot(next[0] - px, next[1] - py);
+        if (l0 < 1e-9 || l1 < 1e-9)
+            continue;
+        const d0x = (px - cx) / l0;
+        const d0y = (py - cy) / l0;
+        const d1x = (next[0] - px) / l1;
+        const d1y = (next[1] - py) / l1;
+        const r = Math.min(radius, l0 / 2, l1 / 2);
+        line(px - d0x * r, py - d0y * r);
+        const qx = px + d1x * r;
+        const qy = py + d1y * r;
+        out.push(cx + d0x * r * K, cy + d0y * r * K, qx - d1x * r * K, qy - d1y * r * K, qx, qy);
+        cx = qx;
+        cy = qy;
+    }
+    return Float64Array.from(out);
+};
+/** 2D spatial hash grid; scans linearly below `minCount` or on wide queries (never drops normal boxes). */
+export const spatialGrid = (boxes, cell = 128, minCount = 48, maxCells = 64) => {
+    const count = boxes.length;
+    const cells = new Map();
+    const wide = new Array();
+    const indexed = count > minCount;
+    for (let i = 0; indexed && i < count; i++) {
+        const b = boxes[i] ?? NO_BOX;
+        const cx0 = Math.floor(b[0] / cell);
+        const cx1 = Math.floor(b[2] / cell);
+        const cy0 = Math.floor(b[1] / cell);
+        const cy1 = Math.floor(b[3] / cell);
+        if (!((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells)) {
+            wide.push(i);
+            continue;
+        }
+        for (let cx = cx0; cx <= cx1; cx++) {
+            for (let cy = cy0; cy <= cy1; cy++) {
+                const k = cellKey(cx, cy);
+                const list = cells.get(k);
+                if (list === undefined)
+                    cells.set(k, [i]);
+                else
+                    list.push(i);
+            }
+        }
+    }
+    const stamp = new Int32Array(indexed ? count : 0);
+    let tick = 0;
+    return {
+        cell,
+        some(x0, y0, x1, y1, test) {
+            const cx0 = Math.floor(x0 / cell);
+            const cx1 = Math.floor(x1 / cell);
+            const cy0 = Math.floor(y0 / cell);
+            const cy1 = Math.floor(y1 / cell);
+            if (!indexed || !((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells * 16)) {
+                for (let i = 0; i < count; i++)
+                    if (test(i))
+                        return true;
+                return false;
+            }
+            const t = ++tick;
+            for (let cx = cx0; cx <= cx1; cx++) {
+                for (let cy = cy0; cy <= cy1; cy++) {
+                    const list = cells.get(cellKey(cx, cy));
+                    for (let j = 0; list !== undefined && j < list.length; j++) {
+                        const i = at(list, j);
+                        if (stamp[i] !== t && ((stamp[i] = t), test(i)))
+                            return true;
+                    }
+                }
+            }
+            for (let j = 0; j < wide.length; j++)
+                if (test(at(wide, j)))
+                    return true;
+            return false;
+        }
+    };
+};

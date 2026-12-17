@@ -1,0 +1,43 @@
+{
+  "name": "@effect-diagram/types",
+  "version": "0.1.0-v2phases.150bfa5",
+  "description": "The 33 built-in diagram types (flowchart, sequence, gantt, pie and 29 more), each with its Mermaid reader and writer.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./Types": {
+      "types": "./dist/Types.d.ts",
+      "default": "./dist/Types.js"
+    },
+    "./types/*/draw": {
+      "types": "./dist/types/*/draw.d.ts",
+      "default": "./dist/types/*/draw.js"
+    },
+    "./types/*/mermaid": {
+      "types": "./dist/types/*/mermaid.d.ts",
+      "default": "./dist/types/*/mermaid.js"
+    },
+    "./types/*/model": {
+      "types": "./dist/types/*/model.d.ts",
+      "default": "./dist/types/*/model.js"
+    },
+    "./types/*": {
+      "types": "./dist/types/*/index.d.ts",
+      "default": "./dist/types/*/index.js"
+    },
+    "./internal/*": null
+  },
+  "dependencies": {
+    "@effect-diagram/core": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/doc": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/grammar": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/layout": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/scale": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/scene": "0.1.0-v2phases.150bfa5",
+    "@effect-diagram/text": "0.1.0-v2phases.150bfa5"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

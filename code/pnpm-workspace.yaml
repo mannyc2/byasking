@@ -1,0 +1,22 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+# Only these may run install scripts.
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+# effect-diagram from its v2/phases branch (commit 150bfa5), built here and kept in vendor/ until its next npm release.
+overrides:
+  "@effect-diagram/board": "file:vendor/effect-diagram/board"
+  "@effect-diagram/core": "file:vendor/effect-diagram/core"
+  "@effect-diagram/doc": "file:vendor/effect-diagram/doc"
+  "@effect-diagram/drag": "file:vendor/effect-diagram/drag"
+  "@effect-diagram/grammar": "file:vendor/effect-diagram/grammar"
+  "@effect-diagram/layout": "file:vendor/effect-diagram/layout"
+  "@effect-diagram/morph": "file:vendor/effect-diagram/morph"
+  "@effect-diagram/motion": "file:vendor/effect-diagram/motion"
+  "@effect-diagram/render": "file:vendor/effect-diagram/render"
+  "@effect-diagram/scale": "file:vendor/effect-diagram/scale"
+  "@effect-diagram/scene": "file:vendor/effect-diagram/scene"
+  "@effect-diagram/text": "file:vendor/effect-diagram/text"
+  "@effect-diagram/types": "file:vendor/effect-diagram/types"

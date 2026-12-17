@@ -1,0 +1,225 @@
+/**
+ * Font files read with `FileSystem`, which no page can: a host's own faces for measuring and for embedding in the SVG
+ * and PNG files the bins write. Each family's file is read once, when the layer is built; its tables come from the
+ * file itself (TrueType or OpenType: `head`, `hhea`, `hmtx` and a Unicode `cmap`; no kerning). A family the files do
+ * not name measures as the bundled default face and embeds Geist only when its family matches Geist. Paths come from
+ * flags or options, never the environment.
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Record from "effect/Record";
+import * as Result from "effect/Result";
+import * as Text from "./Text.js";
+const MAX_CP = 0x10ffff;
+/** The tags a font file opens with (its first four bytes, big-endian): OpenType's, then the two WOFF containers'. */
+const MAGIC = { otf: 0x4f54544f, woff: 0x774f4646, woff2: 0x774f4632 };
+const need = (ok, reason) => (ok ? Result.void : Result.fail(reason));
+/** Prefers Unicode `cmap` subtables (`(0,*)`, `(3,10)`, `(3,1)`) and format 12 over Symbol `(3,0)`. */
+const subtableRank = (platform, encoding, format) => {
+    if (format !== 12 && format !== 4)
+        return 99;
+    if (platform === 0 || (platform === 3 && (encoding === 1 || encoding === 10)))
+        return format === 12 ? 0 : 1;
+    return platform === 3 && encoding === 0 ? (format === 12 ? 4 : 5) : format === 12 ? 2 : 3;
+};
+const findRange = (rows, cp) => {
+    let lo = 0;
+    let hi = rows.length - 1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        const r = rows[mid];
+        if (r === undefined)
+            return undefined;
+        if (cp < r[0])
+            hi = mid - 1;
+        else if (cp > r[1])
+            lo = mid + 1;
+        else
+            return r;
+    }
+    return undefined;
+};
+/** A format 12 subtable at `at`, read within its `cmap` table (up to `end`). */
+const cmap12 = (v, at, end) => Result.gen(function* () {
+    yield* need(at + 16 <= end, "truncated cmap format 12 header");
+    const n = v.getUint32(at + 12);
+    yield* need(at + 16 + n * 12 <= end, "truncated cmap format 12 table");
+    const ranges = [];
+    for (let g = 0; g < n; g++) {
+        const base = at + 16 + g * 12;
+        const start = v.getUint32(base);
+        const last = Math.min(v.getUint32(base + 4), MAX_CP);
+        const first = v.getUint32(base + 8);
+        if (start <= MAX_CP && start <= last)
+            ranges.push([start, last, first]);
+    }
+    ranges.sort((a, b) => a[0] - b[0]);
+    return (cp) => {
+        const r = findRange(ranges, cp);
+        return r === undefined ? undefined : r[2] + cp - r[0];
+    };
+});
+/** A format 4 subtable at `at`, read within its `cmap` table (up to `end`). */
+const cmap4 = (v, at, end) => Result.gen(function* () {
+    yield* need(at + 8 <= end, "truncated cmap format 4 header");
+    const segCountX2 = v.getUint16(at + 6);
+    const subLen = v.getUint16(at + 2);
+    yield* need(segCountX2 % 2 === 0 && at + 16 + segCountX2 * 4 <= end && at + subLen <= end, "truncated cmap format 4 table");
+    const segs = segCountX2 / 2;
+    const idRangeBase = at + 16 + segs * 6;
+    const glyphBase = idRangeBase + segs * 2;
+    const tableEnd = Math.max(glyphBase, at + subLen);
+    const glyphIds = new Uint16Array(Math.max(0, (tableEnd - glyphBase) >> 1));
+    for (let i = 0; i < glyphIds.length; i++)
+        glyphIds[i] = v.getUint16(glyphBase + i * 2);
+    const f4 = [];
+    for (let s = 0; s < segs; s++) {
+        const last = v.getUint16(at + 14 + s * 2);
+        const start = v.getUint16(at + 16 + segs * 2 + s * 2);
+        if (start === 0xffff || start > last)
+            continue;
+        const clampedEnd = last === 0xffff ? 0xfffe : last;
+        const delta = v.getInt16(at + 16 + segs * 4 + s * 2);
+        const rangeAt = idRangeBase + s * 2;
+        const range = v.getUint16(rangeAt);
+        let glyphOff = -1;
+        if (range !== 0) {
+            const byteOff = rangeAt + range;
+            yield* need(byteOff >= glyphBase && byteOff + (clampedEnd - start + 1) * 2 <= tableEnd, "truncated cmap format 4 glyphIdArray");
+            glyphOff = (byteOff - glyphBase) >> 1;
+        }
+        f4.push([start, clampedEnd, delta, glyphOff]);
+    }
+    f4.sort((a, b) => a[0] - b[0]);
+    return (cp) => {
+        const seg = cp > 0xfffe ? undefined : findRange(f4, cp);
+        if (seg === undefined)
+            return undefined;
+        const g = seg[3] < 0 ? cp + seg[2] : glyphIds[seg[3] + cp - seg[0]] ?? 0;
+        return g === 0 ? undefined : (seg[3] < 0 ? g : g + seg[2]) & 0xffff;
+    };
+});
+/** A compact glyph-id lookup from the best Unicode `cmap` subtable, retaining no reference to the raw font bytes. */
+const glyphs = (v, cmap) => Result.gen(function* () {
+    yield* need(cmap.at + 4 <= cmap.end, "truncated cmap header");
+    const numTables = v.getUint16(cmap.at + 2);
+    yield* need(cmap.at + 4 + numTables * 8 <= cmap.end, "truncated cmap directory");
+    let bestAt;
+    let bestRank = 99;
+    for (let i = 0; i < numTables; i++) {
+        const rec = cmap.at + 4 + i * 8;
+        const at = cmap.at + v.getUint32(rec + 4);
+        if (at + 2 > cmap.end)
+            continue;
+        const r = subtableRank(v.getUint16(rec), v.getUint16(rec + 2), v.getUint16(at));
+        if (r < bestRank) {
+            bestAt = at;
+            bestRank = r;
+        }
+    }
+    if (bestAt === undefined)
+        return () => undefined;
+    return yield* v.getUint16(bestAt) === 12 ? cmap12(v, bestAt, cmap.end) : cmap4(v, bestAt, cmap.end);
+});
+/** The table directory: each table's span by its tag, every one inside the file. */
+const directory = (v) => Result.gen(function* () {
+    yield* need(v.byteLength >= 12, "the file is too short to be a font");
+    const tag = v.getUint32(0);
+    yield* need(tag !== MAGIC.woff2 && tag !== MAGIC.woff, "a WOFF file: give the TrueType or OpenType file");
+    const numTables = v.getUint16(4);
+    yield* need(12 + numTables * 16 <= v.byteLength, "truncated table directory");
+    const dir = new Map();
+    for (let i = 0; i < numTables; i++) {
+        const rec = 12 + i * 16;
+        const at = v.getUint32(rec + 8);
+        const length = v.getUint32(rec + 12);
+        yield* need(at + length <= v.byteLength, "truncated font table");
+        const name = String.fromCharCode(v.getUint8(rec), v.getUint8(rec + 1), v.getUint8(rec + 2), v.getUint8(rec + 3));
+        dir.set(name, { at, end: at + length });
+    }
+    return dir;
+});
+/**
+ * A face's tables copied out of its file, so its bytes can be released: every read bounded by its own table's span,
+ * so a short or lying file is a reason, never an exception.
+ */
+const parse = (bytes) => Result.gen(function* () {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const dir = yield* directory(v);
+    const head = dir.get("head");
+    const hhea = dir.get("hhea");
+    const hmtx = dir.get("hmtx");
+    const cmap = dir.get("cmap");
+    if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
+        return yield* Result.fail("not a TrueType or OpenType font: no head, hhea, hmtx or cmap table");
+    }
+    yield* need(head.at + 20 <= head.end, "truncated head table");
+    yield* need(hhea.at + 36 <= hhea.end, "truncated hhea table");
+    const unitsPerEm = v.getUint16(head.at + 18);
+    const metrics = v.getUint16(hhea.at + 34);
+    yield* need(unitsPerEm > 0, "unitsPerEm must be positive");
+    yield* need(metrics > 0, "numberOfHMetrics must be positive");
+    yield* need(hmtx.at + metrics * 4 <= hmtx.end, "truncated hmtx table");
+    const lookup = yield* glyphs(v, cmap);
+    const advances = new Uint16Array(metrics);
+    for (let i = 0; i < metrics; i++)
+        advances[i] = v.getUint16(hmtx.at + i * 4);
+    const notdef = advances[0] ?? 0;
+    const last = metrics - 1;
+    return {
+        unitsPerEm,
+        ascent: v.getInt16(hhea.at + 4),
+        descent: v.getInt16(hhea.at + 6),
+        advance: (cp) => {
+            const g = lookup(cp);
+            return g === undefined ? notdef : advances[g < last ? g : last] ?? notdef;
+        },
+        kern: () => 0
+    };
+});
+/** A face's tables, or a `FontError` that names the file and the table that does not read. */
+const tableOf = (family, file, bytes) => Effect.mapError(Effect.fromResult(parse(bytes)), (reason) => new Text.FontError({ family, reason: `${file}: ${reason}` }));
+/** Font MIME type from container magic bytes rather than filename extension. */
+const mimeOf = (bytes) => {
+    if (bytes.length < 4)
+        return "font/ttf";
+    const tag = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
+    return tag === MAGIC.otf
+        ? "font/otf"
+        : tag === MAGIC.woff2
+            ? "font/woff2"
+            : tag === MAGIC.woff
+                ? "font/woff"
+                : "font/ttf";
+};
+const loadFace = 
+/*#__PURE__*/ (() => Effect.fn("effect-diagram/FontFiles/loadFace")(function* (fs, family, file) {
+    const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }));
+    const table = yield* tableOf(family, file, bytes);
+    return { table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` };
+}))();
+/**
+ * The `Fonts` service from font files by family; other families measure as the bundled default face.
+ * @stability unstable
+ */
+export const layer = (files) => Layer.effect(Text.Fonts, Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const loaded = yield* Effect.forEach(Record.toEntries(files), ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face]), { concurrency: 8 });
+    const faces = Record.fromEntries(loaded);
+    return Text.Fonts.of({
+        table: (font) => Option.match(Record.get(faces, font.family), {
+            onNone: () => Text.fontsBuiltin.table(font),
+            onSome: (face) => Effect.succeed(face.table)
+        }),
+        inline: (font) => Option.match(Record.get(faces, font.family), {
+            onNone: () => Text.fontsBuiltin.inline(font),
+            onSome: (face) => Effect.succeed({ ...font, src: face.src })
+        })
+    });
+}));

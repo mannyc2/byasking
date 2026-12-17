@@ -1,0 +1,26 @@
+{"id": "alchemy", "status": "maybe", "where": ["apps/infra"], "how": "Alchemy's core. M0 uses only Stack; reach for the rest as the stack needs it.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy#Random", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:439"]}
+{"id": "alchemy#Stack", "status": "use", "where": ["apps/infra"], "how": "The one stack in apps/infra/alchemy.run.ts, with dev and pr-<n> stages.", "source": ["tutor M0 code: tutor/apps/infra/alchemy.run.ts:11", "alchemy-notes/cloudflare.md:44", "alchemy-notes/cloudflare.md:474", "alchemy-notes/neon-sql-ci.md:148", "alchemy-notes/neon-sql-ci.md:203", "alchemy-notes/neon-sql-ci.md:525", "and 2 more"]}
+{"id": "alchemy#makeCallback", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:258", "alchemy.md:390"]}
+{"id": "alchemy/AdoptPolicy#adopt", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/neon-sql-ci.md:165"]}
+{"id": "alchemy/Alchemist", "status": "skip", "where": [], "how": "Alchemy's hosted service; not used.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Auth", "status": "skip", "where": [], "how": "Alchemy's provider sign-in, set up by the CLI.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Bundle", "status": "skip", "where": [], "how": "Bundling runs inside the Worker and Website resources.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Cli", "status": "skip", "where": [], "how": "The alchemy command line; we run it, we never import it.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Cli/GlobalLog#RunLog", "status": "maybe", "where": [], "how": "", "source": ["ratstack.md:172"]}
+{"id": "alchemy/Interaction", "status": "skip", "where": [], "how": "CLI prompts.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Local/LocalProvider#make", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:174"]}
+{"id": "alchemy/Local/ProviderLayer#dual", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:174"]}
+{"id": "alchemy/Output#interpolate", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:352"]}
+{"id": "alchemy/Output#map", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:68"]}
+{"id": "alchemy/Plan", "status": "skip", "where": [], "how": "Engine internals.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/RemovalPolicy#protect", "status": "use", "where": ["apps/infra"], "how": "Not in M0 yet: protect the D1 database and R2 buckets on the dev stage so a destroy keeps the data.", "source": ["alchemy-notes/cloudflare.md:240", "alchemy-notes/cloudflare.md:850", "alchemy-notes/neon-sql-ci.md:530", "alchemy-notes/neon-sql-ci.md:558", "alchemy.md:317", "alchemy.md:464", "and 4 more", "Proposal 2026-12-17"]}
+{"id": "alchemy/RemovalPolicy#retain", "status": "use", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:423", "alchemy.md:367", "alchemy.md:76", "api-ceremony/sources/system-design@rev23.md:719"]}
+{"id": "alchemy/Runtime", "status": "skip", "where": [], "how": "Engine internals.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Schema", "status": "skip", "where": [], "how": "Mostly a re-export of effect's Schema; import Schema from effect.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Secrets#DotEnv", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:492", "alchemy.md:342", "alchemy.md:57"]}
+{"id": "alchemy/Secrets#ProcessEnv", "status": "maybe", "where": [], "how": "", "source": ["alchemy.md:342", "alchemy.md:57"]}
+{"id": "alchemy/State", "status": "skip", "where": [], "how": "M0 uses Cloudflare.state().", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Util", "status": "skip", "where": [], "how": "Alchemy's own helpers.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Workers", "status": "maybe", "where": ["apps/api", "learner-store"], "how": "The runtime under Cloudflare's Worker and DurableObject wrappers; M0 reaches it only through @alchemy.run/cloudflare.", "source": ["Proposal 2026-12-17"]}
+{"id": "alchemy/Workers/Workerd/WebSocket#WebSocket", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:288"]}

@@ -1,0 +1,17 @@
+/**
+ * Motion's numbers: a value moves as `a·(1 − t) + b·t`, which lands on `b` exactly; and a curve, from
+ * `@effect-diagram/morph/Curve`, as the function from a share of the time to a share of the way that motion's
+ * timelines call per frame. Pure, as every part of motion is but `Motion.ts`'s clock.
+ */
+import * as Curve from "@effect-diagram/morph/Curve";
+import type * as Look from "@effect-diagram/scene/Look";
+/** Exact at both ends: `lerp(a, b, 1) === b` for every finite pair (today's `a + (b − a)·t` misses on 16.43%). */
+export declare const lerp: (a: number, b: number, t: number) => number;
+export declare const clamp01: (x: number) => number;
+/** A time or rate an option gave: at least 0 when finite, else `fallback`. */
+export declare const nonNeg: (x: number | undefined, fallback: number) => number;
+/**
+ * The function a curve is, or names as data (`ease-in-out` unless given), held to its ends outside 0 to 1; a spring
+ * given in Hz or as physics runs over `duration` ms.
+ */
+export declare const curveOf: (c: Curve.Curve | Look.CurveSpec | undefined, duration: number) => (x: number) => number;

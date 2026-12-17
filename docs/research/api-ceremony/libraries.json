@@ -1,0 +1,47 @@
+{
+  "about": "Every library the tutor build plans to use, pinned. tier: firm = the system design names it (Stack table, tests or risks); candidate = a research doc or an install dependency suggests it, not yet decided; tooling = used but with no API we program against, so not exported. source = where the choice is written down.",
+  "design_doc": "Socratic tutor: system design (Claude Doc 25jPng5QCgV1VCrXQe5vMa, rev 23)",
+  "libraries": [
+    { "name": "effect", "version": "4.2.1", "tier": "firm", "role": "Language, MCP server (effect/ai McpServer), HTTP API, frontend (effect/ui, effect/ui/html, effect/ui/kit), SQL core, testing", "source": "system design: Stack table rows Language, MCP server, Frontend" },
+    { "name": "@effect/ai-anthropic", "version": "4.2.1", "tier": "firm", "role": "Hosted agent: Chat with the same Toolkit, bring-your-own key", "source": "system design: Stack table row Hosted agent" },
+    { "name": "@effect/ui-devtools", "version": "4.2.1", "tier": "firm", "role": "Effect UI devtools (message log, time travel, MCP server), dev only", "source": "system design: Stack table row Frontend; Forms, charts, testing" },
+    { "name": "@effect/vitest", "version": "4.2.1", "tier": "firm", "role": "Tests: it.prop for rule properties, TestClock for the scheduler", "source": "system design: tests table; research/effect-sketches/package.json" },
+    { "name": "@effect/sql-d1", "version": "4.2.1", "tier": "firm", "role": "SqlClient on the global D1 (atomic batch); pulled in by @alchemy.run/cloudflare", "source": "system design: Stack table row Global store; .task-notes Effect 4.2.0 update (D1Client.batch)" },
+    { "name": "alchemy", "version": "2.0.0-beta.88", "tier": "firm", "role": "Infrastructure as Effects: one stack, stages, secrets, CI", "source": "system design: Stack table row Infrastructure" },
+    { "name": "@alchemy.run/cloudflare", "version": "2.0.0-beta.88", "tier": "firm", "role": "Worker, both Durable Object classes, D1, queues, R2, cron, rate limit, Website.EffectUI", "source": "system design: Stack table rows Infrastructure, Frontend hosting" },
+    { "name": "@alchemy.run/frontend-frameworks", "version": "2.0.0-beta.88", "tier": "firm", "role": "Effect UI build source behind Cloudflare.Website.EffectUI", "source": "system design: Stack table row Infrastructure" },
+    { "name": "@alchemy.run/test", "version": "2.0.0-beta.88", "tier": "firm", "role": "Test.make({ dev: true }) for MCP flows locally and on pr-<n> stages", "source": "system design: tests table row MCP flows" },
+    { "name": "@alchemy.run/better-auth", "version": "2.0.0-beta.88", "tier": "firm", "role": "Better Auth wired to D1 by Alchemy", "source": "system design: Stack table row Web sign-in" },
+    { "name": "better-auth", "version": "1.7.30", "tier": "firm", "role": "Web sign-in: magic links, cookie sessions on app.<domain>", "source": "system design: Stack table row Web sign-in (Better Auth 1.7; 1.7.30 is the newest 1.7.x)" },
+    { "name": "@cloudflare/workers-oauth-provider", "version": "1.4.2", "tier": "firm", "role": "OAuth 2.1 for agents: CIMD, DCR, refresh rotation, step-up", "source": "system design: Stack table row OAuth for agents (1.x; 1.4.2 is the newest)" },
+    { "name": "ts-fsrs", "version": "5.4.2", "tier": "firm", "role": "FSRS-6 scheduler behind ReviewScheduler, from M3", "source": "system design: Stack table row Scheduler (5.x; 5.4.2 is the newest 5.x; 6.x is FSRS-7)" },
+    { "name": "drizzle-orm", "version": "1.0.0-rc.5", "tier": "firm", "role": "Learner object migrations only", "source": "system design: Stack table row Learner store" },
+    { "name": "@cloudflare/workers-types", "version": "5.20261202.1", "tier": "firm", "role": "Worker and Durable Object runtime types, cloudflare:workers", "source": "research/effect-sketches/package.json; peer of @alchemy.run/cloudflare" },
+
+    { "name": "@alchemy.run/drizzle", "version": "2.0.0-beta.88", "tier": "candidate", "role": "Drizzle migrations for Durable Objects and D1 through Alchemy", "source": "research/alchemy.md 9.1 (Drizzle.DurableObject migrations)" },
+    { "name": "drizzle-kit", "version": "1.0.0-rc.5", "tier": "candidate", "role": "Generates migration SQL from the Drizzle schema", "source": "peer of @alchemy.run/drizzle" },
+    { "name": "@effect/sql-sqlite-do", "version": "4.2.1", "tier": "candidate", "role": "Effect SqlClient on Durable Object SQLite, a possible base for LearnerStore", "source": "dependency of @alchemy.run/drizzle; not in any doc yet" },
+    { "name": "@better-auth/drizzle-adapter", "version": "1.7.30", "tier": "candidate", "role": "Better Auth database adapter used by @alchemy.run/better-auth", "source": "peer of @alchemy.run/better-auth" },
+    { "name": "@alchemy.run/domain", "version": "2.0.0-beta.88", "tier": "candidate", "role": "Event-sourced aggregates that could replace hand-written decide/evolve later", "source": "system design (Domain naming); research/alchemy.md 7.1; research/ratstack.md 7.1" },
+    { "name": "@alchemy.run/github", "version": "2.0.0-beta.88", "tier": "candidate", "role": "PR comments and repo secrets from the stack", "source": "research/alchemy.md 9.2 sketch; system design repo layout (alchemy.run.ts: PR comments)" },
+    { "name": "resend", "version": "6.45.0", "tier": "candidate", "role": "Email for magic links and nudges (or plain fetch to its API)", "source": "system design: Stack table row Email" },
+    { "name": "@open-spaced-repetition/binding", "version": "0.6.3", "tier": "candidate", "role": "Per-learner FSRS parameter optimisation after M3", "source": "research/system-design.md 2.4" },
+    { "name": "@effect/platform-cloudflare", "version": "4.2.1", "tier": "candidate", "role": "Experimental effect/cluster and workflow on Durable Objects", "source": ".task-notes Tutor API design (spike recommended); Tutor API design doc" },
+    { "name": "@effect/opentelemetry", "version": "4.2.1", "tier": "candidate", "role": "Traces and metrics export", "source": "research/effect.md 4.16" },
+    { "name": "@effect/platform-node", "version": "4.2.1", "tier": "candidate", "role": "apps/cli and Node-side tests; peer of @alchemy.run/cloudflare", "source": "research/effect-sketches/package.json; system design repo layout (apps/cli)" },
+    { "name": "@effect/sql-pg", "version": "4.2.1", "tier": "candidate", "role": "Postgres fallback behind LearnerStore", "source": "system design: Open decisions; research/effect-sketches/src/repo.ts" },
+    { "name": "@effect/sql-pglite", "version": "4.2.1", "tier": "candidate", "role": "In-process Postgres for tests if the fallback is chosen", "source": "research/effect.md 2" },
+    { "name": "@effect/atom-react", "version": "4.2.1", "tier": "candidate", "role": "Only if the explainer stage becomes a React island", "source": "research/effect-institute.md 2" }
+  ],
+  "tooling": [
+    { "name": "typescript", "version": "5.9.3", "note": "compiler; also runs these scripts" },
+    { "name": "@effect/language-service", "version": "0.87.5", "note": "tsconfig plugin (globalDate, globalFetch, globalRandom, floatingEffect as errors)" },
+    { "name": "vitest", "version": "5.1.2", "note": "test runner; the APIs we call come through @effect/vitest, whose re-exports are listed there" },
+    { "name": "vite", "version": "8.4.1", "note": "Effect UI build through vite.config.ts and HtmlServerVite.plugin" },
+    { "name": "turbo / pnpm", "version": "unpinned", "note": "monorepo tooling" }
+  ],
+  "not_used": [
+    { "name": "@modelcontextprotocol/sdk", "why": "effect/ai McpServer serves MCP instead" },
+    { "name": "Cloudflare Turnstile", "why": "a server-side HTTP check, no library" }
+  ]
+}

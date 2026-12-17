@@ -1,0 +1,48 @@
+{"id": "better-auth", "status": "maybe", "where": ["apps/api"], "how": "M0 builds Better Auth through @alchemy.run/better-auth; the core is needed only for types and server-side session reads.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/adapters", "status": "skip", "where": [], "how": "The database is CloudflareD1 from @alchemy.run/better-auth.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/adapters/drizzle", "status": "skip", "where": [], "how": "Another database adapter; Better Auth runs on D1 through Alchemy.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/adapters/memory", "status": "skip", "where": [], "how": "Another database adapter; Better Auth runs on D1 through Alchemy.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/adapters/mongodb", "status": "skip", "where": [], "how": "Another database adapter; Better Auth runs on D1 through Alchemy.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/adapters/prisma", "status": "skip", "where": [], "how": "Another database adapter; Better Auth runs on D1 through Alchemy.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/api", "status": "maybe", "where": ["apps/api"], "how": "Server-side calls into Better Auth from our own pages.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/client", "status": "skip", "where": [], "how": "The web app reads the session through our /api, not the Better Auth client.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/cookies", "status": "maybe", "where": ["apps/api"], "how": "Only if our own pages read the session cookie directly.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/crypto", "status": "skip", "where": [], "how": "Our crypto uses effect/crypto.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/db", "status": "skip", "where": [], "how": "Alchemy migrates the Better Auth tables.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/lynx", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/minimal", "status": "skip", "where": [], "how": "We use the full build through Alchemy.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/next-js", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/node", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/oauth2", "status": "skip", "where": [], "how": "OAuth for agents is workers-oauth-provider; no social sign-in.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins", "status": "skip", "where": [], "how": "Only magicLink is used (captcha is a maybe).", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins#magicLink", "status": "use", "where": ["apps/api"], "how": "Magic-link sign-in; the link is sent through Resend.", "source": ["tutor M0 code: tutor/apps/api/src/worker.ts:4", "tutor M0 code: tutor/apps/api/src/worker.ts:80"]}
+{"id": "better-auth/plugins/admin", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/anonymous", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/bearer", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/captcha", "status": "maybe", "where": ["apps/api"], "how": "Could check Turnstile for us; M0 checks it by hand on its own sign-in page, which the design's plain HTTP check also allows.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/custom-session", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/device-authorization", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/email-otp", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/generic-oauth", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/haveibeenpwned", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/jwt", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/magic-link", "status": "use", "where": ["apps/api"], "how": "The only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/multi-session", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/oauth-proxy", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/one-tap", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/one-time-token", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/open-api", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/organization", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/phone-number", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/siwe", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/two-factor", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/plugins/username", "status": "skip", "where": [], "how": "Not needed: magic links are the only sign-in method.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/react", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/solid", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/solid-start", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/svelte", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/svelte-kit", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/tanstack-start", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/test", "status": "maybe", "where": ["tests"], "how": "Test helpers for sign-in flows.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/vue", "status": "skip", "where": [], "how": "A framework integration we do not use.", "source": ["Proposal 2026-12-17"]}
+{"id": "better-auth/z", "status": "skip", "where": [], "how": "A bundled copy of zod; we validate with effect Schema.", "source": ["Proposal 2026-12-17"]}

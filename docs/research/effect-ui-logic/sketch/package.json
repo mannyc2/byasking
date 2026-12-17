@@ -1,0 +1,14 @@
+{
+  "name": "@tutor/effect-ui-logic-sketch",
+  "private": true,
+  "type": "module",
+  "imports": { "#domain/*": "./src/domain/*.ts", "#services/*": "./src/services/*.ts" },
+  "scripts": { "typecheck": "tsc -p .", "test": "node --experimental-strip-types src/components/stated-guess/StatedGuess.test.ts" },
+  "dependencies": {
+    "effect": "4.2.1",
+    "@effect/ui-opentui": "4.2.1",
+    "@effect/ui-native": "4.2.1",
+    "@opentui/core": "0.9.18"
+  },
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "24.19.5" }
+}

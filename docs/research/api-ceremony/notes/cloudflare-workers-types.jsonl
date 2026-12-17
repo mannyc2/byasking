@@ -1,0 +1,13 @@
+{"id": "@cloudflare/workers-types (global)", "status": "use", "where": ["apps/api", "auth", "learner-store"], "how": "Types for every Workers global; listed in tsconfig types.", "source": ["Proposal 2026-12-17"]}
+{"id": "@cloudflare/workers-types (global)#Ai", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:81"]}
+{"id": "@cloudflare/workers-types (global)#Buffer", "status": "use", "where": ["apps/api", "tests"], "how": "Test helper only.", "source": ["tutor M0 code: tutor/apps/api/test/app.test.ts:103"]}
+{"id": "@cloudflare/workers-types (global)#Cloudflare", "status": "use", "where": [], "how": "", "source": ["alchemy-notes/cloudflare.md:129", "alchemy-notes/cloudflare.md:143", "alchemy-notes/cloudflare.md:144", "alchemy-notes/cloudflare.md:158", "alchemy-notes/cloudflare.md:165", "alchemy-notes/cloudflare.md:172", "and 80 more"]}
+{"id": "@cloudflare/workers-types (global)#ExecutionContext", "status": "use", "where": ["apps/api"], "how": "The raw context handed to workers-oauth-provider.", "source": ["tutor M0 code: tutor/apps/api/src/app.ts:248"]}
+{"id": "assets:*", "status": "skip", "where": [], "how": "Not used.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:durable-objects", "status": "maybe", "where": ["learner-store"], "how": "Alchemy's DurableObject wrapper covers it.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:email", "status": "maybe", "where": ["apps/api"], "how": "Only if mail moves to Cloudflare Email.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:node", "status": "skip", "where": [], "how": "Node compatibility shims; not used.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:pipelines", "status": "skip", "where": [], "how": "Not used.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:sockets", "status": "skip", "where": [], "how": "Not used.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:workers", "status": "maybe", "where": ["apps/api"], "how": "Alchemy's DurableObject and Worker wrappers cover what M0 needs from it.", "source": ["Proposal 2026-12-17"]}
+{"id": "cloudflare:workflows", "status": "maybe", "where": ["apps/api"], "how": "Account deletion runs as one Cloudflare Workflow (system design), declared through Alchemy.", "source": ["Proposal 2026-12-17"]}

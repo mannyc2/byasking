@@ -1,0 +1,186 @@
+diff -ruN a/README.md b/README.md
+--- a/README.md	2026-12-16 18:38:45.090124000 +0000
++++ b/README.md	2026-12-17 11:50:46.323643245 +0000
+@@ -24,7 +24,9 @@
+ `pnpm lint` checks layering (no cross-layer imports, no adapters in the pure core, surfaces only in capability, no server code in the browser build) and fails any visible text that joins values with a separator. An exception needs a `// lint-allow <rule>: <reason>` comment.
+ 
+ ## Deploy
+-Needs Cloudflare credentials and these settings: `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_ORIGIN`, `MAIL_FROM`, `ALERT_EMAIL`, and the secrets `CONSENT_SECRET`, `RESEND_API_KEY` (optional `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`).
++Needs Cloudflare credentials and these settings: `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_ORIGIN`, `MAIL_FROM`, `ALERT_EMAIL`, and the secret `CONSENT_SECRET` (optional `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`).
++
++Sign-in mail goes out through Cloudflare Email Sending (the `MAIL` send_email binding). Before the first deploy, onboard the domain of `MAIL_FROM` once in the dashboard (Compute, Email Service, Email Sending, Onboard Domain); the domain must use Cloudflare DNS. `MAIL_FROM` is a bare address on that domain, such as `tutor@example.com`. Sending to learners' addresses needs the Workers Paid plan; on the Free plan only verified addresses on the account get mail. Under `alchemy dev` the mail is saved as `.eml` files in `.alchemy/local/email` instead of being sent.
+ ```
+ cd apps/infra && pnpm alchemy deploy alchemy.run.ts --stage dev
+ ```
+diff -ruN a/apps/api/src/mail.ts b/apps/api/src/mail.ts
+--- a/apps/api/src/mail.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/apps/api/src/mail.ts	2026-12-17 11:50:29.312241185 +0000
+@@ -0,0 +1,42 @@
++/**
++ * Sign-in mail through Cloudflare Email Sending (the Worker's `send_email` binding), in place of Resend.
++ * Sending to any learner's address needs the Workers Paid plan and a sending domain onboarded on the account.
++ */
++
++/** The part of the runtime `send_email` binding this module uses. */
++export interface MailSender {
++  send(message: { from: string; to: string; subject: string; text: string }): Promise<{ messageId: string }>
++}
++
++export const MAGIC_LINK_SUBJECT = "Your sign-in link for Socratic tutor"
++
++export const magicLinkText = (url: string) =>
++  `Sign in to Socratic tutor:\n\n${url}\n\nThe link works once, for 10 minutes. If you didn't ask for it, ignore this email.`
++
++/** The binding throws an Error with a `code` (E_RECIPIENT_PLAN_RESTRICTED, E_DAILY_LIMIT_EXCEEDED and so on); a TypeError has none. */
++export const errorCode = (error: unknown): string =>
++  typeof error === "object" && error !== null && "code" in error && typeof (error as { code: unknown }).code === "string"
++    ? (error as { code: string }).code
++    : error instanceof TypeError
++    ? "E_TYPE_ERROR"
++    : "E_UNKNOWN"
++
++/**
++ * Sends one magic link. On failure it reports the error code (never the address) and throws,
++ * so Better Auth answers the sign-in request with an error.
++ */
++export const sendMagicLinkEmail = async (
++  sender: MailSender,
++  from: string,
++  to: string,
++  url: string,
++  onFailure: (detail: { code: string }) => void
++): Promise<void> => {
++  try {
++    await sender.send({ from, to, subject: MAGIC_LINK_SUBJECT, text: magicLinkText(url) })
++  } catch (error) {
++    const code = errorCode(error)
++    onFailure({ code })
++    throw new Error(`Email failed with ${code}`)
++  }
++}
+diff -ruN a/apps/api/src/worker.ts b/apps/api/src/worker.ts
+--- a/apps/api/src/worker.ts	2026-12-16 18:38:46.947738000 +0000
++++ b/apps/api/src/worker.ts	2026-12-17 11:50:37.657285925 +0000
+@@ -11,6 +11,7 @@
+ import { legacyFromStub, storeFromStub } from "@tutor/learner-store"
+ import LearnerLive, { Learner } from "@tutor/learner-store/Learner.do"
+ import { type ApiDeps, makeApi } from "./app.ts"
++import { type MailSender, sendMagicLinkEmail } from "./mail.ts"
+ import { makeStatelessLane } from "./mcpLane.ts"
+ import { Failures, GlobalDb } from "./resources.ts"
+ import OAuthStoreLive, { OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
+@@ -22,6 +23,9 @@
+ /** Set on the first request: the Analytics Engine dataset that counts failures. */
+ let failureSink: { writeDataPoint(point: { indexes?: string[]; blobs?: string[]; doubles?: number[] }): void } | undefined
+ 
++/** Set on the first request: the `send_email` binding for sign-in mail. */
++let mailSender: MailSender | undefined
++
+ /**
+  * Each failure is recorded twice (the owner chose both alerts): one JSON line in Workers Logs for the log alert,
+  * and one Analytics Engine data point for the alert that counts them.
+@@ -51,27 +55,19 @@
+     // Each secret is its own Config.Redacted, bound as secret_text.
+     const origin = yield* Config.String("PUBLIC_ORIGIN")
+     const consentSecret = yield* Config.Redacted("CONSENT_SECRET")
+-    const resendKey = yield* Config.Redacted("RESEND_API_KEY")
+     const mailFrom = yield* Config.String("MAIL_FROM")
+     const turnstileSiteKey = yield* Config.option(Config.String("TURNSTILE_SITE_KEY"))
+     const turnstileSecret = yield* Config.option(Config.Redacted("TURNSTILE_SECRET"))
+ 
+-    const sendEmail = (to: string, url: string) =>
+-      fetch("https://api.resend.com/emails", {
+-        method: "POST",
+-        headers: { authorization: `Bearer ${Redacted.value(resendKey)}`, "content-type": "application/json" },
+-        body: JSON.stringify({
+-          from: mailFrom,
+-          to,
+-          subject: "Your sign-in link for Socratic tutor",
+-          text: `Sign in to Socratic tutor:\n\n${url}\n\nThe link works once, for 10 minutes. If you didn't ask for it, ignore this email.`
+-        })
+-      }).then((res) => {
+-        if (!res.ok) {
+-          logFailure("magic_link_email", { status: res.status })
+-          throw new Error(`Email failed with ${res.status}`)
+-        }
+-      })
++    // Sign-in mail goes through Cloudflare Email Sending. The binding only lets the Worker send from MAIL_FROM,
++    // whose domain must be onboarded for Email Sending; any recipient needs the Workers Paid plan.
++    const mail = yield* Cloudflare.Email.Send(
++      yield* Cloudflare.Email.SendEmail("MAIL", { allowedSenderAddresses: [mailFrom] })
++    )
++    const sendEmail = async (to: string, url: string) => {
++      if (!mailSender) throw new Error("Email binding not ready")
++      await sendMagicLinkEmail(mailSender, mailFrom, to, url, (detail) => logFailure("magic_link_email", detail))
++    }
+ 
+     const auth = yield* BetterAuth({
+       basePath: "/auth",
+@@ -94,6 +90,7 @@
+             Exit.isSuccess(exit) ? Effect.succeed(exit.value) : Effect.failCause(exit.cause))
+ 
+         if (!failureSink) failureSink = yield* failures.raw
++        if (!mailSender) mailSender = (yield* mail.raw) as unknown as MailSender
+         if (!tokenRuntime) {
+           const raw = yield* db.raw
+           tokenRuntime = ManagedRuntime.make(TokenStore.layer.pipe(Layer.provide(D1Client.layer({ db: raw as any }))))
+@@ -165,7 +162,8 @@
+       OAuthStoreLive as any,
+       CloudflareD1(GlobalDb),
+       Cloudflare.D1.QueryDatabaseBinding,
+-      Cloudflare.AnalyticsEngine.WriteDatasetBinding
++      Cloudflare.AnalyticsEngine.WriteDatasetBinding,
++      Cloudflare.Email.SendBinding
+     ))
+   ) as any
+ )
+diff -ruN a/apps/api/test/mail.test.ts b/apps/api/test/mail.test.ts
+--- a/apps/api/test/mail.test.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/apps/api/test/mail.test.ts	2026-12-17 11:50:29.384241189 +0000
+@@ -0,0 +1,46 @@
++import { describe, expect, it } from "vitest"
++import { MAGIC_LINK_SUBJECT, type MailSender, errorCode, sendMagicLinkEmail } from "../src/mail.ts"
++
++const fakeSender = (fail?: unknown) => {
++  const sent: Array<Parameters<MailSender["send"]>[0]> = []
++  const sender: MailSender = {
++    send: async (message) => {
++      if (fail !== undefined) throw fail
++      sent.push(message)
++      return { messageId: `m${sent.length}` }
++    }
++  }
++  return { sender, sent }
++}
++
++const codedError = (code: string) => Object.assign(new Error("send failed"), { code })
++
++describe("magic-link mail through the send_email binding", () => {
++  it("sends one plain-text message from MAIL_FROM to the learner with the link", async () => {
++    const { sender, sent } = fakeSender()
++    const failures: unknown[] = []
++    await sendMagicLinkEmail(sender, "tutor@mail.example.com", "learner@example.org", "https://t.example/auth/x", (d) =>
++      failures.push(d))
++    expect(sent).toHaveLength(1)
++    expect(sent[0]).toMatchObject({ from: "tutor@mail.example.com", to: "learner@example.org", subject: MAGIC_LINK_SUBJECT })
++    expect(sent[0]!.text).toContain("https://t.example/auth/x")
++    expect(failures).toEqual([])
++  })
++
++  it("reports the binding's error code, not the address, and throws", async () => {
++    const { sender } = fakeSender(codedError("E_RECIPIENT_PLAN_RESTRICTED"))
++    const failures: unknown[] = []
++    await expect(
++      sendMagicLinkEmail(sender, "tutor@mail.example.com", "learner@example.org", "https://t.example/auth/x", (d) =>
++        failures.push(d))
++    ).rejects.toThrow("E_RECIPIENT_PLAN_RESTRICTED")
++    expect(failures).toEqual([{ code: "E_RECIPIENT_PLAN_RESTRICTED" }])
++    expect(JSON.stringify(failures)).not.toContain("learner@example.org")
++  })
++
++  it("names errors without a code", () => {
++    expect(errorCode(new TypeError("no recipient"))).toBe("E_TYPE_ERROR")
++    expect(errorCode("boom")).toBe("E_UNKNOWN")
++    expect(errorCode(codedError("E_DAILY_LIMIT_EXCEEDED"))).toBe("E_DAILY_LIMIT_EXCEEDED")
++  })
++})

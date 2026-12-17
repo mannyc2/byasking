@@ -1,0 +1,7 @@
+{
+  "name": "api-ceremony-tools",
+  "private": true,
+  "type": "module",
+  "description": "Exports every public API of a package into JSONL and renders a Markdown review view. See ../README.md.",
+  "dependencies": { "typescript": "5.9.3" }
+}

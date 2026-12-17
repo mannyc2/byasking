@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest"
+import { nodeSql } from "../../../packages/learner-store/test/nodeSql.ts"
+import { KvTable, kvNamespace, localBackend } from "../src/oauthStore.ts"
+
+const setup = () => {
+  let now = 1_000_000
+  const table = new KvTable(nodeSql())
+  return { table, kv: kvNamespace(localBackend(table, () => now)), advance: (s: number) => void (now += s) }
+}
+
+describe("OAuth store in a Durable Object", () => {
+  it("reads its own writes at once, as text or JSON, and forgets deleted keys", async () => {
+    const { kv } = setup()
+    await kv.put("client:a", JSON.stringify({ clientId: "a" }))
+    expect(await kv.get("client:a", { type: "json" })).toEqual({ clientId: "a" })
+    expect(await kv.get("client:a")).toBe('{"clientId":"a"}')
+    await kv.put("client:a", "{}")
+    expect(await kv.get("client:a", "json")).toEqual({})
+    await kv.delete("client:a")
+    expect(await kv.get("client:a")).toBeNull()
+  })
+
+  it("expires keys by TTL and by absolute time, and drops them from lists", async () => {
+    const { kv, advance } = setup()
+    await kv.put("token:u:g:1", "t", { expirationTtl: 60 })
+    await kv.put("grant:u:g", "g", { expiration: 1_000_120 })
+    advance(61)
+    expect(await kv.get("token:u:g:1")).toBeNull()
+    expect(await kv.get("grant:u:g")).toBe("g")
+    advance(60)
+    expect((await kv.list({ prefix: "grant:" })).keys).toEqual([])
+  })
+
+  it("keeps key metadata and returns it in lists", async () => {
+    const { kv } = setup()
+    await kv.put("grant:u:g1", "{}", { metadata: { clientId: "c", scope: ["tutor:read"] }, expirationTtl: 3600 })
+    const listed = await kv.list({ prefix: "grant:u:" })
+    expect(listed.keys).toEqual([{ name: "grant:u:g1", expiration: 1_003_600, metadata: { clientId: "c", scope: ["tutor:read"] } }])
+    expect((await kv.getWithMetadata("grant:u:g1", "json")).metadata).toEqual({ clientId: "c", scope: ["tutor:read"] })
+  })
+
+  it("pages through a prefix in order with a cursor, without other prefixes leaking in", async () => {
+    const { kv } = setup()
+    for (let i = 0; i < 25; i++) await kv.put(`grant:u:${String(i).padStart(2, "0")}`, "{}")
+    await kv.put("grant:v:00", "{}")
+    await kv.put("grant:u", "not under the prefix")
+    const seen: Array<string> = []
+    let cursor: string | undefined
+    let pages = 0
+    do {
+      const page = await kv.list({ prefix: "grant:u:", limit: 10, cursor: cursor ?? null })
+      seen.push(...page.keys.map((k) => k.name))
+      cursor = page.list_complete ? undefined : page.cursor
+      pages++
+    } while (cursor)
+    expect(pages).toBe(3)
+    expect(seen).toHaveLength(25)
+    expect(seen[0]).toBe("grant:u:00")
+    expect(seen.at(-1)).toBe("grant:u:24")
+  })
+
+  it("treats a prefix's LIKE characters literally", async () => {
+    const { kv } = setup()
+    await kv.put("a%b:1", "x")
+    await kv.put("axb:1", "y")
+    expect((await kv.list({ prefix: "a%b:" })).keys.map((k) => k.name)).toEqual(["a%b:1"])
+  })
+})

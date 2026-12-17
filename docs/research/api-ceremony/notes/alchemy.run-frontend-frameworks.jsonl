@@ -1,0 +1,19 @@
+{"id": "@alchemy.run/frontend-frameworks/astro", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/aws-lambda", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/core", "status": "maybe", "where": ["apps/infra"], "how": "Shared framework plumbing; only if we need to change how the site builds.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/effect-ui", "status": "use", "where": ["apps/infra"], "how": "Used through Cloudflare.Website.EffectUI, which builds apps/web with it; M0 imports nothing from it directly.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/effect-ui/aws", "status": "skip", "where": [], "how": "Cloudflare only.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/effect-ui/cloudflare", "status": "use", "where": ["apps/infra"], "how": "The Cloudflare deploy target behind Website.EffectUI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/effect-ui/node", "status": "skip", "where": [], "how": "Cloudflare only.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/effect-ui/source", "status": "use", "where": ["apps/infra"], "how": "The Worker source provider behind Website.EffectUI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/foldkit", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/nextjs", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/nuxt", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/octane", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/react-router", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/solidstart", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/sveltekit", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/tanstack-start", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/vinext", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/vocs", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/frontend-frameworks/waku", "status": "skip", "where": [], "how": "Another framework; the web app is Effect UI.", "source": ["Proposal 2026-12-17"]}

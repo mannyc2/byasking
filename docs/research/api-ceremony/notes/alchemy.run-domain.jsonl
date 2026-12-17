@@ -1,0 +1,20 @@
+{"id": "@alchemy.run/domain", "status": "maybe", "where": ["domain"], "how": "Could later replace the hand-written decide and evolve code (system design); not in M0.", "source": ["Proposal 2026-12-17"]}
+{"id": "@alchemy.run/domain#Aggregate", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:127", "alchemy-notes/domain-auth.md:687", "ratstack.md:120", "ratstack.md:288"]}
+{"id": "@alchemy.run/domain#Api", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:219", "alchemy-notes/domain-auth.md:774", "alchemy-notes/domain-auth.md:81", "alchemy.md:106"]}
+{"id": "@alchemy.run/domain#Command", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:101", "alchemy-notes/domain-auth.md:665", "alchemy-notes/domain-auth.md:674", "ratstack.md:134"]}
+{"id": "@alchemy.run/domain#Event", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:651", "alchemy-notes/domain-auth.md:657", "alchemy-notes/domain-auth.md:661", "alchemy-notes/domain-auth.md:98", "ratstack.md:133"]}
+{"id": "@alchemy.run/domain#HostKeyStore", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:376", "alchemy-notes/domain-auth.md:831"]}
+{"id": "@alchemy.run/domain#InMemory", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:81"]}
+{"id": "@alchemy.run/domain#Model", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:766"]}
+{"id": "@alchemy.run/domain#Rejection", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:662", "alchemy-notes/domain-auth.md:663", "alchemy-notes/domain-auth.md:678", "alchemy-notes/domain-auth.md:99", "ratstack.md:140"]}
+{"id": "@alchemy.run/domain#RequestContext", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:286", "alchemy-notes/domain-auth.md:641"]}
+{"id": "@alchemy.run/domain#Rewrite", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:351", "alchemy-notes/domain-auth.md:355", "alchemy-notes/domain-auth.md:752"]}
+{"id": "@alchemy.run/domain#Saga", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:753"]}
+{"id": "@alchemy.run/domain#Sealed", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:371", "alchemy-notes/domain-auth.md:650"]}
+{"id": "@alchemy.run/domain#Vault", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:755"]}
+{"id": "@alchemy.run/domain#VaultLive", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:375", "alchemy-notes/domain-auth.md:831"]}
+{"id": "@alchemy.run/domain#View", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:167", "alchemy-notes/domain-auth.md:732", "alchemy-notes/domain-auth.md:736", "alchemy-notes/domain-auth.md:740"]}
+{"id": "@alchemy.run/domain#setExpiry", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:295"]}
+{"id": "@alchemy.run/domain/InMemory#make", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:258"]}
+{"id": "@alchemy.run/domain/Kernel#Kernel", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:81"]}
+{"id": "@alchemy.run/domain/Verify#model", "status": "maybe", "where": [], "how": "", "source": ["alchemy-notes/domain-auth.md:22", "alchemy-notes/domain-auth.md:242", "alchemy-notes/domain-auth.md:608", "alchemy-notes/domain-auth.md:842", "alchemy.md:267"]}

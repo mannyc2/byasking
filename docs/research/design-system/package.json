@@ -1,0 +1,15 @@
+{
+  "name": "@tutor/design-system",
+  "private": true,
+  "type": "module",
+  "imports": { "#ds/*": "./src/*" },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "css": "node --experimental-strip-types src/build-css.ts",
+    "reference": "node --experimental-strip-types src/reference/render.ts",
+    "contrast": "node --experimental-strip-types src/contrast.ts",
+    "lint": "npm run reference && node --experimental-strip-types src/lint/separators.ts"
+  },
+  "dependencies": { "effect": "4.2.1" },
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "^26.6.11", "esbuild": "0.27.7" }
+}

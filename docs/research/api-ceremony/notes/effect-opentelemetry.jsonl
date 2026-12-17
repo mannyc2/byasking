@@ -1,0 +1,7 @@
+{"id": "@effect/opentelemetry", "status": "skip", "where": [], "how": "OTLP export uses effect/observability's Otlp instead (settled Effect question 27).", "source": ["Proposal 2026-12-17"]}
+{"id": "@effect/opentelemetry/NodeSdk", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/opentelemetry/OtelLogger", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/opentelemetry/OtelMetrics", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/opentelemetry/OtelTracer", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/opentelemetry/Resource", "status": "skip", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}
+{"id": "@effect/opentelemetry/WebSdk", "status": "maybe", "where": [], "how": "", "source": ["Tutor API design export index (earlier proposal): effect-export-index/effect-4.2.0-exports.md"]}

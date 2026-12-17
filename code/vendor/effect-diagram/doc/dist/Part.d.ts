@@ -1,0 +1,165 @@
+import * as Optic from "effect/Optic";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import type * as SchemaAST from "effect/SchemaAST";
+import type { Catalog, Keying, Ref, Role, ValueField } from "./internal/model/ref.js";
+export type { Catalog, Collection, FieldRef, Keying, MarkId, Ref, RefSite, Role, ValueField } from "./internal/model/ref.js";
+export { fieldRefs, fromKey, IdPointerFromString, isIndex, key, markId, MarkIdFromString, parentRef, parentRefs, parseMarkId, PartKeyFromString, refsFrom, resolveRef } from "./internal/model/ref.js";
+declare module "effect/Schema" {
+    namespace Annotations {
+        interface Augment {
+            readonly "diagram/collection"?: CollectionAnnotation | undefined;
+            readonly "diagram/ref"?: RefAnnotation | undefined;
+        }
+    }
+}
+/** What `collection` records on an array of parts. */
+export interface CollectionAnnotation {
+    /**
+     * The id field; default `"id"`. A part whose id is optional and missing is keyed `from->to` when both its ends
+     * are set, else by its index (`#3`).
+     */
+    readonly id: string;
+    readonly role: Role;
+    /** The field that labels a part in descriptions, the line form and problems. */
+    readonly label?: string | undefined;
+    /** A drag may reorder the elements. */
+    readonly order?: boolean | undefined;
+    /** The numeric field, nested `/`-path, or 2D field pair a value drag varies along the type's scale. */
+    readonly value?: ValueField | undefined;
+}
+/** What `ref` records on an id field. */
+export interface RefAnnotation {
+    readonly to: string | ReadonlyArray<string>;
+    /** An edge's ends: the graph view and the line form read them. */
+    readonly end?: "from" | "to" | undefined;
+    /** Containment: the part sits inside the one named (nesting, drag into, a group's own layout). */
+    readonly parent?: boolean | undefined;
+}
+/** An id: letters, digits, `_`, `-` and `.`, not starting with `-`. The pattern reaches JSON Schema. */
+export declare const Id: Schema.String;
+/** A branded part key (`collection/id`). */
+export declare const PartKey: Schema.brand<Schema.String, "PartKey">;
+export type PartKey = typeof PartKey.Type;
+/** A branded RFC 6901 JSON Pointer (`""` or starting with `/`, with `~` only as `~0` or `~1`). */
+export declare const JsonPointer: Schema.brand<Schema.String, "JsonPointer">;
+export type JsonPointer = typeof JsonPointer.Type;
+/** Marks an array of parts. */
+export declare const collection: <S extends Schema.Top>(item: S, options: {
+    readonly role: Role;
+    readonly id?: string | undefined;
+    readonly label?: string | undefined;
+    readonly order?: boolean | undefined;
+    readonly value?: ValueField | undefined;
+}) => Schema.$Array<S>;
+/** An id field that names a part of the collection `to` (or of one of several). */
+export declare const ref: (to: string | ReadonlyArray<string>, options?: {
+    readonly end?: "from" | "to" | undefined;
+    readonly parent?: boolean | undefined;
+}) => Schema.String;
+/**
+ * A model check: following `field` within one collection never loops (a group inside itself). Uses the collection's
+ * declared key field (first-wins on duplicates) and reports each loop once at its closer with a fix that clears `field`.
+ */
+export declare const acyclic: (collection: string, field: string) => SchemaAST.Filter<unknown>;
+/**
+ * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
+ * ref site however many union members name it, optional when any member's field is.
+ */
+export declare const catalog: (schema: Schema.Top) => Catalog;
+/** The keys of `M` whose values are arrays of records. */
+export type Collections<M> = {
+    readonly [K in keyof M]-?: NonNullable<M[K]> extends ReadonlyArray<infer A> ? A extends object ? K : never : never;
+}[keyof M] & string;
+/** The element type of collection `K`. */
+export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never;
+/**
+ * A model Schema with what it knows of its parts: its catalog, how it keys them, and its name for messages. It is
+ * what the document modules (`Part`, `Patch`, `Data`, `GraphView`) need of a diagram type; every `Diagram` is one.
+ * The Schema is a field, never the value itself, so it stays a plain Schema every combinator takes.
+ */
+export interface Cataloged<M, E = M> {
+    readonly name: string;
+    readonly schema: Schema.Codec<M, E>;
+    readonly catalog: Catalog;
+    readonly collections: ReadonlyArray<Keying & {
+        readonly id: string;
+    }>;
+}
+/** A typed by-id optic on one part: the edit primitive for code. */
+export declare const at: <M, E, K extends Collections<M>>(diagram: Cataloged<M, E>, collection: K, id: string) => Optic.Optional<M, ElementOf<M, K>>;
+/**
+ * Id-pointers. `toIdPointer` turns `/nodes/3/label` into `/nodes/review/label`; `fromIdPointer` goes back. Every
+ * `at` in a problem and every path in a patch may use either form; ids win where a part has one.
+ */
+export declare const toIdPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => string;
+export declare const fromIdPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => Option.Option<string>;
+/** The part a pointer (either form) falls inside, if any. */
+export declare const fromPointer: <M, E>(diagram: Cataloged<M, E>) => (model: M, pointer: string) => Option.Option<Ref>;
+/** The roles a scene's marks play (`Scene.Role`), which a selector's `role` names. */
+export declare const MARK_ROLES: readonly ["node", "edge", "label", "group", "lane", "axis", "grid", "series", "legend", "title", "note", "decoration", "handle"];
+/** One field test: equal to a value, one of some values, or within a bounded finite range (`from <= to`). */
+export type Test = {
+    readonly is: Schema.Json;
+} | {
+    readonly in: ReadonlyArray<Schema.Json>;
+} | {
+    readonly from: number;
+    readonly to?: number | undefined;
+} | {
+    readonly from?: number | undefined;
+    readonly to: number;
+};
+export declare const Test: Schema.Codec<Test, Test>;
+/**
+ * The one selector language. Layout rules, look rules, highlighting, the board and agents all pick parts and
+ * marks with it. Every field narrows. Specificity for looks runs id, class, where, collection, role, type.
+ *
+ * `{ "collection": "nodes", "where": { "status": { "is": "blocked" } } }` picks the blocked nodes.
+ */
+export interface Select {
+    /** A diagram type's name, for looks shared across types. */
+    readonly type?: string | undefined;
+    readonly collection?: string | undefined;
+    /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
+    readonly role?: (typeof MARK_ROLES)[number] | undefined;
+    readonly ids?: ReadonlyArray<string> | undefined;
+    /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
+    readonly class?: string | undefined;
+    /** Field tests on the part's model data; all must pass. */
+    readonly where?: Readonly<Record<string, Test>> | undefined;
+}
+export declare const Select: Schema.Codec<Select, Select>;
+/** The parts a selector picks, in model order (`role` is ignored here; it narrows marks). */
+export declare const select: <M, E>(diagram: Cataloged<M, E>) => (model: M, selector: Select) => ReadonlyArray<Ref>;
+/**
+ * Whether a selector picks one part: its diagram type, its collection, its key and its element (the model's own data,
+ * which `class` and `where` test). `role` is ignored here; it narrows marks.
+ */
+export declare const picks: (selector: Select, type: string, collection: string, key: string, element: unknown) => boolean;
+/** A collection's elements in a model, in order, each with its key as `Keying` gives it; none when the model has none. */
+export declare const keyed: (model: unknown, keying: Keying) => ReadonlyArray<readonly [key: string, element: unknown]>;
+/**
+ * Each element's key as `keying` gives it: its id; else `from->to` when both ends are set (`from->to#2` for a repeat);
+ * else `#index`. A drawing keys its parts with it, as the catalog does.
+ */
+export declare const keysOf: (elements: ReadonlyArray<unknown>, keying: Keying) => Array<string>;
+/**
+ * Each element's token in an id-pointer, from the keys `keysOf` gives: its key where that names it (the first of
+ * equal keys), else its index, `#`-prefixed while another part's id is that number.
+ */
+export declare const tokensOf: (keys: ReadonlyArray<string>) => Array<string | number>;
+/** A collection's elements in a model, in order; none when the model holds no such list. */
+export declare const elementsOf: (model: unknown, collection: string) => ReadonlyArray<unknown>;
+/** The index of part `id` in `collection`, keyed as `keyings` key it; -1 when there is none. */
+export declare const indexOf: (keyings: ReadonlyArray<Keying>, model: unknown, collection: string, id: string) => number;
+/** A catalog's collections as plain code keys them: each one's id field and, for an edge, its two end fields. */
+export declare const keyings: (catalog: Catalog) => ReadonlyArray<Keying & {
+    readonly id: string;
+}>;
+/** A JSON Pointer from its tokens, each escaped: `pointer(["nodes", "a/b", "label"])` is `/nodes/a~1b/label`. */
+export declare const pointer: (tokens: ReadonlyArray<string | number>) => string;
+/** A JSON Pointer's tokens, unescaped; none when it is no strict RFC 6901 pointer. */
+export declare const tokens: (pointer: string) => Option.Option<Array<string>>;
+/** The value at a path of keys and indexes; undefined where the path leaves the model. */
+export declare const valueAt: (model: unknown, path: ReadonlyArray<PropertyKey>) => unknown;

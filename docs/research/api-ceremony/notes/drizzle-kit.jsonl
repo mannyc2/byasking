@@ -1,0 +1,1 @@
+{"id": "drizzle-kit", "status": "skip", "where": [], "how": "M0 writes its migrations by hand in SQL; see the Drizzle question.", "source": ["Proposal 2026-12-17"]}

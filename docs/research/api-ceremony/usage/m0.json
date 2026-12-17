@@ -1,0 +1,3064 @@
+{
+ "repo": "tutor",
+ "files": 75,
+ "unresolved_imports": [],
+ "uses": [
+  {
+   "id": "@alchemy.run/better-auth#BetterAuth",
+   "library": "@alchemy.run/better-auth",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:2",
+    "tutor/apps/api/src/worker.ts:76"
+   ]
+  },
+  {
+   "id": "@alchemy.run/better-auth/CloudflareD1#CloudflareD1",
+   "library": "@alchemy.run/better-auth",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:166",
+    "tutor/apps/api/src/worker.ts:3"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#DurableObject",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "interface|const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:15",
+    "tutor/packages/learner-store/src/Learner.do.ts:19"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#DurableObjectState",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "class",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:24",
+    "tutor/packages/learner-store/src/Learner.do.ts:26"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#RateLimit",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "interface|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:49"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#Worker",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "type|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:20"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#WorkerExecutionContext",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const|type",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:104"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#providers",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const",
+   "where": [
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/infra/alchemy.run.ts:13"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare#state",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const",
+   "where": [
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/infra/alchemy.run.ts:13"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/Alerting#CustomAlert",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "type|const",
+   "where": [
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/infra/alchemy.run.ts:22",
+    "tutor/apps/infra/alchemy.run.ts:32"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/AnalyticsEngine#Dataset",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "type|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/resources.ts:9"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/AnalyticsEngine#WriteDataset",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "interface|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:48"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/AnalyticsEngine#WriteDatasetBinding",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:168"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/D1#Database",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "type|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/resources.ts:4"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/D1#QueryDatabase",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "interface|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:47"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/D1#QueryDatabaseBinding",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:167"
+   ]
+  },
+  {
+   "id": "@alchemy.run/cloudflare/Website#EffectUI",
+   "library": "@alchemy.run/cloudflare",
+   "kind": "const",
+   "where": [
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/infra/alchemy.run.ts:40"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#AuthorizationError",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "class",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:2",
+    "tutor/apps/api/src/app.ts:210",
+    "tutor/apps/api/src/app.ts:211",
+    "tutor/apps/api/src/app.ts:212"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#CimdFetchError",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "class",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:211",
+    "tutor/apps/api/src/app.ts:3"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#OAuthAuthorizationServer",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "class",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:5",
+    "tutor/apps/api/src/app.ts:95"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#OAuthResourceContext",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "type",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:123",
+    "tutor/apps/api/src/app.ts:7"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#OAuthResourceServer",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "class",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:106",
+    "tutor/apps/api/src/app.ts:6"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-oauth-provider#insufficientScope",
+   "library": "@cloudflare/workers-oauth-provider",
+   "kind": "function",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:144",
+    "tutor/apps/api/src/app.ts:4"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-types (global)#Buffer",
+   "library": "@cloudflare/workers-types",
+   "kind": "var",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/api/test/app.test.ts:103"
+   ]
+  },
+  {
+   "id": "@cloudflare/workers-types (global)#ExecutionContext",
+   "library": "@cloudflare/workers-types",
+   "kind": "interface",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/app.ts:248"
+   ]
+  },
+  {
+   "id": "@effect/sql-d1/D1Client#layer",
+   "library": "@effect/sql-d1",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "auth"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:99",
+    "tutor/apps/api/test/app.test.ts:18",
+    "tutor/packages/auth/test/tokens.test.ts:11"
+   ]
+  },
+  {
+   "id": "@effect/vitest#afterAll",
+   "library": "@effect/vitest",
+   "kind": "function",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/api/test/app.test.ts:1",
+    "tutor/apps/api/test/app.test.ts:176"
+   ]
+  },
+  {
+   "id": "@effect/vitest#describe",
+   "library": "@effect/vitest",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "apps/web",
+    "auth",
+    "domain",
+    "learner-store",
+    "scheduler",
+    "scripts"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/api/test/app.test.ts:1",
+    "tutor/apps/api/test/app.test.ts:178",
+    "tutor/apps/api/test/oauthStore.test.ts:1",
+    "tutor/apps/api/test/oauthStore.test.ts:11",
+    "tutor/apps/web/test/Home.scene.test.ts:1",
+    "tutor/apps/web/test/Home.scene.test.ts:7",
+    "tutor/apps/web/test/forward.test.ts:1",
+    "tutor/apps/web/test/forward.test.ts:4",
+    "tutor/packages/auth/test/tokens.test.ts:1",
+    "tutor/packages/auth/test/tokens.test.ts:14",
+    "tutor/packages/auth/test/tokens.test.ts:28",
+    "tutor/packages/auth/test/tokens.test.ts:60",
+    "tutor/packages/domain/test/rules.test.ts:1",
+    "tutor/packages/domain/test/rules.test.ts:31",
+    "tutor/packages/domain/test/rules.test.ts:43",
+    "tutor/packages/domain/test/rules.test.ts:52",
+    "tutor/packages/domain/test/rules.test.ts:76",
+    "tutor/packages/domain/test/rules.test.ts:8",
+    "tutor/packages/learner-store/test/engine.test.ts:2",
+    "tutor/packages/learner-store/test/engine.test.ts:82",
+    "tutor/packages/learner-store/test/legacy.test.ts:2",
+    "tutor/packages/learner-store/test/legacy.test.ts:36",
+    "tutor/packages/learner-store/test/mcp.test.ts:2",
+    "tutor/packages/learner-store/test/mcp.test.ts:40",
+    "tutor/packages/learner-store/test/wire.test.ts:2",
+    "tutor/packages/learner-store/test/wire.test.ts:28",
+    "tutor/packages/scheduler/test/ladder.test.ts:1",
+    "tutor/packages/scheduler/test/ladder.test.ts:10",
+    "tutor/packages/scheduler/test/projection.test.ts:1",
+    "tutor/packages/scheduler/test/projection.test.ts:40",
+    "tutor/scripts/lint.test.ts:1",
+    "tutor/scripts/lint.test.ts:6"
+   ]
+  },
+  {
+   "id": "@effect/vitest#expect",
+   "library": "@effect/vitest",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "apps/web",
+    "auth",
+    "domain",
+    "learner-store",
+    "scheduler",
+    "scripts"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/api/test/app.test.ts:1",
+    "tutor/apps/api/test/app.test.ts:120",
+    "tutor/apps/api/test/app.test.ts:134",
+    "tutor/apps/api/test/app.test.ts:135",
+    "tutor/apps/api/test/app.test.ts:138",
+    "tutor/apps/api/test/app.test.ts:140",
+    "tutor/apps/api/test/app.test.ts:151",
+    "tutor/apps/api/test/app.test.ts:153",
+    "tutor/apps/api/test/app.test.ts:154",
+    "tutor/apps/api/test/app.test.ts:167",
+    "tutor/apps/api/test/app.test.ts:181",
+    "tutor/apps/api/test/app.test.ts:182",
+    "tutor/apps/api/test/app.test.ts:184",
+    "tutor/apps/api/test/app.test.ts:186",
+    "tutor/apps/api/test/app.test.ts:187",
+    "tutor/apps/api/test/app.test.ts:192",
+    "tutor/apps/api/test/app.test.ts:197",
+    "tutor/apps/api/test/app.test.ts:198",
+    "tutor/apps/api/test/app.test.ts:201",
+    "tutor/apps/api/test/app.test.ts:204",
+    "tutor/apps/api/test/app.test.ts:211",
+    "tutor/apps/api/test/app.test.ts:214",
+    "tutor/apps/api/test/app.test.ts:215",
+    "tutor/apps/api/test/app.test.ts:218",
+    "tutor/apps/api/test/app.test.ts:219",
+    "tutor/apps/api/test/app.test.ts:221",
+    "tutor/apps/api/test/app.test.ts:223",
+    "tutor/apps/api/test/app.test.ts:225",
+    "tutor/apps/api/test/app.test.ts:233",
+    "tutor/apps/api/test/app.test.ts:234",
+    "tutor/apps/api/test/app.test.ts:255",
+    "tutor/apps/api/test/app.test.ts:257",
+    "tutor/apps/api/test/app.test.ts:263",
+    "tutor/apps/api/test/app.test.ts:269",
+    "tutor/apps/api/test/app.test.ts:271",
+    "tutor/apps/api/test/app.test.ts:272",
+    "tutor/apps/api/test/app.test.ts:278",
+    "tutor/apps/api/test/app.test.ts:280",
+    "tutor/apps/api/test/app.test.ts:281",
+    "tutor/apps/api/test/app.test.ts:282",
+    "tutor/apps/api/test/app.test.ts:305",
+    "tutor/apps/api/test/app.test.ts:314",
+    "tutor/apps/api/test/app.test.ts:320",
+    "tutor/apps/api/test/oauthStore.test.ts:1",
+    "tutor/apps/api/test/oauthStore.test.ts:15",
+    "tutor/apps/api/test/oauthStore.test.ts:16",
+    "tutor/apps/api/test/oauthStore.test.ts:18",
+    "tutor/apps/api/test/oauthStore.test.ts:20",
+    "tutor/apps/api/test/oauthStore.test.ts:28",
+    "tutor/apps/api/test/oauthStore.test.ts:29",
+    "tutor/apps/api/test/oauthStore.test.ts:31",
+    "tutor/apps/api/test/oauthStore.test.ts:38",
+    "tutor/apps/api/test/oauthStore.test.ts:39",
+    "tutor/apps/api/test/oauthStore.test.ts:56",
+    "tutor/apps/api/test/oauthStore.test.ts:57",
+    "tutor/apps/api/test/oauthStore.test.ts:58",
+    "tutor/apps/api/test/oauthStore.test.ts:59",
+    "tutor/apps/api/test/oauthStore.test.ts:66",
+    "tutor/apps/web/test/forward.test.ts:1",
+    "tutor/apps/web/test/forward.test.ts:14",
+    "tutor/packages/auth/test/tokens.test.ts:1",
+    "tutor/packages/auth/test/tokens.test.ts:17",
+    "tutor/packages/auth/test/tokens.test.ts:18",
+    "tutor/packages/auth/test/tokens.test.ts:19",
+    "tutor/packages/auth/test/tokens.test.ts:20",
+    "tutor/packages/auth/test/tokens.test.ts:21",
+    "tutor/packages/auth/test/tokens.test.ts:23",
+    "tutor/packages/auth/test/tokens.test.ts:24",
+    "tutor/packages/auth/test/tokens.test.ts:37",
+    "tutor/packages/auth/test/tokens.test.ts:41",
+    "tutor/packages/auth/test/tokens.test.ts:42",
+    "tutor/packages/auth/test/tokens.test.ts:43",
+    "tutor/packages/auth/test/tokens.test.ts:44",
+    "tutor/packages/auth/test/tokens.test.ts:45",
+    "tutor/packages/auth/test/tokens.test.ts:54",
+    "tutor/packages/auth/test/tokens.test.ts:56",
+    "tutor/packages/auth/test/tokens.test.ts:64",
+    "tutor/packages/domain/test/rules.test.ts:1",
+    "tutor/packages/domain/test/rules.test.ts:10",
+    "tutor/packages/domain/test/rules.test.ts:14",
+    "tutor/packages/domain/test/rules.test.ts:18",
+    "tutor/packages/domain/test/rules.test.ts:19",
+    "tutor/packages/domain/test/rules.test.ts:23",
+    "tutor/packages/domain/test/rules.test.ts:24",
+    "tutor/packages/domain/test/rules.test.ts:27",
+    "tutor/packages/domain/test/rules.test.ts:34",
+    "tutor/packages/domain/test/rules.test.ts:35",
+    "tutor/packages/domain/test/rules.test.ts:36",
+    "tutor/packages/domain/test/rules.test.ts:37",
+    "tutor/packages/domain/test/rules.test.ts:38",
+    "tutor/packages/domain/test/rules.test.ts:39",
+    "tutor/packages/domain/test/rules.test.ts:46",
+    "tutor/packages/domain/test/rules.test.ts:47",
+    "tutor/packages/domain/test/rules.test.ts:48",
+    "tutor/packages/domain/test/rules.test.ts:55",
+    "tutor/packages/domain/test/rules.test.ts:58",
+    "tutor/packages/domain/test/rules.test.ts:62",
+    "tutor/packages/domain/test/rules.test.ts:66",
+    "tutor/packages/domain/test/rules.test.ts:78",
+    "tutor/packages/domain/test/rules.test.ts:80",
+    "tutor/packages/domain/test/rules.test.ts:81",
+    "tutor/packages/domain/test/rules.test.ts:82",
+    "tutor/packages/learner-store/test/engine.test.ts:108",
+    "tutor/packages/learner-store/test/engine.test.ts:109",
+    "tutor/packages/learner-store/test/engine.test.ts:110",
+    "tutor/packages/learner-store/test/engine.test.ts:119",
+    "tutor/packages/learner-store/test/engine.test.ts:120",
+    "tutor/packages/learner-store/test/engine.test.ts:123",
+    "tutor/packages/learner-store/test/engine.test.ts:127",
+    "tutor/packages/learner-store/test/engine.test.ts:131",
+    "tutor/packages/learner-store/test/engine.test.ts:141",
+    "tutor/packages/learner-store/test/engine.test.ts:143",
+    "tutor/packages/learner-store/test/engine.test.ts:154",
+    "tutor/packages/learner-store/test/engine.test.ts:156",
+    "tutor/packages/learner-store/test/engine.test.ts:164",
+    "tutor/packages/learner-store/test/engine.test.ts:165",
+    "tutor/packages/learner-store/test/engine.test.ts:177",
+    "tutor/packages/learner-store/test/engine.test.ts:178",
+    "tutor/packages/learner-store/test/engine.test.ts:189",
+    "tutor/packages/learner-store/test/engine.test.ts:191",
+    "tutor/packages/learner-store/test/engine.test.ts:193",
+    "tutor/packages/learner-store/test/engine.test.ts:2",
+    "tutor/packages/learner-store/test/engine.test.ts:200",
+    "tutor/packages/learner-store/test/engine.test.ts:88",
+    "tutor/packages/learner-store/test/engine.test.ts:95",
+    "tutor/packages/learner-store/test/engine.test.ts:97",
+    "tutor/packages/learner-store/test/engine.test.ts:99",
+    "tutor/packages/learner-store/test/legacy.test.ts:2",
+    "tutor/packages/learner-store/test/legacy.test.ts:46",
+    "tutor/packages/learner-store/test/legacy.test.ts:48",
+    "tutor/packages/learner-store/test/legacy.test.ts:49",
+    "tutor/packages/learner-store/test/legacy.test.ts:53",
+    "tutor/packages/learner-store/test/legacy.test.ts:59",
+    "tutor/packages/learner-store/test/legacy.test.ts:62",
+    "tutor/packages/learner-store/test/mcp.test.ts:2",
+    "tutor/packages/learner-store/test/mcp.test.ts:45",
+    "tutor/packages/learner-store/test/mcp.test.ts:50",
+    "tutor/packages/learner-store/test/mcp.test.ts:57",
+    "tutor/packages/learner-store/test/mcp.test.ts:61",
+    "tutor/packages/learner-store/test/mcp.test.ts:76",
+    "tutor/packages/learner-store/test/mcp.test.ts:77",
+    "tutor/packages/learner-store/test/mcp.test.ts:79",
+    "tutor/packages/learner-store/test/mcp.test.ts:80",
+    "tutor/packages/learner-store/test/mcp.test.ts:82",
+    "tutor/packages/learner-store/test/mcp.test.ts:84",
+    "tutor/packages/learner-store/test/mcp.test.ts:91",
+    "tutor/packages/learner-store/test/mcp.test.ts:93",
+    "tutor/packages/learner-store/test/wire.test.ts:2",
+    "tutor/packages/learner-store/test/wire.test.ts:36",
+    "tutor/packages/learner-store/test/wire.test.ts:38",
+    "tutor/packages/learner-store/test/wire.test.ts:39",
+    "tutor/packages/scheduler/test/ladder.test.ts:1",
+    "tutor/packages/scheduler/test/ladder.test.ts:23",
+    "tutor/packages/scheduler/test/ladder.test.ts:25",
+    "tutor/packages/scheduler/test/ladder.test.ts:27",
+    "tutor/packages/scheduler/test/projection.test.ts:1",
+    "tutor/packages/scheduler/test/projection.test.ts:44",
+    "tutor/packages/scheduler/test/projection.test.ts:45",
+    "tutor/packages/scheduler/test/projection.test.ts:46",
+    "tutor/packages/scheduler/test/projection.test.ts:47",
+    "tutor/packages/scheduler/test/projection.test.ts:55",
+    "tutor/packages/scheduler/test/projection.test.ts:62",
+    "tutor/packages/scheduler/test/projection.test.ts:67",
+    "tutor/packages/scheduler/test/projection.test.ts:69",
+    "tutor/packages/scheduler/test/projection.test.ts:70",
+    "tutor/scripts/lint.test.ts:1",
+    "tutor/scripts/lint.test.ts:10",
+    "tutor/scripts/lint.test.ts:14",
+    "tutor/scripts/lint.test.ts:15",
+    "tutor/scripts/lint.test.ts:20",
+    "tutor/scripts/lint.test.ts:21",
+    "tutor/scripts/lint.test.ts:25",
+    "tutor/scripts/lint.test.ts:26",
+    "tutor/scripts/lint.test.ts:30",
+    "tutor/scripts/lint.test.ts:31",
+    "tutor/scripts/lint.test.ts:32",
+    "tutor/scripts/lint.test.ts:33",
+    "tutor/scripts/lint.test.ts:34",
+    "tutor/scripts/lint.test.ts:38",
+    "tutor/scripts/lint.test.ts:8",
+    "tutor/scripts/lint.test.ts:9"
+   ]
+  },
+  {
+   "id": "@effect/vitest#it",
+   "library": "@effect/vitest",
+   "kind": "const",
+   "where": [
+    "apps/web",
+    "auth",
+    "domain",
+    "learner-store",
+    "scheduler"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/web/test/Home.scene.test.ts:1",
+    "tutor/apps/web/test/Home.scene.test.ts:16",
+    "tutor/apps/web/test/Home.scene.test.ts:8",
+    "tutor/packages/auth/test/tokens.test.ts:1",
+    "tutor/packages/auth/test/tokens.test.ts:15",
+    "tutor/packages/auth/test/tokens.test.ts:29",
+    "tutor/packages/auth/test/tokens.test.ts:48",
+    "tutor/packages/auth/test/tokens.test.ts:61",
+    "tutor/packages/domain/test/rules.test.ts:1",
+    "tutor/packages/domain/test/rules.test.ts:16",
+    "tutor/packages/domain/test/rules.test.ts:21",
+    "tutor/packages/domain/test/rules.test.ts:26",
+    "tutor/packages/domain/test/rules.test.ts:33",
+    "tutor/packages/domain/test/rules.test.ts:44",
+    "tutor/packages/domain/test/rules.test.ts:54",
+    "tutor/packages/domain/test/rules.test.ts:57",
+    "tutor/packages/domain/test/rules.test.ts:60",
+    "tutor/packages/domain/test/rules.test.ts:65",
+    "tutor/packages/domain/test/rules.test.ts:70",
+    "tutor/packages/domain/test/rules.test.ts:78",
+    "tutor/packages/domain/test/rules.test.ts:79",
+    "tutor/packages/domain/test/rules.test.ts:9",
+    "tutor/packages/learner-store/test/engine.test.ts:102",
+    "tutor/packages/learner-store/test/engine.test.ts:113",
+    "tutor/packages/learner-store/test/engine.test.ts:134",
+    "tutor/packages/learner-store/test/engine.test.ts:146",
+    "tutor/packages/learner-store/test/engine.test.ts:159",
+    "tutor/packages/learner-store/test/engine.test.ts:169",
+    "tutor/packages/learner-store/test/engine.test.ts:182",
+    "tutor/packages/learner-store/test/engine.test.ts:196",
+    "tutor/packages/learner-store/test/engine.test.ts:2",
+    "tutor/packages/learner-store/test/engine.test.ts:83",
+    "tutor/packages/learner-store/test/mcp.test.ts:2",
+    "tutor/packages/learner-store/test/mcp.test.ts:41",
+    "tutor/packages/learner-store/test/mcp.test.ts:53",
+    "tutor/packages/learner-store/test/mcp.test.ts:64",
+    "tutor/packages/learner-store/test/mcp.test.ts:87",
+    "tutor/packages/learner-store/test/wire.test.ts:2",
+    "tutor/packages/learner-store/test/wire.test.ts:29",
+    "tutor/packages/scheduler/test/ladder.test.ts:1",
+    "tutor/packages/scheduler/test/ladder.test.ts:11",
+    "tutor/packages/scheduler/test/ladder.test.ts:16",
+    "tutor/packages/scheduler/test/ladder.test.ts:20",
+    "tutor/packages/scheduler/test/projection.test.ts:1",
+    "tutor/packages/scheduler/test/projection.test.ts:41",
+    "tutor/packages/scheduler/test/projection.test.ts:50",
+    "tutor/packages/scheduler/test/projection.test.ts:58",
+    "tutor/packages/scheduler/test/projection.test.ts:65"
+   ]
+  },
+  {
+   "id": "alchemy#Stack",
+   "library": "alchemy",
+   "kind": "type|const",
+   "where": [
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/infra/alchemy.run.ts:11"
+   ]
+  },
+  {
+   "id": "better-auth/plugins#magicLink",
+   "library": "better-auth",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:4",
+    "tutor/apps/api/src/worker.ts:80"
+   ]
+  },
+  {
+   "id": "effect/Config#Literals",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:16"
+   ]
+  },
+  {
+   "id": "effect/Config#Redacted",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:53",
+    "tutor/apps/api/src/worker.ts:54",
+    "tutor/apps/api/src/worker.ts:57"
+   ]
+  },
+  {
+   "id": "effect/Config#String",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "apps/api",
+    "apps/infra"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:52",
+    "tutor/apps/api/src/worker.ts:55",
+    "tutor/apps/api/src/worker.ts:56",
+    "tutor/apps/infra/alchemy.run.ts:17",
+    "tutor/apps/infra/alchemy.run.ts:18"
+   ]
+  },
+  {
+   "id": "effect/Config#option",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:56",
+    "tutor/apps/api/src/worker.ts:57"
+   ]
+  },
+  {
+   "id": "effect/Config#withDefault",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:16"
+   ]
+  },
+  {
+   "id": "effect/Context#Context",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:22",
+    "tutor/packages/learner-store/src/legacyLane.ts:25"
+   ]
+  },
+  {
+   "id": "effect/Context#Reference",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/implement.ts:8"
+   ]
+  },
+  {
+   "id": "effect/Context#Service",
+   "library": "effect",
+   "kind": "interface|const|namespace",
+   "where": [
+    "apps/web",
+    "auth",
+    "core",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:9",
+    "tutor/packages/auth/src/TokenStore.ts:35",
+    "tutor/packages/core/src/LearnerStore.ts:9",
+    "tutor/packages/core/src/principal.ts:18",
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Context#add",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:24",
+    "tutor/packages/learner-store/src/legacyLane.ts:27"
+   ]
+  },
+  {
+   "id": "effect/Context#make",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:24",
+    "tutor/packages/learner-store/src/legacyLane.ts:27"
+   ]
+  },
+  {
+   "id": "effect/DateTime#Utc",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "domain",
+    "learner-store",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/card.ts:22",
+    "tutor/packages/domain/src/projection.ts:142",
+    "tutor/packages/domain/src/projection.ts:27",
+    "tutor/packages/domain/src/rules.ts:48",
+    "tutor/packages/learner-store/src/engine.ts:127",
+    "tutor/packages/learner-store/src/engine.ts:130",
+    "tutor/packages/learner-store/src/engine.ts:145",
+    "tutor/packages/learner-store/src/engine.ts:193",
+    "tutor/packages/learner-store/src/engine.ts:216",
+    "tutor/packages/learner-store/src/engine.ts:302",
+    "tutor/packages/learner-store/src/engine.ts:314",
+    "tutor/packages/learner-store/src/engine.ts:339",
+    "tutor/packages/learner-store/src/engine.ts:340",
+    "tutor/packages/learner-store/src/engine.ts:375",
+    "tutor/packages/learner-store/src/engine.ts:419",
+    "tutor/packages/learner-store/src/engine.ts:461",
+    "tutor/packages/learner-store/src/engine.ts:494",
+    "tutor/packages/learner-store/src/engine.ts:533",
+    "tutor/packages/learner-store/src/engine.ts:563",
+    "tutor/packages/learner-store/src/engine.ts:579",
+    "tutor/packages/learner-store/src/engine.ts:87",
+    "tutor/packages/learner-store/src/engine.ts:88",
+    "tutor/packages/learner-store/test/engine.test.ts:32",
+    "tutor/packages/scheduler/src/ladder.ts:14",
+    "tutor/packages/scheduler/test/projection.test.ts:18"
+   ]
+  },
+  {
+   "id": "effect/DateTime#add",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/scheduler/src/ladder.ts:22",
+    "tutor/packages/scheduler/test/ladder.test.ts:12",
+    "tutor/packages/scheduler/test/ladder.test.ts:13",
+    "tutor/packages/scheduler/test/projection.test.ts:45"
+   ]
+  },
+  {
+   "id": "effect/DateTime#formatIsoDate",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:52"
+   ]
+  },
+  {
+   "id": "effect/DateTime#formatIsoDateUtc",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:51"
+   ]
+  },
+  {
+   "id": "effect/DateTime#isGreaterThan",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/projection.ts:143"
+   ]
+  },
+  {
+   "id": "effect/DateTime#isLessThan",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/scheduler/test/ladder.test.ts:14"
+   ]
+  },
+  {
+   "id": "effect/DateTime#makeUnsafe",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain",
+    "learner-store",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/test/rules.test.ts:45",
+    "tutor/packages/learner-store/src/engine.ts:88",
+    "tutor/packages/learner-store/test/engine.test.ts:32",
+    "tutor/packages/scheduler/test/ladder.test.ts:8",
+    "tutor/packages/scheduler/test/projection.test.ts:14"
+   ]
+  },
+  {
+   "id": "effect/DateTime#now",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "auth",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:20",
+    "tutor/packages/auth/src/TokenStore.ts:56",
+    "tutor/packages/learner-store/src/Learner.do.ts:45",
+    "tutor/packages/learner-store/src/inProcess.ts:9",
+    "tutor/packages/learner-store/test/wire.test.ts:22"
+   ]
+  },
+  {
+   "id": "effect/DateTime#setZone",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:52"
+   ]
+  },
+  {
+   "id": "effect/DateTime#toEpochMillis",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "auth",
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:20",
+    "tutor/packages/auth/src/TokenStore.ts:56",
+    "tutor/packages/domain/src/projection.ts:65",
+    "tutor/packages/learner-store/src/engine.ts:87"
+   ]
+  },
+  {
+   "id": "effect/DateTime#zoneMakeNamed",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:49",
+    "tutor/packages/learner-store/src/engine.ts:90"
+   ]
+  },
+  {
+   "id": "effect/Effect#Effect",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "apps/api",
+    "apps/web",
+    "auth",
+    "capability",
+    "core",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:10",
+    "tutor/apps/api/src/OAuthStore.do.ts:11",
+    "tutor/apps/api/src/OAuthStore.do.ts:7",
+    "tutor/apps/api/src/OAuthStore.do.ts:8",
+    "tutor/apps/api/src/OAuthStore.do.ts:9",
+    "tutor/apps/api/src/csrf.ts:14",
+    "tutor/apps/api/src/worker.ts:101",
+    "tutor/apps/api/src/worker.ts:90",
+    "tutor/apps/api/src/worker.ts:92",
+    "tutor/apps/api/test/app.test.ts:19",
+    "tutor/apps/web/src/services/Account.ts:10",
+    "tutor/packages/auth/src/TokenStore.ts:36",
+    "tutor/packages/auth/src/TokenStore.ts:37",
+    "tutor/packages/auth/src/TokenStore.ts:38",
+    "tutor/packages/auth/src/TokenStore.ts:46",
+    "tutor/packages/auth/src/TokenStore.ts:47",
+    "tutor/packages/auth/src/TokenStore.ts:48",
+    "tutor/packages/auth/src/TokenStore.ts:50",
+    "tutor/packages/auth/test/tokens.test.ts:46",
+    "tutor/packages/auth/test/tokens.test.ts:57",
+    "tutor/packages/capability/src/implement.ts:14",
+    "tutor/packages/capability/src/implement.ts:19",
+    "tutor/packages/capability/src/implement.ts:9",
+    "tutor/packages/capability/src/toToolkit.ts:54",
+    "tutor/packages/core/src/LearnerStore.ts:10",
+    "tutor/packages/learner-store/src/Learner.do.ts:13",
+    "tutor/packages/learner-store/src/Learner.do.ts:15",
+    "tutor/packages/learner-store/src/client.ts:8",
+    "tutor/packages/learner-store/src/client.ts:9",
+    "tutor/packages/learner-store/src/wire.ts:32",
+    "tutor/packages/learner-store/test/mcp.test.ts:37",
+    "tutor/packages/learner-store/test/mcp.test.ts:51",
+    "tutor/packages/learner-store/test/mcp.test.ts:62",
+    "tutor/packages/learner-store/test/mcp.test.ts:85",
+    "tutor/packages/learner-store/test/mcp.test.ts:94"
+   ]
+  },
+  {
+   "id": "effect/Effect#asVoid",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "auth"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/auth/src/TokenStore.ts:84"
+   ]
+  },
+  {
+   "id": "effect/Effect#catch",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:56"
+   ]
+  },
+  {
+   "id": "effect/Effect#context",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:89"
+   ]
+  },
+  {
+   "id": "effect/Effect#die",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/Learner.do.ts:44"
+   ]
+  },
+  {
+   "id": "effect/Effect#exit",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/mcp.test.ts:60"
+   ]
+  },
+  {
+   "id": "effect/Effect#fail",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:41",
+    "tutor/packages/learner-store/src/wire.ts:35"
+   ]
+  },
+  {
+   "id": "effect/Effect#failCause",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:94"
+   ]
+  },
+  {
+   "id": "effect/Effect#flatMap",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "apps/web",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:93",
+    "tutor/apps/web/src/services/Account.ts:19",
+    "tutor/packages/learner-store/src/client.ts:20",
+    "tutor/packages/learner-store/src/inProcess.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Effect#flip",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/wire.test.ts:37"
+   ]
+  },
+  {
+   "id": "effect/Effect#fromResult",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/inProcess.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Effect#gen",
+   "library": "effect",
+   "kind": "const|namespace",
+   "where": [
+    "apps/api",
+    "apps/infra",
+    "apps/web",
+    "auth",
+    "capability",
+    "core",
+    "learner-store",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:23",
+    "tutor/apps/api/src/csrf.ts:16",
+    "tutor/apps/api/src/worker.ts:102",
+    "tutor/apps/api/src/worker.ts:44",
+    "tutor/apps/api/src/worker.ts:88",
+    "tutor/apps/api/test/app.test.ts:20",
+    "tutor/apps/infra/alchemy.run.ts:14",
+    "tutor/apps/web/src/services/Account.ts:14",
+    "tutor/apps/web/src/services/GetMe.ts:6",
+    "tutor/apps/web/test/Home.scene.test.ts:17",
+    "tutor/apps/web/test/Home.scene.test.ts:9",
+    "tutor/packages/auth/src/TokenStore.ts:114",
+    "tutor/packages/auth/src/TokenStore.ts:121",
+    "tutor/packages/auth/src/TokenStore.ts:54",
+    "tutor/packages/auth/src/TokenStore.ts:72",
+    "tutor/packages/auth/src/TokenStore.ts:86",
+    "tutor/packages/auth/test/tokens.test.ts:30",
+    "tutor/packages/auth/test/tokens.test.ts:49",
+    "tutor/packages/capability/src/implement.ts:23",
+    "tutor/packages/capability/src/toToolkit.ts:37",
+    "tutor/packages/core/src/handlers.ts:15",
+    "tutor/packages/core/src/handlers.ts:8",
+    "tutor/packages/learner-store/src/Learner.do.ts:24",
+    "tutor/packages/learner-store/src/Learner.do.ts:27",
+    "tutor/packages/learner-store/src/Learner.do.ts:42",
+    "tutor/packages/learner-store/test/mcp.test.ts:42",
+    "tutor/packages/learner-store/test/mcp.test.ts:54",
+    "tutor/packages/learner-store/test/mcp.test.ts:65",
+    "tutor/packages/learner-store/test/mcp.test.ts:88",
+    "tutor/packages/learner-store/test/wire.test.ts:20",
+    "tutor/packages/learner-store/test/wire.test.ts:30",
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:15"
+   ]
+  },
+  {
+   "id": "effect/Effect#map",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "auth",
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:20",
+    "tutor/apps/api/src/OAuthStore.do.ts:28",
+    "tutor/apps/api/src/OAuthStore.do.ts:29",
+    "tutor/apps/api/src/OAuthStore.do.ts:30",
+    "tutor/apps/api/src/OAuthStore.do.ts:32",
+    "tutor/apps/api/src/csrf.ts:24",
+    "tutor/apps/api/src/worker.ts:129",
+    "tutor/packages/auth/src/TokenStore.ts:108",
+    "tutor/packages/auth/src/TokenStore.ts:56",
+    "tutor/packages/auth/src/TokenStore.ts:79",
+    "tutor/packages/core/src/mcp.ts:14"
+   ]
+  },
+  {
+   "id": "effect/Effect#orDie",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web",
+    "capability",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:19",
+    "tutor/packages/capability/src/toToolkit.ts:39",
+    "tutor/packages/learner-store/src/Learner.do.ts:51",
+    "tutor/packages/learner-store/src/client.ts:19",
+    "tutor/packages/learner-store/src/client.ts:26"
+   ]
+  },
+  {
+   "id": "effect/Effect#promise",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "auth",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:158",
+    "tutor/apps/api/src/worker.ts:93",
+    "tutor/packages/auth/src/TokenStore.ts:123",
+    "tutor/packages/auth/src/TokenStore.ts:88",
+    "tutor/packages/learner-store/src/Learner.do.ts:37"
+   ]
+  },
+  {
+   "id": "effect/Effect#provide",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "apps/infra",
+    "auth",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:20",
+    "tutor/apps/api/src/worker.ts:163",
+    "tutor/apps/infra/alchemy.run.ts:47",
+    "tutor/packages/auth/test/tokens.test.ts:46",
+    "tutor/packages/auth/test/tokens.test.ts:57",
+    "tutor/packages/learner-store/src/Learner.do.ts:51"
+   ]
+  },
+  {
+   "id": "effect/Effect#provideService",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:129",
+    "tutor/packages/learner-store/test/mcp.test.ts:25",
+    "tutor/packages/learner-store/test/mcp.test.ts:26"
+   ]
+  },
+  {
+   "id": "effect/Effect#runFork",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/main.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Effect#runPromise",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:15"
+   ]
+  },
+  {
+   "id": "effect/Effect#runPromiseExitWith",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:93"
+   ]
+  },
+  {
+   "id": "effect/Effect#runPromiseWith",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:90"
+   ]
+  },
+  {
+   "id": "effect/Effect#scoped",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/mcp.test.ts:51",
+    "tutor/packages/learner-store/test/mcp.test.ts:62",
+    "tutor/packages/learner-store/test/mcp.test.ts:85",
+    "tutor/packages/learner-store/test/mcp.test.ts:94"
+   ]
+  },
+  {
+   "id": "effect/Effect#succeed",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "core",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:94",
+    "tutor/packages/core/src/mcp.ts:30",
+    "tutor/packages/learner-store/src/wire.ts:34"
+   ]
+  },
+  {
+   "id": "effect/Effect#sync",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/OAuthStore.do.ts:25",
+    "tutor/apps/api/src/OAuthStore.do.ts:31"
+   ]
+  },
+  {
+   "id": "effect/Effect#withSpan",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/implement.ts:26"
+   ]
+  },
+  {
+   "id": "effect/Exit#isSuccess",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:94"
+   ]
+  },
+  {
+   "id": "effect/Graph#addEdge",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:38"
+   ]
+  },
+  {
+   "id": "effect/Graph#addNode",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:33"
+   ]
+  },
+  {
+   "id": "effect/Graph#directed",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:31"
+   ]
+  },
+  {
+   "id": "effect/Graph#isAcyclic",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:23"
+   ]
+  },
+  {
+   "id": "effect/Graph#topo",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:45"
+   ]
+  },
+  {
+   "id": "effect/Graph#values",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/skillMap.ts:45"
+   ]
+  },
+  {
+   "id": "effect/Layer#Layer",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "apps/api",
+    "capability",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:18",
+    "tutor/packages/capability/src/toToolkit.ts:58",
+    "tutor/packages/learner-store/src/legacyLane.ts:21"
+   ]
+  },
+  {
+   "id": "effect/Layer#effect",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web",
+    "auth"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:12",
+    "tutor/packages/auth/src/TokenStore.ts:52"
+   ]
+  },
+  {
+   "id": "effect/Layer#launch",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/main.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Layer#mergeAll",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:163",
+    "tutor/packages/core/src/mcp.ts:23"
+   ]
+  },
+  {
+   "id": "effect/Layer#provide",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "apps/web",
+    "auth",
+    "core",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:10",
+    "tutor/apps/api/src/worker.ts:99",
+    "tutor/apps/api/test/app.test.ts:18",
+    "tutor/apps/web/src/main.ts:9",
+    "tutor/apps/web/src/pages/Home.ts:33",
+    "tutor/packages/auth/test/tokens.test.ts:11",
+    "tutor/packages/core/src/mcp.ts:24",
+    "tutor/packages/learner-store/test/mcp.test.ts:35"
+   ]
+  },
+  {
+   "id": "effect/Layer#succeed",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Layer#suspend",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/main.ts:7"
+   ]
+  },
+  {
+   "id": "effect/Layer#unwrap",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/scheduler/src/ReviewScheduler.ts:15"
+   ]
+  },
+  {
+   "id": "effect/ManagedRuntime#ManagedRuntime",
+   "library": "effect",
+   "kind": "namespace|interface",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:85"
+   ]
+  },
+  {
+   "id": "effect/ManagedRuntime#make",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:99",
+    "tutor/apps/api/test/app.test.ts:18"
+   ]
+  },
+  {
+   "id": "effect/Option#isSome",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:131",
+    "tutor/apps/api/src/worker.ts:132",
+    "tutor/packages/learner-store/src/engine.ts:90"
+   ]
+  },
+  {
+   "id": "effect/Option#match",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:50"
+   ]
+  },
+  {
+   "id": "effect/Option#none",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/rules.ts:49"
+   ]
+  },
+  {
+   "id": "effect/Redacted#value",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:136",
+    "tutor/apps/api/src/worker.ts:145",
+    "tutor/apps/api/src/worker.ts:62"
+   ]
+  },
+  {
+   "id": "effect/Result#Result",
+   "library": "effect",
+   "kind": "type|namespace",
+   "where": [
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/text.ts:46",
+    "tutor/packages/learner-store/src/engine.ts:128",
+    "tutor/packages/learner-store/src/wire.ts:23",
+    "tutor/packages/learner-store/test/engine.test.ts:45",
+    "tutor/packages/learner-store/test/engine.test.ts:49"
+   ]
+  },
+  {
+   "id": "effect/Result#Success",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/engine.ts:229",
+    "tutor/packages/learner-store/src/engine.ts:425"
+   ]
+  },
+  {
+   "id": "effect/Result#fail",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/text.ts:48",
+    "tutor/packages/domain/src/text.ts:49",
+    "tutor/packages/domain/src/text.ts:50",
+    "tutor/packages/domain/src/text.ts:51",
+    "tutor/packages/learner-store/src/engine.ts:134"
+   ]
+  },
+  {
+   "id": "effect/Result#isFailure",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:28",
+    "tutor/packages/domain/test/rules.test.ts:58",
+    "tutor/packages/domain/test/rules.test.ts:62",
+    "tutor/packages/domain/test/rules.test.ts:72",
+    "tutor/packages/learner-store/src/engine.ts:218",
+    "tutor/packages/learner-store/src/engine.ts:424",
+    "tutor/packages/learner-store/src/engine.ts:428",
+    "tutor/packages/learner-store/test/engine.test.ts:46"
+   ]
+  },
+  {
+   "id": "effect/Result#isSuccess",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/wire.ts:25",
+    "tutor/packages/learner-store/test/engine.test.ts:50"
+   ]
+  },
+  {
+   "id": "effect/Result#succeed",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/text.ts:52",
+    "tutor/packages/domain/test/rules.test.ts:55",
+    "tutor/packages/domain/test/rules.test.ts:67",
+    "tutor/packages/learner-store/src/engine.ts:131",
+    "tutor/packages/learner-store/src/engine.ts:132"
+   ]
+  },
+  {
+   "id": "effect/Schema#Array",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "core",
+    "domain",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:113",
+    "tutor/packages/core/src/contracts.ts:140",
+    "tutor/packages/core/src/contracts.ts:141",
+    "tutor/packages/core/src/contracts.ts:151",
+    "tutor/packages/core/src/contracts.ts:164",
+    "tutor/packages/core/src/contracts.ts:178",
+    "tutor/packages/core/src/contracts.ts:180",
+    "tutor/packages/core/src/contracts.ts:209",
+    "tutor/packages/core/src/contracts.ts:250",
+    "tutor/packages/core/src/contracts.ts:42",
+    "tutor/packages/core/src/contracts.ts:45",
+    "tutor/packages/core/src/contracts.ts:65",
+    "tutor/packages/core/src/contracts.ts:77",
+    "tutor/packages/core/src/contracts.ts:99",
+    "tutor/packages/core/src/principal.ts:12",
+    "tutor/packages/domain/src/errors.ts:12",
+    "tutor/packages/domain/src/errors.ts:35",
+    "tutor/packages/domain/src/events.ts:13",
+    "tutor/packages/domain/src/events.ts:22",
+    "tutor/packages/scheduler/test/projection.test.ts:50"
+   ]
+  },
+  {
+   "id": "effect/Schema#Boolean",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:123",
+    "tutor/packages/core/src/contracts.ts:127",
+    "tutor/packages/core/src/contracts.ts:197",
+    "tutor/packages/core/src/contracts.ts:208",
+    "tutor/packages/domain/src/events.ts:32"
+   ]
+  },
+  {
+   "id": "effect/Schema#Codec",
+   "library": "effect",
+   "kind": "namespace|interface",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/engine.ts:150",
+    "tutor/packages/learner-store/src/engine.ts:152",
+    "tutor/packages/learner-store/src/wire.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Schema#DateTimeUtcFromMillis",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/card.ts:10",
+    "tutor/packages/domain/src/events.ts:57",
+    "tutor/packages/domain/src/events.ts:58"
+   ]
+  },
+  {
+   "id": "effect/Schema#DateTimeUtcFromString",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:36"
+   ]
+  },
+  {
+   "id": "effect/Schema#Int",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "core",
+    "domain",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:111",
+    "tutor/packages/core/src/contracts.ts:124",
+    "tutor/packages/core/src/contracts.ts:136",
+    "tutor/packages/core/src/contracts.ts:137",
+    "tutor/packages/core/src/contracts.ts:142",
+    "tutor/packages/core/src/contracts.ts:259",
+    "tutor/packages/core/src/contracts.ts:81",
+    "tutor/packages/core/src/contracts.ts:82",
+    "tutor/packages/domain/src/card.ts:11",
+    "tutor/packages/domain/src/card.ts:12",
+    "tutor/packages/domain/src/card.ts:9",
+    "tutor/packages/domain/src/check.ts:18",
+    "tutor/packages/domain/src/check.ts:3",
+    "tutor/packages/domain/src/errors.ts:22",
+    "tutor/packages/domain/src/errors.ts:25",
+    "tutor/packages/domain/src/events.ts:54",
+    "tutor/packages/domain/src/events.ts:56",
+    "tutor/packages/domain/src/events.ts:7",
+    "tutor/packages/domain/src/ids.ts:9",
+    "tutor/packages/scheduler/test/ladder.test.ts:6",
+    "tutor/packages/scheduler/test/ladder.test.ts:7",
+    "tutor/packages/scheduler/test/projection.test.ts:50"
+   ]
+  },
+  {
+   "id": "effect/Schema#Literals",
+   "library": "effect",
+   "kind": "function|interface",
+   "where": [
+    "core",
+    "domain",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/principal.ts:11",
+    "tutor/packages/core/src/scope.ts:4",
+    "tutor/packages/domain/src/check.ts:12",
+    "tutor/packages/domain/src/check.ts:15",
+    "tutor/packages/domain/src/check.ts:6",
+    "tutor/packages/domain/src/check.ts:9",
+    "tutor/packages/domain/src/events.ts:46",
+    "tutor/packages/domain/src/ids.ts:29",
+    "tutor/packages/scheduler/test/ladder.test.ts:11"
+   ]
+  },
+  {
+   "id": "effect/Schema#Never",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:68",
+    "tutor/packages/core/src/contracts.ts:86"
+   ]
+  },
+  {
+   "id": "effect/Schema#NullOr",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "apps/web",
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:5",
+    "tutor/packages/core/src/contracts.ts:110",
+    "tutor/packages/core/src/contracts.ts:137",
+    "tutor/packages/core/src/contracts.ts:142",
+    "tutor/packages/core/src/contracts.ts:181",
+    "tutor/packages/core/src/contracts.ts:199",
+    "tutor/packages/core/src/contracts.ts:203",
+    "tutor/packages/core/src/contracts.ts:207",
+    "tutor/packages/core/src/contracts.ts:227",
+    "tutor/packages/core/src/contracts.ts:259",
+    "tutor/packages/core/src/contracts.ts:44",
+    "tutor/packages/core/src/contracts.ts:56",
+    "tutor/packages/domain/src/card.ts:10",
+    "tutor/packages/domain/src/events.ts:34",
+    "tutor/packages/domain/src/events.ts:36"
+   ]
+  },
+  {
+   "id": "effect/Schema#Record",
+   "library": "effect",
+   "kind": "function|namespace",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Schema#String",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "apps/web",
+    "capability",
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:5",
+    "tutor/packages/capability/src/toToolkit.ts:11",
+    "tutor/packages/capability/src/toToolkit.ts:12",
+    "tutor/packages/capability/src/toToolkit.ts:13",
+    "tutor/packages/core/src/contracts.ts:125",
+    "tutor/packages/core/src/contracts.ts:126",
+    "tutor/packages/core/src/contracts.ts:141",
+    "tutor/packages/core/src/contracts.ts:180",
+    "tutor/packages/core/src/contracts.ts:181",
+    "tutor/packages/core/src/contracts.ts:203",
+    "tutor/packages/core/src/contracts.ts:209",
+    "tutor/packages/core/src/contracts.ts:250",
+    "tutor/packages/core/src/contracts.ts:41",
+    "tutor/packages/core/src/contracts.ts:45",
+    "tutor/packages/core/src/contracts.ts:51",
+    "tutor/packages/core/src/contracts.ts:56",
+    "tutor/packages/core/src/contracts.ts:63",
+    "tutor/packages/core/src/contracts.ts:64",
+    "tutor/packages/core/src/contracts.ts:66",
+    "tutor/packages/core/src/contracts.ts:79",
+    "tutor/packages/core/src/contracts.ts:97",
+    "tutor/packages/core/src/principal.ts:10",
+    "tutor/packages/core/src/principal.ts:14",
+    "tutor/packages/domain/src/errors.ts:12",
+    "tutor/packages/domain/src/errors.ts:16",
+    "tutor/packages/domain/src/errors.ts:19",
+    "tutor/packages/domain/src/errors.ts:20",
+    "tutor/packages/domain/src/errors.ts:24",
+    "tutor/packages/domain/src/errors.ts:28",
+    "tutor/packages/domain/src/errors.ts:35",
+    "tutor/packages/domain/src/events.ts:12",
+    "tutor/packages/domain/src/events.ts:22",
+    "tutor/packages/domain/src/events.ts:36",
+    "tutor/packages/domain/src/ids.ts:12",
+    "tutor/packages/domain/src/ids.ts:16",
+    "tutor/packages/domain/src/ids.ts:19",
+    "tutor/packages/domain/src/ids.ts:22",
+    "tutor/packages/domain/src/ids.ts:27",
+    "tutor/packages/domain/src/ids.ts:3",
+    "tutor/packages/domain/src/ids.ts:6",
+    "tutor/packages/domain/src/text.ts:10",
+    "tutor/packages/domain/src/text.ts:13",
+    "tutor/packages/domain/src/text.ts:16",
+    "tutor/packages/domain/src/text.ts:4",
+    "tutor/packages/domain/src/text.ts:7",
+    "tutor/packages/domain/test/rules.test.ts:70"
+   ]
+  },
+  {
+   "id": "effect/Schema#Struct",
+   "library": "effect",
+   "kind": "function|namespace|interface",
+   "where": [
+    "apps/web",
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/pages/Home.ts:13",
+    "tutor/apps/web/src/services/Account.ts:5",
+    "tutor/packages/core/src/contracts.ts:109",
+    "tutor/packages/core/src/contracts.ts:113",
+    "tutor/packages/core/src/contracts.ts:118",
+    "tutor/packages/core/src/contracts.ts:133",
+    "tutor/packages/core/src/contracts.ts:139",
+    "tutor/packages/core/src/contracts.ts:141",
+    "tutor/packages/core/src/contracts.ts:148",
+    "tutor/packages/core/src/contracts.ts:160",
+    "tutor/packages/core/src/contracts.ts:166",
+    "tutor/packages/core/src/contracts.ts:175",
+    "tutor/packages/core/src/contracts.ts:176",
+    "tutor/packages/core/src/contracts.ts:180",
+    "tutor/packages/core/src/contracts.ts:191",
+    "tutor/packages/core/src/contracts.ts:205",
+    "tutor/packages/core/src/contracts.ts:220",
+    "tutor/packages/core/src/contracts.ts:227",
+    "tutor/packages/core/src/contracts.ts:243",
+    "tutor/packages/core/src/contracts.ts:250",
+    "tutor/packages/core/src/contracts.ts:258",
+    "tutor/packages/core/src/contracts.ts:259",
+    "tutor/packages/core/src/contracts.ts:39",
+    "tutor/packages/core/src/contracts.ts:48",
+    "tutor/packages/core/src/contracts.ts:56",
+    "tutor/packages/core/src/contracts.ts:61",
+    "tutor/packages/core/src/contracts.ts:62",
+    "tutor/packages/core/src/contracts.ts:75",
+    "tutor/packages/core/src/contracts.ts:76",
+    "tutor/packages/core/src/contracts.ts:77",
+    "tutor/packages/core/src/contracts.ts:94",
+    "tutor/packages/core/src/contracts.ts:95",
+    "tutor/packages/core/src/principal.ts:6",
+    "tutor/packages/domain/src/events.ts:10",
+    "tutor/packages/domain/src/events.ts:53",
+    "tutor/packages/domain/src/ids.ts:26"
+   ]
+  },
+  {
+   "id": "effect/Schema#TaggedError",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:10",
+    "tutor/packages/domain/src/errors.ts:10",
+    "tutor/packages/domain/src/errors.ts:14",
+    "tutor/packages/domain/src/errors.ts:15",
+    "tutor/packages/domain/src/errors.ts:18",
+    "tutor/packages/domain/src/errors.ts:22",
+    "tutor/packages/domain/src/errors.ts:23",
+    "tutor/packages/domain/src/errors.ts:27",
+    "tutor/packages/domain/src/errors.ts:30",
+    "tutor/packages/domain/src/errors.ts:34",
+    "tutor/packages/domain/src/errors.ts:8",
+    "tutor/packages/domain/src/errors.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Schema#TaggedStruct",
+   "library": "effect",
+   "kind": "function|type",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/card.ts:8"
+   ]
+  },
+  {
+   "id": "effect/Schema#TaggedUnion",
+   "library": "effect",
+   "kind": "function|interface",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/events.ts:21"
+   ]
+  },
+  {
+   "id": "effect/Schema#Top",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "capability",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/contract.ts:21",
+    "tutor/packages/capability/src/contract.ts:22",
+    "tutor/packages/capability/src/contract.ts:23",
+    "tutor/packages/capability/src/contract.ts:42",
+    "tutor/packages/capability/src/contract.ts:43",
+    "tutor/packages/capability/src/contract.ts:44",
+    "tutor/packages/capability/src/toToolkit.ts:19",
+    "tutor/packages/learner-store/src/wire.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Schema#Union",
+   "library": "effect",
+   "kind": "function|interface",
+   "where": [
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:144",
+    "tutor/packages/core/src/contracts.ts:167",
+    "tutor/packages/core/src/contracts.ts:183",
+    "tutor/packages/core/src/contracts.ts:211",
+    "tutor/packages/core/src/contracts.ts:228",
+    "tutor/packages/core/src/contracts.ts:251",
+    "tutor/packages/core/src/contracts.ts:260",
+    "tutor/packages/domain/src/card.ts:16"
+   ]
+  },
+  {
+   "id": "effect/Schema#Unknown",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Schema#brand",
+   "library": "effect",
+   "kind": "function|interface",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/check.ts:3",
+    "tutor/packages/domain/src/events.ts:7",
+    "tutor/packages/domain/src/ids.ts:12",
+    "tutor/packages/domain/src/ids.ts:16",
+    "tutor/packages/domain/src/ids.ts:19",
+    "tutor/packages/domain/src/ids.ts:22",
+    "tutor/packages/domain/src/ids.ts:3",
+    "tutor/packages/domain/src/ids.ts:6",
+    "tutor/packages/domain/src/ids.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Schema#decodeUnknownSync",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "auth",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/auth/src/TokenStore.ts:27",
+    "tutor/packages/learner-store/src/Learner.do.ts:21",
+    "tutor/packages/learner-store/src/engine.ts:157",
+    "tutor/packages/learner-store/src/engine.ts:79",
+    "tutor/packages/learner-store/src/wire.ts:19",
+    "tutor/packages/learner-store/src/wire.ts:34",
+    "tutor/packages/learner-store/src/wire.ts:35",
+    "tutor/packages/learner-store/test/engine.test.ts:23",
+    "tutor/packages/learner-store/test/engine.test.ts:43",
+    "tutor/packages/learner-store/test/legacy.test.ts:11",
+    "tutor/packages/learner-store/test/mcp.test.ts:12",
+    "tutor/packages/learner-store/test/wire.test.ts:11",
+    "tutor/packages/learner-store/test/wire.test.ts:23",
+    "tutor/packages/learner-store/test/wire.test.ts:32",
+    "tutor/packages/learner-store/test/wire.test.ts:37"
+   ]
+  },
+  {
+   "id": "effect/Schema#encodeSync",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/client.ts:12",
+    "tutor/packages/learner-store/src/engine.ts:150",
+    "tutor/packages/learner-store/src/engine.ts:180",
+    "tutor/packages/learner-store/src/engine.ts:78",
+    "tutor/packages/learner-store/src/wire.ts:16",
+    "tutor/packages/learner-store/src/wire.ts:26",
+    "tutor/packages/learner-store/src/wire.ts:27"
+   ]
+  },
+  {
+   "id": "effect/Schema#encodeUnknownEffect",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:39"
+   ]
+  },
+  {
+   "id": "effect/Schema#isBetween",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "core",
+    "domain",
+    "scheduler"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:111",
+    "tutor/packages/core/src/contracts.ts:136",
+    "tutor/packages/domain/src/check.ts:18",
+    "tutor/packages/domain/src/check.ts:3",
+    "tutor/packages/scheduler/test/ladder.test.ts:6",
+    "tutor/packages/scheduler/test/ladder.test.ts:7"
+   ]
+  },
+  {
+   "id": "effect/Schema#isGreaterThanOrEqualTo",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/ids.ts:9"
+   ]
+  },
+  {
+   "id": "effect/Schema#isMaxCodePoints",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/text.ts:10",
+    "tutor/packages/domain/src/text.ts:13",
+    "tutor/packages/domain/src/text.ts:4",
+    "tutor/packages/domain/src/text.ts:7"
+   ]
+  },
+  {
+   "id": "effect/Schema#isMaxLength",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:164"
+   ]
+  },
+  {
+   "id": "effect/Schema#isMinLength",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:164",
+    "tutor/packages/domain/src/text.ts:13"
+   ]
+  },
+  {
+   "id": "effect/Schema#isPattern",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "core",
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:149",
+    "tutor/packages/core/src/contracts.ts:162",
+    "tutor/packages/domain/src/text.ts:16"
+   ]
+  },
+  {
+   "id": "effect/Schema#isUUID",
+   "library": "effect",
+   "kind": "function",
+   "where": [
+    "domain"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/domain/src/ids.ts:16"
+   ]
+  },
+  {
+   "id": "effect/Schema#optional",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/contracts.ts:110",
+    "tutor/packages/core/src/contracts.ts:111",
+    "tutor/packages/core/src/contracts.ts:136",
+    "tutor/packages/core/src/contracts.ts:137",
+    "tutor/packages/core/src/contracts.ts:152",
+    "tutor/packages/core/src/contracts.ts:199",
+    "tutor/packages/core/src/contracts.ts:203"
+   ]
+  },
+  {
+   "id": "effect/Scope#Scope",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/mcp.test.ts:37"
+   ]
+  },
+  {
+   "id": "effect/ai/McpProtocol#v2025_11_25",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/legacyLane.ts:16"
+   ]
+  },
+  {
+   "id": "effect/ai/McpProtocol#v2026_07_28",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:14",
+    "tutor/packages/learner-store/test/mcp.test.ts:36"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#layerHttp",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/learner-store/src/legacyLane.ts:13"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#layerHttpRequestScoped",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:11"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#middleware",
+   "library": "effect",
+   "kind": "const|namespace",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/mcp.test.ts:23"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#prompt",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/mcp.ts:26"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#skill",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/mcp.ts:25"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#toolkit",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/mcp.ts:24"
+   ]
+  },
+  {
+   "id": "effect/ai/McpServer#visibility",
+   "library": "effect",
+   "kind": "const|namespace",
+   "where": [
+    "core"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/core/src/mcp.ts:13"
+   ]
+  },
+  {
+   "id": "effect/ai/McpTest#makeClient",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "learner-store"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/learner-store/test/mcp.test.ts:35"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#Any",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:53"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#Destructive",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:32"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#EmptyParams",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:20"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#Idempotent",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:33"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#OpenWorld",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:34"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#Readonly",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:31"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#Title",
+   "library": "effect",
+   "kind": "class",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:30"
+   ]
+  },
+  {
+   "id": "effect/ai/Tool#make",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:23"
+   ]
+  },
+  {
+   "id": "effect/ai/Toolkit#Toolkit",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:53"
+   ]
+  },
+  {
+   "id": "effect/ai/Toolkit#make",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "capability"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/capability/src/toToolkit.ts:53"
+   ]
+  },
+  {
+   "id": "effect/crypto/Mac#Key",
+   "library": "effect",
+   "kind": "interface",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:14"
+   ]
+  },
+  {
+   "id": "effect/crypto/Mac#Mac",
+   "library": "effect",
+   "kind": "class",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:14",
+    "tutor/apps/api/src/csrf.ts:17"
+   ]
+  },
+  {
+   "id": "effect/crypto/Mac#hmacSha256",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:18"
+   ]
+  },
+  {
+   "id": "effect/crypto/Mac#key",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:18"
+   ]
+  },
+  {
+   "id": "effect/crypto/Mac#layerWebCrypto",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:10"
+   ]
+  },
+  {
+   "id": "effect/crypto/SecureRandom#layerWebCrypto",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:10"
+   ]
+  },
+  {
+   "id": "effect/encoding/Base64Url#decode",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:27"
+   ]
+  },
+  {
+   "id": "effect/encoding/Base64Url#encode",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/csrf.ts:24"
+   ]
+  },
+  {
+   "id": "effect/http/FetchHttpClient#layer",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/main.ts:9"
+   ]
+  },
+  {
+   "id": "effect/http/HttpClient#HttpClient",
+   "library": "effect",
+   "kind": "interface|namespace|const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:15"
+   ]
+  },
+  {
+   "id": "effect/http/HttpClient#filterStatusOk",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:15"
+   ]
+  },
+  {
+   "id": "effect/http/HttpClient#mapRequestInput",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:16"
+   ]
+  },
+  {
+   "id": "effect/http/HttpClientRequest#prependUrl",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:16"
+   ]
+  },
+  {
+   "id": "effect/http/HttpClientResponse#schemaBodyJson",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/Account.ts:19"
+   ]
+  },
+  {
+   "id": "effect/http/HttpRouter#toWebHandler",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api",
+    "learner-store"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/mcpLane.ts:18",
+    "tutor/packages/learner-store/src/legacyLane.ts:21"
+   ]
+  },
+  {
+   "id": "effect/http/HttpServerRequest#HttpServerRequest",
+   "library": "effect",
+   "kind": "interface|const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:106",
+    "tutor/apps/api/src/worker.ts:129"
+   ]
+  },
+  {
+   "id": "effect/http/HttpServerRequest#fromWeb",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:129"
+   ]
+  },
+  {
+   "id": "effect/http/HttpServerRequest#toWeb",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:106"
+   ]
+  },
+  {
+   "id": "effect/http/HttpServerResponse#fromWeb",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:159"
+   ]
+  },
+  {
+   "id": "effect/http/HttpServerResponse#toWeb",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/api"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/api/src/worker.ts:130"
+   ]
+  },
+  {
+   "id": "effect/reactivity/AsyncResult#match",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/pages/Home.ts:22"
+   ]
+  },
+  {
+   "id": "effect/sql/SqlClient#SqlClient",
+   "library": "effect",
+   "kind": "interface|const|namespace",
+   "where": [
+    "auth"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/auth/src/TokenStore.ts:55"
+   ]
+  },
+  {
+   "id": "effect/sql/SqlError#SqlError",
+   "library": "effect",
+   "kind": "class",
+   "where": [
+    "auth"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/packages/auth/src/TokenStore.ts:3",
+    "tutor/packages/auth/src/TokenStore.ts:36",
+    "tutor/packages/auth/src/TokenStore.ts:37",
+    "tutor/packages/auth/src/TokenStore.ts:38",
+    "tutor/packages/auth/src/TokenStore.ts:46",
+    "tutor/packages/auth/src/TokenStore.ts:47",
+    "tutor/packages/auth/src/TokenStore.ts:48",
+    "tutor/packages/auth/src/TokenStore.ts:50"
+   ]
+  },
+  {
+   "id": "effect/testing/TestClock#adjust",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "auth"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/packages/auth/test/tokens.test.ts:53",
+    "tutor/packages/auth/test/tokens.test.ts:55"
+   ]
+  },
+  {
+   "id": "effect/ui/Component#provide",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/pages/Home.ts:33"
+   ]
+  },
+  {
+   "id": "effect/ui/Query#Service",
+   "library": "effect",
+   "kind": "interface|namespace|const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/services/GetMe.ts:5"
+   ]
+  },
+  {
+   "id": "effect/ui/UiSchema#TaggedEnum",
+   "library": "effect",
+   "kind": "type|namespace|const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/pages/Home.ts:8"
+   ]
+  },
+  {
+   "id": "effect/ui/html/BrowserHost#mount",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/main.ts:7"
+   ]
+  },
+  {
+   "id": "effect/ui/html/Html#component",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": false,
+   "sites": [
+    "tutor/apps/web/src/pages/Home.ts:11"
+   ]
+  },
+  {
+   "id": "effect/ui/html/testing/HtmlLocator#role",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/web/test/Home.scene.test.ts:12"
+   ]
+  },
+  {
+   "id": "effect/ui/html/testing/HtmlScene#make",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/web/test/Home.scene.test.ts:10",
+    "tutor/apps/web/test/Home.scene.test.ts:18"
+   ]
+  },
+  {
+   "id": "effect/ui/testing/Locator#text",
+   "library": "effect",
+   "kind": "const",
+   "where": [
+    "apps/web"
+   ],
+   "test_only": true,
+   "sites": [
+    "tutor/apps/web/test/Home.scene.test.ts:13",
+    "tutor/apps/web/test/Home.scene.test.ts:19"
+   ]
+  }
+ ]
+}

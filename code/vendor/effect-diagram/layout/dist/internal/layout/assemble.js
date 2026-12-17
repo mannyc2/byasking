@@ -1,0 +1,228 @@
+/**
+ * The composer's levels put back together: each level's placement moved into its group's box in its parent, rules
+ * it did not meet said (or explained, when a later rule overrode them), lines routed round groups and their ends
+ * fixed, and the whole moved to start at zero, but where its engine honours `Pin`. Plain.
+ */
+import * as Patch from "@effect-diagram/doc/Patch";
+import * as Problem from "@effect-diagram/doc/Problem";
+import * as Array from "effect/Array";
+import * as Option from "effect/Option";
+import * as Record from "effect/Record";
+import { around, boxesAround, fixEnd, growGraph, reroute } from "./detour.js";
+import { grow, growBox } from "./geom.js";
+import { flat, metaOf } from "./groups.js";
+import * as P from "./place.js";
+/** The rules an engine says it honours that its placement does not meet: pins, aligns and gaps, checked. */
+export const verify = (graph, placed, honors) => {
+    const index = P.indexOf(graph);
+    const out = [];
+    let off;
+    for (const r of graph.rules) {
+        if (!honors.includes(r._tag) || placed.unmet.includes(r))
+            continue;
+        if (r._tag === "Pin") {
+            const i = index.get(r.part);
+            const dx = r.x === undefined ? 0 : Math.abs(P.v(placed.x, i ?? 0) - r.x);
+            const dy = r.y === undefined ? 0 : Math.abs(P.v(placed.y, i ?? 0) - r.y);
+            if (i !== undefined && (dx > 0.5 || dy > 0.5))
+                out.push(r);
+        }
+        else if (r._tag === "Align") {
+            if ((off ??= P.misaligned(graph, index, placed.x, placed.y, P.sizes(graph, index))).includes(r))
+                out.push(r);
+        }
+        else if (r._tag === "Gap") {
+            const a = index.get(r.from);
+            const b = index.get(r.to);
+            if (a === undefined || b === undefined)
+                continue;
+            const p = r.axis === "x" ? placed.x : placed.y;
+            if (P.v(p, b) - P.v(p, a) < r.min - 0.5)
+                out.push(r);
+        }
+    }
+    return out;
+};
+const unmetAs = (k, l, r) => {
+    const rules = k.graph.rules;
+    const i = rules.indexOf(r);
+    const owns = (o, part, axis) => (o._tag === "Pin" && o.part === part && o[axis] !== undefined) ||
+        (o._tag === "Align" && o.axis === axis && P.targetIds(o.targets).includes(part));
+    const claims = r._tag === "Pin"
+        ? Array.flatMap(["x", "y"], (a) => (r[a] === undefined ? [] : [[r.part, a]]))
+        : r._tag === "Align"
+            ? Array.map(P.targetIds(r.targets), (t) => [t, r.axis])
+            : [];
+    for (const [part, axis] of claims) {
+        const later = Option.getOrUndefined(Array.findFirst(rules, (o, j) => j > i && owns(o, part, axis)));
+        if (later !== undefined) {
+            const msg = `a later ${later._tag} rule places ${part} on ${axis} too; the later wins`;
+            return Problem.make("clash", k.pointer(r), msg, { related: [k.pointer(later)] });
+        }
+    }
+    const n = r._tag === "Pin"
+        ? Option.getOrElse(Array.findFirstIndex(l.graph.nodes, (o) => o.id === r.part), () => -1)
+        : -1;
+    if (r._tag !== "Pin" || n < 0 || !metaOf(l.engine).flowOriented)
+        return undefined;
+    const { sign, tb } = P.dirTransform(l.graph.direction);
+    const asked = r[tb ? "y" : "x"];
+    const d = P.v(tb ? l.placed.y : l.placed.x, n) - (asked ?? 0);
+    if (asked === undefined || d * sign <= 0.5)
+        return undefined;
+    const msg = `the pin puts ${r.part} before the lines into it; it is drawn ${Math.round(Math.abs(d))} px along`;
+    return Problem.make("pin-against-flow", k.pointer(r), msg);
+};
+/** A rule without the parts it addresses, to find the authored rule a narrowed one came from. */
+const strip = (r) => Record.filter(r, (_, k) => k !== "targets" && k !== "lines");
+const makeOut = (graph) => ({
+    X: new Float64Array(graph.nodes.length),
+    Y: new Float64Array(graph.nodes.length),
+    G: new Float64Array(graph.groups.length * 4),
+    routes: Array.map(graph.edges, () => P.NONE),
+    labels: new Float64Array(graph.edges.length * 2).fill(NaN),
+    unmet: Array.empty(),
+    said: new Set()
+});
+const assemble = (k) => {
+    const { graph } = k;
+    const out = makeOut(graph);
+    const place = (l, ox, oy) => {
+        const p = l.placed;
+        const pinned = l.id === "" && l.engine.honors.includes("Pin") &&
+            Array.some(graph.rules, (r) => r._tag === "Pin" && (k.nodeIx.has(r.part) || Array.some(l.graph.nodes, (n) => n.id === r.part)));
+        const [dx, dy] = pinned ? [0, 0] : [ox - l.minX, oy - l.minY];
+        for (const r of p.unmet) {
+            const orig = k.origOf.get(r) ??
+                (graph.rules.includes(r)
+                    ? r
+                    : Option.getOrElse(Array.findFirst(graph.rules, (o) => Patch.same(strip(o), strip(r))), () => r));
+            if (out.unmet.includes(orig) || out.said.has(orig))
+                continue;
+            const why = unmetAs(k, l, orig);
+            if (why === undefined)
+                out.unmet.push(orig);
+            else {
+                out.said.add(orig);
+                k.problems.push(why);
+            }
+        }
+        Array.forEach(l.graph.nodes, (node, i) => {
+            const cx = P.v(p.x, i) + dx;
+            const cy = P.v(p.y, i) + dy;
+            const ni = k.nodeIx.get(node.id);
+            if (ni !== undefined && (!k.recursive || k.containerOf(node.id) === l.id)) {
+                out.X[ni] = cx;
+                out.Y[ni] = cy;
+                return;
+            }
+            const gi = k.groupIx.get(node.id);
+            const b = graph.groups[gi ?? -1];
+            const inner = k.levels.get(node.id);
+            if (gi === undefined || b === undefined || inner === undefined)
+                return;
+            const x = cx - node.width / 2;
+            const y = cy - node.height / 2;
+            out.G.set([x, y, node.width, node.height], gi * 4);
+            place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4));
+        });
+        const own = metaOf(l.engine).ownsRoutes;
+        Array.forEach(l.edges, (i, j) => {
+            const r = p.routes[j];
+            if (r === undefined || i < 0)
+                return;
+            const moved = own ? r : new Float64Array(r);
+            P.moveFlat(moved, dx, dy);
+            out.routes[i] = moved;
+            const lx = p.labels?.[j * 2] ?? NaN;
+            if (!Number.isNaN(lx)) {
+                out.labels[i * 2] = lx + dx;
+                out.labels[i * 2 + 1] = (p.labels?.[j * 2 + 1] ?? 0) + dy;
+            }
+        });
+        if (!k.recursive && p.groups.length === graph.groups.length * 4) {
+            for (let i = 0; i < p.groups.length; i++)
+                out.G[i] = P.v(p.groups, i) + (i % 4 === 0 ? dx : i % 4 === 1 ? dy : 0);
+        }
+    };
+    const root = k.levels.get("");
+    if (root !== undefined)
+        place(root, 0, 0);
+    return out;
+};
+/**
+ * The whole moved to start at zero, unless its engine honours `Pin` (the manual engine): a pin is in px from that
+ * engine's origin, so nothing past the top or left edge (a box pinned there, a line's loop, a label) moves what it
+ * placed, and pinning one node moves no other; the placement says where it starts (`origin`). The drawing's frame takes
+ * what passes the edge (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
+ */
+const normalise = (k, out) => {
+    const { G, X, Y, labels, routes } = out;
+    const ext = [0, 0, 0, 0];
+    growGraph(ext, k.graph.nodes, X, Y, routes);
+    for (let i = 0; i < k.graph.groups.length; i++) {
+        const w = P.v(G, i * 4 + 2);
+        if (w > 0)
+            grow(ext, P.v(G, i * 4), P.v(G, i * 4 + 1), P.v(G, i * 4) + w, P.v(G, i * 4 + 1) + P.v(G, i * 4 + 3));
+    }
+    Array.forEach(k.graph.edges, (e, i) => {
+        const lx = labels[i * 2] ?? NaN;
+        if (e.label !== undefined && !Number.isNaN(lx)) {
+            growBox(ext, lx, P.v(labels, i * 2 + 1), e.label.width, e.label.height);
+        }
+    });
+    const past = ext[0] < 0 || ext[1] < 0;
+    const kept = k.engine.capabilities?.honours.has("Pin") === true;
+    if (past && !kept) {
+        const sx = -ext[0];
+        const sy = -ext[1];
+        P.moveFlat(X, sx, 0, 1);
+        P.moveFlat(Y, sy, 0, 1);
+        for (let i = 0; i < G.length; i += 4) {
+            if (P.v(G, i + 2) > 0) {
+                G[i] = P.v(G, i) + sx;
+                G[i + 1] = P.v(G, i + 1) + sy;
+            }
+        }
+        for (const r of routes)
+            P.moveFlat(r, sx, sy);
+        P.moveFlat(labels, sx, sy);
+        ext[2] = ext[2] + sx;
+        ext[3] = ext[3] + sy;
+    }
+    const origin = past && kept ? { origin: { x: ext[0], y: ext[1] } } : {};
+    return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels, ...origin };
+};
+/** The levels put together, lines routed round groups, and the whole moved to start at zero; with the problems. */
+export const finish = (k) => {
+    const out = assemble(k);
+    for (const r of k.recursive ? k.graph.rules : []) {
+        const ids = r._tag === "Gap"
+            ? [r.from, r.to]
+            : r._tag === "Size" || r._tag === "Nudge" || !("targets" in r)
+                ? []
+                : P.targetIds(r.targets);
+        const cross = new Set(Array.map(Array.filter(ids, k.known), k.containerOf)).size > 1;
+        if (cross && flat(k.engine).honors.includes(r._tag) && !out.unmet.includes(r))
+            out.unmet.push(r);
+    }
+    if (k.graph.groups.length > 0) {
+        if (k.recursive)
+            reroute(k, out);
+        else
+            boxesAround(k, out);
+        Array.forEach(k.graph.edges, (e, i) => {
+            if ((out.routes[i]?.length ?? 0) < 8)
+                return;
+            const lv = k.levelOfEdge[i];
+            const stoodIn = (id) => k.groupIx.has(id) || (k.recursive && lv !== undefined && k.repAt(id, lv) !== id);
+            if (stoodIn(e.from))
+                fixEnd(k, out, i, e.from, false);
+            if (stoodIn(e.to))
+                fixEnd(k, out, i, e.to, true);
+        });
+    }
+    if (!k.recursive && metaOf(k.engine).obstacleDetour)
+        around(k, out);
+    return { placed: normalise(k, out), problems: k.problems };
+};

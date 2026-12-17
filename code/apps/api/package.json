@@ -1,0 +1,29 @@
+{
+  "name": "@tutor/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "@tutor/capability": "workspace:*",
+    "@tutor/core": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "@tutor/scheduler": "workspace:*",
+    "@tutor/learner-store": "workspace:*",
+    "@tutor/auth": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/test": "2.0.0-beta.88",
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@effect/sql-d1": "4.2.1",
+    "@alchemy.run/better-auth": "2.0.0-beta.88",
+    "better-auth": "1.7.30"
+  }
+}

@@ -1,0 +1,335 @@
+import * as Array from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Data from "effect/Data";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Record from "effect/Record";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import { Mount } from "effect/ui";
+/**
+ * The gestures' constructors, and `$match` over them.
+ * @stability unstable
+ */
+export const Gesture = /*#__PURE__*/ Data.taggedEnum();
+/** What a board's `wheelBehavior` may be, given: the mount's args carry it, or `undefined`. */
+const Behavior = /*#__PURE__*/ Schema.Literals(["zoom", "pan", "none"]);
+/** The gesture mount's args: the board's `wheelBehavior`, which says which wheels are the board's. */
+const GESTURE_ARGS = { wheelBehavior: /*#__PURE__*/ Schema.UndefinedOr(Behavior) };
+/**
+ * The board's gestures: the pointer, the box's size and its cards' measured copies, the wheels the board takes by its
+ * `wheelBehavior` (the args, followed as they change), and two fingers.
+ * @stability experimental
+ */
+export const TrackGestures = /*#__PURE__*/ Mount.makeStream("TrackGestures", { args: GESTURE_ARGS }, (node, args, changes) => Stream.callback((queue) => {
+    if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement))
+        return Effect.void;
+    let behavior = args.wheelBehavior;
+    return Effect.andThen(Effect.forkScoped(Stream.runForEach(changes, (now) => Effect.sync(() => (behavior = now.wheelBehavior)))), Clock.clockWith((clock) => Effect.acquireRelease(Effect.sync(() => listen(node, () => behavior, (g) => Queue.offerUnsafe(queue, g), clock)), (stop) => Effect.sync(stop))));
+}));
+/**
+ * Whether a wheel over the board is the board's, by its `wheelBehavior`: every wheel where it is "zoom" or "pan", none
+ * where it is "none", and only Control or Command with the wheel (`held`) where it is not given.
+ */
+const takes = (behavior, held) => behavior === undefined ? held : behavior !== "none";
+/** Whether a pointer's event is on a plugin's own part, which takes its pointer itself. */
+const owned = (e) => e.target instanceof Element && e.target.closest("[data-ed-own]") !== null;
+/**
+ * Whether the page may take a touch that lands on `target` for its own pan or zoom: nothing from it up is under
+ * `touch-action: none`, as the view draws a part that moves (`drawing/marks.ts`), so the browser may yet cancel the
+ * touch for its scroll.
+ */
+const pageMayTake = (target) => {
+    for (let at = target instanceof Element ? target : null; at !== null; at = at.parentElement) {
+        if (getComputedStyle(at).getPropertyValue("touch-action") === "none")
+            return false;
+    }
+    return true;
+};
+/** A wheel's deltas in px: a line is 16 px, a page the box's height. */
+const pxOf = (e, node) => {
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientHeight : 1;
+    return { deltaX: e.deltaX * k, deltaY: e.deltaY * k };
+};
+const sameSizes = (a, b) => {
+    const ka = Record.keys(a);
+    if (ka.length !== Record.keys(b).length)
+        return false;
+    return Array.every(ka, (k) => a[k]?.width === b[k]?.width && a[k]?.height === b[k]?.height);
+};
+/**
+ * A point of the page (`clientX`, `clientY`) in an `svg`'s viewBox, drawn into its box with `xMidYMid meet`: one
+ * scale, centred. An `svg` with no box or no viewBox reads every point as its origin.
+ */
+export const inViewBox = (svg, cx, cy) => {
+    const r = svg.getBoundingClientRect();
+    const v = svg.viewBox.baseVal;
+    if (r.width <= 0 || r.height <= 0 || v.width <= 0 || v.height <= 0)
+        return { x: 0, y: 0 };
+    const k = Math.max(v.width / r.width, v.height / r.height);
+    if (!Number.isFinite(k) || k <= 0)
+        return { x: 0, y: 0 };
+    return {
+        x: v.x + (cx - r.left - (r.width - v.width / k) / 2) * k,
+        y: v.y + (cy - r.top - (r.height - v.height / k) / 2) * k
+    };
+};
+/**
+ * When events happened, on the Effect `Clock`, read as the mount hears one: the Clock's now, less each event's age on
+ * the page's clock (`performance.now() - timeStamp`); an event of no age, or of none a number reads, at now. Both
+ * clocks are read once, so a move's merged events keep their order.
+ */
+const timesOf = (clock) => {
+    const now = clock.currentTimeMillisUnsafe();
+    const page = performance.now();
+    return (e) => {
+        const age = page - e.timeStamp;
+        return Number.isFinite(age) && age > 0 ? now - age : now;
+    };
+};
+const listen = (node, behavior, send, clock) => {
+    // The shown form's viewBox (a hidden form is 0 wide); the drawing's is the first. A box with no form shown reads a
+    // point from its own top left, where it is now.
+    const at = (cx, cy) => Option.match(Array.findFirst(node.querySelectorAll("svg.ed-root"), (s) => s.clientWidth > 0), {
+        onNone: () => {
+            const box = node.getBoundingClientRect();
+            return { x: cx - box.left, y: cy - box.top };
+        },
+        onSome: (svg) => inViewBox(svg, cx, cy)
+    });
+    // The mouse's or the pen's last point on the screen, as the box heard it: its move's, press's or release's, its
+    // `pointerover`'s, which Chrome fires as the page's scroll brings the box under it, or a wheel's, which is the
+    // mouse's (Chrome numbers the mouse 1); none over a plugin's own part, or once it leaves the box, as Chrome tells the
+    // box before the scroll that took it from under the mouse.
+    let mouse;
+    const track = (e) => {
+        if (e.pointerType !== "touch")
+            mouse = owned(e) ? undefined : { pointer: e.pointerId, cx: e.clientX, cy: e.clientY };
+    };
+    const wheeled = (e) => {
+        mouse = owned(e) ? undefined : { pointer: mouse?.pointer ?? 1, cx: e.clientX, cy: e.clientY };
+    };
+    // A move's merged points: the events its `getCoalescedEvents` lists before its own, which the browser lists last.
+    const coalesced = (e, timeOf) => {
+        const listed = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+        const before = Array.filter(listed, (c) => c.timeStamp < e.timeStamp);
+        return Array.map(before, (c) => ({ ...at(c.clientX, c.clientY), t: timeOf(c) }));
+    };
+    const gestureOf = (e, phase) => {
+        const timeOf = timesOf(clock);
+        const p = { ...at(e.clientX, e.clientY), pointer: e.pointerId, t: timeOf(e) };
+        const merged = phase === "Move" ? coalesced(e, timeOf) : [];
+        return merged.length > 0 ? Gesture.Move({ ...p, coalesced: merged }) : Gesture[phase](p);
+    };
+    const point = (e, phase) => send(gestureOf(e, phase));
+    // A touch's press, held till it is known. The pointers the board gets nothing more of (`spent`) till they leave the
+    // box, as a finger does as it lifts, or press again: a touch whose press went unsent, and the pinch's fingers.
+    const holds = new Map();
+    const spent = new Set();
+    // A second finger lands: the first's press goes, unsent where it is held, else cancelled at the second's time.
+    const joined = (first, e) => {
+        if (!holds.delete(first))
+            send(Gesture.Cancel({ x: 0, y: 0, pointer: first, t: timesOf(clock)(e) }));
+        spent.add(first);
+    };
+    const two = pinchOf(at, send, node, behavior, joined);
+    const active = new Set();
+    // The presses a mouse or a pen holds: a finger that lands meanwhile is spent, no pinch's.
+    const steady = new Set();
+    const down = (e) => {
+        track(e);
+        if (e.button !== 0 || owned(e))
+            return;
+        if (e.pointerType === "touch" && steady.size > 0)
+            return void spent.add(e.pointerId);
+        if (e.pointerType !== "touch")
+            steady.add(e.pointerId);
+        try {
+            node.setPointerCapture?.(e.pointerId);
+        }
+        catch {
+            // Synthetic or unattached pointer events may reject capture.
+        }
+        active.add(e.pointerId);
+        spent.delete(e.pointerId);
+        if (two.take(e))
+            return void spent.add(e.pointerId);
+        if (e.pointerType !== "touch")
+            return point(e, "Down");
+        holds.set(e.pointerId, { down: gestureOf(e, "Down"), pageMay: pageMayTake(e.target) });
+    };
+    // A touch held where the page may take it moves for the page; where it can't, its first move sends its press.
+    const move = (e) => {
+        track(e);
+        if (owned(e) || two.take(e) || spent.has(e.pointerId))
+            return;
+        const held = holds.get(e.pointerId);
+        if (held?.pageMay === true)
+            return;
+        if (held !== undefined)
+            send(held.down);
+        holds.delete(e.pointerId);
+        point(e, "Move");
+    };
+    // A pointer's end, once: the lostpointercapture a browser fires after a captured pointer's pointerup or
+    // pointercancel ends a press that has ended already; one lost while it is pressed cancels it. A touch held till its
+    // release is a tap, its press sent then; one the page takes, or loses, goes unsent.
+    const end = (e) => {
+        if (e.type === "pointerup")
+            track(e);
+        steady.delete(e.pointerId);
+        const ended = !active.delete(e.pointerId);
+        if (ended && (owned(e) || e.type === "lostpointercapture"))
+            return;
+        if (two.take(e) || spent.has(e.pointerId))
+            return;
+        const held = holds.get(e.pointerId);
+        const up = e.type === "pointerup";
+        holds.delete(e.pointerId);
+        if (held !== undefined && !up)
+            return void spent.add(e.pointerId);
+        if (held !== undefined)
+            send(held.down);
+        point(e, up ? "Up" : "Cancel");
+    };
+    // A pointer off the box: the mouse's point forgotten, and the hover let go where nothing is pressed.
+    const gone = (pointer, e) => {
+        if (mouse?.pointer === pointer)
+            mouse = undefined;
+        if (spent.delete(pointer))
+            return;
+        if (active.size === 0)
+            send(Gesture.Cancel({ x: 0, y: 0, pointer, t: timesOf(clock)(e) }));
+    };
+    const leave = (e) => gone(e.pointerId, e);
+    // An end the box never heard, the press's capture refused and the pointer let go off the box: the press ended as the
+    // box's end would, and the pointer neither steady nor spent, as no leave may follow.
+    const away = (e) => {
+        if (e.target instanceof Node && node.contains(e.target))
+            return;
+        if (active.has(e.pointerId))
+            end(e);
+        steady.delete(e.pointerId);
+        spent.delete(e.pointerId);
+    };
+    let width = -1;
+    let lastSizes = {};
+    const observer = typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver((entries) => {
+            const w = Math.round(entries[0]?.contentRect.width ?? 0);
+            const sizes = {};
+            for (const copy of node.querySelectorAll("[data-measure]")) {
+                const r = copy.getBoundingClientRect();
+                const key = copy.dataset["measure"] ?? "";
+                if (key !== "")
+                    sizes[key] = { width: r.width, height: r.height };
+            }
+            if (w > 0 && (w !== width || !sameSizes(sizes, lastSizes))) {
+                width = w;
+                lastSizes = sizes;
+                send(Gesture.Measured({ width: w, sizes }));
+            }
+        });
+    observer?.observe(node);
+    const listening = new AbortController();
+    const { signal } = listening;
+    signal.addEventListener("abort", () => observer?.disconnect());
+    const on = [
+        ["pointerdown", down],
+        ["pointermove", move],
+        ["pointerup", end],
+        ["pointercancel", end],
+        ["lostpointercapture", end],
+        ["pointerleave", leave],
+        ["pointerover", track]
+    ];
+    for (const [name, f] of on)
+        node.addEventListener(name, f, { signal });
+    // A press whose box the page takes out of the document loses its capture there: the browser fires the
+    // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
+    // from the box is ended already by then.
+    node.ownerDocument.addEventListener("lostpointercapture", end, { signal });
+    node.ownerDocument.addEventListener("pointerup", away, { signal });
+    node.ownerDocument.addEventListener("pointercancel", away, { signal });
+    node.addEventListener("wheel", (e) => (wheeled(e), two.wheel(e)), { passive: false, signal });
+    // The page scrolled under a still mouse, which fires no move: the mouse's last point again, read against where the
+    // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in, and no other. Chrome
+    // fires the box's `pointerleave` or `pointerover` before it (m2's `ui-events.md`); where no leave came and the box
+    // has left the mouse, the scroll is its leave, but under a press, whose capture keeps it on the box.
+    const scrolled = (e) => {
+        if (mouse === undefined || !(e.target instanceof Node && e.target.contains(node)))
+            return;
+        const { cx, cy, pointer } = mouse;
+        const r = node.getBoundingClientRect();
+        const on = cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom;
+        if (on || active.has(pointer))
+            send(Gesture.Move({ ...at(cx, cy), pointer, t: timesOf(clock)(e) }));
+        else
+            gone(pointer, e);
+    };
+    node.ownerDocument.addEventListener("scroll", scrolled, { capture: true, passive: true, signal });
+    return () => listening.abort();
+};
+/**
+ * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); two fingers' pinch, a second finger
+ * ending the first's press (`joined`, given the first's pointer and the second's press), a third and on ignored. A
+ * mouse or a pen is never a pinch's: their events are not its.
+ */
+const pinchOf = (at, send, node, behavior, joined) => {
+    const points = new Map();
+    let pinch;
+    const spread = () => {
+        const [a, b] = [...points.values()];
+        return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : undefined;
+    };
+    const isEnd = (t) => t === "pointerup" || t === "pointercancel" || t === "lostpointercapture";
+    const onDown = (e) => {
+        if (points.size >= 2)
+            return true;
+        points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (points.size !== 2)
+            return false;
+        for (const id of points.keys()) {
+            if (id !== e.pointerId)
+                joined(id, e);
+        }
+        pinch = spread()?.d ?? 0;
+        return true;
+    };
+    /** Whether a pinch takes the pointer's event: a finger's only. */
+    const take = (e) => {
+        if (e.pointerType !== "touch")
+            return false;
+        const was = pinch !== undefined;
+        if (isEnd(e.type)) {
+            if (points.delete(e.pointerId) && points.size < 2)
+                pinch = undefined;
+            return was;
+        }
+        if (e.type === "pointerdown")
+            return onDown(e);
+        if (!points.has(e.pointerId))
+            return was;
+        points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const s = e.type === "pointermove" && pinch !== undefined ? spread() : undefined;
+        if (s === undefined || pinch === undefined)
+            return was;
+        const scale = pinch > 0 && s.d > 0 ? s.d / pinch : 0;
+        if (Number.isFinite(scale) && scale > 0)
+            send(Gesture.Pinch({ scale, ...at(s.x, s.y) }));
+        pinch = s.d;
+        return true;
+    };
+    const wheel = (e) => {
+        if (!takes(behavior(), e.ctrlKey || e.metaKey))
+            return;
+        e.preventDefault();
+        const { deltaX, deltaY } = pxOf(e, node);
+        if (Number.isFinite(deltaX) && Number.isFinite(deltaY)) {
+            send(Gesture.Wheel({ deltaX, deltaY, ctrl: e.ctrlKey, meta: e.metaKey, ...at(e.clientX, e.clientY) }));
+        }
+    };
+    return { take, wheel };
+};
