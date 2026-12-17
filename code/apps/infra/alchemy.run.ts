@@ -4,6 +4,7 @@ import { Config, Effect } from "effect"
 import ApiLive, { Api } from "@tutor/api/worker"
 import { Failures } from "@tutor/api/resources"
 import { siteHost } from "@tutor/api/site"
+import { API_ROUTES } from "@tutor/web/forward"
 
 /**
  * Stages: `dev` (shared development) and `pr-<n>` (one per pull request, destroyed when it closes),
@@ -15,7 +16,12 @@ import { siteHost } from "@tutor/api/site"
  */
 export default Alchemy.Stack(
   "SocraticTutor",
-  { providers: Cloudflare.providers(), state: Cloudflare.state() },
+  {
+    providers: Cloudflare.providers(),
+    // Its own state store: the account's default `alchemy-state-store` is shared with stacks on older Alchemy
+    // releases (state store v7), and this release needs v9, so upgrading the shared one would break theirs.
+    state: Cloudflare.state({ workerName: "socratic-tutor-state" })
+  },
   Effect.gen(function*() {
     const api = yield* Api
     const failures = yield* Failures
@@ -41,10 +47,11 @@ export default Alchemy.Stack(
       mechanisms: { email: [{ id: alertEmail }] }
     })
 
-    // The second alert counts the Failures dataset's data points. The table name follows the Analytics Engine
-    // SQL API; Cloudflare checks the query when the alert is saved, so the first deploy confirms it.
+    // The second alert counts the Failures dataset's data points. The alerts' SQL API names Analytics Engine
+    // datasets `events.analyticsEngine."<dataset>"`, needs the account scope, and has no `_sample_interval` column;
+    // count() is enough for a "> 0" trigger, since sampling only thins out high volumes.
     yield* Cloudflare.Alerting.CustomAlert("FailureCount", {
-      query: `SELECT SUM(_sample_interval) AS value FROM ${failures.dataset}`,
+      query: `SELECT count() AS value FROM events.analyticsEngine."${failures.dataset}" WHERE accountTag = '${accountId}'`,
       trigger: { type: "threshold", operator: ">", value: 0, window: "5m" },
       every: "5m",
       mechanisms: { email: [{ id: alertEmail }] }
@@ -56,7 +63,10 @@ export default Alchemy.Stack(
       main: "src/forward.ts",
       // The site's custom domain; Cloudflare adds its DNS record and certificate. It is the origin the API checks.
       domain: host,
-      env: { API: api }
+      env: { API: api },
+      // A single-page app answers unknown paths with its shell before the Worker runs, so the API's paths
+      // (the list forward.ts routes by) go to the Worker first.
+      assets: { runWorkerFirst: API_ROUTES }
     })
 
     return { url: web.url, api: api.url }

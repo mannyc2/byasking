@@ -104,6 +104,9 @@ importers:
       '@tutor/api':
         specifier: workspace:*
         version: link:../api
+      '@tutor/web':
+        specifier: workspace:*
+        version: link:../web
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@types/node@26.6.12)(effect@4.2.1)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)))(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(ws@8.23.3)

@@ -114,7 +114,10 @@ export const makeApi = (config: { readonly origin: string }) => {
       bearer_methods_supported: ["header"],
       resource_name: "Socratic tutor"
     },
-    requiredScopes: ["tutor:read"],
+    // What clients ask for first. Tutoring writes (create_course, record_check), and some clients (claude.ai) never
+    // step up after a 403, so asking for read alone left them read-only. Advertised only: each tool still checks
+    // its own scope, and the consent page lets the learner grant read alone.
+    requiredScopes: [...GRANTABLE],
     validateToken: (env: Env) => async (res: string, token: string) => {
       if (token.startsWith("stp_")) {
         const principal = await depsOf(env).authenticatePersonal(token)

@@ -189,7 +189,8 @@ export default Api.make(
       CloudflareD1(GlobalDb),
       Cloudflare.D1.QueryDatabaseBinding,
       Cloudflare.AnalyticsEngine.WriteDatasetBinding,
-      Cloudflare.Email.SendBinding
+      Cloudflare.Email.SendBinding,
+      Cloudflare.RateLimitBinding
     ))
   ) as any
 )

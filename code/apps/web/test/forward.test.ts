@@ -13,4 +13,22 @@ describe("web Worker forward", () => {
     await forward.fetch(new Request("https://app.tutor.test/apiary"), env)
     expect(seen).toEqual(["api /api/me", "assets /courses/logic", "assets /apiary"])
   })
+
+  it("sends sign-in, OAuth and MCP to the API Worker, since the site's origin is the one the API advertises", async () => {
+    const seen: Array<string> = []
+    const env = {
+      API: { fetch: async (r: Request) => (seen.push(`api ${new URL(r.url).pathname}`), new Response("api")) },
+      ASSETS: { fetch: async (r: Request) => (seen.push(`assets ${new URL(r.url).pathname}`), new Response("app")) }
+    }
+    for (const path of [
+      "/mcp", "/mcp/sse", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp",
+      "/authorize", "/oauth/token", "/oauth/register", "/sign-in", "/auth/magic-link/verify",
+      "/", "/mcpx", "/sign-in/extra", "/authors"
+    ]) await forward.fetch(new Request(`https://app.tutor.test${path}`), env)
+    expect(seen).toEqual([
+      "api /mcp", "api /mcp/sse", "api /.well-known/oauth-authorization-server", "api /.well-known/oauth-protected-resource/mcp",
+      "api /authorize", "api /oauth/token", "api /oauth/register", "api /sign-in", "api /auth/magic-link/verify",
+      "assets /", "assets /mcpx", "assets /sign-in/extra", "assets /authors"
+    ])
+  })
 })

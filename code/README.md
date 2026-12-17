@@ -33,11 +33,12 @@ Everything else comes from Alchemy. Signing in picks the account. The site's add
 
 Sign in to Cloudflare once, in the browser. Choose OAuth, then All Scopes (Basic Scopes leaves out Email Sending, Turnstile and alerts), then your account:
 ```
-cd apps/infra && pnpm exec alchemy profile edit --add Cloudflare
+cd apps/infra && pnpm alchemy profile edit --add Cloudflare
 ```
 Then deploy:
 ```
-cd apps/infra && pnpm exec alchemy deploy alchemy.run.ts --stage dev
+cd apps/infra && pnpm alchemy deploy alchemy.run.ts --stage dev
 ```
+Run Alchemy through `pnpm alchemy` (the package script), not `pnpm exec alchemy`: the script loads `cloudflare-node-stub.mjs`, without which Node can't import the Workers' code.
 
 Sending to learners' addresses needs the Workers Paid plan; on the Free plan only verified addresses on the account get mail. Under `alchemy dev` the mail is saved as `.eml` files in `.alchemy/local/email` instead of being sent, and the sign-in check is skipped on localhost. In CI, providers read `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` instead of a profile.

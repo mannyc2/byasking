@@ -180,8 +180,10 @@ describe("the API Worker", () => {
     const res = await call("/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })
     expect(res.status).toBe(401)
     expect(res.headers.get("www-authenticate")).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`)
+    // Clients that never step up after a 403 must get write in the first grant, so the challenge asks for both.
+    expect(res.headers.get("www-authenticate")).toContain(`scope="tutor:read tutor:write"`)
     const meta = (await (await call("/.well-known/oauth-protected-resource/mcp")).json()) as any
-    expect(meta).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ORIGIN], scopes_supported: ["tutor:read"] })
+    expect(meta).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ORIGIN], scopes_supported: ["tutor:read", "tutor:write"] })
     const as = (await (await call("/.well-known/oauth-authorization-server")).json()) as any
     expect(as.scopes_supported).toEqual(["tutor:read", "tutor:write", "tutor:manage"])
     expect(as.registration_endpoint).toBe(`${ORIGIN}/oauth/register`)
