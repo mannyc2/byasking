@@ -3,3 +3,7 @@ node_modules
 .alchemy
 dist
 .env
+.env.*
+!.env.example
+# The vendored effect-diagram packages are prebuilt: their dist/ is the package.
+!vendor/effect-diagram/*/dist
