@@ -1,3 +1,4 @@
+import type { Native } from "@effect/ui-native"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { SyncChange } from "./protocol.ts"
@@ -50,7 +51,21 @@ export interface Exhibit {
   readonly renderWeb: <M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>
   readonly renderMatrix?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
   readonly renderTerminal?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
+  /** The real iOS view, built from the native primitives. */
+  readonly renderNative?: (<M>(h: Native.Tags<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
+  /** A mock-up of the iOS view, drawn with web primitives, until there's a real one. */
   readonly renderIos?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
+}
+
+/**
+ * What a frame shows. `live` runs the component itself. `native` is the real iOS view with a browser drawing it.
+ * `mockup` is HTML made to look like a surface we haven't built the view for yet.
+ */
+export type SurfaceSource = "live" | "native" | "mockup"
+
+export const sourceOf = (exhibit: Exhibit, surface: SurfaceId): SurfaceSource => {
+  if (surface === "ios") return exhibit.renderNative === undefined ? "mockup" : "native"
+  return surface === "terminal" ? "mockup" : "live"
 }
 
 /** Names an exhibit's shape, so its render functions get their types. `test/exhibits.test.ts` checks the rest. */

@@ -1,4 +1,4 @@
-import { row, Span, Text } from "@tutor/design-system"
+import { row, Span, Text } from "@tutor/design-system/web"
 import { type Agent, CourseId } from "@tutor/domain"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"

@@ -1,4 +1,6 @@
-import { AskBar, Box, type Emphasis, Pressable, Row, Span, Stack, Text, TextField } from "@tutor/design-system"
+import * as Ios from "@tutor/design-system/native"
+import type { Emphasis } from "@tutor/design-system/options"
+import { AskBar, Box, Pressable, Row, Span, Stack, Text, TextField } from "@tutor/design-system/web"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
 const emphases: ReadonlyArray<Emphasis> = ["primary", "plain", "bare", "danger"]
@@ -21,8 +23,8 @@ export const pressableExhibit = defineExhibit({
   summary:
     "One ink primary per view, outlined plain beside it, bare in toolbars, and danger only on irreversible confirms.",
   code: [
-    'Pressable(h, { emphasis: "primary", onPress: Msg.Started() }).children("Start review")',
-    'Pressable(h, { emphasis: "danger", onPress: Msg.Confirmed() }).children("Delete account")'
+    'Pressable(h, { label: "Start review", emphasis: "primary", onPress: Msg.Started() })',
+    'Pressable(h, { label: "Delete account", emphasis: "danger", onPress: Msg.Confirmed() })'
   ],
   variants: [
     {
@@ -61,18 +63,20 @@ export const pressableExhibit = defineExhibit({
     return Stack(h, { gap: 4, align: "start" }).children(
       Row(h, { gap: 3, wrap: true }).children(
         Pressable(h, {
+          label: labelForEmphasis[emphasis],
           emphasis,
           size,
           pressed,
           disabled,
           onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
-        }).children(labelForEmphasis[emphasis]),
+        }),
         emphasis !== "plain" &&
           Pressable(h, {
+            label: "Cancel",
             emphasis: "plain",
             size,
             onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis: "plain" } })
-          }).children("Cancel")
+          })
       ),
       Text(h, { role: "small", tone: "muted" }).children(
         emphasis === "danger"
@@ -94,17 +98,16 @@ export const pressableExhibit = defineExhibit({
               Row(h, { gap: 3, wrap: true }).children(
                 emphases.map((emphasis) =>
                   Pressable(h, {
+                    label: labelForEmphasis[emphasis],
                     emphasis,
                     size,
                     onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis, size } })
-                  })
-                    .key(`${size}-${emphasis}`)
-                    .children(labelForEmphasis[emphasis])
+                  }).key(`${size}-${emphasis}`)
                 )
               ),
               Row(h, { gap: 3, wrap: true }).children(
-                Pressable(h, { emphasis: "plain", size, pressed: true }).children("Pressed"),
-                Pressable(h, { emphasis: "plain", size, disabled: true }).children("Disabled")
+                Pressable(h, { label: "Pressed", emphasis: "plain", size, pressed: true }),
+                Pressable(h, { label: "Disabled", emphasis: "plain", size, disabled: true })
               )
             )
           )
@@ -127,26 +130,21 @@ export const pressableExhibit = defineExhibit({
       h.div.class("g-tui-footer").children("enter press   tab next   esc cancel")
     )
   },
-  renderIos: (h, ctx) => {
+  renderNative: (h, ctx) => {
     const emphasis = toEmphasis(variantValue(ctx.variants, "emphasis", "primary"))
+    const size = variantValue(ctx.variants, "size", "regular") === "small" ? "small" : "regular"
     const pressed = ctx.state === "pressed"
-    const disabled = ctx.state === "disabled"
-    return Stack(h, { gap: 4 })
-      .class("g-ios-content")
-      .children(
-        Text(h, { role: "small", tone: "quiet" }).children(
-          "Primary sits full width at 52 pt height above the home indicator."
-        ),
-        Pressable(h, {
-          emphasis,
-          pressed,
-          disabled,
-          onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
-        })
-          .class("g-ios-primary")
-          .children(labelForEmphasis[emphasis]),
-        Pressable(h, { emphasis: "bare" }).children("Skip for now")
-      )
+    return Ios.Stack(h, { gap: 4 }).children(
+      Ios.Pressable(h, {
+        label: labelForEmphasis[emphasis],
+        emphasis,
+        size,
+        pressed,
+        disabled: ctx.state === "disabled",
+        onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
+      }),
+      Ios.Pressable(h, { label: "Cancel", size, onPress: ctx.onSync({ state: "idle" }) })
+    )
   }
 })
 
@@ -233,23 +231,20 @@ export const textFieldExhibit = defineExhibit({
           .children(draft === "" ? "type to answer   :harder   esc back" : "enter send   esc clear")
       )
   },
-  renderIos: (h, ctx) => {
-    const draft = draftByState[ctx.state] ?? ""
-    return Stack(h, { gap: 4 })
-      .class("g-ios-content")
-      .children(
-        ctx.state === "submitted" &&
-          Box(h, { pad: 3, surface: "surface", radius: 2 })
-            .attr("data-state", "own")
-            .class("p-node")
-            .children("He would defend the third premise because recognition needs a mark."),
-        AskBar(h, {
-          label: "Your answer",
-          value: draft,
-          placeholder: "Type your answer",
-          onUpdate: (value) => ctx.onSync({ state: value.trim() === "" ? "empty" : "typing" }),
-          onSubmit: ctx.onSync({ state: "submitted" })
+  renderNative: (h, ctx) =>
+    Ios.Stack(h, { gap: 4 }).children(
+      Ios.TextField(h, {
+        key: `field:${ctx.instance}`,
+        label: "Your reason",
+        value: draftByState[ctx.state] ?? "",
+        placeholder: "Explain which premise fails",
+        hideLabel: variantValue(ctx.variants, "hideLabel", "visible") === "hidden",
+        onUpdate: (value) => ctx.onSync({ state: value.trim() === "" ? "empty" : "typing" })
+      }),
+      ctx.state === "submitted" &&
+        Ios.Node(h, {
+          label: "He would defend the third premise because recognition needs a mark.",
+          signal: { state: "own" }
         })
-      )
-  }
+    )
 })

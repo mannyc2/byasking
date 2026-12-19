@@ -1,5 +1,7 @@
 # Socratic tutor design system (v0.2)
 
+**The code now lives in `code/packages/design-system`.** `src/` here is the v0.4 original, kept for its reference page. `DECISIONS.md` is still where decisions go.
+
 Tokens and composable primitives for the tutor's Effect UI app (effect 4.2.0).
 
 - `src/tokens.ts`: colours (neutrals and signals, light and dark), type roles, space, radius, motion, layout.

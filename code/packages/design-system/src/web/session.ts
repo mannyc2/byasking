@@ -1,5 +1,5 @@
 /**
- * Session primitives: the pieces that turn a stage into a conversation
+ * Session pieces: what turns a stage into a conversation
  * without a chat panel. The tutor's words are `Caption`s on the stage, the
  * learner answers on the stage or in an `AskBar` that only waits, a stated
  * guess is a `Guess` with a Change, every item on the stage carries the same
@@ -172,5 +172,5 @@ export const AskBar = <M>(
         .attr("autocomplete", "off")
         .value(o.value)
         .on("input", ({ value }) => o.onUpdate(value)),
-      Pressable(h, { type: "submit", emphasis: o.value.trim() === "" ? "plain" : "primary" }).children("Send")
+      Pressable(h, { label: "Send", type: "submit", emphasis: o.value.trim() === "" ? "plain" : "primary" })
     )

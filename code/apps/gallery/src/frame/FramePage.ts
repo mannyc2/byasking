@@ -1,4 +1,4 @@
-import { Text } from "@tutor/design-system"
+import { Text } from "@tutor/design-system/web"
 import { Effect, Schema, Stream } from "effect"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"

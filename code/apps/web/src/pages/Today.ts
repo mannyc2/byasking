@@ -1,5 +1,5 @@
 import type { DueReview } from "@tutor/core/views"
-import { Heading, Stack, stack, Text } from "@tutor/design-system"
+import { Heading, Stack, stack, Text } from "@tutor/design-system/web"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"

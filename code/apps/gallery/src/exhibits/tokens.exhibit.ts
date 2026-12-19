@@ -1,4 +1,4 @@
-import { grid, Row, row, Span, Stack, Text } from "@tutor/design-system"
+import { grid, Row, row, Span, Stack, Text } from "@tutor/design-system/web"
 import { motion, radius, space, type } from "@tutor/design-system/tokens"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 

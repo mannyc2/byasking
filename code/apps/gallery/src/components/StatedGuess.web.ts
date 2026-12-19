@@ -1,4 +1,4 @@
-import { Pressable, row, Span } from "@tutor/design-system"
+import { Pressable, row, Span } from "@tutor/design-system/web"
 import { Layer } from "effect"
 import { Component } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
@@ -38,41 +38,41 @@ export const StatedGuessWebNoDeps = Html.component(StatedGuessLogic).make({
                 choices(props, model).map((c, i) =>
                   (i === 0
                     ? Pressable(h, {
+                        label: c.label,
                         size: "small",
                         pressed: c.current,
                         onPress: M.PickedReading({ readingId: c.id })
                       }).ref(FirstReading)
                     : Pressable(h, {
+                        label: c.label,
                         size: "small",
                         pressed: c.current,
                         onPress: M.PickedReading({ readingId: c.id })
                       })
-                  )
-                    .key(c.id)
-                    .children(c.label)
+                  ).key(c.id)
                 ),
-                Pressable(h, { size: "small", emphasis: "bare", onPress: M.CancelledChange() }).children("Cancel")
+                Pressable(h, { label: "Cancel", size: "small", emphasis: "bare", onPress: M.CancelledChange() })
               )
           : Span(h, { role: "small", tone: "quiet" }).attr("data-part", "text").children(sentence(props, model)),
         model.mode === "stated" &&
-          Pressable(h, { size: "small", emphasis: "bare", onPress: M.RequestedChange() })
+          Pressable(h, { label: "Change", size: "small", emphasis: "bare", onPress: M.RequestedChange() })
             .attr("data-part", "change")
-            .ref(ChangeButton)
-            .children("Change"),
+            .ref(ChangeButton),
         model.mode === "stated" &&
           canUndo(model) &&
-          Pressable(h, { size: "small", emphasis: "bare", onPress: M.RequestedUndo() })
-            .attr("data-part", "undo")
-            .children("Undo"),
+          Pressable(h, { label: "Undo", size: "small", emphasis: "bare", onPress: M.RequestedUndo() }).attr(
+            "data-part",
+            "undo"
+          ),
         model.mode === "why"
           ? row(h.div, { gap: 2, wrap: true })
               .attr("data-part", "why")
               .children(
                 Span(h, { role: "small", tone: "quiet" }).children(props.guess.why),
-                Pressable(h, { size: "small", emphasis: "bare", onPress: M.DismissedWhy() }).children("Close")
+                Pressable(h, { label: "Close", size: "small", emphasis: "bare", onPress: M.DismissedWhy() })
               )
           : model.mode === "stated" &&
-              Pressable(h, { size: "small", emphasis: "bare", onPress: M.RequestedWhy() }).children("Why"),
+              Pressable(h, { label: "Why", size: "small", emphasis: "bare", onPress: M.RequestedWhy() }),
         model.error !== null && Span(h, { role: "small" }).attr("role", "alert").children(model.error)
       )
   }

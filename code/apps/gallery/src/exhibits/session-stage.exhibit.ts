@@ -17,7 +17,7 @@ import {
   stack,
   StepDots,
   Text
-} from "@tutor/design-system"
+} from "@tutor/design-system/web"
 import {
   beatByState,
   beatIndexOf,
@@ -42,7 +42,7 @@ export const sessionStageExhibit = defineExhibit({
   summary:
     "The approved Meno 80d session without a chat panel: argument map, live captions, stated guess, step dots, and waiting answer bar.",
   code: [
-    'Scene(h, { label: "Meno\'s argument", focusing })',
+    'Scene(h, { label: "Meno\'s argument" })',
     'Caption(h, { ask: true }).children("Which premise would Meno try to defend now?")',
     'StepDots(h, { count: 5, current, label: "Steps", onStep })'
   ],
@@ -83,14 +83,19 @@ export const sessionStageExhibit = defineExhibit({
     const p2 = PREMISES[1]
     const p3 = PREMISES[2]
 
-    const premiseNode = (id: string, label: string) =>
-      Node(h, {
-        signal: derivePremiseSignal(beat, id, reading, pressed),
+    const premiseNode = (id: string, label: string) => {
+      const signal = derivePremiseSignal(beat, id, reading, pressed)
+      return Node(h, {
+        label,
+        signal,
+        dimmed: focusing && signal === undefined,
         selected: pressed === id,
         ...(answering
           ? { onPress: ctx.onSync({ variants: { ...ctx.variants, picked: pressed === id ? "none" : id } }) }
           : {})
-      }).children(label)
+      })
+    }
+    const conclusion = reading === "half" ? beat.conclusion : undefined
 
     return stack(h.div.class(`g-session ${compact ? "g-session-compact" : ""}`), { gap: 4 }).children(
       row(h.header, { gap: 3, justify: "between" }).children(
@@ -98,11 +103,13 @@ export const sessionStageExhibit = defineExhibit({
           Span(h, { role: "label" }).children("Meno's paradox"),
           Span(h, { role: "small", tone: "muted" }).children("from Plato's Meno")
         ),
-        Pressable(h, { emphasis: "bare", size: "small" }).children(
-          ctx.surface === "mcp-inline" ? "Open fullscreen" : "End session"
-        )
+        Pressable(h, {
+          label: ctx.surface === "mcp-inline" ? "Open fullscreen" : "End session",
+          emphasis: "bare",
+          size: "small"
+        })
       ),
-      Scene(h, { label: "Meno's argument", focusing }).children(
+      Scene(h, { label: "Meno's argument" }).children(
         SceneBar(h).children(
           Span(h, { role: "small", tone: "muted" }).class("p-grow").children("Meno 80d"),
           Span(h, { role: "small", tone: "muted", numeric: true }).children(
@@ -116,7 +123,7 @@ export const sessionStageExhibit = defineExhibit({
                 p1 !== undefined && premiseNode(p1.id, p1.label),
                 beat.half &&
                   Stack(h, { gap: 1 }).children(
-                    Item(h).children(Node(h, { signal: { state: "own" } }).children(activeReading.nodeText)),
+                    Item(h).children(Node(h, { label: activeReading.nodeText, signal: { state: "own" } })),
                     Guess(h, {
                       text: `I read your example as ${activeReading.label.toLowerCase()}.`,
                       onChange: ctx.onSync({ variants: { ...ctx.variants, reading: nextReading } })
@@ -128,9 +135,9 @@ export const sessionStageExhibit = defineExhibit({
             ),
             Join(h, 3).class("g-session-join"),
             Row(h, { justify: "center" }).children(
-              Node(h, { signal: reading === "half" ? beat.conclusion : undefined })
-                .class("g-session-conclusion")
-                .children(CONCLUSION)
+              Node(h, { label: CONCLUSION, signal: conclusion, dimmed: focusing && conclusion === undefined }).class(
+                "g-session-conclusion"
+              )
             )
           )
         ),
@@ -178,15 +185,14 @@ export const sessionStageExhibit = defineExhibit({
         Stack(h, { gap: 2 }).children(
           PREMISES.map((p) =>
             Node(h, {
+              label: p.label,
               signal: derivePremiseSignal(beat, p.id, reading, pressed),
               selected: pressed === p.id,
               onPress: ctx.onSync({ variants: { ...ctx.variants, picked: pressed === p.id ? "none" : p.id } })
-            })
-              .key(p.id)
-              .children(p.label)
+            }).key(p.id)
           ),
-          beat.half && Node(h, { signal: { state: "own" } }).children(activeReading.nodeText),
-          Node(h, { signal: reading === "half" ? beat.conclusion : undefined }).children(CONCLUSION)
+          beat.half && Node(h, { label: activeReading.nodeText, signal: { state: "own" } }),
+          Node(h, { label: CONCLUSION, signal: reading === "half" ? beat.conclusion : undefined })
         ),
         Stack(h, { gap: 1 }).children(
           Text(h, { role: "reading" }).class("g-ios-caption").children(renderPhrases(h, beat.says)),

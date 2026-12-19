@@ -386,6 +386,52 @@
 .g-ios-content {
   flex: 1;
 }
+
+/* What React Native gives every view before its own style. `NativeView` writes the rest inline. */
+.g-native {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0 solid transparent;
+  background: none;
+  color: var(--n-text);
+  font:
+    14px/1.2 -apple-system,
+    system-ui;
+  text-align: start;
+}
+.g-native-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.g-native-text .g-native-text {
+  display: inline;
+  font: inherit;
+  color: inherit;
+}
+.g-native-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g-native-scroll {
+  overflow: auto;
+}
+button.g-native {
+  cursor: pointer;
+}
+button.g-native:active {
+  opacity: var(--pressed) !important;
+}
+button.g-native[aria-disabled="true"] {
+  cursor: default;
+}
 .g-ios-home {
   align-self: center;
   width: 134px;

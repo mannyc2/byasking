@@ -1,4 +1,4 @@
-import { Mark } from "@tutor/design-system"
+import { Mark } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import type { CaptionPhrase } from "./sessionBeats.ts"
 

@@ -1,4 +1,6 @@
-import { Code, CodeLine, Pressable, Row, type Signal, Stack, Token, type TokenKind } from "@tutor/design-system"
+import * as Ios from "@tutor/design-system/native"
+import type { Signal, TokenKind } from "@tutor/design-system/options"
+import { Code, CodeLine, Pressable, Row, Stack, Token } from "@tutor/design-system/web"
 import { defineExhibit } from "../core/exhibit.ts"
 
 const codeLines: ReadonlyArray<ReadonlyArray<readonly [TokenKind, string]>> = [
@@ -51,7 +53,9 @@ export const codeWalkExhibit = defineExhibit({
   kind: "primitive",
   summary:
     "Monochrome syntax by default so link hues and conflict strikes stand out cleanly on highlighted code lines.",
-  code: ['Code(h, "Counting what is due").children(lines.map((l, i) => CodeLine(h, signals[i])...))'],
+  code: [
+    'Code(h, "Counting what is due").children(lines.map((l, i) => CodeLine(h, { number: i + 1, signal: signals[i] })...))'
+  ],
   variants: [],
   states: [
     { id: "none", label: "Unfocused", description: "All lines at full contrast with monochrome syntax." },
@@ -63,22 +67,24 @@ export const codeWalkExhibit = defineExhibit({
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const signals = codeSignalsFor(ctx.state)
+    const focusing = Object.keys(signals).length > 0
     const nextState =
       ctx.state === "none" ? "line-2" : ctx.state === "line-2" ? "pair" : ctx.state === "pair" ? "conflict" : "none"
     return Stack(h, { gap: 3 }).children(
-      Code(h, "Counting what is due")
-        .attr("data-focusing", Object.keys(signals).length > 0 ? "" : undefined)
-        .children(
-          codeLines.map((tokens, index) =>
-            CodeLine(h, signals[index])
-              .key(String(index))
-              .children(tokens.map(([kind, value], j) => Token(h, kind, value).key(`${index}-${j}`)))
-          )
-        ),
-      Row(h, { gap: 3 }).children(
-        Pressable(h, { emphasis: "plain", size: "small", onPress: ctx.onSync({ state: nextState }) }).children(
-          "Next highlight"
+      Code(h, "Counting what is due").children(
+        codeLines.map((tokens, index) =>
+          CodeLine(h, { number: index + 1, signal: signals[index], dimmed: focusing && signals[index] === undefined })
+            .key(String(index))
+            .children(tokens.map(([kind, value], j) => Token(h, kind, value).key(`${index}-${j}`)))
         )
+      ),
+      Row(h, { gap: 3 }).children(
+        Pressable(h, {
+          label: "Next highlight",
+          emphasis: "plain",
+          size: "small",
+          onPress: ctx.onSync({ state: nextState })
+        })
       )
     )
   },
@@ -105,20 +111,19 @@ export const codeWalkExhibit = defineExhibit({
       })
     )
   },
-  renderIos: (h, ctx) => {
+  renderNative: (h, ctx) => {
     const signals = codeSignalsFor(ctx.state)
-    return Stack(h, { gap: 3 })
-      .class("g-ios-content")
-      .children(
-        Code(h, "Counting what is due")
-          .attr("data-focusing", Object.keys(signals).length > 0 ? "" : undefined)
-          .children(
-            codeLines.map((tokens, index) =>
-              CodeLine(h, signals[index])
-                .key(String(index))
-                .children(tokens.map(([kind, value], j) => Token(h, kind, value).key(`${index}-${j}`)))
-            )
-          )
+    const focusing = Object.keys(signals).length > 0
+    return Ios.Code(h, "Counting what is due").children(
+      codeLines.map((tokens, index) =>
+        Ios.CodeLine(h, {
+          number: index + 1,
+          signal: signals[index],
+          dimmed: focusing && signals[index] === undefined
+        })
+          .key(String(index))
+          .children(tokens.map(([kind, value], j) => Ios.Token(h, kind, value).key(`${index}-${j}`)))
       )
+    )
   }
 })

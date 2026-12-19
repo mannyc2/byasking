@@ -1,4 +1,4 @@
-# Socratic tutor design system: decisions (v0.4, 2026-12-16)
+# Socratic tutor design system: decisions (v0.5, 2026-12-19)
 
 The owner's feedback on v0.1 (2026-12-05): the fonts and colours were bad, the work had a lot of AI slop (eyebrows, for example), it should focus on primitives rather than built-up components, the colour should come from learning research and still look good, and the session's right rail needs a full redesign. v0.2 starts over from that. v0.1 is kept in `v0.1/`.
 
@@ -29,7 +29,11 @@ Type and colour options: canvas in `look-and-feel-v2/`. The owner kept the picks
 21. **Native iOS chrome (owner, 2026-12-16).** On iOS the app uses the system's TabView, sheets, menus and pickers, with our type, colour and radii inside them. The web never imitates iOS chrome.
 22. **The live dot is ink (owner, 2026-12-16).** A 6 px ink dot with a 1.2 s opacity pulse, still under reduced motion, always beside a word ("Live", "Connecting"). Green stays the agree signal.
 
-Sources for 15 to 22: the Mobbin study, "Component styling and UX direction from Mobbin" (claude.ai doc), with notes in `research/mobbin/`.
+23. **The rest of the Mobbin study is adopted (owner, 2026-12-19).** Every proposal under "Where the design system should change" in `docs/artifacts/component-styling-ux-direction-mobbin.md`: the new primitives, the tokens and the rules. In the code so far: parts that step back drop to 35 percent, and the learner's own mark is never filled. The rest lands with the primitive it belongs to.
+24. **One contract per primitive, one view per surface (2026-12-19).** What a primitive takes and means is declared once, in `options/`, which imports no host. `web/` and `native/` each draw it under the same name. An option says what a surface can't work out for itself: a button or node carries its words as `label`, a part is told it's `dimmed`, and a code line has its `number`. On the web those used to come from child text, CSS inheritance and a CSS counter, which iOS and the terminal don't have.
+25. **Web and iOS first, then the terminal (owner, 2026-12-19).** Built from the ground up: primitives, then components, then screens. This brings iOS forward from milestone M5.
+
+Sources for 15 to 23: the Mobbin study, "Component styling and UX direction from Mobbin", with notes in `research/mobbin/`.
 
 ## AI-slop tells avoided
 Eyebrows and tracked uppercase labels; slogan headers; cream + serif + amber/rust; Inter; purple gradients, cyan on dark, glows; cards everywhere, nested cards, identical card grids; one-sided accent borders; bounce or overshoot easing; pure #fff/#000; mono for non-code; icon above heading; every button primary (one ink primary per view); dark mode by default; emoji icons; gradient text.
@@ -44,4 +48,3 @@ Eyebrows and tracked uppercase labels; slogan headers; cream + serif + amber/rus
 3. effect-diagram's API (not reachable from here) and edges for arbitrary diagrams; `Join` only covers the n-to-one bracket.
 4. Auto-play: step controls work by hand; auto-advance needs a timer tied to the text clock.
 5. The client bundle is 528 KB unminified effect; worth checking tree-shaking in the app build.
-6. The rest of the Mobbin study's design system proposals (LevelMeter, Peek, Sheet and SidePanel, Band, StepList, Kbd and Command, Notice, chart and motion tokens, and the rules on fills, status words, dates, mono and celebration) are not adopted yet. They are listed in the Mobbin doc under "Where the design system should change".

@@ -6,16 +6,20 @@
     "#ds/*": "./src/*"
   },
   "exports": {
-    ".": "./src/primitives/index.ts",
+    "./options": "./src/options/index.ts",
+    "./web": "./src/web/index.ts",
+    "./native": "./src/native/index.ts",
     "./tokens": "./src/tokens.ts",
     "./tutor.css": "./css/tutor.css",
     "./tutor-artifact.css": "./css/tutor-artifact.css"
   },
   "scripts": {
     "typecheck": "tsc -p .",
+    "test": "vitest run",
     "css": "node --experimental-strip-types src/build-css.ts"
   },
   "dependencies": {
+    "@effect/ui-native": "4.2.1",
     "effect": "4.2.1"
   }
 }

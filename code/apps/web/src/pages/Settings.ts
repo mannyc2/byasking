@@ -1,4 +1,4 @@
-import { Heading, stack, Text } from "@tutor/design-system"
+import { Heading, stack, Text } from "@tutor/design-system/web"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"

@@ -1,4 +1,4 @@
-import { Box, Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system"
+import { Box, Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
@@ -40,7 +40,7 @@ export const todayScreenExhibit = defineExhibit({
     "Due reviews, active agent live indicator, and course progress shown as hairline rows with one ink primary action.",
   code: [
     'Row(h, { justify: "between" }).children(Heading(h, 1).children("Today"), LiveDot(h, false))',
-    'Pressable(h, { emphasis: "primary" }).children("Start review")'
+    'Pressable(h, { label: "Start review", emphasis: "primary" })'
   ],
   variants: [
     {
@@ -77,16 +77,19 @@ export const todayScreenExhibit = defineExhibit({
           ? Box(h, { pad: 5, surface: "surface", line: true, radius: 3 }).children(
               Stack(h, { gap: 3, align: "start" }).children(
                 Text(h).children("You have no courses yet. Start with a question or connect your agent."),
-                Pressable(h, { emphasis: "primary", onPress: ctx.onSync({ state: "due" }) }).children("Start a course")
+                Pressable(h, { label: "Start a course", emphasis: "primary", onPress: ctx.onSync({ state: "due" }) })
               )
             )
           : ctx.state === "quiet"
             ? Stack(h, { gap: 3 }).children(
                 Text(h, { role: "reading" }).children("You are caught up for today. Your next review is on Friday."),
                 Row(h, { gap: 3 }).children(
-                  Pressable(h, { emphasis: "plain", size: "small", onPress: ctx.onSync({ state: "due" }) }).children(
-                    "Show due state"
-                  )
+                  Pressable(h, {
+                    label: "Show due state",
+                    emphasis: "plain",
+                    size: "small",
+                    onPress: ctx.onSync({ state: "due" })
+                  })
                 )
               )
             : Stack(h, { gap: 4 }).children(
@@ -104,10 +107,11 @@ export const todayScreenExhibit = defineExhibit({
                         LevelDots(h, item.level),
                         Span(h, { role: "small", tone: "muted", nowrap: true }).children(item.due),
                         Pressable(h, {
+                          label: idx === 0 ? "Review" : "Open",
                           emphasis: idx === 0 ? "primary" : "plain",
                           size: "small",
                           onPress: ctx.onSync({ state: idx === 0 ? "quiet" : "due" })
-                        }).children(idx === 0 ? "Review" : "Open")
+                        })
                       )
                   )
                 )
@@ -171,8 +175,8 @@ export const todayScreenExhibit = defineExhibit({
                   )
                 ),
         ctx.state === "due" &&
-          Pressable(h, { emphasis: "primary", onPress: ctx.onSync({ state: "quiet" }) })
-            .class("g-ios-primary")
-            .children("Start review")
+          Pressable(h, { label: "Start review", emphasis: "primary", onPress: ctx.onSync({ state: "quiet" }) }).class(
+            "g-ios-primary"
+          )
       )
 })

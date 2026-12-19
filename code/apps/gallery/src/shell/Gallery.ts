@@ -1,4 +1,4 @@
-import { stack, Text } from "@tutor/design-system"
+import { stack, Text } from "@tutor/design-system/web"
 import { Head } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
 import { GalleryRoute } from "../core/routes.ts"

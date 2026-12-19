@@ -1,4 +1,4 @@
-import { Row, row, Text } from "@tutor/design-system"
+import { Row, row, Text } from "@tutor/design-system/web"
 import { Schema } from "effect"
 import { Head, Router, UiSchema } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"

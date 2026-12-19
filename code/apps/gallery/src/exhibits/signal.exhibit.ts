@@ -1,19 +1,6 @@
-import {
-  Box,
-  grid,
-  type Link,
-  Mark,
-  Node,
-  Row,
-  Scene,
-  SceneBody,
-  type Signal,
-  signalMeaning,
-  Span,
-  Stack,
-  type State,
-  Text
-} from "@tutor/design-system"
+import * as Ios from "@tutor/design-system/native"
+import { type Link, type Signal, signalMeaning, type State } from "@tutor/design-system/options"
+import { Box, grid, Mark, Node, Row, Scene, SceneBody, Span, Stack, Text } from "@tutor/design-system/web"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
 const allKinds: ReadonlyArray<Link | State> = ["link1", "link2", "link3", "agree", "conflict", "attention", "own"]
@@ -43,7 +30,7 @@ export const signalExhibit = defineExhibit({
   summary: "Every signal carries both a hue and a form so meaning survives colour blindness and greyscale.",
   code: [
     'Mark(h, { link: "link1" }).children("the first premise")',
-    'Node(h, { signal: { state: "agree" } }).children("Premise accepted")'
+    'Node(h, { label: "Premise accepted", signal: { state: "agree" } })'
   ],
   variants: [
     {
@@ -79,17 +66,18 @@ export const signalExhibit = defineExhibit({
         Mark(h, sig).children("the first premise"),
         " while the rest of the stage stays quiet."
       ),
-      Scene(h, { label: "Signal stage", focusing })
+      Scene(h, { label: "Signal stage" })
         .class("g-compact-scene")
         .children(
           SceneBody(h).children(
             grid(h.div, { gap: 3, min: 160 }).children(
               Node(h, {
+                label: "You either know what you seek or you do not.",
                 signal: sig,
                 selected,
                 onPress: ctx.onSync({ state: selected ? "default" : "selected" })
-              }).children("You either know what you seek or you do not."),
-              Node(h).children("If you know it, you need not inquire.")
+              }),
+              Node(h, { label: "If you know it, you need not inquire.", dimmed: focusing })
             )
           )
         )
@@ -109,9 +97,10 @@ export const signalExhibit = defineExhibit({
               ),
               Text(h, { role: "reading" }).children("See ", Mark(h, sig).children("marked phrase")),
               Node(h, {
+                label: "A premise on the stage",
                 signal: sig,
                 onPress: ctx.onSync({ variants: { ...ctx.variants, kind } })
-              }).children("A premise on the stage")
+              })
             )
           )
       })
@@ -136,19 +125,29 @@ export const signalExhibit = defineExhibit({
         h.div.class("g-tui-line g-tui-muted").children("    If you know it, you need not inquire.")
       )
   },
-  renderIos: (h, ctx) => {
-    const kind = variantValue(ctx.variants, "kind", "link1")
-    const sig = toSignal(kind)
-    return Stack(h, { gap: 3 })
-      .class("g-ios-content")
-      .children(
-        Text(h, { role: "reading" }).children("Pointing at ", Mark(h, sig).children("the first premise"), "."),
-        Node(h, {
-          signal: sig,
-          selected: ctx.state === "selected",
-          onPress: ctx.onSync({ state: ctx.state === "selected" ? "default" : "selected" })
-        }).children("You either know what you seek or you do not."),
-        Node(h).children("If you know it, you need not inquire.")
+  renderNative: (h, ctx) => {
+    const signal = toSignal(variantValue(ctx.variants, "kind", "link1"))
+    const selected = ctx.state === "selected"
+    return Ios.Stack(h, { gap: 4 }).children(
+      Ios.Text(h, { role: "reading" }).children(
+        "Pointing at ",
+        Ios.Mark(h, signal).children("the first premise"),
+        " while the rest of the stage stays quiet."
+      ),
+      Ios.Scene(h, { label: "Signal stage" }).children(
+        Ios.SceneBody(h).children(
+          Ios.Node(h, {
+            label: "You either know what you seek or you do not.",
+            signal,
+            selected,
+            onPress: ctx.onSync({ state: selected ? "default" : "selected" })
+          }),
+          Ios.Node(h, {
+            label: "If you know it, you need not inquire.",
+            dimmed: variantValue(ctx.variants, "focusing", "on") === "on"
+          })
+        )
       )
+    )
   }
 })

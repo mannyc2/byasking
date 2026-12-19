@@ -1,6 +1,6 @@
-import { Code, CodeLine, Heading, Pressable, Row, Span, Stack, stack, Text } from "@tutor/design-system"
+import { Code, CodeLine, Heading, Pressable, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import type { Exhibit } from "../core/exhibit.ts"
+import { type Exhibit, sourceOf, type SurfaceSource } from "../core/exhibit.ts"
 import {
   type GalleryMode,
   MULTI_VIEWPORTS,
@@ -76,12 +76,16 @@ const Viewports = (h: H, model: GalleryModel, exhibit: Exhibit) =>
     })
   )
 
-const sourceLabel = { live: "Live", preview: "HTML preview" } as const
+const sourceLabel = {
+  live: "Live",
+  native: "Live, drawn by a browser",
+  mockup: "Mock-up"
+} satisfies Record<SurfaceSource, string>
 
 const SurfaceFigure = (h: H, model: GalleryModel, exhibit: Exhibit, surface: SurfaceSpec, tall: number) =>
   Figure(
     h,
-    { name: surface.name, host: surface.host, details: [surface.detail, sourceLabel[surface.source]] },
+    { name: surface.name, host: surface.host, details: [surface.detail, sourceLabel[sourceOf(exhibit, surface.id)]] },
     ExhibitFrame(h, {
       title: `${exhibit.title}, ${surface.name} on ${surface.host}`,
       config: frameConfig(model, exhibit, surface.id),
@@ -124,9 +128,12 @@ const Reply = (
           Span(h, { role: "label" }).children(label),
           Span(h, { role: "small", tone: "muted" }).children(description)
         ),
-        Pressable(h, { size: "small", pressed: id === model.state, onPress: Msg.PickedState({ state: id }) })
-          .attr("aria-label", `Try ${label}`)
-          .children("Try it")
+        Pressable(h, {
+          label: "Try it",
+          size: "small",
+          pressed: id === model.state,
+          onPress: Msg.PickedState({ state: id })
+        }).attr("aria-label", `Try ${label}`)
       ),
       Row(h, { gap: 4, wrap: true, align: "start" }).children(
         surfaces.map((surface) =>
@@ -168,7 +175,11 @@ export const Stage = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: Exh
       Stack(h, { gap: 2 }).children(
         Text(h, { role: "label" }).children("In code"),
         Code(h, `How to use ${exhibit.title}`).children(
-          exhibit.code.map((line, index) => CodeLine(h).key(String(index)).children(line))
+          exhibit.code.map((line, index) =>
+            CodeLine(h, { number: index + 1 })
+              .key(String(index))
+              .children(line)
+          )
         )
       )
   )

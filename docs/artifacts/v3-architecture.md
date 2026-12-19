@@ -45,7 +45,7 @@ A package imports only the packages listed against it. `scripts/lint.ts` (`LAYER
 | Package | May import | Role |
 | --- | --- | --- |
 | `@tutor/domain` | none | Pure: IDs, text codecs, check primitives, errors, events, deciders, policy, projection, analytics facts |
-| `@tutor/design-system` | none | Browser components and CSS |
+| `@tutor/design-system` | none | Tokens, and each primitive's options with its web and iOS views |
 | `@tutor/scheduler` | domain | The review scheduler |
 | `@tutor/capability` | domain | `defineContract`, `toToolkit`, `toHttpApi`, `CallWatch` |
 | `@tutor/core` | domain, capability, scheduler | Principal, surface adaptation, ports, capabilities, `mcp.ts`, browser-safe `api.ts` |

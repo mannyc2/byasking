@@ -10,9 +10,10 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "effect": "4.2.1",
+    "@effect/ui-native": "4.2.1",
+    "@tutor/design-system": "workspace:*",
     "@tutor/domain": "workspace:*",
-    "@tutor/design-system": "workspace:*"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@effect/ui-devtools": "4.2.1"

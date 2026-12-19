@@ -66,16 +66,26 @@ describe("repo lint", () => {
     expect(rules("apps/web/src/forward.ts", "@tutor/web", `export default {}`)).toEqual([])
   })
 
-  it("keeps hosts out of a component's logic", () => {
+  it("keeps hosts out of what every surface shares", () => {
     expect(rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Html } from "effect/ui/html"`)).toEqual([
       "logic-has-no-host"
     ])
     expect(
-      rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Node } from "@tutor/design-system"`)
+      rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Node } from "@tutor/design-system/web"`)
     ).toEqual(["logic-has-no-host"])
     expect(
       rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Responsive } from "@effect-diagram/board/ui"`)
     ).toEqual(["logic-has-no-host"])
+    expect(
+      rules(
+        "packages/design-system/src/options/a.ts",
+        "@tutor/design-system",
+        `import { Native } from "@effect/ui-native"`
+      )
+    ).toEqual(["logic-has-no-host"])
+    expect(
+      rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Signal } from "@tutor/design-system/options"`)
+    ).toEqual([])
     expect(rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Component } from "effect/ui"`)).toEqual([])
     expect(rules("apps/web/src/session/S.web.ts", "@tutor/web", `import { Html } from "effect/ui/html"`)).toEqual([])
   })

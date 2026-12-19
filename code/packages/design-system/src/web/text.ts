@@ -4,19 +4,8 @@
  * the role carries the look, and the two never have to agree.
  */
 import type { Html } from "effect/ui/html"
-import type { TypeRole } from "../tokens.ts"
+import { type HeadingLevel, headingRoles, type TextOptions } from "../options/text.ts"
 import { decorator } from "./layout.ts"
-
-export type Tone = "default" | "quiet" | "muted"
-
-export interface TextOptions {
-  readonly role?: TypeRole
-  readonly tone?: Tone
-  /** Keep on one line: times, prices, units. */
-  readonly nowrap?: boolean
-  /** Tabular figures, for numbers in columns. */
-  readonly numeric?: boolean
-}
 
 export const text = decorator<TextOptions>((el, o = {}) =>
   el
@@ -33,9 +22,8 @@ export const Text = <M>(h: Html.H<M>, o: TextOptions = {}) => text(h.p, o)
 export const Span = <M>(h: Html.H<M>, o: TextOptions = {}) => text(h.span, o)
 
 /** A heading at a document level, with a sensible default role for the level. */
-export const Heading = <M>(h: Html.H<M>, level: 1 | 2 | 3, o: TextOptions = {}) => {
-  const role: TypeRole = o.role ?? (level === 1 ? "title" : level === 2 ? "heading" : "subheading")
-  const options = { ...o, role }
+export const Heading = <M>(h: Html.H<M>, level: HeadingLevel, o: TextOptions = {}) => {
+  const options = { role: headingRoles[level], ...o }
   return level === 1 ? text(h.h1, options) : level === 2 ? text(h.h2, options) : text(h.h3, options)
 }
 

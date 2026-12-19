@@ -1,0 +1,37 @@
+/**
+ * The tokens as React Native styles. Every colour is a pair iOS resolves
+ * when it draws, so a primitive never asks which theme is on: the system
+ * setting decides, or `Appearance.setColorScheme` when the learner picks.
+ *
+ * The app bundles the three font families named in `tokens.ts`.
+ */
+import type { Native } from "@effect/ui-native"
+import * as PlatformColor from "@effect/ui-native/kit/PlatformColor"
+import { Record } from "effect"
+import { dark, family, type Hue, light, type Neutrals, type Signals, type TypeRole, type } from "../tokens.ts"
+
+/** The neutral roles, by the names in `tokens.ts`. */
+export const color: { readonly [K in keyof Neutrals]: Native.Color } = Record.map(light.neutral, (value, role) =>
+  PlatformColor.dynamic({ light: value, dark: dark.neutral[role] })
+)
+
+export type NativeHue = { readonly [K in keyof Hue]: Native.Color }
+
+/** The signal hues, by the names in `tokens.ts`. */
+export const hue: { readonly [K in keyof Signals]: NativeHue } = Record.map(light.signal, (parts, kind) =>
+  Record.map(parts, (value, part) => PlatformColor.dynamic({ light: value, dark: dark.signal[kind][part] }))
+)
+
+const textRole = (role: TypeRole): Native.TextStyle => {
+  const [size, lineHeight, weight, face] = type[role]
+  return {
+    fontFamily: family[face],
+    fontSize: size,
+    lineHeight: Math.round(size * lineHeight),
+    fontWeight: `${weight}`,
+    ...(role === "title" || role === "heading" ? { letterSpacing: -0.01 * size } : {})
+  }
+}
+
+/** The type roles. Sizes are at the default text size; iOS scales them with Dynamic Type. */
+export const textStyle: { readonly [K in TypeRole]: Native.TextStyle } = Record.map(type, (_, role) => textRole(role))

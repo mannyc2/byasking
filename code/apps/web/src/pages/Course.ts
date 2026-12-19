@@ -1,4 +1,4 @@
-import { Text } from "@tutor/design-system"
+import { Text } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"

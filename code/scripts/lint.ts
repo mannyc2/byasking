@@ -6,7 +6,7 @@
  * - no-core-adapters: the pure core imports no platform, storage or network adapter.
  * - no-hand-rolled-surface: MCP tools, HTTP APIs and RPC groups are built only in packages/capability.
  * - no-browser-server-imports, logic-has-no-host: server code stays out of the browser build, and hosts
- *   out of a component's shared logic.
+ *   out of what every surface shares: a component's logic and the primitives' options.
  * - separator: visible text never joins two values with a separator.
  * Run with `pnpm lint:arch` (part of `pnpm lint`). Uses only the TypeScript compiler, which the repo already has.
  */
@@ -63,9 +63,12 @@ const SURFACE_NAMESPACES = new Set(["HttpApiEndpoint", "HttpApiBuilder"])
 const SERVER_ONLY =
   /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/platform-(node|bun)|@effect\/sql-|better-auth|@better-auth\/|effect\/sql|drizzle-|@tutor\/(learner-store|auth|api|infra))/
 
-/** Hosts: a component's `*.logic.ts` imports none, so every host can finish it. */
+/** Hosts: a component's `*.logic.ts` and the primitives' options import none, so every host can draw them. */
 const HOST_IMPORT =
-  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system|@effect-diagram\/board\/ui($|\/))/
+  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system\/(web|native|tui)($|\/)|@effect-diagram\/board\/ui($|\/))/
+
+const isShared = (file: string) =>
+  file.endsWith(".logic.ts") || file.includes(`design-system${sep}src${sep}options${sep}`)
 
 /** A separator between two values in visible text: a middle dot, bullet, pipe, slash or dash with spaces round it. */
 const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
@@ -122,8 +125,8 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)
     }
-    if (file.endsWith(".logic.ts") && HOST_IMPORT.test(specifier)) {
-      report("logic-has-no-host", node, `Logic is shared by every host: ${specifier} belongs in the host's file.`)
+    if (isShared(file) && HOST_IMPORT.test(specifier)) {
+      report("logic-has-no-host", node, `Every host shares this file: ${specifier} belongs in the host's own.`)
     }
     if (
       pkg !== "@tutor/web" &&

@@ -1,6 +1,7 @@
-import { Stack, Text } from "@tutor/design-system"
+import { Stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import type { Exhibit, RenderContext } from "../core/exhibit.ts"
+import { NativeView } from "./NativeView.ts"
 
 /** An exhibit as one surface shows it, inside what that surface draws around it. */
 export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContext<M>) => {
@@ -17,7 +18,7 @@ export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContex
         .class("g-ios")
         .children(
           h.div.class("g-ios-status").attr("aria-hidden", "true").children("9:41"),
-          h.div.class("g-ios-screen").children(exhibit.renderIos?.(h, ctx) ?? NotDrawn(h, "iOS")),
+          h.div.class("g-ios-screen").children(IosScreen(h, exhibit, ctx)),
           h.div.class("g-ios-home").attr("aria-hidden", "true")
         )
     case "mcp-inline":
@@ -26,6 +27,12 @@ export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContex
     case "web-phone":
       return h.div.class("g-web").children(exhibit.renderWeb(h, ctx))
   }
+}
+
+const IosScreen = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContext<M>) => {
+  const native = exhibit.renderNative
+  if (native !== undefined) return NativeView(h, (nativeH) => native(nativeH, ctx))
+  return exhibit.renderIos?.(h, ctx) ?? NotDrawn(h, "iOS")
 }
 
 const NotDrawn = <M>(h: Html.H<M>, surface: string) =>

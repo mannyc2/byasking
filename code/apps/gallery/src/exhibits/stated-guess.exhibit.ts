@@ -1,4 +1,4 @@
-import { Box, Node, Pressable, Row, row, Span, Stack, Text } from "@tutor/design-system"
+import { Box, Node, Pressable, Row, row, Span, Stack, Text } from "@tutor/design-system/web"
 import {
   canUndo,
   choices,
@@ -61,7 +61,7 @@ export const statedGuessExhibit = defineExhibit({
     const model = modelForState(ctx.state, reading)
     const activeReading = sampleGuess.readings.find((r) => r.id === model.shown) ?? sampleGuess.readings[0]
     return Stack(h, { gap: 3 }).children(
-      density === "block" && Node(h, { signal: { state: "own" } }).children(activeReading?.description ?? ""),
+      density === "block" && Node(h, { label: activeReading?.description ?? "", signal: { state: "own" } }),
       h.div
         .class("p-guess")
         .attr("data-density", density)
@@ -73,41 +73,48 @@ export const statedGuessExhibit = defineExhibit({
                 .children(
                   choices(props, model).map((c) =>
                     Pressable(h, {
+                      label: c.label,
                       size: "small",
                       emphasis: "plain",
                       pressed: c.current,
                       onPress: ctx.onSync({ state: "changed", variants: { ...ctx.variants, reading: c.id } })
-                    })
-                      .key(c.id)
-                      .children(c.label)
+                    }).key(c.id)
                   ),
-                  Pressable(h, { size: "small", emphasis: "bare", onPress: ctx.onSync({ state: "stated" }) }).children(
-                    "Cancel"
-                  )
+                  Pressable(h, {
+                    label: "Cancel",
+                    size: "small",
+                    emphasis: "bare",
+                    onPress: ctx.onSync({ state: "stated" })
+                  })
                 )
             : Span(h, { role: "small", tone: "quiet" }).children(sentence(props, model)),
           model.mode === "stated" &&
-            Pressable(h, { size: "small", emphasis: "bare", onPress: ctx.onSync({ state: "choosing" }) }).children(
-              "Change"
-            ),
+            Pressable(h, {
+              label: "Change",
+              size: "small",
+              emphasis: "bare",
+              onPress: ctx.onSync({ state: "choosing" })
+            }),
           model.mode === "stated" &&
             canUndo(model) &&
             Pressable(h, {
+              label: "Undo",
               size: "small",
               emphasis: "bare",
               onPress: ctx.onSync({ state: "stated", variants: { ...ctx.variants, reading: "half" } })
-            }).children("Undo"),
+            }),
           model.mode === "why"
             ? Row(h, { gap: 2, wrap: true }).children(
                 Span(h, { role: "small", tone: "quiet" }).children(props.guess.why),
-                Pressable(h, { size: "small", emphasis: "bare", onPress: ctx.onSync({ state: "stated" }) }).children(
-                  "Close"
-                )
+                Pressable(h, {
+                  label: "Close",
+                  size: "small",
+                  emphasis: "bare",
+                  onPress: ctx.onSync({ state: "stated" })
+                })
               )
             : model.mode === "stated" &&
-                Pressable(h, { size: "small", emphasis: "bare", onPress: ctx.onSync({ state: "why" }) }).children(
-                  "Why"
-                ),
+                Pressable(h, { label: "Why", size: "small", emphasis: "bare", onPress: ctx.onSync({ state: "why" }) }),
           model.error !== null && Span(h, { role: "small" }).attr("role", "alert").children(model.error)
         )
     )
@@ -207,7 +214,7 @@ export const statedGuessExhibit = defineExhibit({
       .class("g-ios-content")
       .children(
         density === "block" &&
-          Node(h, { signal: { state: "own" } }).children("Half knowing: the word on the tip of your tongue."),
+          Node(h, { label: "Half knowing: the word on the tip of your tongue.", signal: { state: "own" } }),
         model.mode === "choosing"
           ? Row(h, { gap: 2, wrap: true }).children(
               choices(props, model).map((c) =>

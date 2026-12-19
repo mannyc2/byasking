@@ -1,9 +1,12 @@
-import { Box, box, Divider, Grid, grid, Row, Span, Stack, Text } from "@tutor/design-system"
+import * as Ios from "@tutor/design-system/native"
+import { Box, box, Divider, Grid, grid, Row, Span, Stack, Text } from "@tutor/design-system/web"
 import type { Radius, Space } from "@tutor/design-system/tokens"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
 const toSpace = (v: string): Space => (v === "2" ? 2 : v === "6" ? 6 : 4)
 const toRadius = (v: string): Radius => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : 3)
+
+const toSurface = (v: string) => (v === "ground" || v === "sunken" ? v : "surface")
 
 export const layoutExhibit = defineExhibit({
   id: "layout",
@@ -57,8 +60,7 @@ export const layoutExhibit = defineExhibit({
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const gap = toSpace(variantValue(ctx.variants, "gap", "4"))
-    const surfaceVal = variantValue(ctx.variants, "surface", "surface")
-    const surface = surfaceVal === "ground" || surfaceVal === "sunken" ? surfaceVal : "surface"
+    const surface = toSurface(variantValue(ctx.variants, "surface", "surface"))
     const rad = toRadius(variantValue(ctx.variants, "radius", "3"))
     const items = ["Premise one", "Premise two", "Premise three", "Conclusion"]
     return Stack(h, { gap }).children(
@@ -72,14 +74,18 @@ export const layoutExhibit = defineExhibit({
       ),
       Divider(h, { space: 1 }),
       ctx.state === "fixed"
-        ? Grid(h, { gap, cols: 3 }).children(
+        ? Grid(
+            h,
+            { gap, cols: 3 },
             items.slice(0, 3).map((item) =>
               box(h.div, { pad: 3, surface: "sunken", radius: rad })
                 .key(item)
                 .children(Span(h, { role: "small" }).children(item))
             )
           )
-        : Grid(h, { gap, min: 160 }).children(
+        : Grid(
+            h,
+            { gap, min: 160 },
             items.map((item) =>
               box(h.div, { pad: 3, surface: "sunken", radius: rad })
                 .key(item)
@@ -120,25 +126,21 @@ export const layoutExhibit = defineExhibit({
         ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise three"),
         ctx.state !== "fixed" && h.div.class("g-tui-line").children("└─ Conclusion")
       ),
-  renderIos: (h, ctx) =>
-    Stack(h, { gap: 3 })
-      .class("g-ios-content")
-      .children(
-        Box(h, { pad: 4, surface: "surface", line: true, radius: 3 }).children(
-          Stack(h, { gap: 1 }).children(
-            Span(h, { role: "label" }).children("Box container"),
-            Text(h, { role: "small", tone: "quiet" }).children("Native stack spacing mapped to iOS points.")
-          )
-        ),
-        Stack(h, { gap: 2 }).children(
-          (ctx.state === "fixed"
-            ? ["Premise one", "Premise two", "Premise three"]
-            : ["Premise one", "Premise two", "Premise three", "Conclusion"]
-          ).map((item) =>
-            Box(h, { pad: 3, surface: "surface", line: true, radius: 2 })
-              .key(item)
-              .children(Span(h, { role: "small" }).children(item))
-          )
-        )
-      )
+  renderNative: (h, ctx) => {
+    const gap = toSpace(variantValue(ctx.variants, "gap", "4"))
+    const surface = toSurface(variantValue(ctx.variants, "surface", "surface"))
+    const radius = toRadius(variantValue(ctx.variants, "radius", "3"))
+    const cell = (item: string) =>
+      Ios.Box(h, { pad: 3, surface: "sunken", radius }).children(Ios.Text(h, { role: "small" }).children(item))
+    return Ios.Stack(h, { gap }).children(
+      Ios.Box(h, { pad: 4, surface, line: true, radius }).children(
+        Ios.Text(h, { role: "label" }).children("Box container"),
+        Ios.Text(h, { role: "small", tone: "quiet" }).children("The same space scale, in points.")
+      ),
+      Ios.Divider(h, { space: 1 }),
+      ctx.state === "fixed"
+        ? Ios.Grid(h, { gap, cols: 3 }, ["One", "Two", "Three"].map(cell))
+        : Ios.Grid(h, { gap, min: 160 }, ["Premise one", "Premise two", "Premise three", "Conclusion"].map(cell))
+    )
+  }
 })

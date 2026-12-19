@@ -1,7 +1,7 @@
 /**
  * Socratic tutor design tokens, v0.2. The single source of truth: `css.ts`
- * turns these into CSS custom properties, and the primitives read only
- * those properties.
+ * turns these into CSS custom properties for the web, and `native/theme.ts`
+ * into React Native styles for iOS. Primitives read only those.
  *
  * Three rules shape the values (sources in DECISIONS.md):
  *
@@ -154,13 +154,19 @@ export const themes = { light, dark } as const
  * thing type research asks of us: a hard-to-read face adds effort and no
  * memory benefit (Beege et al. 2021; Taylor et al. 2020).
  */
-export const font = {
-  reading: "'Source Serif 4', 'Iowan Old Style', Georgia, serif",
-  ui: "'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif",
-  code: "'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, monospace",
-  googleCss:
-    "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,500;0,700;1,400&family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap"
+export const family = {
+  reading: "Source Serif 4",
+  ui: "Atkinson Hyperlegible Next",
+  code: "Atkinson Hyperlegible Mono"
 } as const
+export type Face = keyof typeof family
+
+/** The faces as CSS font stacks. iOS bundles the fonts, so it uses `family` alone. */
+export const font = {
+  reading: `'${family.reading}', 'Iowan Old Style', Georgia, serif`,
+  ui: `'${family.ui}', ui-sans-serif, system-ui, sans-serif`,
+  code: `'${family.code}', ui-monospace, 'SF Mono', Menlo, monospace`
+} as const satisfies Record<Face, string>
 
 /**
  * Type roles, each [size px, line-height, weight, face]. Few sizes on
@@ -175,10 +181,7 @@ export const type = {
   title: [34, 1.12, 600, "reading"],
   heading: [26, 1.2, 600, "reading"],
   subheading: [20, 1.3, 600, "reading"]
-} as const satisfies Record<
-  string,
-  readonly [number, number, 400 | 500 | 600 | 700, Exclude<keyof typeof font, "googleCss">]
->
+} as const satisfies Record<string, readonly [number, number, 400 | 500 | 600 | 700, Face]>
 
 export type TypeRole = keyof typeof type
 
@@ -189,6 +192,9 @@ export type Space = keyof typeof space
 /** Small radii: things look cut, not pillowy. */
 export const radius = { 0: 0, 1: 3, 2: 6, 3: 10 } as const
 export type Radius = keyof typeof radius
+
+/** How far a part steps back: one the tutor isn't pointing at, or a control that can't be used. */
+export const opacity = { dimmed: 0.35, disabled: 0.45 } as const
 
 /**
  * Motion. No overshoot. `reveal` is a word or cue arriving on the text
@@ -202,10 +208,8 @@ export const motion = {
 } as const
 
 export const layout = {
-  /** The longest comfortable line for reading text. */
-  measure: "36em",
+  /** The longest comfortable line for reading text, in ems. */
+  measure: 36,
   pageMax: 1120,
   touchTarget: 44
 } as const
-
-export const tokens = { themes, font, type, space, radius, motion, layout } as const

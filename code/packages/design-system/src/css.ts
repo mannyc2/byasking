@@ -1,12 +1,12 @@
 /**
- * Turns the tokens into CSS custom properties, and holds the primitives'
- * stylesheet. Every primitive is one `p-` class; options are data
+ * Turns the tokens into CSS custom properties, and holds the web
+ * primitives' stylesheet. Every primitive is one `p-` class; options are data
  * attributes or `--` properties set inline, so no class changes with state.
  *
  *   <html data-theme="light">   (or "dark"; follows the system when absent)
  */
-import { gridMins } from "./primitives/layout.ts"
-import { font, layout, motion, radius, space, type Theme, themes, type } from "./tokens.ts"
+import { gridMins } from "./options/layout.ts"
+import { font, layout, motion, opacity, radius, space, type Theme, themes, type } from "./tokens.ts"
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).replace(/([a-z])(\d)/g, "$1$2")
 
@@ -21,17 +21,16 @@ const themeVars = (theme: Theme): string =>
 
 const staticVars = (): string =>
   [
-    ...Object.entries(font)
-      .filter(([k]) => k !== "googleCss")
-      .map(([k, v]) => `--font-${k}: ${v};`),
+    ...Object.entries(font).map(([k, v]) => `--font-${k}: ${v};`),
     ...Object.entries(type).map(
       ([k, [size, lh, weight, face]]) => `--t-${kebab(k)}: ${weight} ${size}px/${lh} var(--font-${face});`
     ),
     ...Object.entries(space).map(([k, v]) => `--sp-${k}: ${v}px;`),
     ...Object.entries(radius).map(([k, v]) => `--r-${k}: ${v}px;`),
+    ...Object.entries(opacity).map(([k, v]) => `--o-${k}: ${v};`),
     ...Object.entries(motion.duration).map(([k, v]) => `--d-${k}: ${v}ms;`),
     `--ease: ${motion.ease};`,
-    `--measure: ${layout.measure};`,
+    `--measure: ${layout.measure}em;`,
     `--page-max: ${layout.pageMax}px;`,
     `--touch: ${layout.touchTarget}px;`
   ].join("\n  ")
@@ -138,7 +137,7 @@ ${Object.keys(type)
 .p-press[data-emphasis="plain"]:hover { background: var(--n-sunken); }
 .p-press[data-emphasis="bare"] { padding: 0 var(--sp-2); color: var(--n-text-quiet); }
 .p-press[data-emphasis="bare"]:hover { color: var(--n-text); background: var(--n-sunken); }
-.p-press[data-disabled] { opacity: 0.45; cursor: not-allowed; }
+.p-press[data-disabled] { opacity: var(--o-disabled); cursor: not-allowed; }
 .p-press[data-pressed] { border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
 .p-input { width: 100%; min-height: var(--touch); padding: 0 var(--sp-3); font: var(--t-body); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); }
 .p-input::placeholder { color: var(--n-text-muted); }
@@ -169,7 +168,7 @@ button.p-mark { font: inherit; color: inherit; background: none; border: 0; padd
 .p-node[data-state="own"] { border: 2px dashed var(--sig-own-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
 button.p-node { cursor: pointer; }
 button.p-node:hover { border-color: var(--n-text-quiet); }
-[data-focusing] .p-node:not([data-link]):not([data-state]) { opacity: 0.4; }
+.p-node[data-dimmed], .p-code-line[data-dimmed] { opacity: var(--o-dimmed); }
 .p-join { position: relative; height: var(--sp-6); margin: 0 calc(100% / var(--count, 3) / 2); border: 1px solid var(--n-line-strong); border-top: 0; border-radius: 0 0 var(--r-1) var(--r-1); }
 .p-join::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4) - 1px); height: var(--sp-4); border-left: 1px solid var(--n-line-strong); }
 .p-track { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); position: relative; }
@@ -177,15 +176,16 @@ button.p-node:hover { border-color: var(--n-text-quiet); }
 .p-track[data-axis="vertical"] { grid-auto-flow: row; grid-auto-rows: auto; }
 .p-track[data-axis="vertical"]::before { left: 7px; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 1px solid var(--n-line-strong); }
 .p-point { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-6); }
-.p-track[data-axis="vertical"] .p-point { padding: 0 0 0 var(--sp-8); }
+.p-point[data-axis="vertical"] { padding: 0 0 0 var(--sp-8); }
 .p-point::before { content: ""; position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--n-surface); border: 2px solid var(--n-line-strong); }
 .p-point[data-link]::before, .p-point[data-state]::before { background: var(--hue-fill); border-color: var(--hue-line); }
-.p-code { margin: 0; font: var(--t-code); background: var(--n-sunken); border-radius: var(--r-2); padding: var(--sp-4) 0; overflow-x: auto; counter-reset: line; }
-.p-code-line { display: block; padding: 0 var(--sp-4) 0 calc(var(--sp-4) + 3ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
-.p-code-line::before { counter-increment: line; content: counter(line); position: absolute; left: var(--sp-3); width: 2ch; text-align: right; color: var(--n-text-muted); }
+.p-point[data-state="own"]::before { background: var(--n-surface); border-style: dashed; }
+.p-code { margin: 0; font: var(--t-code); background: var(--n-sunken); border-radius: var(--r-2); padding: var(--sp-4) 0; overflow-x: auto; }
+.p-code-line { display: block; font: inherit; padding: 0 var(--sp-4) 0 calc(var(--sp-4) + 3ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
+.p-code-line::before { content: attr(data-number); position: absolute; left: var(--sp-3); width: 2ch; text-align: right; color: var(--n-text-muted); }
 .p-code-line[data-link], .p-code-line[data-state] { background: var(--hue-fill); box-shadow: inset 3px 0 0 var(--hue-line); }
+.p-code-line[data-state="own"] { background: none; box-shadow: none; outline: 2px dashed var(--hue-line); outline-offset: -2px; }
 .p-code-line[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); }
-[data-focusing] .p-code-line:not([data-link]):not([data-state]) { opacity: 0.45; }
 .p-tok[data-kind="keyword"] { font-weight: 500; }
 .p-tok[data-kind="string"] { color: var(--n-text-quiet); }
 .p-tok[data-kind="comment"] { color: var(--n-text-muted); font-style: italic; }

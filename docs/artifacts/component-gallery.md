@@ -24,12 +24,14 @@ Dark, reduced motion, "Show parts" and colour vision apply to every frame in eve
 | Web, desktop | 1024 × 768 | Live |
 | Web, phone | 390 × 844 | Live |
 | MCP App in claude.ai | 540 × 730 | Live |
-| Terminal | 660 × 440, 80 columns | HTML preview |
-| iOS | 390 × 844 | HTML preview |
+| Terminal | 660 × 440, 80 columns | Mock-up |
+| iOS | 390 × 844 | Live, drawn by a browser, or a mock-up |
 
-**Live** runs the design system's own components. **HTML preview** is a drawing of how the surface should look, because we haven't built those views yet. The hosts exist: `@effect/ui-opentui` for the terminal and `@effect/ui-native` for iOS (see `component-logic-and-surfaces.md`). A preview shows the intended design and proves nothing about a real terminal or phone. When a surface has its real view, change the surface's `source` in `src/core/surfaces.ts`.
+- **Live** runs the component itself.
+- **Live, drawn by a browser** is the real iOS view. A native view is a tree of data, so `src/frame/NativeView.ts` writes that tree as HTML. Layout, colours, type and presses are the view's own. How iOS breaks lines, and what only UIKit draws (sheets, menus, haptics), still needs a simulator. A style the drawing doesn't know throws, so nothing goes missing quietly.
+- **Mock-up** is HTML made to look like a surface we haven't built the view for yet. It shows the intended design and proves nothing about a real terminal or phone. That's every terminal frame today, and iOS for the session stage, StatedGuess and Today.
 
-The sizes are in that file too. They're tall enough for the whole session stage, our tallest screen, because a frame in the thread can't be scrolled.
+The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole session stage, our tallest screen, because a frame in the thread can't be scrolled.
 
 ## Adding an exhibit
 
@@ -48,12 +50,13 @@ The sizes are in that file too. They're tall enough for the whole session stage,
 | `defaultViewport` | The width Inspect opens at. |
 | `code` | Optional. The shortest real use of it. |
 | `renderWeb` | Required. Web and MCP both use it. |
-| `renderTerminal`, `renderIos` | Required if `surfaces` lists that surface, and not allowed otherwise. |
+| `renderNative` | The real iOS view, from `@tutor/design-system/native`. Replaces `renderIos`. |
+| `renderTerminal`, `renderIos` | Mock-ups. If `surfaces` lists the terminal it needs `renderTerminal`; if it lists iOS it needs `renderNative` or `renderIos`, never both. |
 | `renderMatrix` | Optional. Without it, the Variants sheet is made from `states` and `variants`. |
 
 Rules for the render functions:
 
-- **Draw the real component.** Import it from `@tutor/design-system`. Never copy its markup into an exhibit.
+- **Draw the real component.** Import it from `@tutor/design-system/web` or `/native`. Never copy its markup into an exhibit.
 - **Everything comes from `ctx`.** Read the state and variants from it, and keep nothing outside it, so that a URL always shows the same thing.
 - **Report changes with `ctx.onSync`.** That's how the other frames follow.
 - **Put `ctx.instance` in a component's `key`.** The Variants sheet draws the same component many times on one page, and a repeated key crashes it.

@@ -1,4 +1,4 @@
-import { Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system"
+import { Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import type { Exhibit } from "../core/exhibit.ts"
 import { hrefFor } from "../core/routes.ts"
@@ -70,9 +70,7 @@ const Choice = (
     .children(
       Span(h, { role: "small", tone: "muted" }).class("s-choice-label").children(o.label),
       o.options.map(({ label, value }) =>
-        Pressable(h, { size: "small", pressed: value === o.picked, onPress: o.onPick(value) })
-          .key(value)
-          .children(label)
+        Pressable(h, { label: label, size: "small", pressed: value === o.picked, onPress: o.onPick(value) }).key(value)
       )
     )
 
@@ -82,14 +80,18 @@ const toVision = Schema.decodeUnknownSync(CvdMode)
 const Seen = (h: H, model: GalleryModel) =>
   Row(h, { gap: 2, wrap: true }).children(
     Pressable(h, {
+      label: "Dark",
       size: "small",
       pressed: model.theme === "dark",
       onPress: Msg.PickedTheme({ theme: model.theme === "dark" ? "light" : "dark" })
-    }).children("Dark"),
-    Pressable(h, { size: "small", pressed: model.reducedMotion, onPress: Msg.ToggledMotion() }).children(
-      "Reduced motion"
-    ),
-    Pressable(h, { size: "small", pressed: model.showParts, onPress: Msg.ToggledParts() }).children("Show parts"),
+    }),
+    Pressable(h, {
+      label: "Reduced motion",
+      size: "small",
+      pressed: model.reducedMotion,
+      onPress: Msg.ToggledMotion()
+    }),
+    Pressable(h, { label: "Show parts", size: "small", pressed: model.showParts, onPress: Msg.ToggledParts() }),
     h.select
       .class("p-input s-select")
       .attr("aria-label", "Colour vision")

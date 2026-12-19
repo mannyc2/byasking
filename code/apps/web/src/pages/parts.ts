@@ -1,5 +1,5 @@
 import type { CourseView } from "@tutor/core/views"
-import { Heading, Row, Span, Stack, stack, Text } from "@tutor/design-system"
+import { Heading, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import { Cause } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"

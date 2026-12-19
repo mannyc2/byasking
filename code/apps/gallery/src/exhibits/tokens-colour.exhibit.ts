@@ -1,19 +1,5 @@
-import {
-  box,
-  grid,
-  Heading,
-  type Link,
-  Mark,
-  Node,
-  Row,
-  row,
-  type Signal,
-  signalMeaning,
-  Span,
-  Stack,
-  stack,
-  type State
-} from "@tutor/design-system"
+import { type Link, type Signal, signalMeaning, type State } from "@tutor/design-system/options"
+import { box, grid, Heading, Mark, Node, Row, row, Span, Stack, stack } from "@tutor/design-system/web"
 import { type Theme, themes } from "@tutor/design-system/tokens"
 import type { Html } from "effect/ui/html"
 import { allContrastChecks } from "../core/contrast.ts"
@@ -116,7 +102,7 @@ export const tokensColourExhibit = defineExhibit({
                 ),
                 Span(h, { role: "small", tone: "quiet" }).children(`${signalMeaning[key]}. ${form}.`),
                 Span(h, { role: "reading" }).children("the ", Mark(h, asSignal(key)).children("first premise")),
-                Node(h, { signal: asSignal(key) }).children("A premise")
+                Node(h, { label: "A premise", signal: asSignal(key) })
               )
           )
         )

@@ -15,9 +15,6 @@ export type GalleryMode = typeof GalleryMode.Type
 export const ThemeName = Schema.Literals(["light", "dark"])
 export type ThemeName = typeof ThemeName.Type
 
-/** `live` runs the component itself. `preview` is drawn in HTML to look like a host we haven't built a view for yet. */
-export type SurfaceSource = "live" | "preview"
-
 export interface SurfaceSpec {
   readonly id: SurfaceId
   readonly name: string
@@ -25,7 +22,6 @@ export interface SurfaceSpec {
   readonly detail: string
   readonly width: number
   readonly height: number
-  readonly source: SurfaceSource
   readonly slot: "tile" | "tall"
 }
 
@@ -36,7 +32,6 @@ const DEFAULT_SURFACE: SurfaceSpec = {
   detail: "Desktop 1024px",
   width: 1024,
   height: 768,
-  source: "live",
   slot: "tile"
 }
 
@@ -49,7 +44,6 @@ export const SURFACES: ReadonlyArray<SurfaceSpec> = [
     detail: "Inline 540px",
     width: 540,
     height: 730,
-    source: "live",
     slot: "tile"
   },
   {
@@ -59,7 +53,6 @@ export const SURFACES: ReadonlyArray<SurfaceSpec> = [
     detail: "80 columns",
     width: 660,
     height: 440,
-    source: "preview",
     slot: "tile"
   },
   {
@@ -69,7 +62,6 @@ export const SURFACES: ReadonlyArray<SurfaceSpec> = [
     detail: "Phone 390px",
     width: 390,
     height: 844,
-    source: "live",
     slot: "tile"
   },
   {
@@ -79,7 +71,6 @@ export const SURFACES: ReadonlyArray<SurfaceSpec> = [
     detail: "iPhone 390pt",
     width: 390,
     height: 844,
-    source: "preview",
     slot: "tall"
   }
 ]

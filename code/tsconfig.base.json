@@ -37,7 +37,7 @@
           "@effect/sql-d1",
           "@effect/sql-sqlite-node"
         ],
-        "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools", "@effect-diagram/board"],
+        "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools", "@effect/ui-native", "@effect-diagram/board"],
         "diagnosticSeverity": {
           "globalDate": "error",
           "globalDateInEffect": "error",
