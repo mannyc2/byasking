@@ -1,0 +1,66 @@
+/**
+ * Oxlint for the workspace, run type-aware through `effect-tsgo oxlint` (`pnpm lint:oxlint`):
+ * - Effect's `strict` preset from @effect/tsgo: every Effect diagnostic that is on by default, as an error.
+ * - The Effect rules SPEC.md asks for on top, and the files they don't apply to, read from the
+ *   @effect/language-service entry in tsconfig.base.json. That entry is the one list of them: the editor,
+ *   `pnpm check:effect` and this gate all read it.
+ * - Strict TypeScript rules for what the Effect rules don't cover.
+ * Repo-specific boundaries (which package may import which) are `scripts/lint.ts`'s job, not this file's.
+ */
+import { strict } from "@effect/tsgo/oxlint-presets"
+import { defineConfig, type DummyRuleMap, type OxlintOverride } from "oxlint"
+import base from "./tsconfig.base.json" with { type: "json" }
+
+/** `cryptoRandomUUIDInEffect` → `crypto-random-uuid-in-effect`, the rule's Oxlint name. */
+const oxlintName = (rule: string) =>
+  rule
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+
+/** Effect diagnostic severities (`diagnosticSeverity` in the tsconfig plugin entry) as Oxlint rules. */
+const toOxlintRules = (severities: Record<string, string>): DummyRuleMap =>
+  Object.fromEntries(
+    Object.entries(severities).map(
+      ([rule, severity]) =>
+        [
+          `effecttsgo/${oxlintName(rule)}`,
+          severity === "off" ? "off" : severity === "error" ? "error" : "warn"
+        ] as const
+    )
+  )
+
+const effect = base.compilerOptions.plugins[0]
+
+/** The SPEC.md Effect rules, as Oxlint rules. */
+export const specRules = toOxlintRules(effect?.diagnosticSeverity ?? {})
+
+/** The plugin's per-file overrides (plain Node tooling, which has no Effect runtime), as Oxlint overrides. */
+const specOverrides: Array<OxlintOverride> = (effect?.overrides ?? []).map((override) => ({
+  files: override.include,
+  rules: toOxlintRules(override.options.diagnosticSeverity)
+}))
+
+export default defineConfig({
+  extends: [strict],
+  categories: { correctness: "error" },
+  ignorePatterns: ["vendor/**"],
+  rules: {
+    ...specRules,
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-type-assertion": "error"
+  },
+  overrides: [
+    {
+      // SPEC.md: keep source files small and focused, about 250 lines at most.
+      files: ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts"],
+      rules: { "eslint/max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }] }
+    },
+    ...specOverrides
+  ]
+})

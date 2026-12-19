@@ -8,6 +8,7 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noUncheckedSideEffectImports": false,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
@@ -16,7 +17,79 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnosticSeverity": { "globalDate": "error", "globalFetch": "error", "globalRandom": "error", "floatingEffect": "error" }
+        "includeSuggestionsInTsc": false,
+        "allowedUnstableApis": [
+          "effect/ai",
+          "effect/crypto",
+          "effect/devtools",
+          "effect/http",
+          "effect/http-api",
+          "effect/reactivity",
+          "effect/socket",
+          "effect/sql",
+          "effect/Arbitrary",
+          "effect/ErrorReporter",
+          "effect/Graph",
+          "effect/LayerMap",
+          "@effect/vitest",
+          "@effect/sql-d1",
+          "@effect/sql-sqlite-node"
+        ],
+        "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools", "@effect-diagram/board"],
+        "diagnosticSeverity": {
+          "globalDate": "error",
+          "globalDateInEffect": "error",
+          "globalFetch": "error",
+          "globalFetchInEffect": "error",
+          "globalRandom": "error",
+          "globalRandomInEffect": "error",
+          "globalConsole": "error",
+          "globalConsoleInEffect": "error",
+          "globalTimers": "error",
+          "globalTimersInEffect": "error",
+          "cryptoRandomUUID": "error",
+          "cryptoRandomUUIDInEffect": "error",
+          "processEnv": "error",
+          "processEnvInEffect": "error",
+          "nodeBuiltinImport": "error",
+          "floatingEffect": "error",
+          "asyncFunction": "error",
+          "newPromise": "error",
+          "runEffectInsideEffect": "error",
+          "tryCatchInEffectGen": "error",
+          "unsafeEffectTypeAssertion": "error",
+          "anyUnknownInErrorContext": "error",
+          "schemaSyncInEffect": "error",
+          "globalJsonInEffect": "error",
+          "leakingRequirements": "error",
+          "layerMergeAllWithDependencies": "error",
+          "missingEffectContext": "error",
+          "missingEffectError": "error",
+          "missingLayerContext": "error",
+          "missingEffectServiceDependency": "error",
+          "scopeInLayerEffect": "error",
+          "serviceNotAsClass": "error",
+          "deterministicKeys": "error",
+          "multipleEffectProvide": "error",
+          "strictEffectProvide": "error",
+          "outdatedApi": "error",
+          "schemaUnionOfLiterals": "error",
+          "extendsNativeError": "error",
+          "unnecessaryFailYieldableError": "error"
+        },
+        "overrides": [
+          {
+            "include": ["scripts/**/*.ts", "**/*.config.ts", "apps/infra/alchemy.run.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "globalConsole": "off",
+                "globalDate": "off",
+                "nodeBuiltinImport": "off",
+                "processEnv": "off"
+              }
+            }
+          }
+        ]
       }
     ]
   }

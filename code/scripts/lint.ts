@@ -1,10 +1,17 @@
 /**
- * The repo's lint task: five layering rules ported in spirit from Ratstack (their source isn't read here,
- * so each rule follows the system design's one-line description) and the design system's separator check
- * (decision 14). Run with `pnpm lint`. Uses only the TypeScript compiler, which the repo already has.
+ * The repo's architectural lint: the boundaries only this repo knows, which Oxlint and the Effect
+ * diagnostics can't (those run from `oxlint.config.ts` and tsconfig.base.json). Five layering rules,
+ * ported in spirit from Ratstack, and the design system's separator check (decision 14):
+ * - no-cross-layer-imports: a package imports only the packages below it in `LAYERS`.
+ * - no-core-adapters: the pure core imports no platform, storage or network adapter.
+ * - no-hand-rolled-surface: MCP tools, HTTP APIs and RPC groups are built only in packages/capability.
+ * - no-browser-server-imports, logic-has-no-host: server code stays out of the browser build, and hosts
+ *   out of a component's shared logic.
+ * - separator: visible text never joins two values with a separator.
+ * Run with `pnpm lint:arch` (part of `pnpm lint`). Uses only the TypeScript compiler, which the repo already has.
  */
 import ts from "typescript"
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative, sep } from "node:path"
 
 export interface Finding {
@@ -23,26 +30,41 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler"],
   "@tutor/learner-store": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler"],
   "@tutor/auth": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
-  "@tutor/api": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler", "@tutor/learner-store", "@tutor/auth"],
+  "@tutor/api": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/core",
+    "@tutor/scheduler",
+    "@tutor/learner-store",
+    "@tutor/auth"
+  ],
   "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system"],
   "@tutor/infra": ["@tutor/api", "@tutor/web"]
 }
 
 /** The pure core: no platform, storage or network adapters. */
 const CORE_PACKAGES = new Set(["@tutor/domain", "@tutor/scheduler", "@tutor/capability", "@tutor/core"])
-const ADAPTER_IMPORT = /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/sql-|better-auth|effect\/sql|effect\/http($|\/)|drizzle-)/
+const ADAPTER_IMPORT =
+  /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/platform-|@effect\/sql-|better-auth|@better-auth\/|effect\/sql|effect\/http($|\/)|drizzle-)/
 
 /** Surface builders: only packages/capability may call them. */
 const SURFACE_BUILDERS = new Set([
-  "Tool.make", "Toolkit.make", "HttpApi.make", "HttpApiGroup.make", "Rpc.make", "RpcGroup.make"
+  "Tool.make",
+  "Toolkit.make",
+  "HttpApi.make",
+  "HttpApiGroup.make",
+  "Rpc.make",
+  "RpcGroup.make"
 ])
 const SURFACE_NAMESPACES = new Set(["HttpApiEndpoint", "HttpApiBuilder"])
 
 /** Server-only imports the browser build must never pull in. */
-const SERVER_ONLY = /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/sql-|better-auth|effect\/sql|@tutor\/(learner-store|auth|api|infra))/
+const SERVER_ONLY =
+  /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/platform-(node|bun)|@effect\/sql-|better-auth|@better-auth\/|effect\/sql|drizzle-|@tutor\/(learner-store|auth|api|infra))/
 
 /** Hosts: a component's `*.logic.ts` imports none, so every host can finish it. */
-const HOST_IMPORT = /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system|@effect-diagram\/board\/ui($|\/))/
+const HOST_IMPORT =
+  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system|@effect-diagram\/board\/ui($|\/))/
 
 /** A separator between two values in visible text: a middle dot, bullet, pipe, slash or dash with spaces round it. */
 const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
@@ -51,7 +73,7 @@ const isVisibleTextFile = (file: string) =>
   (file.includes(`apps${sep}web${sep}src${sep}`) && !file.endsWith("forward.ts")) ||
   file.endsWith(`apps${sep}api${sep}src${sep}pages.ts`)
 
-const isTest = (file: string) => file.includes(`${sep}test${sep}`) || /\.test\.ts$/.test(file)
+const isTest = (file: string) => file.includes(`${sep}test${sep}`) || file.endsWith(".test.ts")
 
 export const lintSource = (file: string, pkg: string, text: string): ReadonlyArray<Finding> => {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
@@ -73,12 +95,17 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
       report("no-cross-layer-imports", node, `${pkg} may not import ${target}.`)
     }
     if (specifier.startsWith(".") && /(^|\/)\.\.\/\.\.\//.test(specifier)) {
-      report("no-cross-layer-imports", node, "Import other packages by name, not by a relative path out of this package.")
+      report(
+        "no-cross-layer-imports",
+        node,
+        "Import other packages by name, not by a relative path out of this package."
+      )
     }
     if (CORE_PACKAGES.has(pkg) && ADAPTER_IMPORT.test(specifier)) {
       report("no-core-adapters", node, `${pkg} is pure: ${specifier} belongs in an adapter package or an app.`)
     }
-    const browser = (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
+    const browser =
+      (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
       (pkg === "@tutor/design-system" && !file.endsWith("build-css.ts"))
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)
@@ -86,20 +113,34 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     if (file.endsWith(".logic.ts") && HOST_IMPORT.test(specifier)) {
       report("logic-has-no-host", node, `Logic is shared by every host: ${specifier} belongs in the host's file.`)
     }
-    if (pkg !== "@tutor/web" && pkg !== "@tutor/design-system" && /^effect\/ui\/html($|\/)/.test(specifier) && !file.includes(`${sep}infra${sep}`)) {
+    if (
+      pkg !== "@tutor/web" &&
+      pkg !== "@tutor/design-system" &&
+      /^effect\/ui\/html($|\/)/.test(specifier) &&
+      !file.includes(`${sep}infra${sep}`)
+    ) {
       report("no-browser-server-imports", node, "Server code may not import the browser host.")
     }
   }
 
   const visit = (node: ts.Node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
       checkImport(node, node.moduleSpecifier.text)
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const arg = node.arguments[0]
       if (arg && ts.isStringLiteral(arg)) checkImport(node, arg.text)
     }
-    if (!test && pkg !== "@tutor/capability" && ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+    if (
+      !test &&
+      pkg !== "@tutor/capability" &&
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression)
+    ) {
       const name = `${node.expression.text}.${node.name.text}`
       if (SURFACE_BUILDERS.has(name) || SURFACE_NAMESPACES.has(node.expression.text)) {
         report("no-hand-rolled-surface", node, `${name}: surfaces are built only in packages/capability.`)
@@ -110,7 +151,11 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
       const isModulePath = ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)
       // A bare separator, as in `.join(" · ")`, joins values just the same.
       if (!isModulePath && (SEPARATOR.test(node.text) || /^\s+(·|•|\||\/|—|–|-)\s+$/.test(node.text))) {
-        report("separator", node, `Visible text joins values with a separator: "${node.text}". Put each value on its own line.`)
+        report(
+          "separator",
+          node,
+          `Visible text joins values with a separator: "${node.text}". Put each value on its own line.`
+        )
       }
     }
     if (visible && ts.isTemplateExpression(node)) {
@@ -143,7 +188,7 @@ export const lintRepo = (root: string): ReadonlyArray<Finding> => {
     for (const name of readdirSync(join(root, group))) {
       const dir = join(root, group, name)
       const manifest = join(dir, "package.json")
-      try { statSync(manifest) } catch { continue }
+      if (!existsSync(manifest)) continue
       const pkg = (JSON.parse(readFileSync(manifest, "utf8")) as { name: string }).name
       for (const file of walk(dir)) {
         findings.push(...lintSource(relative(root, file), pkg, readFileSync(file, "utf8")))
