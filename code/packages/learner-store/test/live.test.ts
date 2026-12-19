@@ -1,68 +1,68 @@
-import { DatabaseSync } from "node:sqlite"
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Schema } from "effect"
-import { createCourse, Principal, startSession, type StoreContract } from "@tutor/core"
-import { ladderNext } from "@tutor/scheduler"
-import { LearnerEngine } from "../src/engine.ts"
-import { attach, broadcast, CLOSE_UNKNOWN_COURSE, hasCourse, LIVE_PRINCIPAL_HEADER, type LiveSocketLike, readLiveRequest, sendView } from "../src/live.ts"
-import { nodeSql } from "./nodeSql.ts"
+import { Effect, Ref, Result } from "effect"
+import { CourseId, TokenId } from "@tutor/domain"
+import { concerns, deliver, JobId, LIVE_PRINCIPAL_HEADER, type LiveAttachment, readLiveRequest } from "../src/index.ts"
+import { ALGEBRA, enroll, execute, fakeSocket, LEARNER, principal, receivedBy, Recorded, TestLearner } from "./support.ts"
 
-const agent = Schema.decodeUnknownSync(Principal)({
-  learnerId: "lrn_1", tokenId: "tok_cc", client: "personal", agent: "claude_code", scopes: ["tutor:write"], timeZone: "UTC"
+const following = (courseId: CourseId | null): LiveAttachment => ({ learnerId: LEARNER, tokenId: TokenId.make("tok_a"), courseId })
+const GEOMETRY = CourseId.make("geometry")
+
+const headers = (values: Record<string, string>) => (name: string) => values[name] ?? null
+const upgrade = { upgrade: "websocket", [LIVE_PRINCIPAL_HEADER]: JSON.stringify(principal) }
+
+describe("readLiveRequest", () => {
+  it("attaches the forwarded principal and the course the page follows", () => {
+    const read = readLiveRequest(new URL("https://x/api/live?course=algebra"), headers(upgrade))
+    expect(read).toEqual(Result.succeed(following(ALGEBRA)))
+    expect(readLiveRequest(new URL("https://x/api/live"), headers(upgrade))).toEqual(Result.succeed(following(null)))
+  })
+
+  it("refuses what isn't a forwarded WebSocket upgrade", () => {
+    const status = (url: string, values: Record<string, string>) =>
+      Result.match(readLiveRequest(new URL(url), headers(values)), { onSuccess: () => 200, onFailure: (r) => r.status })
+    expect(status("https://x/api/live", { [LIVE_PRINCIPAL_HEADER]: JSON.stringify(principal) })).toBe(426)
+    expect(status("https://x/api/live", { upgrade: "websocket" })).toBe(401)
+    expect(status("https://x/api/live", { upgrade: "websocket", [LIVE_PRINCIPAL_HEADER]: "{not json" })).toBe(401)
+    expect(status("https://x/api/live", { ...upgrade, [LIVE_PRINCIPAL_HEADER]: JSON.stringify({ learnerId: 1 }) })).toBe(401)
+  })
 })
-const web = { learnerId: "lrn_1", tokenId: "web:lrn_1", client: "web", agent: "web", scopes: ["tutor:read", "tutor:write"], timeZone: "UTC" }
-const now = DateTime.makeUnsafe("2026-12-17T12:00:00Z") as DateTime.Utc
-let n = 0
-const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`
-const call = <C extends StoreContract>(e: LearnerEngine, c: C, input: unknown) =>
-  e.handle(agent, c, Schema.decodeUnknownSync(c.input as any)(input) as any, now)
 
-const fakeSocket = () => {
-  let attachment: unknown = null
-  const sent: Array<any> = []
-  const closed: Array<number> = []
-  const socket: LiveSocketLike = {
-    send: (d) => void sent.push(JSON.parse(d)),
-    close: (code) => void closed.push(code ?? 1000),
-    serializeAttachment: (v) => void (attachment = structuredClone(v)),
-    deserializeAttachment: () => attachment
-  }
-  return { socket, sent, closed }
-}
-
-const headers = (h: Record<string, string>) => new Headers(h)
-
-describe("the live socket's helpers", () => {
-  it("reads a forwarded upgrade, and refuses one without the Worker's principal", () => {
-    const url = "https://learner/live?course=meno"
-    expect(readLiveRequest(url, headers({}))).toMatchObject({ status: 426 })
-    expect(readLiveRequest("https://learner/live?course=No", headers({ upgrade: "websocket" }))).toMatchObject({ status: 404 })
-    expect(readLiveRequest(url, headers({ upgrade: "websocket" }))).toMatchObject({ status: 401 })
-    expect(readLiveRequest(url, headers({ upgrade: "websocket", [LIVE_PRINCIPAL_HEADER]: "{\"learnerId\":1}" }))).toMatchObject({ status: 401 })
-    expect(readLiveRequest(url, headers({ upgrade: "websocket", [LIVE_PRINCIPAL_HEADER]: JSON.stringify(web) }))).toEqual({ courseId: "meno", principal: web })
+describe("deliver", () => {
+  it("sends a course's changes to its followers, and jobs to everyone", () => {
+    const projection = { _tag: "ProjectionChanged", courseId: ALGEBRA, seq: 3 } as const
+    const job = { _tag: "JobChanged", jobId: JobId.make("job_1"), status: "working" } as const
+    expect(concerns(following(ALGEBRA), projection)).toBe(true)
+    expect(concerns(following(GEOMETRY), projection)).toBe(false)
+    expect(concerns(following(null), projection)).toBe(true)
+    expect(concerns(following(GEOMETRY), job)).toBe(true)
   })
 
-  it("sends each socket its view once per change, and closes one whose course is gone", () => {
-    const e = new LearnerEngine(nodeSql(new DatabaseSync(":memory:")), { schedule: ladderNext, newId: () => `s${++n}` })
-    expect(hasCourse(e, web, "meno", now)).toBe(false)
-    call(e, createCourse, { eventId: uuid(), courseId: "meno", title: "Meno", skills: [{ id: "meno", name: "Meno", prerequisites: [] }] })
-    expect(hasCourse(e, web, "meno", now)).toBe(true)
+  it.effect("skips sockets without an attachment, and one broken socket doesn't stop the rest", () =>
+    Effect.gen(function*() {
+      const broken = fakeSocket(following(ALGEBRA), true)
+      const stranger = fakeSocket(null)
+      const ok = fakeSocket(following(ALGEBRA))
+      const sent = yield* deliver([broken, stranger, ok], { _tag: "ProjectionChanged", courseId: ALGEBRA, seq: 1 })
+      expect(sent).toBe(1)
+      expect(ok.received.map((m) => JSON.parse(m))).toEqual([{ _tag: "ProjectionChanged", courseId: "algebra", seq: 1 }])
+      expect(stranger.received).toEqual([])
+    }))
+})
 
-    const page = fakeSocket()
-    attach(page.socket, "meno", web)
-    sendView(e, page.socket, now)
-    broadcast(e, [page.socket], now)
-    expect(page.sent.map((m) => [m._tag, m.view.seq])).toEqual([["SessionChanged", 1]])
-
-    call(e, startSession, { eventId: uuid(), courseId: "meno" })
-    broadcast(e, [page.socket], now)
-    expect(page.sent).toHaveLength(2)
-    expect(page.sent[1].view.session.agent).toBe("Claude Code")
-
-    const stale = fakeSocket()
-    attach(stale.socket, "gone", web)
-    broadcast(e, [stale.socket, page.socket], now)
-    expect(stale.closed).toEqual([CLOSE_UNKNOWN_COURSE])
-    expect(page.sent).toHaveLength(2)
-  })
+describe("LiveHub on the learner's object", () => {
+  it.effect("publishes what a write moved to the sockets following it", () =>
+    Effect.gen(function*() {
+      const algebra = fakeSocket(following(ALGEBRA))
+      const geometry = fakeSocket(following(GEOMETRY))
+      const everything = fakeSocket(following(null))
+      yield* Recorded.use((r) => Ref.set(r.sockets, [algebra, geometry, everything]))
+      yield* execute(1, enroll())
+      yield* execute(2, enroll(GEOMETRY))
+      expect(yield* receivedBy(everything, 2)).toEqual([
+        { _tag: "ProjectionChanged", courseId: "algebra", seq: 1 },
+        { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }
+      ])
+      expect(yield* receivedBy(algebra, 1)).toEqual([{ _tag: "ProjectionChanged", courseId: "algebra", seq: 1 }])
+      expect(yield* receivedBy(geometry, 1)).toEqual([{ _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }])
+    }).pipe(Effect.provide(TestLearner)))
 })

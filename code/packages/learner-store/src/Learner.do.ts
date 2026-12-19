@@ -1,87 +1,89 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { DateTime, Effect, Schema } from "effect"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import { Context, DateTime, Effect, Layer, Option, Result, Schema } from "effect"
+import { Mac, SecureRandom } from "effect/crypto"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
-import { Principal } from "@tutor/core"
+import { LearnerId } from "@tutor/domain"
 import { ReviewScheduler } from "@tutor/scheduler"
-import { LearnerEngine, lookupContract } from "./engine.ts"
-import { fromDurableObjectStorage } from "./sql.ts"
-import { inProcessStore } from "./inProcess.ts"
-import { makeLegacyLane } from "./legacyLane.ts"
-import { attach, broadcast, hasCourse, LIVE_TAG, type LiveSocketLike, readLiveRequest, sendView } from "./live.ts"
-import { runCall } from "./waiting.ts"
-import { decodeInput, encodeResult, type WireResult } from "./wire.ts"
+import { layerDurableObject } from "./db/durableObject.ts"
+import { OutboxDispatcher } from "./dispatch.ts"
+import { LIVE_TAG, LiveAttachment, LiveHub, readLiveRequest } from "./live.ts"
+import { AlarmClock, LearnerObject } from "./object.ts"
+import { AnalyticsKey } from "./repos/outbox.ts"
+import type { WireResult } from "./rpc.ts"
+import { learnerServices } from "./services.ts"
 
 export interface LearnerShape {
-  /** One tool call for this learner. Arguments and result are JSON encoded with the contract's schemas. */
-  readonly call: (principal: unknown, tool: string, input: unknown) => Effect.Effect<WireResult>
-  /** One request on the legacy MCP lane (2025-11-25 sessions), already authenticated by the router. */
-  readonly legacy: (principal: unknown, request: Request) => Effect.Effect<Response>
+  /** One method of the learner's object, by name, Schema-encoded both ways. Use `learnerClient` for the types. */
+  readonly call: (method: string, input: unknown) => Effect.Effect<WireResult>
 }
 
-/** One SQLite-backed object per learner, addressed by learner id. The class is an identifier; .make() is the code. */
+/**
+ * One SQLite-backed object per learner, addressed by learner id. The class is an identifier; `.make()` is the code.
+ * Its host Worker provides {@link OutboxDispatcher}, bound to the notifications and analytics queues, and
+ * `ANALYTICS_KEY`.
+ */
 export class Learner extends Cloudflare.DurableObject<Learner, LearnerShape>()("Learner") {}
 
-const decodePrincipal = Schema.decodeUnknownSync(Principal)
+/** The generated migrations, relative to where Alchemy runs (`apps/infra`). Read at deploy, embedded in the bundle. */
+export const LEARNER_MIGRATIONS_PATH = "../../packages/learner-store/drizzle"
+
+/** The analytics key and the scheduler, from the Worker's environment. */
+const environment = Layer.mergeAll(
+  AnalyticsKey.layerConfig.pipe(Layer.provide(Mac.layerWebCrypto), Layer.provide(SecureRandom.layerWebCrypto)),
+  ReviewScheduler.layer
+)
+
+const refuse = (status: number, message: string) => HttpServerResponse.jsonUnsafe({ error: "refused", message }, { status })
 
 export default Learner.make(
   Effect.gen(function*() {
-    const scheduler = yield* ReviewScheduler
-    const state = yield* Cloudflare.DurableObjectState
+    const migrations = yield* Cloudflare.SqlMigrations(LEARNER_MIGRATIONS_PATH)
+    const dispatcher = yield* OutboxDispatcher
     return Effect.gen(function*() {
-      // Per activation: migrations run lazily here on the first wake after a deploy, then the log is loaded.
-      const engine = new LearnerEngine(fromDurableObjectStorage(state.raw.storage as any), {
-        schedule: scheduler.next,
-        newId: () => crypto.randomUUID()
-      })
-      // Sessions on the legacy lane live in memory for as long as this object stays awake.
-      const lane = makeLegacyLane()
+      const state = yield* Cloudflare.DurableObjectState
+      const runtime = yield* RuntimeContext
+      const inRuntime = <A>(effect: Effect.Effect<A, never, RuntimeContext>) =>
+        Effect.provideService(effect, RuntimeContext, runtime)
+      const name = Schema.decodeUnknownOption(LearnerId)(state.id.name)
+      if (Option.isNone(name)) return yield* Effect.die("A Learner object is addressed by its learner id: use getByName")
 
-      /** The open live sockets, found again by their tag after the object wakes from hibernation. */
-      const sockets = (): ReadonlyArray<LiveSocketLike> => (state.raw as any).getWebSockets(LIVE_TAG)
-      /** After a call, every live socket gets its view if the call moved the store. */
-      const afterCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-        Effect.gen(function*() {
-          const before = engine.lastSeq()
-          const result = yield* effect
-          if (engine.lastSeq() !== before) {
-            const now = yield* DateTime.now
-            broadcast(engine, sockets(), now)
-          }
-          return result
-        })
+      const clock = AlarmClock.of({
+        set: (at) =>
+          inRuntime(Option.match(at, {
+            onNone: () => state.storage.deleteAlarm(),
+            onSome: (t) => state.storage.setAlarm(DateTime.toEpochMillis(t))
+          }))
+      })
+      // Built once per activation, in the activation's scope: migrations apply here, before any method runs, and
+      // the live hub's subscriber lives as long as the object stays awake.
+      const services = yield* Layer.build(
+        LearnerObject.layer(name.value).pipe(
+          Layer.provide(learnerServices),
+          Layer.provide(environment),
+          Layer.provide(LiveHub.layer(inRuntime(state.getWebSockets(LIVE_TAG)))),
+          Layer.provide(layerDurableObject(migrations)),
+          Layer.provide(Layer.succeed(AlarmClock, clock)),
+          Layer.provide(Layer.succeed(OutboxDispatcher, dispatcher)),
+          Layer.orDie
+        )
+      )
+      const object = Context.get(services, LearnerObject)
 
       return {
-        legacy: (principal: unknown, request: Request) =>
-          afterCall(Effect.promise(() => {
-            const p = decodePrincipal(principal)
-            return lane.handle(request, p, inProcessStore(engine, p))
-          })),
-        call: (principal: unknown, tool: string, input: unknown) =>
-          afterCall(Effect.gen(function*() {
-            const contract = lookupContract(tool)
-            if (contract === undefined) return yield* Effect.die(`Learner object has no tool ${tool}`)
-            const p = decodePrincipal(principal)
-            return encodeResult(contract, yield* runCall(engine, p, contract, decodeInput(contract, input)))
-          })),
-        // The session page's live socket. The Api Worker has checked the cookie and set the principal header.
-        // The socket is hibernatable, so an idle object with pages open costs nothing.
+        call: object.call,
+        alarm: () => object.alarm,
+        // The session page's live socket at /api/live. The Api Worker has checked the cookie and set the principal
+        // header. The socket is hibernatable, so an idle object with pages open costs nothing.
         fetch: Effect.gen(function*() {
           const request = yield* HttpServerRequest.HttpServerRequest
-          const live = readLiveRequest(request.url.startsWith("http") ? request.url : `https://learner${request.url}`, {
-            get: (name) => request.headers[name.toLowerCase()] ?? null
-          })
-          if ("status" in live) {
-            return HttpServerResponse.jsonUnsafe({ error: "refused", message: live.message }, { status: live.status })
-          }
-          const now = yield* DateTime.now
-          if (!hasCourse(engine, live.principal, live.courseId, now)) {
-            return HttpServerResponse.jsonUnsafe({ error: "unknown_course", message: "You aren't enrolled in this course." }, { status: 404 })
-          }
+          const url = new URL(request.url, "https://learner.internal")
+          const live = readLiveRequest(url, (header) => request.headers[header.toLowerCase()] ?? null)
+          if (Result.isFailure(live)) return refuse(live.failure.status, live.failure.message)
+          if (live.success.learnerId !== name.value) return refuse(401, "This socket isn't for this learner.")
           const [response, socket] = yield* Cloudflare.upgrade({ tags: [LIVE_TAG] })
-          const raw = socket.ws as unknown as LiveSocketLike
-          attach(raw, live.courseId, live.principal)
-          sendView(engine, raw, now)
+          yield* socket.setAttachment(LiveAttachment, live.success).pipe(Effect.orDie)
           return response
         }),
         webSocketMessage: () => Effect.void,
@@ -91,5 +93,5 @@ export default Learner.make(
         webSocketError: () => Effect.void
       }
     })
-  }).pipe(Effect.provide(ReviewScheduler.layer), Effect.orDie)
+  })
 )
