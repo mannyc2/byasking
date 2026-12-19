@@ -1,18 +1,21 @@
 /**
  * A test Worker for the live socket, run in workerd by live.workerd.test.ts. It hosts the learner's object
- * with the same pieces as Learner.do.ts (the engine on Durable Object SQLite, runCall, and the live socket
- * helpers), behind the real /api/live handler. Sign-in is faked: `?user=` names the learner.
+ * with the same pieces as Learner.do.ts (the engine on Durable Object SQLite and the live socket helpers), behind the
+ * app's real /api/live route. Sign-in is faked: `?user=` names the learner.
  */
 import { DurableObject } from "cloudflare:workers"
-import { DateTime, Effect, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Principal } from "@tutor/core"
 import { ladderNext } from "@tutor/scheduler"
-import { LearnerEngine, lookupContract } from "@tutor/learner-store/engine"
-import { fromDurableObjectStorage } from "@tutor/learner-store/sql"
-import { runCall } from "@tutor/learner-store/waiting"
+import { LearnerEngine, lookupContract } from "@tutor/learner-store"
 import { decodeInput, encodeResult } from "@tutor/learner-store/wire"
 import { attach, broadcast, hasCourse, LIVE_TAG, type LiveSocketLike, readLiveRequest, sendView } from "@tutor/learner-store/live"
-import { handleLive } from "../../src/live.ts"
+import { GlobalDatabase } from "../../src/auth/d1Session.ts"
+import { OAuthServer } from "../../src/auth/oauthServer.ts"
+import { durableObjectSql } from "../../src/doSql.ts"
+import { WebRoutes } from "../../src/http/webRoutes.ts"
+import { Learners, WebAccounts } from "../../src/services.ts"
 
 const decodePrincipal = Schema.decodeUnknownSync(Principal)
 
@@ -25,7 +28,7 @@ export class Learner extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    this.engine = new LearnerEngine(fromDurableObjectStorage(ctx.storage as any), {
+    this.engine = new LearnerEngine(durableObjectSql(ctx.storage), {
       schedule: ladderNext,
       newId: () => crypto.randomUUID()
     })
@@ -38,7 +41,7 @@ export class Learner extends DurableObject<Env> {
   async call(principal: unknown, tool: string, input: unknown) {
     const contract = lookupContract(tool)!
     const before = this.engine.lastSeq()
-    const result = await Effect.runPromise(runCall(this.engine, decodePrincipal(principal), contract, decodeInput(contract, input)))
+    const result = this.engine.handle(decodePrincipal(principal), contract, decodeInput(contract, input), DateTime.nowUnsafe())
     if (this.engine.lastSeq() !== before) broadcast(this.engine, this.sockets(), DateTime.nowUnsafe())
     return encodeResult(contract, result)
   }
@@ -67,6 +70,50 @@ export class Learner extends DurableObject<Env> {
   }
 }
 
+/** One account row per learner is all the route reads from D1. */
+const accounts = (): D1Database => {
+  const statement = { bind: (id: string) => ({ raw: async () => [[id]], all: async () => ({ results: [{ id }] }) }) }
+  const database = { prepare: () => statement, withSession: () => ({ ...database, getBookmark: () => null }) }
+  return database as unknown as D1Database
+}
+
+const services = (env: Env) =>
+  Layer.mergeAll(
+    Layer.succeed(GlobalDatabase, accounts()),
+    Layer.succeed(WebAccounts, {
+      currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ originalUrl }) =>
+        Option.map(
+          Option.fromNullishOr(new URL(originalUrl, "https://tutor").searchParams.get("user")),
+          (id) => ({ id, email: `${id}@tutor.test` })
+        )),
+      sendMagicLink: () => Effect.void,
+      routes: Effect.succeed(HttpServerResponse.empty({ status: 404 }))
+    }),
+    Layer.mock(OAuthServer, {
+      routes: Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      stepUp: () => HttpServerResponse.empty({ status: 403 })
+    }),
+    Layer.succeed(Learners, {
+      store: () => ({ call: () => Effect.die("not used here") }),
+      // Alchemy's stub hands a 101 back the same way: the Response itself, with its socket.
+      live: (learnerId, request) =>
+        Effect.gen(function*() {
+          const upgrade = yield* HttpServerRequest.toWeb(request)
+          const response = yield* Effect.promise(() => env.LEARNER.getByName(learnerId).fetch(upgrade))
+          return HttpServerResponse.raw(response, { status: response.status })
+        }).pipe(Effect.orDie)
+    })
+  )
+
+const serve = (request: Request, env: Env) =>
+  Effect.gen(function*() {
+    const app = yield* HttpRouter.toHttpEffect(WebRoutes.pipe(Layer.provide(HttpServer.layerServices)))
+    const response = yield* Effect.provideService(app, HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request))
+    return response.body._tag === "Raw" && response.body.body instanceof Response
+      ? response.body.body
+      : HttpServerResponse.toWeb(response)
+  }).pipe(Effect.provide(services(env)), Effect.scoped)
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
@@ -77,14 +124,6 @@ export default {
     if (url.pathname === "/test/sockets") {
       return Response.json(await env.LEARNER.getByName(url.searchParams.get("learner")!).openSockets())
     }
-    const live = await handleLive(request, {
-      currentUser: async (r) => {
-        const id = new URL(r.url).searchParams.get("user")
-        return id === null ? null : { id, email: `${id}@tutor.test` }
-      },
-      timeZoneOf: async () => "UTC",
-      live: (learnerId, r) => env.LEARNER.getByName(learnerId).fetch(r)
-    })
-    return live ?? new Response("Not found", { status: 404 })
+    return Effect.runPromise(serve(request, env))
   }
 }

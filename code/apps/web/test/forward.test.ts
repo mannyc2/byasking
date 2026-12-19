@@ -22,11 +22,13 @@ describe("web Worker forward", () => {
     }
     for (const path of [
       "/mcp", "/mcp/sse", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp",
+      "/api/docs", "/api/transcripts/turns", "/api/imports/i1", "/api/live",
       "/authorize", "/oauth/token", "/oauth/register", "/sign-in", "/auth/magic-link/verify",
       "/", "/mcpx", "/sign-in/extra", "/authors"
     ]) await forward.fetch(new Request(`https://app.tutor.test${path}`), env)
     expect(seen).toEqual([
       "api /mcp", "api /mcp/sse", "api /.well-known/oauth-authorization-server", "api /.well-known/oauth-protected-resource/mcp",
+      "api /api/docs", "api /api/transcripts/turns", "api /api/imports/i1", "api /api/live",
       "api /authorize", "api /oauth/token", "api /oauth/register", "api /sign-in", "api /auth/magic-link/verify",
       "assets /", "assets /mcpx", "assets /sign-in/extra", "assets /authors"
     ])

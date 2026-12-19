@@ -1,0 +1,105 @@
+import { createHmac } from "node:crypto"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, Layer, Option, Redacted } from "effect"
+import { TestClock } from "effect/testing"
+import { LearnerId } from "@tutor/domain"
+import { Mailer, MailFailed, type MailMessage } from "../src/mail.ts"
+import { KvTable, tableBackend } from "../src/oauthStore.ts"
+import { McpEventWebhook, NotificationsConsumer, NotificationStore, notificationRouter } from "../src/queues/notifications.ts"
+import { LearnerContacts } from "../src/services.ts"
+import { NotificationRouter } from "../src/v3Bridge.ts"
+import { ConfigTest, CryptoTest, fakeHttp } from "./support/harness.ts"
+import { nodeSql } from "./support/nodeSql.ts"
+import { batchOf } from "./support/queue.ts"
+
+const SECRET = "endpoint-secret"
+const ada = LearnerId.make("acct_ada")
+const endpoint = { url: "https://agent.example/hooks", secret: Redacted.make(SECRET) }
+const due = (key: string, learnerId = "acct_ada") => ({
+  _tag: "ReviewDue", dedupeKey: key, learnerId, dueAt: "2026-12-19T08:00:00.000Z", dueCount: 3
+})
+
+const setup = (options: { readonly webhookStatus?: number; readonly mailFails?: (to: string) => boolean } = {}) => {
+  const mail: Array<MailMessage> = []
+  const http = fakeHttp(() => new Response(null, { status: options.webhookStatus ?? 202 }))
+  const layer = notificationRouter.pipe(
+    Layer.provide(McpEventWebhook.layer.pipe(Layer.provide(http.layer))),
+    Layer.provideMerge(Layer.succeed(NotificationStore, tableBackend(new KvTable(nodeSql())))),
+    Layer.provide(Layer.succeed(LearnerContacts, {
+      emailOf: (id) => Effect.succeed(id === "acct_gone" ? Option.none() : Option.some(`${id}@example.com`))
+    })),
+    Layer.provide(Layer.succeed(Mailer, {
+      send: (message) =>
+        options.mailFails?.(message.to)
+          ? Effect.fail(new MailFailed({ code: "E_UNKNOWN" }))
+          : Effect.sync(() => void mail.push(message))
+    })),
+    Layer.provide(Layer.merge(ConfigTest(), CryptoTest))
+  )
+  return { layer, mail, requests: http.requests }
+}
+const register = Effect.flatMap(NotificationRouter, (router) => router.registerEndpoint(ada, endpoint))
+
+describe("NotificationsConsumer", () => {
+  it.effect("sends each reminder once, however often the queue delivers it", () => {
+    const { layer, mail } = setup()
+    return Effect.gen(function*() {
+      const first = batchOf([due("r1"), due("r1"), due("r2")])
+      yield* NotificationsConsumer(first.stream)
+      const again = batchOf([due("r1"), due("r2")])
+      yield* NotificationsConsumer(again.stream)
+      expect(mail).toHaveLength(2)
+      expect(mail[0]).toMatchObject({ to: "acct_ada@example.com", subject: "3 skills are due for review" })
+      expect(mail[0]!.text).toContain("https://tutor-dev.tutor.test")
+      expect(first.settled).toEqual({ m1: "ack", m2: "ack", m3: "ack" })
+      expect(again.settled).toEqual({ m1: "ack", m2: "ack" })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("retries a failed or unreadable job alone, and sends the ones beside it", () => {
+    const { layer, mail } = setup({ mailFails: (to) => to.startsWith("acct_bob") })
+    return Effect.gen(function*() {
+      const { settled, stream } = batchOf([due("r1", "acct_bob"), { _tag: "ReviewDue" }, due("r2"), due("r3", "acct_gone")])
+      yield* NotificationsConsumer(stream)
+      expect(settled).toEqual({ m1: "retry", m2: "retry", m3: "ack", m4: "ack" })
+      expect(mail.map(({ to }) => to)).toEqual(["acct_ada@example.com"])
+    }).pipe(Effect.provide(layer))
+  })
+})
+
+describe("McpEventWebhook", () => {
+  it.effect("signs the event so the receiver can check it, and sends no email as well", () => {
+    const { layer, mail, requests } = setup()
+    return Effect.gen(function*() {
+      yield* TestClock.setTime(1_766_131_200_500)
+      yield* register
+      yield* NotificationsConsumer(batchOf([due("r1")]).stream)
+      expect(requests).toHaveLength(1)
+      const { body, headers, url } = requests[0]!
+      expect(url).toBe(endpoint.url)
+      expect(JSON.parse(body)).toEqual({ type: "reviews.due", dueAt: "2026-12-19T08:00:00.000Z", dueCount: 3 })
+      expect(headers.get("webhook-id")).toBe("r1")
+      expect(headers.get("webhook-timestamp")).toBe("1766131200")
+      // Checked the receiver's way, with Node's own HMAC.
+      const expected = createHmac("sha256", SECRET).update(`r1.1766131200.${body}`).digest("base64")
+      expect(headers.get("webhook-signature")).toBe(`v1,${expected}`)
+      expect(mail).toEqual([])
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("falls back to email when the endpoint refuses, and stops once it is turned off", () => {
+    const { layer, mail, requests } = setup({ webhookStatus: 410 })
+    return Effect.gen(function*() {
+      yield* register
+      const refused = batchOf([due("r1")])
+      yield* NotificationsConsumer(refused.stream)
+      expect(requests).toHaveLength(1)
+      expect(mail).toHaveLength(1)
+      expect(refused.settled).toEqual({ m1: "ack" })
+      yield* (yield* NotificationRouter).disableEndpoint(ada)
+      yield* NotificationsConsumer(batchOf([due("r2")]).stream)
+      expect(requests).toHaveLength(1)
+      expect(mail).toHaveLength(2)
+    }).pipe(Effect.provide(layer))
+  })
+})

@@ -24,5 +24,8 @@
     "@effect-diagram/scene": "0.1.0-v2phases.150bfa5",
     "@effect-diagram/text": "0.1.0-v2phases.150bfa5",
     "@effect-diagram/types": "0.1.0-v2phases.150bfa5"
+  },
+  "devDependencies": {
+    "@effect/ui-devtools": "4.2.1"
   }
 }

@@ -1,4 +1,5 @@
-import type { SyncSql } from "@tutor/learner-store"
+import { Clock, Effect, Predicate } from "effect"
+import type { SyncSql } from "./doSql.ts"
 
 /**
  * The OAuth library's storage, kept in one SQLite-backed Durable Object instead of instant KV (the owner's choice,
@@ -108,47 +109,57 @@ export class KvTable {
   }
 }
 
-/** What the Worker calls on the store, synchronously in tests or through the Durable Object's stub. */
+/** The store as the Worker reaches it: through the Durable Object's stub, or over a table in the same process. */
 export interface KvBackend {
-  readonly get: (key: string) => Promise<string | null>
-  readonly getWithMetadata: (key: string) => Promise<{ value: string | null; metadata: unknown }>
-  readonly put: (key: string, value: string, options?: PutOptions) => Promise<void>
-  readonly delete: (key: string) => Promise<void>
-  readonly list: (options?: ListOptions) => Promise<ListResult>
+  readonly get: (key: string) => Effect.Effect<string | null>
+  readonly getWithMetadata: (key: string) => Effect.Effect<{ value: string | null; metadata: unknown }>
+  readonly put: (key: string, value: string, options?: PutOptions) => Effect.Effect<void>
+  readonly delete: (key: string) => Effect.Effect<void>
+  readonly list: (options?: ListOptions) => Effect.Effect<ListResult>
 }
 
+const nowSeconds = Effect.map(Clock.currentTimeMillis, (millis) => millis / 1000)
+
+/** A backend over a table: what the Durable Object serves, and what tests and local runs use. */
+export const tableBackend = (table: KvTable): KvBackend => ({
+  get: (key) => Effect.map(nowSeconds, (now) => table.get(key, now)),
+  getWithMetadata: (key) => Effect.map(nowSeconds, (now) => table.getWithMetadata(key, now)),
+  put: (key, value, options) => Effect.map(nowSeconds, (now) => table.put(key, value, options, now)),
+  delete: (key) => Effect.sync(() => table.delete(key)),
+  list: (options) => Effect.map(nowSeconds, (now) => table.list(options, now))
+})
+
 const readAs = (value: string | null, options: unknown) => {
-  const type = typeof options === "string" ? options : (options as { type?: string } | undefined)?.type
+  const type = Predicate.hasProperty(options, "type") ? options.type : options
   if (value === null) return null
   if (type === "json") return JSON.parse(value)
   if (type === "arrayBuffer") return new TextEncoder().encode(value).buffer
   return value
 }
 
-const asText = async (value: unknown): Promise<string> => {
-  if (typeof value === "string") return value
-  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return new TextDecoder().decode(value as ArrayBuffer)
-  if (value instanceof ReadableStream) return new Response(value).text()
-  return String(value)
-}
+const asText = (value: unknown): Effect.Effect<string> =>
+  Predicate.isString(value)
+    ? Effect.succeed(value)
+    : value instanceof ArrayBuffer || ArrayBuffer.isView(value)
+    ? Effect.succeed(new TextDecoder().decode(value))
+    : value instanceof ReadableStream
+    ? Effect.promise(() => new Response(value).text())
+    : Effect.succeed(String(value))
 
-/** The KV namespace shape the OAuth library reads from `env.OAUTH_KV`. */
-export const kvNamespace = (backend: KvBackend) => ({
-  get: async (key: string, options?: unknown) => readAs(await backend.get(key), options),
-  getWithMetadata: async (key: string, options?: unknown) => {
-    const { value, metadata } = await backend.getWithMetadata(key)
-    return { value: readAs(value, options), metadata, cacheStatus: null }
-  },
-  put: async (key: string, value: unknown, options?: PutOptions) => backend.put(key, await asText(value), options),
-  delete: (key: string) => backend.delete(key),
-  list: async (options?: ListOptions) => ({ ...(await backend.list(options)), cacheStatus: null })
-})
-
-/** A backend over a table in the same process: tests and local runs. */
-export const localBackend = (table: KvTable, nowSeconds: () => number = () => Date.now() / 1000): KvBackend => ({
-  get: async (key) => table.get(key, nowSeconds()),
-  getWithMetadata: async (key) => table.getWithMetadata(key, nowSeconds()),
-  put: async (key, value, options) => table.put(key, value, options, nowSeconds()),
-  delete: async (key) => table.delete(key),
-  list: async (options) => table.list(options, nowSeconds())
+/**
+ * The KV namespace shape the OAuth library reads from `env.OAUTH_KV`. The library calls it with Promises, so this is
+ * where its calls come back into Effect: `run` carries the request's own context.
+ */
+export const kvNamespace = (backend: KvBackend, run: <A>(effect: Effect.Effect<A>) => Promise<A>) => ({
+  get: (key: string, options?: unknown) => run(Effect.map(backend.get(key), (value) => readAs(value, options))),
+  getWithMetadata: (key: string, options?: unknown) =>
+    run(Effect.map(backend.getWithMetadata(key), ({ metadata, value }) => ({
+      value: readAs(value, options),
+      metadata,
+      cacheStatus: null
+    }))),
+  put: (key: string, value: unknown, options?: PutOptions) =>
+    run(Effect.flatMap(asText(value), (text) => backend.put(key, text, options))),
+  delete: (key: string) => run(backend.delete(key)),
+  list: (options?: ListOptions) => run(Effect.map(backend.list(options), (page) => ({ ...page, cacheStatus: null })))
 })

@@ -6,27 +6,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { Effect, Exit, Fiber, Stream } from "effect"
 import * as Socket from "effect/socket/Socket"
-import { liveViews } from "../../web/src/session/SessionFeed.ts"
+import { liveChanges } from "../../web/src/session/SessionFeed.ts"
 import { type Running, startWorkerd } from "./workerd/harness.ts"
 
 const LEARNER = "lrn_live"
 const agent = { learnerId: LEARNER, tokenId: "tok_cc", client: "personal", agent: "claude_code", scopes: ["tutor:write"], timeZone: "UTC" }
 const web = { learnerId: LEARNER, tokenId: `web:${LEARNER}`, client: "web", agent: "web", scopes: ["tutor:read", "tutor:write"], timeZone: "UTC" }
 
-const beat = {
-  skillId: "meno",
-  captions: ["Meno says inquiry is impossible. Here is his argument."],
-  scene: {
-    _tag: "Diagram",
-    nodes: [
-      { id: "p1", text: "You either know a thing or you don't.", why: "Meno's first premise." },
-      { id: "c", text: "So inquiry is impossible.", why: "What Meno concludes." }
-    ],
-    joins: [{ from: ["p1"], to: "c" }]
-  },
-  cues: [],
-  ask: { _tag: "stage", prompt: "Which premise would you question?", pick: "node" }
-}
+/** A change the page shows: the agent records a check in the open session. */
+const recordCheck = () =>
+  call(agent, "record_check", {
+    eventId: crypto.randomUUID(), sessionId, skillId: "meno", kind: "practice", outcome: "correct", prompted: false,
+    hintCount: 0, targetLevel: 1, question: "Which premise would you question?", answerSummary: "The first one"
+  })
 
 let w: Running
 let sessionId: string
@@ -95,25 +87,19 @@ describe("the live socket in workerd", () => {
     const two = await openPage(`/api/live?course=meno&user=${LEARNER}`)
     const first = await one.next()
     expect(first._tag).toBe("SessionChanged")
-    expect(first.view).toMatchObject({ courseId: "meno", session: { sessionId, agent: "Claude Code", ended: false }, beats: [] })
+    expect(first.view).toMatchObject({ courseId: "meno", session: { sessionId, agent: "Claude Code", ended: false } })
     expect((await two.next()).view.seq).toBe(first.view.seq)
 
-    // The agent shows a beat: both pages get it.
-    const shown = await call(agent, "show_beat", { eventId: crypto.randomUUID(), sessionId, beat })
+    // The agent records a check: both pages hear of it.
+    await recordCheck()
     const a = await one.next()
     const b = await two.next()
-    expect(a.view.beats.map((x: any) => x.beatId)).toEqual([shown.beatId])
-    expect(b.view.seq).toBe(a.view.seq)
     expect(a.view.seq).toBeGreaterThan(first.view.seq)
+    expect(b.view.seq).toBe(a.view.seq)
 
     // A read moves nothing, so no page hears about it.
-    await call(web, "get_session", { courseId: "meno" })
+    await call(web, "list_courses", {})
     expect(await one.quiet()).toBe(true)
-
-    // The learner answers from the page: the answer comes back down both sockets.
-    await call(web, "give_answer", { eventId: crypto.randomUUID(), courseId: "meno", beatId: shown.beatId, text: "The first one", picked: ["p1"] })
-    expect((await one.next()).view.beats[0].answer).toMatchObject({ text: "The first one", picked: ["p1"] })
-    expect((await two.next()).view.beats[0].answer.text).toBe("The first one")
 
     expect(await socketsOpen()).toBe(2)
     await one.close()
@@ -125,7 +111,7 @@ describe("the live socket in workerd", () => {
 
   it("feeds the page's own socket code, which decodes each view", async () => {
     const views = Socket.makeWebSocket(`${w.ws}/api/live?course=meno&user=${LEARNER}`).pipe(
-      Effect.map(liveViews),
+      Effect.map(liveChanges),
       Stream.unwrap,
       Stream.take(2),
       Stream.runCollect,
@@ -134,21 +120,20 @@ describe("the live socket in workerd", () => {
     const result = await Effect.runPromise(Effect.gen(function*() {
       const fiber = yield* Effect.forkChild(views)
       yield* Effect.sleep("300 millis")
-      yield* Effect.promise(() => call(agent, "show_beat", { eventId: crypto.randomUUID(), sessionId, beat: { ...beat, captions: ["Again."] } }))
+      yield* Effect.promise(recordCheck)
       return yield* Fiber.join(fiber)
     }))
     expect(result).toHaveLength(2)
-    expect(result[1]!.beats.length).toBe(result[0]!.beats.length + 1)
-    expect(result[1]!.beats.at(-1)!.beat.captions).toEqual(["Again."])
+    expect(result[1]!.seq).toBeGreaterThan(result[0]!.seq)
   })
 
   it("refuses a signed-out page and a course the learner doesn't have", async () => {
     await expect(openPage("/api/live?course=meno")).rejects.toThrow("refused")
     await expect(openPage(`/api/live?course=nosuch&user=${LEARNER}`)).rejects.toThrow("refused")
-    // The page's code sees a socket that didn't open; its next view read tells it why (the session API's 401 or 404).
+    // A browser says only that the socket didn't open, so the page's code gets a status of 0.
     const exit = await Effect.runPromise(
       Socket.makeWebSocket(`${w.ws}/api/live?course=nosuch&user=${LEARNER}`).pipe(
-        Effect.map(liveViews),
+        Effect.map(liveChanges),
         Stream.unwrap,
         Stream.runCollect,
         Effect.provide(Socket.layerWebSocketConstructorGlobal),
