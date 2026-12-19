@@ -1,36 +1,20 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { DateTime, Effect } from "effect"
-import { fromDurableObjectStorage } from "@tutor/learner-store"
-import { KvTable, type ListOptions, type ListResult, type PutOptions } from "./oauthStore.ts"
+import { Effect } from "effect"
+import { durableObjectSql } from "./doSql.ts"
+import { type KvBackend, KvTable, tableBackend } from "./oauthStore.ts"
 
-export interface OAuthStoreShape {
-  readonly get: (key: string) => Effect.Effect<string | null>
-  readonly getWithMetadata: (key: string) => Effect.Effect<{ value: string | null; metadata: unknown }>
-  readonly put: (key: string, value: string, options?: PutOptions) => Effect.Effect<void>
-  readonly delete: (key: string) => Effect.Effect<void>
-  readonly list: (options?: ListOptions) => Effect.Effect<ListResult>
-}
+/** A KV-shaped table in a SQLite-backed object, addressed by name. */
+export class OAuthStore extends Cloudflare.DurableObject<OAuthStore, KvBackend>()("OAuthStore") {}
 
-/** The OAuth library's storage: one SQLite-backed object, addressed by the name "oauth". */
-export class OAuthStore extends Cloudflare.DurableObject<OAuthStore, OAuthStoreShape>()("OAuthStore") {}
-
-/** The single instance's name. Sharding by user is the next step if one object ever becomes the bottleneck. */
+/** The OAuth library's storage. Sharding by user is the next step if one object ever becomes the bottleneck. */
 export const OAUTH_STORE_NAME = "oauth"
 
-const nowSeconds = Effect.map(DateTime.now, (now) => DateTime.toEpochMillis(now) / 1000)
+/** Webhook endpoints and which reminders already went out, in an object of their own. */
+export const NOTIFICATIONS_STORE_NAME = "notifications"
 
 export default OAuthStore.make(
   Effect.gen(function*() {
     const state = yield* Cloudflare.DurableObjectState
-    return Effect.sync(() => {
-      const table = new KvTable(fromDurableObjectStorage(state.raw.storage as any))
-      return {
-        get: (key: string) => Effect.map(nowSeconds, (now) => table.get(key, now)),
-        getWithMetadata: (key: string) => Effect.map(nowSeconds, (now) => table.getWithMetadata(key, now)),
-        put: (key: string, value: string, options?: PutOptions) => Effect.map(nowSeconds, (now) => table.put(key, value, options, now)),
-        delete: (key: string) => Effect.sync(() => table.delete(key)),
-        list: (options?: ListOptions) => Effect.map(nowSeconds, (now) => table.list(options, now))
-      }
-    })
+    return Effect.sync(() => tableBackend(new KvTable(durableObjectSql(state.raw.storage))))
   })
 )

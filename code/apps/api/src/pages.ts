@@ -1,3 +1,6 @@
+import { Option } from "effect"
+import { HttpServerResponse } from "effect/http"
+
 /** Server-rendered pages on the authorization origin: sign-in, check-your-email and consent. Everything a client sent is escaped. */
 export const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -14,7 +17,7 @@ const page = (title: string, body: string) => `<!doctype html>
 button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}input[type=email]{font:inherit;padding:.4rem;width:100%}
 .warn{background:#fff4e5;padding:.5rem .75rem;border-radius:.25rem}</style></head><body>${body}</body></html>`
 
-export const htmlHeaders = (extra?: HeadersInit) => {
+const htmlHeaders = (extra?: Headers) => {
   const headers = new Headers(extra)
   headers.set("content-type", "text/html; charset=utf-8")
   headers.set("x-frame-options", "DENY")
@@ -23,7 +26,13 @@ export const htmlHeaders = (extra?: HeadersInit) => {
   return headers
 }
 
-export const signInPage = (options: { returnTo: string; turnstileSiteKey?: string; error?: string }) =>
+/** A page as a response. It goes through a web Response because the OAuth library's headers may set several cookies. */
+export const pageResponse = (html: string, options: { readonly status?: number; readonly headers?: Headers } = {}) =>
+  HttpServerResponse.fromWeb(new Response(html, { status: options.status ?? 200, headers: htmlHeaders(options.headers) }))
+
+export const signInPage = (
+  options: { readonly returnTo: string; readonly siteKey: Option.Option<string>; readonly error?: string | undefined }
+) =>
   page(
     "Sign in to Socratic tutor",
     `<h1>Sign in</h1>
@@ -32,7 +41,7 @@ ${options.error ? `<p class="warn">${escape(options.error)}</p>` : ""}
 <form method="post" action="/sign-in">
 <input type="hidden" name="return_to" value="${escape(options.returnTo)}">
 <p><label>Email<br><input type="email" name="email" required autocomplete="email"></label></p>
-${options.turnstileSiteKey ? `<div class="cf-turnstile" data-sitekey="${escape(options.turnstileSiteKey)}"></div>
+${Option.isSome(options.siteKey) ? `<div class="cf-turnstile" data-sitekey="${escape(options.siteKey.value)}"></div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ""}
 <p><button type="submit">Email me a link</button></p></form>`
   )

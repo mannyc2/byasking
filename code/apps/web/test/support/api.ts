@@ -1,0 +1,51 @@
+import { Effect, Layer } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
+import { vi } from "vitest"
+
+export const logic = {
+  courseId: "logic",
+  title: "Logic",
+  version: 1,
+  skills: [
+    { skillId: "truth-tables", name: "Truth tables", prerequisites: [], level: 2, dueAt: null, misconceptions: [] },
+    { skillId: "validity", name: "Validity", prerequisites: ["truth-tables"], level: 0, dueAt: null, misconceptions: ["Takes a true conclusion for a valid argument"] }
+  ],
+  nextSkill: { skillId: "validity", name: "Validity", level: 0 }
+}
+
+/** The API Worker as the page sees it: answers by path, and a record of each request's headers. */
+export const fakeApi = (answer: (url: URL) => Response) => {
+  // A browser resolves the app's relative URLs against the page.
+  vi.stubGlobal("location", new URL("https://tutor.test/"))
+  const requests: Array<{ readonly path: string; readonly headers: Readonly<Record<string, string | undefined>> }> = []
+  const layer = Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        requests.push({ path: url.pathname, headers: request.headers })
+        return HttpClientResponse.fromWeb(request, answer(url))
+      })
+    )
+  )
+  return { layer, requests }
+}
+
+/** Answers for a learner with one course, or for a signed-out visitor. */
+export const answersFor = (email: string | null) => (url: URL): Response => {
+  if (url.pathname === "/api/me") return Response.json({ email })
+  if (email === null) return Response.json({ error: "signed_out" }, { status: 401 })
+  switch (url.pathname) {
+    case "/api/courses":
+      return Response.json({
+        courses: [{ courseId: "logic", title: "Logic", version: 1, skills: 2, due: 1, nextSkill: logic.nextSkill }]
+      })
+    case "/api/courses/logic":
+      return Response.json(logic)
+    case "/api/reviews/due": {
+      const due = { courseId: "logic", skillId: "truth-tables", name: "Truth tables", level: 2, dueAt: "2026-12-19T08:00:00.000Z" }
+      return Response.json({ dueNow: [due], dueLaterToday: [] })
+    }
+    default:
+      return Response.json({ _tag: "UnknownCourse", courseId: url.pathname.split("/").at(-1) }, { status: 404 })
+  }
+}

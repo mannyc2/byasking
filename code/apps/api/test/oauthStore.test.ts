@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { nodeSql } from "../../../packages/learner-store/test/nodeSql.ts"
-import { KvTable, kvNamespace, localBackend } from "../src/oauthStore.ts"
+import { Clock, Effect } from "effect"
+import { KvTable, kvNamespace, tableBackend } from "../src/oauthStore.ts"
+import { nodeSql } from "./support/nodeSql.ts"
 
 const setup = () => {
   let now = 1_000_000
-  const table = new KvTable(nodeSql())
-  return { table, kv: kvNamespace(localBackend(table, () => now)), advance: (s: number) => void (now += s) }
+  const run = <A>(effect: Effect.Effect<A>) =>
+    Effect.runPromise(Effect.flatMap(Clock.Clock, (clock) =>
+      Effect.provideService(effect, Clock.Clock, { ...clock, currentTimeMillis: Effect.sync(() => now * 1000) })))
+  return { kv: kvNamespace(tableBackend(new KvTable(nodeSql())), run), advance: (s: number) => void (now += s) }
 }
 
 describe("OAuth store in a Durable Object", () => {

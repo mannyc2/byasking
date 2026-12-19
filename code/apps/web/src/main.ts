@@ -1,18 +1,32 @@
 import "@tutor/design-system/tutor.css"
-import "./session/session.css"
+import "./app.css"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import * as Socket from "effect/socket/Socket"
-import { BrowserHost } from "effect/ui/html"
-import { Home } from "./pages/Home.ts"
-import { sessionCourse } from "./route.ts"
-import { SessionStage } from "./session/SessionStage.web.ts"
+import { Router } from "effect/ui"
+import { BrowserHost, BrowserRouter } from "effect/ui/html"
+import { App } from "./App.ts"
+import { AppRoute } from "./routes.ts"
+import { Bookmark, layerBookmarkedHttp } from "./services/Bookmark.ts"
 
-// The browser entry provides only platform Layers.
-export const Main = Layer.suspend(() => {
-  const root = document.getElementById("app")!
-  const courseId = sessionCourse(window.location.pathname)
-  return courseId === null ? BrowserHost.mount(Home, {}, root) : BrowserHost.mount(SessionStage, { courseId }, root)
-})
+// The browser entry provides only platform Layers. Every page gets this one HttpClient, so they share one bookmark.
+const HttpLive = layerBookmarkedHttp.pipe(
+  Layer.provide([FetchHttpClient.layer, Bookmark.layer(() => globalThis.sessionStorage)])
+)
 
-Main.pipe(Layer.provide([FetchHttpClient.layer, Socket.layerWebSocketConstructorGlobal]), Layer.launch, Effect.runFork)
+const DevToolsLive = import.meta.env.DEV
+  ? Layer.unwrap(Effect.map(Effect.promise(() => import("./devtools.ts")), (dev) => dev.DevToolsLive))
+  : Layer.empty
+
+export const Main = Layer.suspend(() =>
+  BrowserHost.mount(App, Router.props(AppRoute), document.getElementById("app")!)
+).pipe(
+  Layer.provide([
+    BrowserRouter.layer({ routes: AppRoute }),
+    HttpLive,
+    Socket.layerWebSocketConstructorGlobal,
+    DevToolsLive
+  ])
+)
+
+Main.pipe(Layer.launch, Effect.runFork)

@@ -1,72 +1,101 @@
-import { assert, describe, it } from "@effect/vitest"
-import { Effect, Exit, Fiber, Stream } from "effect"
+import { describe, expect, it } from "@effect/vitest"
+import { Cause, Effect, Exit, Fiber, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { FeedLost, type SessionView } from "../src/session/SessionFeed.ts"
+import { CourseId } from "@tutor/domain"
+import { ApiFailed } from "../src/services/apiClient.ts"
 import { follow } from "../src/session/SessionLive.ts"
-import { oneBeat } from "./sessionFixture.ts"
+import { CourseView, type SessionStatus } from "../src/v3Bridge.ts"
+import { logic } from "./support/api.ts"
 
-const at = (seq: number): SessionView => ({ ...oneBeat, seq })
+const courseId = CourseId.make("logic")
+const teaching: SessionStatus = { agent: "Claude Code", ended: false }
+const course = Schema.decodeUnknownSync(Schema.toCodecJson(CourseView))(logic)
 
-/**
- * A feed that answers from scripts: one view per connection, and one socket's views per connection, each ending
- * with the way that socket closed. It records how many times the page read the view.
- */
-const scripted = (views: Array<SessionView | FeedLost>, sockets: Array<Array<SessionView | FeedLost>>) => {
-  let reads = 0
+/** A feed from scripts: each course read, and each socket's messages, which end the way that socket closed. */
+const scripted = (reads: Array<number>, sockets: Array<{ readonly says: Array<SessionStatus | null>; readonly closes: number }>) => {
+  let read = 0
+  let opened = 0
   return {
-    reads: () => reads,
+    reads: () => read,
+    opened: () => opened,
     feed: {
-      view: (_courseId: string, _afterSeq: number | null) =>
+      course: () =>
         Effect.suspend(() => {
-          reads++
-          const next = views.shift() ?? new FeedLost({ status: 404 })
-          return next instanceof FeedLost ? Effect.fail(next) : Effect.succeed(next)
+          const status = reads[read++] ?? 200
+          return status === 200 ? Effect.succeed({ ...course, title: `Read ${read}` }) : Effect.fail(new ApiFailed({ status }))
         }),
-      changes: (_courseId: string) =>
+      changes: () =>
         Stream.suspend(() => {
-          const script = sockets.shift() ?? [new FeedLost({ status: 0 })]
-          const last = script[script.length - 1]
-          const shown = script.filter((s): s is SessionView => !(s instanceof FeedLost))
-          return Stream.concat(Stream.fromIterable(shown), last instanceof FeedLost ? Stream.fail(last) : Stream.empty)
-        }),
-      answer: () => Effect.void
+          const socket = sockets[opened++] ?? { says: [], closes: 404 }
+          return Stream.concat(Stream.fromIterable(socket.says), Stream.fail(new ApiFailed({ status: socket.closes })))
+        })
     }
   }
 }
-
-const statuses = (exit: Exit.Exit<unknown, unknown>) =>
-  Exit.isFailure(exit) ? exit.cause.reasons.map((r) => (r._tag === "Fail" ? (r.error as FeedLost).status : -1)) : []
+const statusOf = (exit: Exit.Exit<unknown, ApiFailed>) =>
+  Exit.isFailure(exit) ? (Cause.squash(exit.cause) as ApiFailed).status : undefined
 
 describe("the live session feed", () => {
-  it.effect("follows the socket, connects again after a drop, and stops when the course is gone", () =>
+  it.effect("shows the course at once, then reads it again at every change, across a dropped socket", () =>
     Effect.gen(function*() {
-      const { reads, feed } = scripted(
-        [at(7), at(8)],
-        [[at(7), at(8), new FeedLost({ status: 0 })], [at(8), at(9), new FeedLost({ status: 404 })]]
+      const seen: Array<string> = []
+      const { feed, opened } = scripted([], [
+        { says: [null, teaching], closes: 0 },
+        { says: [{ ...teaching, ended: true }], closes: 404 }
+      ])
+      const fiber = yield* follow(feed, courseId).pipe(
+        Stream.runForEach((live) => Effect.sync(() => seen.push(`${live.course.title} ${live.connected ? live.session?.ended ?? "none" : "connecting"}`))),
+        Effect.forkChild
       )
-      const fiber = yield* follow(feed, "meno").pipe(Stream.map((v) => v.seq), Stream.runCollect, Effect.forkChild)
+      yield* TestClock.adjust("500 millis")
+      const first = ["Read 1 connecting", "Read 2 none", "Read 3 false"]
+      expect(seen).toEqual(first)
+      // The second socket waits a second after the drop.
+      expect(opened()).toBe(1)
       yield* TestClock.adjust("2 seconds")
-      const exit = yield* Fiber.await(fiber)
-      // The same seq twice shows once. The drop is followed by a second connection a second later.
-      assert.strictEqual(reads(), 2)
-      assert.deepStrictEqual(statuses(exit), [404])
+      expect(statusOf(yield* Fiber.await(fiber))).toBe(404)
+      // Read 4 asked why the socket dropped.
+      expect(seen).toEqual([...first, "Read 5 true"])
     }))
 
-  it.effect("shows each new seq once, across connections", () =>
+  it.effect("stops at once for a signed-out page or a missing course, without opening a socket", () =>
     Effect.gen(function*() {
-      const seen: Array<number> = []
-      const { feed } = scripted([at(7), at(8)], [[at(7), at(8), new FeedLost({ status: 0 })], [at(8), at(9), new FeedLost({ status: 404 })]])
-      const fiber = yield* follow(feed, "meno").pipe(Stream.runForEach((v) => Effect.sync(() => seen.push(v.seq))), Effect.forkChild)
-      yield* TestClock.adjust("2 seconds")
-      yield* Fiber.await(fiber)
-      assert.deepStrictEqual(seen, [7, 8, 9])
+      for (const status of [401, 404]) {
+        const { feed, opened, reads } = scripted([status], [])
+        expect(statusOf(yield* follow(feed, courseId).pipe(Stream.runDrain, Effect.exit))).toBe(status)
+        expect(reads()).toBe(1)
+        expect(opened()).toBe(0)
+      }
     }))
 
-  it.effect("stops at once for a signed-out page", () =>
+  it.effect("waits longer each time when sockets are refused, with the course still showing", () =>
     Effect.gen(function*() {
-      const { reads, feed } = scripted([new FeedLost({ status: 401 })], [])
-      const exit = yield* follow(feed, "meno").pipe(Stream.runCollect, Effect.exit)
-      assert.strictEqual(reads(), 1)
-      assert.deepStrictEqual(statuses(exit), [401])
+      const seen: Array<boolean> = []
+      const { feed, opened } = scripted([], Array.from({ length: 100 }, () => ({ says: [], closes: 0 })))
+      const fiber = yield* follow(feed, courseId).pipe(
+        Stream.runForEach(({ connected }) => Effect.sync(() => seen.push(connected))),
+        Effect.forkChild
+      )
+      yield* TestClock.adjust("60 seconds")
+      expect(seen).toEqual([false])
+      // At 0, 1, 3, 7, 15 and 31 seconds.
+      expect(opened()).toBe(6)
+      yield* Fiber.interrupt(fiber)
+    }))
+
+  it.effect("stops when a dropped socket turns out to be a sign-in that ran out", () =>
+    Effect.gen(function*() {
+      const { feed, opened } = scripted([200, 200, 401], [{ says: [teaching], closes: 0 }])
+      expect(statusOf(yield* follow(feed, courseId).pipe(Stream.runDrain, Effect.exit))).toBe(401)
+      expect(opened()).toBe(1)
+    }))
+
+  it.effect("keeps trying while the API can't be reached", () =>
+    Effect.gen(function*() {
+      const { feed, reads } = scripted([0, 503, 200], [])
+      const fiber = yield* Effect.forkChild(Stream.runDrain(follow(feed, courseId)))
+      yield* TestClock.adjust("5 seconds")
+      expect(statusOf(yield* Fiber.await(fiber))).toBe(404)
+      expect(reads()).toBe(3)
     }))
 })

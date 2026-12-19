@@ -11,8 +11,9 @@ import { API_ROUTES } from "@tutor/web/forward"
  * chosen with `--stage`. Nothing here deploys until someone runs `alchemy deploy` signed in to Cloudflare.
  *
  * Inputs: TUTOR_DOMAIN (a zone on the account) and ALERT_EMAIL. Everything else is a resource or comes from one:
- * the account from the signed-in profile, the site's hostname and mail sender from the domain and stage,
- * the consent key and the Turnstile widget from resources the API Worker declares.
+ * the account from the signed-in profile, the site's hostname and mail sender from the domain and stage. The API Worker
+ * declares the rest with its code: the signing keys, the Turnstile widget, D1 with read replicas, the analytics and
+ * notification queues with their dead-letter queues, and the bucket the analytics facts go to.
  */
 export default Alchemy.Stack(
   "SocraticTutor",

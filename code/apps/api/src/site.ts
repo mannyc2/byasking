@@ -20,3 +20,6 @@ export const mailFrom = (domain: string, stage: string) => `sign-in@${siteHost(d
 /** Hosts where the Turnstile check is skipped, because a local `alchemy dev` page can't pass it. */
 export const isLocalHost = (hostname: string) =>
   hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname.endsWith(".localhost")
+
+/** A developer's own stage: `dev`, `local`, or `dev_<name>`, which `alchemy dev` makes. Never prod or a pull request's. */
+export const isLocalStage = (stage: string) => /^(dev|local)([_-]|$)/.test(stage)
