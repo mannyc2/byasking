@@ -1,11 +1,11 @@
-import { DateTime } from "effect"
+import { Array as Arr, DateTime, HashMap, Match, Option, Order, type Result } from "effect"
 import { type Card, newCard, type ScheduleNext } from "./card.ts"
-import type { Level } from "./check.ts"
-import { Level as LevelSchema } from "./check.ts"
-import type { EventRecord, SkillSeed } from "./events.ts"
-import type { CourseId, CourseVersion, SkillId } from "./ids.ts"
-import { canRaise, type Decision, type Evidence, localDay, rating } from "./rules.ts"
-import { inPrerequisiteOrder, READY_LEVEL } from "./skillMap.ts"
+import { Level } from "./check.ts"
+import type { CheckRecorded, EventRecord, SkillSeed, TutorEvent } from "./events.ts"
+import { type Actor, type CourseId, type CourseVersion, type SessionHandle, type SkillId, SkillKey } from "./ids.ts"
+import { canRaise, defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
+import { inPrerequisiteOrder } from "./skillMap.ts"
+import type { MisconceptionCode, ShortPlan } from "./text.ts"
 
 export interface RuleSet {
   readonly schedule: ScheduleNext
@@ -25,7 +25,8 @@ export interface SkillState {
   /** Checks since the last level change, voided ones left out. */
   readonly evidence: ReadonlyArray<Evidence>
   readonly lastEvidenceAt: DateTime.Utc | null
-  readonly misconceptions: ReadonlyArray<string>
+  /** Open misconceptions, in the order they were first noted. */
+  readonly misconceptions: ReadonlyArray<MisconceptionCode>
   /** seq of the last event that touched this skill: the skill's version on the live socket. */
   readonly version: number
 }
@@ -35,23 +36,41 @@ export interface CourseState {
   readonly title: string
   readonly version: CourseVersion
   readonly skillOrder: ReadonlyArray<SkillId>
+  /** What the last session to end left for the next one. */
+  readonly lastNextStep: ShortPlan | null
+  readonly lastFocusNext: SkillId | null
+}
+
+export interface OpenSession {
+  readonly session: SessionHandle
+  readonly courseId: CourseId
+  readonly actor: Actor
+  readonly startedAt: DateTime.Utc
+  readonly lastSeenAt: DateTime.Utc
 }
 
 export interface LearnerProjection {
-  readonly courses: ReadonlyMap<CourseId, CourseState>
-  readonly skills: ReadonlyMap<string, SkillState>
+  readonly courses: HashMap.HashMap<CourseId, CourseState>
+  readonly skills: HashMap.HashMap<SkillKey, SkillState>
+  /** Sessions that have started and not ended. */
+  readonly sessions: HashMap.HashMap<SessionHandle, OpenSession>
 }
 
-export const skillKey = (courseId: CourseId, skillId: SkillId): string => `${courseId}\u0000${skillId}`
+export const emptyProjection: LearnerProjection = {
+  courses: HashMap.empty(),
+  skills: HashMap.empty(),
+  sessions: HashMap.empty()
+}
 
+/** Raised when the fold changes, so stored projections are rebuilt from the events. */
 export const PROJECTION_VERSION = 1
 
-const seed = (courseId: CourseId, s: SkillSeed, version: number): SkillState => ({
+const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
   courseId,
-  skillId: s.id,
-  name: s.name,
-  prerequisites: s.prerequisites,
-  level: LevelSchema.make(0),
+  skillId: seed.id,
+  name: seed.name,
+  prerequisites: seed.prerequisites,
+  level: Level.make(0),
   card: newCard,
   lastRatedDay: null,
   evidence: [],
@@ -60,102 +79,134 @@ const seed = (courseId: CourseId, s: SkillSeed, version: number): SkillState => 
   version
 })
 
-/** Fold order: when it happened, then seq. Any arrival order gives the same state. */
-const byOccurrence = (a: EventRecord, b: EventRecord): number => {
-  const d = DateTime.toEpochMillis(a.occurredAt) - DateTime.toEpochMillis(b.occurredAt)
-  return d !== 0 ? d : a.seq - b.seq
+/** Adds the codes a check noted, then drops the ones it resolved. */
+const updateMisconceptions = (open: ReadonlyArray<MisconceptionCode>, check: CheckRecorded) =>
+  Arr.dedupe([...open, ...check.misconceptions]).filter((code) => !check.resolvedMisconceptions.includes(code))
+
+const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord, rules: RuleSet): SkillState => {
+  const day = localDay(record.occurredAt, check.timeZone ?? rules.defaultTimeZone)
+  const rate = rating(check, skill.level)
+  // One rating per local day moves the card, so cramming can't push intervals out.
+  // A lapse still counts, so a wrong answer is never hidden by an earlier right one.
+  const moves = skill.lastRatedDay !== day || rate === "again"
+  return {
+    ...skill,
+    card: moves ? rules.schedule(skill.card, rate, record.occurredAt) : skill.card,
+    lastRatedDay: moves ? day : skill.lastRatedDay,
+    evidence: [...skill.evidence, { kind: check.kind, outcome: check.outcome, prompted: check.prompted, day }],
+    lastEvidenceAt: record.occurredAt,
+    misconceptions: updateMisconceptions(skill.misconceptions, check),
+    version: record.seq
+  }
 }
 
+type Step = (state: LearnerProjection, record: EventRecord) => LearnerProjection
+
+const onSkill = (
+  { courseId, skillId }: { readonly courseId: CourseId; readonly skillId: SkillId },
+  f: (skill: SkillState, record: EventRecord) => SkillState
+): Step =>
+(state, record) => ({
+  ...state,
+  skills: HashMap.modify(state.skills, new SkillKey({ courseId, skillId }), (skill) => f(skill, record))
+})
+
+const touchSession = (session: SessionHandle): Step => (state, record) => ({
+  ...state,
+  sessions: HashMap.modify(state.sessions, session, (s) => ({ ...s, lastSeenAt: record.occurredAt }))
+})
+
+const both = (first: Step, second: Step): Step => (state, record) => second(first(state, record), record)
+
+/** One step of the fold per kind of event. Adding an event without a step here is a type error. */
+const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
+  Match.type<TutorEvent>().pipe(Match.tagsExhaustive({
+    Enrolled: (e): Step => (state, record) => ({
+      ...state,
+      courses: HashMap.set(state.courses, e.courseId, {
+        courseId: e.courseId,
+        title: e.title,
+        version: e.version,
+        skillOrder: inPrerequisiteOrder(e.skills),
+        lastNextStep: null,
+        lastFocusNext: null
+      }),
+      skills: e.skills.reduce((skills, seed) => {
+        const key = new SkillKey({ courseId: e.courseId, skillId: seed.id })
+        return HashMap.has(skills, key) ? skills : HashMap.set(skills, key, seedSkill(e.courseId, seed, record.seq))
+      }, state.skills)
+    }),
+    SessionStarted: (e): Step => (state, record) => ({
+      ...state,
+      sessions: HashMap.set(state.sessions, e.session, {
+        session: e.session,
+        courseId: e.courseId,
+        actor: record.actor,
+        startedAt: record.occurredAt,
+        lastSeenAt: record.occurredAt
+      })
+    }),
+    SessionEnded: (e): Step => (state) => ({
+      ...state,
+      sessions: HashMap.remove(state.sessions, e.session),
+      courses: HashMap.modify(state.courses, e.courseId, (course) => ({
+        ...course,
+        lastNextStep: e.nextStep,
+        lastFocusNext: e.focusNext
+      }))
+    }),
+    CheckRecorded: (e): Step =>
+      voided.has(e.checkId)
+        ? touchSession(e.session)
+        : both(touchSession(e.session), onSkill(e, (skill, record) => applyCheck(skill, e, record, rules))),
+    CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: record.seq })),
+    LevelChanged: (e): Step =>
+      onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: record.seq })),
+    DiagramShown: (e): Step => touchSession(e.session),
+    DiagramPatched: (e): Step => touchSession(e.session),
+    BoardActionRecorded: (e): Step => touchSession(e.session)
+  }))
+
+/** Fold order: when it happened, then seq. Any arrival order gives the same state. */
+const byOccurrence = Order.combine(
+  Order.mapInput(Order.Number, (r: EventRecord) => DateTime.toEpochMillis(r.occurredAt)),
+  Order.mapInput(Order.Number, (r: EventRecord) => r.seq)
+)
+
 /**
- * Replays a learner's events. Pure: no clock, no side effects. Notifications go through the outbox.
+ * Replays a learner's events. Pure: no clock, no side effects.
  * A late check with an earlier occurredAt lands in its place, so the skill re-projects as if it came in order.
  */
 export const project = (records: ReadonlyArray<EventRecord>, rules: RuleSet): LearnerProjection => {
-  const voided = new Set<string>()
-  for (const r of records) if (r.event._tag === "CheckVoided") voided.add(r.event.checkId)
-
-  const courses = new Map<CourseId, CourseState>()
-  const skills = new Map<string, SkillState>()
-  const update = (courseId: CourseId, skillId: SkillId, f: (s: SkillState) => SkillState) => {
-    const key = skillKey(courseId, skillId)
-    const s = skills.get(key)
-    if (s !== undefined) skills.set(key, f(s))
-  }
-
-  for (const r of [...records].sort(byOccurrence)) {
-    const e = r.event
-    switch (e._tag) {
-      case "Enrolled": {
-        courses.set(e.courseId, { courseId: e.courseId, title: e.title, version: e.version, skillOrder: inPrerequisiteOrder(e.skills) })
-        for (const s of e.skills) {
-          const key = skillKey(e.courseId, s.id)
-          if (!skills.has(key)) skills.set(key, seed(e.courseId, s, r.seq))
-        }
-        break
-      }
-      case "CheckRecorded": {
-        if (voided.has(e.checkId)) break
-        update(e.courseId, e.skillId, (s) => {
-          const day = localDay(r.occurredAt, e.timeZone ?? rules.defaultTimeZone)
-          const rate = rating(e, s.level)
-          // One rating per local day moves the card, so cramming can't push intervals out.
-          // A lapse still counts, so a wrong answer is never hidden by an earlier right one.
-          const moves = s.lastRatedDay !== day || rate === "again"
-          return {
-            ...s,
-            card: moves ? rules.schedule(s.card, rate, r.occurredAt) : s.card,
-            lastRatedDay: moves ? day : s.lastRatedDay,
-            evidence: [...s.evidence, { kind: e.kind, outcome: e.outcome, prompted: e.prompted, day }],
-            lastEvidenceAt: r.occurredAt,
-            version: r.seq
-          }
-        })
-        break
-      }
-      case "LevelChanged": {
-        update(e.courseId, e.skillId, (s) => ({ ...s, level: e.to, evidence: [], version: r.seq }))
-        break
-      }
-      case "MisconceptionNoted": {
-        update(e.courseId, e.skillId, (s) => ({
-          ...s,
-          misconceptions: s.misconceptions.includes(e.code) ? s.misconceptions : [...s.misconceptions, e.code],
-          version: r.seq
-        }))
-        break
-      }
-      case "CheckVoided": {
-        update(e.courseId, e.skillId, (s) => ({ ...s, version: r.seq }))
-        break
-      }
-      case "SessionStarted":
-      case "SessionEnded":
-      case "BeatShown":
-      case "AnswerGiven":
-        break
-    }
-  }
-  return { courses, skills }
+  const voided = new Set(records.flatMap((r) => r.event._tag === "CheckVoided" ? [r.event.checkId] : []))
+  const step = stepFor(rules, voided)
+  return Arr.sort(records, byOccurrence).reduce((state, record) => step(record.event)(state, record), emptyProjection)
 }
 
+export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: SkillId): Option.Option<SkillState> =>
+  HashMap.get(p.skills, new SkillKey({ courseId, skillId }))
+
+/** A course's skills, every prerequisite before the skills that need it. */
+export const courseSkills = (p: LearnerProjection, course: CourseState): ReadonlyArray<SkillState> =>
+  Arr.getSomes(course.skillOrder.map((id) => findSkill(p, course.courseId, id)))
+
 /** Whether a raise is earned now, and what's missing if not. */
-export const assessRaise = (s: SkillState, today: string): Decision => canRaise(s.level, s.evidence, today)
+export const assessRaise = (
+  skill: SkillState,
+  today: string,
+  rules: MasteryRules = defaultMasteryRules
+): Result.Result<Level, ReadonlyArray<string>> => canRaise(skill.level, skill.evidence, today, rules)
 
-export const isDue = (s: SkillState, now: DateTime.Utc): boolean =>
-  s.card.due !== null && !DateTime.isGreaterThan(s.card.due, now)
+export const isDue = (skill: SkillState, now: DateTime.Utc): boolean =>
+  skill.card.due !== null && !DateTime.isGreaterThan(skill.card.due, now)
 
-/**
- * The next skill to teach in a course: the first, in prerequisite order, below level READY_LEVEL
- * whose prerequisites are all at READY_LEVEL or above.
- */
-export const nextSkill = (p: LearnerProjection, courseId: CourseId): SkillState | null => {
-  const course = p.courses.get(courseId)
-  if (course === undefined) return null
-  for (const id of course.skillOrder) {
-    const s = p.skills.get(skillKey(courseId, id))
-    if (s === undefined || s.level >= READY_LEVEL) continue
-    const ready = s.prerequisites.every((q) => (p.skills.get(skillKey(courseId, q))?.level ?? 0) >= READY_LEVEL)
-    if (ready) return s
-  }
-  return null
+/** The next skill to teach: the first, in prerequisite order, not yet ready to build on, whose prerequisites all are. */
+export const nextSkill = (
+  p: LearnerProjection,
+  course: CourseState,
+  rules: MasteryRules = defaultMasteryRules
+): Option.Option<SkillState> => {
+  const isReady = (id: SkillId) =>
+    Option.exists(findSkill(p, course.courseId, id), (skill) => skill.level >= rules.readyLevel)
+  return Arr.findFirst(courseSkills(p, course), (s) => !isReady(s.skillId) && s.prerequisites.every(isReady))
 }
