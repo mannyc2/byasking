@@ -1,0 +1,36 @@
+/* The gallery's own layout. Colours, type and the primitives' looks come from tutor.css; exhibits are styled by frame.css. */
+.s-app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; background: var(--n-ground); color: var(--n-text); }
+.s-app a { color: inherit; }
+.s-side { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: var(--sp-5) var(--sp-4); border-right: 1px solid var(--n-line); }
+.s-main { padding: var(--sp-5) var(--sp-6) var(--sp-8); }
+.s-list { list-style: none; margin: 0 calc(-1 * var(--sp-2)); padding: 0; }
+.s-list a { display: block; padding: var(--sp-2); font: var(--t-small); border-radius: var(--r-2); text-decoration: none; }
+.s-list a:hover { background: var(--n-sunken); }
+.s-list a[aria-current] { background: var(--n-sunken); font-weight: 700; }
+
+.s-tabs a { padding: var(--sp-2) 0; font: var(--t-label); color: var(--n-text-quiet); text-decoration: none; border-bottom: 2px solid transparent; }
+.s-tabs a:hover { color: var(--n-text); }
+.s-tabs a[aria-current] { color: var(--n-text); border-bottom-color: var(--n-action); }
+.s-choice-label { width: 96px; }
+.s-select { width: auto; min-height: 36px; font: var(--t-small); }
+
+.s-frame { overflow: hidden; background: var(--n-ground); border: 1px solid var(--n-line); border-radius: var(--r-2); box-sizing: content-box; max-width: none; }
+.s-frame iframe { display: block; border: 0; transform-origin: 0 0; }
+.s-scroll { overflow-x: auto; }
+/* As wide as its frame, so a long caption wraps under it. Scrolls by itself on a screen narrower than the frame. */
+.s-figure { flex: none; width: min-content; max-width: 100%; margin: 0; overflow-x: auto; }
+/* Two tiles of the first row, side by side. The tall surface goes underneath when there's no room beside them. */
+.s-tiles { flex: 1 1 730px; }
+
+/* A post for each state, joined down the left like a thread. */
+.s-thread { list-style: none; margin: 0; padding: 0; }
+.s-post { position: relative; padding: 0 0 var(--sp-8) var(--sp-6); }
+.s-post::before { content: ""; position: absolute; left: 4px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--n-action); }
+.s-post:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 24px; bottom: 0; border-left: 1px solid var(--n-line-strong); }
+
+@media (max-width: 720px) {
+  .s-app { grid-template-columns: minmax(0, 1fr); }
+  .s-side { position: static; height: 240px; border-right: 0; border-bottom: 1px solid var(--n-line); }
+  .s-main { padding: var(--sp-5) var(--sp-4) var(--sp-8); }
+  .s-choice-label { width: 100%; }
+}

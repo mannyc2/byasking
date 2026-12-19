@@ -12,6 +12,7 @@ The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses,
 - `packages/design-system`: the tokens and Effect UI primitives every surface is built from.
 - `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, and the queues for reminders and analytics.
 - `apps/web`: the Effect UI web app.
+- `apps/gallery`: every component and its variants, on each surface (`pnpm gallery`); how to add one is in `../docs/artifacts/component-gallery.md`.
 - `apps/infra`: the Alchemy stack (`dev` and `pr-<n>` stages, alerts).
 
 ## Run the checks

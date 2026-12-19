@@ -71,6 +71,10 @@ const optionSelectors = [
 ].join("\n")
 
 export const primitivesCss = `/* Socratic tutor primitives v0.2 */
+/* Custom properties inherit, so a primitive clears its own options first. Otherwise a row inside another takes that one's. */
+.p-stack, .p-row, .p-grid { --gap: initial; --align: initial; --justify: initial; --min: initial; }
+.p-box { --pad: initial; --radius: initial; }
+.p-divider { --space: initial; }
 ${optionSelectors}
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--n-ground); color: var(--n-text); font: var(--t-body); -webkit-font-smoothing: antialiased; }

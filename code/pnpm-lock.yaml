@@ -105,6 +105,22 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
 
+  apps/gallery:
+    dependencies:
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@effect/ui-devtools':
+        specifier: 4.2.1
+        version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)
+
   apps/infra:
     dependencies:
       '@alchemy.run/cloudflare':

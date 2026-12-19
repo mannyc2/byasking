@@ -14,7 +14,9 @@
     "effect:overview": "effect-language-service overview --max-symbol-depth 0 --project",
     "effect:layers": "effect-language-service layerinfo",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "gallery": "pnpm --filter @tutor/gallery dev",
+    "gallery:build": "pnpm --filter @tutor/gallery build"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261202.1",

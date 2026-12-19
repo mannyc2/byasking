@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "imports": { "#ds/*": "./src/*" },
-  "exports": { ".": "./src/primitives/index.ts", "./tokens": "./src/tokens.ts", "./tutor.css": "./css/tutor.css" },
+  "exports": {
+    ".": "./src/primitives/index.ts",
+    "./tokens": "./src/tokens.ts",
+    "./tutor.css": "./css/tutor.css",
+    "./tutor-artifact.css": "./css/tutor-artifact.css"
+  },
   "scripts": {
     "typecheck": "tsc -p .",
     "css": "node --experimental-strip-types src/build-css.ts"
