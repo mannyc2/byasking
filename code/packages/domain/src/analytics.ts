@@ -1,5 +1,5 @@
 import { Match, Schema } from "effect"
-import { CheckKind, Confidence, Grader, HintCount, Level, Outcome } from "./check.ts"
+import { CheckKind, Confidence, HintCount, Level, Outcome } from "./check.ts"
 import { type EventRecord, LevelChangeReason, type TutorEvent } from "./events.ts"
 import { EventId } from "./ids.ts"
 import { MisconceptionCode } from "./text.ts"

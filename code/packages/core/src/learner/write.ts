@@ -1,4 +1,4 @@
-import { DateTime, HashMap, Option, Result } from "effect"
+import { Option, Result } from "effect"
 import {
   type Agent, assessRaise, checkHistory, type CourseId, courseSkills, decideCheck, decideEndSession, decideEnroll,
   decideLevelChange, decideStartSession, decideVoidCheck, findSkill, FIRST_VERSION, type MasteryRules, SessionHandle,
@@ -11,7 +11,7 @@ import type { EndSession, SessionEndedView, SessionStartedView, StartSession } f
 import type { Grade } from "../ports/Grader.ts"
 import { LearnerChange, type LearnerDecision, type LearnerSnapshot } from "../ports/LearnerStore.ts"
 import type { SkillStanding } from "../views.ts"
-import { courseOf, focusOf, isPast, latest, nextToTeach, plannedReviews, standing, today } from "./read.ts"
+import { activeSessions, courseOf, focusOf, isPast, latest, nextToTeach, plannedReviews, standing, today } from "./read.ts"
 
 // What each write decides, and how it answers once its change is in. The domain's deciders make the rules; these put
 // a tool's input in front of them and a tool's answer behind them.
@@ -21,17 +21,9 @@ const append = <A>(events: ReadonlyArray<TutorEvent>, reply: LearnerDecision<A>[
   reply
 })
 
-/** Another agent counts as still tutoring a course this long after its last call. */
-const LEASE = { minutes: 10 }
-
-/** Some other token's session on the course, seen recently. */
-const otherAgentOn = ({ actor, now, projection }: LearnerSnapshot, courseId: CourseId): Agent | null =>
-  Option.getOrNull(Option.map(
-    HashMap.findFirst(projection.sessions, (session) =>
-      session.courseId === courseId && session.actor.tokenId !== actor.tokenId &&
-      DateTime.isGreaterThan(DateTime.add(session.lastSeenAt, LEASE), now)),
-    ([, session]) => session.actor.agent
-  ))
+/** The agent on some other token that is tutoring the course now. */
+const otherAgentOn = (snapshot: LearnerSnapshot, courseId: CourseId): Agent | null =>
+  activeSessions(snapshot, courseId).find(({ actor }) => actor.tokenId !== snapshot.actor.tokenId)?.actor.agent ?? null
 
 const recorded = (skill: SkillState, after: LearnerSnapshot, rules: MasteryRules): CheckRecordedView => ({
   ...standing(skill),

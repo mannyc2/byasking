@@ -24,8 +24,10 @@ export interface ApiGroups {
 /** Middleware on every endpoint of the API. */
 export interface ApiMiddleware<Decode extends HttpApiMiddleware.AnyId, Authorize extends HttpApiMiddleware.AnyId> {
   /** Answers a request whose input doesn't decode. Its layer is `HttpApiMiddleware.layerSchemaErrorTransform`. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- keys are invariant in their service type
   readonly decodeErrors: Context.Key<Decode, any>
   /** Turns away a caller whose scopes don't cover the endpoint's `EndpointScope`. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- keys are invariant in their service type
   readonly authorize: Context.Key<Authorize, any>
 }
 

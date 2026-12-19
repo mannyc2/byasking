@@ -1,5 +1,6 @@
 import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
 import type { LearnerId } from "@tutor/domain"
+import type { JobView, LiveChange } from "@tutor/core"
 import { LearnerCommands } from "./commands.ts"
 import { dieOnDbError } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
@@ -14,12 +15,12 @@ import { ProjectionStore } from "./repos/projection.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
 import { isLearnerMethod, type LearnerMethodName, LearnerMethods, serve, type WireResult } from "./rpc.ts"
-import type { JobView, LiveChange } from "./v3Bridge.ts"
+import { makeStoreMethods } from "./storeAdapter.ts"
 
 /** The object's one alarm. `none` clears it. */
 export class AlarmClock extends Context.Service<AlarmClock, {
   readonly set: (at: Option.Option<DateTime.Utc>) => Effect.Effect<void>
-}>()("tutor/learner-store/AlarmClock") {}
+}>()("@tutor/learner-store/object/AlarmClock") {}
 
 /** At most this many outbox rows go out per alarm; a full batch re-arms the alarm at once for the rest. */
 export const DRAIN_BATCH = 100
@@ -43,7 +44,7 @@ export class LearnerObject extends Context.Service<LearnerObject, {
   readonly call: (method: string, input: unknown) => Effect.Effect<WireResult>
   /** Closes stale sessions, sends ready outbox rows, prunes sent ones, and re-arms. */
   readonly alarm: Effect.Effect<void>
-}>()("tutor/learner-store/LearnerObject") {
+}>()("@tutor/learner-store/object/LearnerObject") {
   static readonly layer = (learnerId: LearnerId) =>
     Layer.effect(
       LearnerObject,
@@ -72,8 +73,10 @@ export class LearnerObject extends Context.Service<LearnerObject, {
           Effect.andThen(live.publish(changes), dieOnDbError(arm))
         const afterJob = (job: JobView) => Effect.as(changed([jobChanged(job)]), job)
 
+        const storeMethods = yield* makeStoreMethods(changed, afterJob)
         const M = LearnerMethods
         const methods: { readonly [K in LearnerMethodName]: (wire: unknown) => Effect.Effect<WireResult> } = {
+          ...storeMethods,
           execute: serve(M.execute, ({ command, key, principal }) =>
             dieOnDbError(commands.execute(principal, key, command)).pipe(
               Effect.tap((outcome) =>
@@ -133,7 +136,7 @@ export class LearnerObject extends Context.Service<LearnerObject, {
             (messages) => dispatcher.send(nudgesEnabled ? messages : messages.filter((m) => m.channel === "analytics")),
             DRAIN_BATCH
           ).pipe(
-            Effect.map(Option.some),
+            Effect.asSome,
             Effect.catchTag("OutboxDispatchFailed", (e) => Effect.as(Effect.logWarning(e.message), Option.none<number>()))
           )
           yield* outbox.prune

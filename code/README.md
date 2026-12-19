@@ -1,16 +1,17 @@
-# Socratic tutor (M0)
+# Socratic tutor
 
 The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses, checks and reviews.
 
 ## Layout
 - `packages/domain`: events, skill map, levels, projections (pure).
 - `packages/scheduler`: ladder review scheduler (1, 3, 7, 14, 30, 60 days).
-- `packages/capability`: contracts with scopes, turned into MCP tools.
-- `packages/core`: the 11 M0 tools, SKILL.md, MCP registrations.
-- `packages/learner-store`: the Learner Durable Object (SQLite, events and projections, rate limits), and the legacy MCP lane it hosts.
-- `packages/auth`: personal tokens (`stp_…`) and the global D1 schema.
-- `apps/api`: the Worker: `/mcp`, OAuth 2.1, sign-in by magic link, consent page.
-- `apps/web`: the Effect UI web app (M0 spike: shows who is signed in through `/api`).
+- `packages/capability`: contracts with scopes, turned into MCP tools and HTTP endpoints.
+- `packages/core`: the tools and their handlers, the ports they need, SKILL.md, the MCP registrations and the HTTP API.
+- `packages/learner-store`: the Learner Durable Object, with one learner's events, sessions, settings, personal tokens, jobs and outbox in SQLite.
+- `packages/auth`: signed personal tokens (`stp_…`) and the global D1 directory.
+- `packages/design-system`: the tokens and Effect UI primitives every surface is built from.
+- `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, and the queues for reminders and analytics.
+- `apps/web`: the Effect UI web app.
 - `apps/infra`: the Alchemy stack (`dev` and `pr-<n>` stages, alerts).
 
 ## Run the checks
@@ -21,7 +22,14 @@ pnpm test
 pnpm lint
 ```
 
-`pnpm lint` checks layering (no cross-layer imports, no adapters in the pure core, surfaces only in capability, no server code in the browser build) and fails any visible text that joins values with a separator. An exception needs a `// lint-allow <rule>: <reason>` comment.
+`pnpm lint` checks layering (no cross-layer imports, no adapters in the pure core, surfaces only in capability, no server code in the browser build) and fails any visible text that joins values with a separator. An exception needs a `// lint-allow <rule>: <reason>` comment. It then runs Oxlint with the strict Effect and TypeScript rules; an exception there is an `// oxlint-disable-next-line <rule> -- <reason>` comment.
+
+Also useful:
+
+- `pnpm check:effect`: the Effect diagnostics the editor shows, for the whole workspace.
+- `pnpm format` and `pnpm format:check`: Oxfmt.
+- `pnpm db:generate` in `packages/auth` or `packages/learner-store`: a new migration after a schema change.
+- `node --experimental-strip-types scripts/write-generated.ts`: writes `SKILL.md` again after changing `packages/core/src/skill.ts`.
 
 ## Deploy
 Two inputs, set in `apps/infra/.env` (copy `apps/infra/.env.example`):

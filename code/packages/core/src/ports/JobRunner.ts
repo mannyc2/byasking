@@ -6,7 +6,7 @@ import { Instant } from "../views.ts"
 export const JobStatus = Schema.Literals(["working", "input_required", "completed", "failed", "cancelled"])
 export type JobStatus = typeof JobStatus.Type
 
-export const JobProgress = Schema.Struct({ done: Schema.Number, total: Schema.NullOr(Schema.Number) })
+export const JobProgress = Schema.Struct({ done: Schema.Finite, total: Schema.NullOr(Schema.Finite) })
 export type JobProgress = typeof JobProgress.Type
 
 export const JobView = Schema.Struct({
@@ -43,4 +43,4 @@ export class JobRunner extends Context.Service<JobRunner, {
   readonly cancel: (jobId: JobId) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
   /** Answers a job that stopped at `input_required`. */
   readonly submitInput: (jobId: JobId, input: Schema.Json) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
-}>()("tutor/core/JobRunner") {}
+}>()("@tutor/core/ports/JobRunner") {}

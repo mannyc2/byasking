@@ -29,7 +29,7 @@ export interface BatchStatement {
 export class AuthDb extends Context.Service<AuthDb, {
   readonly db: AuthDatabase
   readonly batch: (statements: ReadonlyArray<BatchStatement>) => Effect.Effect<void, SqlError>
-}>()("tutor/auth/AuthDb") {
+}>()("@tutor/auth/db/client/AuthDb") {
   /**
    * Production: Drizzle over `D1Client`, with every query logged through Effect. The caller provides the client,
    * built from the D1 session for the request's `x-d1-bookmark` so reads after a write see it.
@@ -38,10 +38,7 @@ export class AuthDb extends Context.Service<AuthDb, {
     AuthDb,
     Effect.gen(function*() {
       const client = yield* D1Client.D1Client
-      const db = yield* D1Drizzle.make({}).pipe(
-        Effect.provide(EffectLogger.layer),
-        Effect.provide(D1Drizzle.DefaultServices)
-      )
+      const db = yield* D1Drizzle.make({})
       return AuthDb.of({
         db,
         batch: (statements) =>
@@ -51,5 +48,5 @@ export class AuthDb extends Context.Service<AuthDb, {
           })))
       })
     })
-  )
+  ).pipe(Layer.provide(Layer.merge(D1Drizzle.DefaultServices, EffectLogger.layer)))
 }

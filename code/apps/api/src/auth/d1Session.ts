@@ -1,6 +1,9 @@
-import { Context, Effect } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { type AccountDirectory, accountDirectoryOver } from "../v3Bridge.ts"
+import * as D1Client from "@effect/sql-d1/D1Client"
+import { AccountDirectory, AuthDb } from "@tutor/auth"
+import type { User } from "../services.ts"
 
 /** Carries how far a client's view of D1 has got, so a read after its own write never lands on an older replica. */
 export const BOOKMARK_HEADER = "x-d1-bookmark"
@@ -9,10 +12,10 @@ const FIRST = "first-unconstrained"
 const BOOKMARK = /^[0-9a-f]+(-[0-9a-f]+){1,7}$/i
 
 /** The global D1 binding. */
-export class GlobalDatabase extends Context.Service<GlobalDatabase, D1Database>()("tutor/api/GlobalDatabase") {}
+export class GlobalDatabase extends Context.Service<GlobalDatabase, D1Database>()("@tutor/api/auth/d1Session/GlobalDatabase") {}
 
 /** This request's D1 session: every query on it sees the ones before it. */
-export class D1Session extends Context.Service<D1Session, D1Database>()("tutor/api/D1Session") {}
+export class D1Session extends Context.Service<D1Session, D1Database>()("@tutor/api/auth/d1Session") {}
 
 /** A session in the binding's shape, for clients that take a whole database. They use only prepare and batch. */
 const sessionDatabase = (database: D1Database, session: D1DatabaseSession): D1Database => ({
@@ -45,9 +48,23 @@ export const D1SessionMiddleware = HttpRouter.middleware<{ provides: D1Session }
 )
 
 /** The account directory, read and written through this request's D1 session. */
-export const DirectoryMiddleware = HttpRouter.middleware<{ provides: AccountDirectory }>()((effect) =>
-  Effect.gen(function*() {
-    const directory = accountDirectoryOver(yield* D1Session)
-    return yield* Effect.provide(effect, directory)
-  })
+export const DirectoryMiddleware = HttpRouter.middleware<{ provides: AccountDirectory }>()(
+  Effect.map(SecureRandom.SecureRandom, (random) => (effect) =>
+    Effect.gen(function*() {
+      const directory = AccountDirectory.layer.pipe(
+        Layer.provide(AuthDb.layer),
+        Layer.provide(D1Client.layer({ db: yield* D1Session })),
+        Layer.provide(Layer.succeed(SecureRandom.SecureRandom, random)),
+        Layer.orDie
+      )
+      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each request, over its D1 session
+      return yield* Effect.provide(effect, directory)
+    }))
 ).combine(D1SessionMiddleware)
+
+/** The signed-in user's learner, made on first use. Nobody is asked yet where their data should live, so it's global. */
+export const learnerOf = Effect.fn("learnerOf")(function*({ id: userId }: User) {
+  const directory = yield* AccountDirectory
+  const known = yield* directory.findByUserId(userId)
+  return Option.isSome(known) ? known.value : yield* directory.ensureLearner({ userId, jurisdiction: "g" })
+}, Effect.orDie)

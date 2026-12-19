@@ -1,18 +1,17 @@
-/** The web app's typed client against this server. Each has its own copy of TutorApi until core exports one. */
+/** The web app's typed client against this server. */
 import { afterAll, describe, expect, it } from "vitest"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
-import { createCourse } from "@tutor/core"
-import { CourseId, LearnerId, TokenId } from "@tutor/domain"
-import { inProcessStore } from "@tutor/learner-store"
+import { CourseId, EventId, SkillId } from "@tutor/domain"
 import { ApiClient, asApiFailed } from "../../web/src/services/apiClient.ts"
 import { Bookmark, BOOKMARK_HEADER, layerBookmarkedHttp } from "../../web/src/services/Bookmark.ts"
-import { makePrincipal } from "../src/v3Bridge.ts"
-import { COURSE, ev } from "./support/agent.ts"
+import { ev } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const app = makeTestApp()
-afterAll(() => app.runtime.dispose())
+afterAll(() => app.dispose())
+
+const logic = CourseId.make("logic")
 
 /** A browser tab signed in as one user, or as nobody. */
 const tab = (user: string | null) => {
@@ -21,7 +20,8 @@ const tab = (user: string | null) => {
     Effect.promise(async () => {
       sent.push(request.headers[BOOKMARK_HEADER])
       const headers = { ...request.headers, ...(user === null ? {} : { cookie: `test_session=${user}` }) }
-      return HttpClientResponse.fromWeb(request, await app.call(request.url, { method: request.method, headers }))
+      const body = request.body._tag === "Uint8Array" ? { body: new Uint8Array(request.body.body) } : {}
+      return HttpClientResponse.fromWeb(request, await app.call(request.url, { method: request.method, headers, ...body }))
     })))
   const layer = ApiClient.layer.pipe(
     Layer.provide(layerBookmarkedHttp),
@@ -33,23 +33,32 @@ const tab = (user: string | null) => {
 }
 
 describe("the web app's client against the API", () => {
-  it("reads a learner's courses, due reviews and identity", async () => {
+  it("creates a course, reads it back, and deletes it without asking twice", async () => {
     globalThis.location ??= new URL(ORIGIN) as unknown as Location
-    const principal = makePrincipal({
-      learnerId: LearnerId.make("acct_ada"), tokenId: TokenId.make("tok_1"), client: "personal", agent: "claude_code",
-      scopes: ["tutor:write"], jurisdiction: "g"
-    })
-    await Effect.runPromise(
-      inProcessStore(app.engineFor("acct_ada"), principal).call(createCourse, { eventId: ev(1), ...COURSE } as any)
-    )
     const ada = tab("ada")
+    const created = await ada.run((client) =>
+      client.write.create_course({
+        payload: {
+          eventId: EventId.make(ev(1)), courseId: logic, title: "Logic",
+          skills: [{ id: SkillId.make("truth-tables"), name: "Truth tables", prerequisites: [] }]
+        }
+      })
+    )
+    expect(created).toMatchObject(Exit.succeed({ courseId: "logic", version: 1 }))
     expect(await ada.run((client) => client.read.list_courses()))
       .toMatchObject(Exit.succeed({ courses: [{ courseId: "logic", title: "Logic", skills: 1 }] }))
-    expect(await ada.run((client) => client.read.get_course({ params: { courseId: CourseId.make("logic") } })))
-      .toMatchObject(Exit.succeed({ title: "Logic", skills: [{ skillId: "truth-tables", level: 0 }] }))
-    expect(await ada.run((client) => client.read.get_due_reviews())).toMatchObject({ _tag: "Success" })
-    expect(await ada.run((client) => client.read.whoami()))
-      .toMatchObject(Exit.succeed({ learnerId: "acct_ada", client: "web" }))
+    expect(await ada.run((client) => client.read.get_course({ params: { courseId: logic } })))
+      .toMatchObject(Exit.succeed({ title: "Logic", skills: [{ skillId: "truth-tables", level: 0 }], activeAgent: null }))
+    expect(await ada.run((client) => client.read.get_due_reviews({ query: {} }))).toMatchObject({ _tag: "Success" })
+    const { learnerId } = await app.learnerFor("ada")
+    expect(await ada.run((client) => client.read.whoami())).toMatchObject(Exit.succeed({ learnerId, client: "web" }))
+
+    // Over MCP this one stops to ask the learner. Here they clicked it on their own page.
+    const deleted = await ada.run((client) =>
+      client.manage.delete_course({ payload: { eventId: EventId.make(ev(2)), courseId: logic } })
+    )
+    expect(deleted).toMatchObject({ _tag: "Success" })
+    expect(await ada.run((client) => client.read.list_courses())).toMatchObject(Exit.succeed({ courses: [] }))
   })
 
   it("gets 404 for a course that isn't the learner's, and 401 when signed out", async () => {

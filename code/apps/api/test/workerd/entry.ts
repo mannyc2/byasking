@@ -1,67 +1,86 @@
+/// <reference types="vite/client" />
 /**
- * A test Worker for the live socket, run in workerd by live.workerd.test.ts. It hosts the learner's object
- * with the same pieces as Learner.do.ts (the engine on Durable Object SQLite and the live socket helpers), behind the
- * app's real /api/live route. Sign-in is faked: `?user=` names the learner.
+ * A test Worker for the live socket, run in workerd by live.workerd.test.ts. It hosts the learner's object the way
+ * Learner.do.ts does (the real LearnerObject, its generated migrations on Durable Object SQLite, hibernatable sockets),
+ * behind the app's real /api/live route. Sign-in is faked: `?user=` names the learner.
  */
 import { DurableObject } from "cloudflare:workers"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { DurableObjectState as ObjectState, fromDurableObjectState } from "@alchemy.run/cloudflare/Workers/DurableObjectState"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import { Effect, Layer, ManagedRuntime, Option, Redacted, Result, Schema } from "effect"
+import { Mac, SecureRandom } from "effect/crypto"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Principal } from "@tutor/core"
-import { ladderNext } from "@tutor/scheduler"
-import { LearnerEngine, lookupContract } from "@tutor/learner-store"
-import { decodeInput, encodeResult } from "@tutor/learner-store/wire"
-import { attach, broadcast, hasCourse, LIVE_TAG, type LiveSocketLike, readLiveRequest, sendView } from "@tutor/learner-store/live"
+import { LearnerId } from "@tutor/domain"
+import {
+  AlarmClock,
+  AnalyticsKey,
+  learnerClient,
+  LearnerObject,
+  learnerServices,
+  LiveHub,
+  OutboxDispatcher
+} from "@tutor/learner-store"
+import { layerDurableObject } from "@tutor/learner-store/db/durableObject"
+import { LIVE_TAG, LiveAttachment, readLiveRequest } from "@tutor/learner-store/live"
+import { ReviewScheduler } from "@tutor/scheduler"
 import { GlobalDatabase } from "../../src/auth/d1Session.ts"
 import { OAuthServer } from "../../src/auth/oauthServer.ts"
-import { durableObjectSql } from "../../src/doSql.ts"
 import { WebRoutes } from "../../src/http/webRoutes.ts"
 import { Learners, WebAccounts } from "../../src/services.ts"
-
-const decodePrincipal = Schema.decodeUnknownSync(Principal)
 
 interface Env {
   readonly LEARNER: DurableObjectNamespace<Learner>
 }
 
+const files = import.meta.glob<string>("../../../../packages/learner-store/drizzle/*/migration.sql", {
+  query: "?raw", import: "default", eager: true
+})
+/** The generated migrations, by folder name, as drizzle-kit's own bundle for Durable Objects lists them. */
+const migrations = Object.fromEntries(Object.entries(files).map(([path, sql]) => [path.split("/").at(-2)!, sql]))
+
+const CryptoLive = Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+
 export class Learner extends DurableObject<Env> {
-  private readonly engine: LearnerEngine
+  private readonly runtime: ManagedRuntime.ManagedRuntime<LearnerObject, never>
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    this.engine = new LearnerEngine(durableObjectSql(ctx.storage), {
-      schedule: ladderNext,
-      newId: () => crypto.randomUUID()
-    })
+    const state = fromDurableObjectState(ctx)
+    this.runtime = ManagedRuntime.make(
+      LearnerObject.layer(LearnerId.make(ctx.id.name!)).pipe(
+        Layer.provide(learnerServices),
+        Layer.provide([AnalyticsKey.layer(Redacted.make("analytics-test-key")), ReviewScheduler.ladder]),
+        Layer.provide(LiveHub.layer(Effect.provide(state.getWebSockets(LIVE_TAG), RuntimeContext.phantom))),
+        Layer.provide(layerDurableObject({ migrations })),
+        Layer.provide([
+          Layer.succeed(ObjectState, state),
+          Layer.succeed(AlarmClock, { set: () => Effect.void }),
+          Layer.succeed(OutboxDispatcher, { send: () => Effect.void }),
+          CryptoLive,
+          RuntimeContext.phantom
+        ]),
+        Layer.orDie
+      )
+    )
   }
 
-  private sockets(): ReadonlyArray<LiveSocketLike> {
-    return this.ctx.getWebSockets(LIVE_TAG) as unknown as ReadonlyArray<LiveSocketLike>
-  }
-
-  async call(principal: unknown, tool: string, input: unknown) {
-    const contract = lookupContract(tool)!
-    const before = this.engine.lastSeq()
-    const result = this.engine.handle(decodePrincipal(principal), contract, decodeInput(contract, input), DateTime.nowUnsafe())
-    if (this.engine.lastSeq() !== before) broadcast(this.engine, this.sockets(), DateTime.nowUnsafe())
-    return encodeResult(contract, result)
+  call(method: string, wire: unknown) {
+    return this.runtime.runPromise(LearnerObject.use((object) => object.call(method, wire)))
   }
 
   /** How many live sockets the object holds, to check that a closed page lets go of its socket. */
   async openSockets() {
-    return this.sockets().length
+    return this.ctx.getWebSockets(LIVE_TAG).length
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const live = readLiveRequest(request.url, request.headers)
-    if ("status" in live) return Response.json({ error: "refused", message: live.message }, { status: live.status })
-    const now = DateTime.nowUnsafe()
-    if (!hasCourse(this.engine, live.principal, live.courseId, now)) {
-      return Response.json({ error: "unknown_course", message: "You aren't enrolled in this course." }, { status: 404 })
+    const live = readLiveRequest(new URL(request.url), (name) => request.headers.get(name))
+    if (Result.isFailure(live)) {
+      return Response.json({ error: "refused", message: live.failure.message }, { status: live.failure.status })
     }
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server!, [LIVE_TAG])
-    attach(server as unknown as LiveSocketLike, live.courseId, live.principal)
-    sendView(this.engine, server as unknown as LiveSocketLike, now)
+    server!.serializeAttachment(Schema.encodeSync(LiveAttachment)(live.success))
     return new Response(null, { status: 101, webSocket: client! })
   }
 
@@ -70,16 +89,16 @@ export class Learner extends DurableObject<Env> {
   }
 }
 
-/** One account row per learner is all the route reads from D1. */
-const accounts = (): D1Database => {
-  const statement = { bind: (id: string) => ({ raw: async () => [[id]], all: async () => ({ results: [{ id }] }) }) }
+/** The user's row in the directory is all the route reads from D1. Here the user's id is the learner's too. */
+const directory = (): D1Database => {
+  const statement = { bind: (id: string) => ({ raw: async () => [[id, id, "g", "active", 0, null]] }) }
   const database = { prepare: () => statement, withSession: () => ({ ...database, getBookmark: () => null }) }
   return database as unknown as D1Database
 }
 
 const services = (env: Env) =>
   Layer.mergeAll(
-    Layer.succeed(GlobalDatabase, accounts()),
+    Layer.succeed(GlobalDatabase, directory()),
     Layer.succeed(WebAccounts, {
       currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ originalUrl }) =>
         Option.map(
@@ -94,15 +113,17 @@ const services = (env: Env) =>
       stepUp: () => HttpServerResponse.empty({ status: 403 })
     }),
     Layer.succeed(Learners, {
-      store: () => ({ call: () => Effect.die("not used here") }),
+      object: ({ learnerId }) =>
+        learnerClient((method, wire) => Effect.promise(() => env.LEARNER.getByName(learnerId).call(method, wire))),
       // Alchemy's stub hands a 101 back the same way: the Response itself, with its socket.
-      live: (learnerId, request) =>
+      live: ({ learnerId }, request) =>
         Effect.gen(function*() {
           const upgrade = yield* HttpServerRequest.toWeb(request)
           const response = yield* Effect.promise(() => env.LEARNER.getByName(learnerId).fetch(upgrade))
           return HttpServerResponse.raw(response, { status: response.status })
         }).pipe(Effect.orDie)
-    })
+    }),
+    SecureRandom.layerWebCrypto
   )
 
 const serve = (request: Request, env: Env) =>
@@ -118,8 +139,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     if (url.pathname === "/test/call") {
-      const { learnerId, principal, tool, input } = (await request.json()) as any
-      return Response.json(await env.LEARNER.getByName(learnerId).call(principal, tool, input))
+      const { learnerId, method, wire } = (await request.json()) as any
+      const answer: Promise<unknown> = env.LEARNER.getByName(learnerId).call(method, wire)
+      return Response.json(await answer)
     }
     if (url.pathname === "/test/sockets") {
       return Response.json(await env.LEARNER.getByName(url.searchParams.get("learner")!).openSockets())

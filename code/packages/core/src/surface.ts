@@ -24,7 +24,7 @@ export const SurfaceCapabilities = Schema.Struct({
 })
 export type SurfaceCapabilities = typeof SurfaceCapabilities.Type
 
-export class CurrentSurface extends Context.Service<CurrentSurface, SurfaceCapabilities>()("tutor/core/CurrentSurface") {}
+export class CurrentSurface extends Context.Service<CurrentSurface, SurfaceCapabilities>()("@tutor/core/surface/CurrentSurface") {}
 
 /** The parts of the MCP Apps capability read here. A client that fills them in wrongly still supports apps. */
 const AppsCapability = Schema.Struct({

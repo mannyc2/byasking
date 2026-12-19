@@ -1,3 +1,4 @@
+import type { DueReview } from "@tutor/core/views"
 import { Heading, Stack, stack, Text } from "@tutor/design-system"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -5,7 +6,6 @@ import { Component, Head, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { GetDueReviews, ListCourses, ReadsLive } from "../services/queries.ts"
-import type { DueReview } from "../v3Bridge.ts"
 import { Failure, Loading, Page } from "./parts.ts"
 
 const reviews = (h: Html.H<never>, title: string, due: ReadonlyArray<DueReview>) =>

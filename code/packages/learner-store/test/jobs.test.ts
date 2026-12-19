@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
-import { JobId } from "../src/index.ts"
+import { JobId } from "@tutor/domain"
 import { client, fakeSocket, LEARNER, receivedBy, Recorded, TestLearner } from "./support.ts"
 
 const start = (ttlMs: number | null = null) => client.startJob({ kind: "import", ttlMs, statusMessage: "Queued" })

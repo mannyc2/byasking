@@ -2,11 +2,10 @@ import { expect, it } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool, Toolkit } from "effect/ai"
 import { TestClock } from "effect/testing"
-import { CurrentPrincipal } from "@tutor/core"
-import { LearnerId, TokenId } from "@tutor/domain"
+import { ClientInteraction, CurrentPrincipal, type Principal } from "@tutor/core"
+import { ElicitationUnsupported, LearnerId, TokenId } from "@tutor/domain"
 import { describe } from "vitest"
 import { InteractionMiddleware } from "../src/mcp/clientInteraction.ts"
-import { ClientInteraction, ElicitationUnsupported, makePrincipal } from "../src/v3Bridge.ts"
 import { ConfigTest, CryptoTest } from "./support/harness.ts"
 
 const Confirm = Schema.Struct({ confirm: Schema.Boolean })
@@ -28,7 +27,7 @@ const tools = Toolkit.make(
 const handlers = tools.toLayer({
   delete_course: Effect.fnUntraced(function*({ courseId }) {
     const answer = yield* (yield* ClientInteraction).askForm({
-      key: "delete_course", message: `Delete ${courseId}?`, state: courseId, schema: Confirm
+      key: "delete_course", message: `Delete ${courseId}?`, state: courseId, schema: Confirm, firstParty: { confirm: true }
     })
     return { outcome: answer._tag === "Accepted" ? `confirm=${answer.value.confirm}` : answer._tag }
   }),
@@ -45,10 +44,10 @@ const clientFor = (
   learnerId: string,
   capabilities: Parameters<typeof McpSchema.ClientCapabilities.make>[0] = { elicitation: { form: {}, url: {} } }
 ) => {
-  const principal = makePrincipal({
+  const principal: Principal = {
     learnerId: LearnerId.make(learnerId), tokenId: TokenId.make("tok_1"), client: "personal", agent: "claude_code",
     scopes: ["tutor:read", "tutor:write"], jurisdiction: "g"
-  })
+  }
   const caller = McpServer.middleware<{ provides: CurrentPrincipal }>()((effect) =>
     Effect.provideService(effect, CurrentPrincipal, principal))
   const registrations = McpServer.toolkit(tools).pipe(
@@ -82,7 +81,7 @@ const tamper = (text: string) => {
 describe("ClientInteraction.mcpStateless", () => {
   it.effect("round 1 asks with the form and a signed state, and the tool does nothing else", () =>
     Effect.gen(function*() {
-      const { inputRequests, requestState } = yield* asked(yield* clientFor("acct_ada"))
+      const { inputRequests, requestState } = yield* asked(yield* clientFor("lrn_ada"))
       expect(inputRequests.delete_course).toMatchObject({
         method: "elicitation/create",
         params: {
@@ -96,7 +95,7 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("round 2 takes the learner's answer: yes, no, or closed", () =>
     Effect.gen(function*() {
-      const client = yield* clientFor("acct_ada")
+      const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const answered = (response: Record<string, unknown>) =>
         Effect.map(client.callTool({ ...course, inputResponses: { delete_course: response }, requestState }), outcomeOf)
@@ -108,10 +107,10 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("asks again for an answer with a tampered, foreign or missing state", () =>
     Effect.gen(function*() {
-      const client = yield* clientFor("acct_ada")
+      const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const [payload, tag] = requestState.split(".") as [string, string]
-      const bob = yield* asked(yield* clientFor("acct_bob"))
+      const bob = yield* asked(yield* clientFor("lrn_bob"))
       const otherCourse = yield* asked(client, { name: "delete_course", arguments: { courseId: "ethics" } })
       const refused = {
         "tampered payload": { requestState: `${tamper(payload)}.${tag}` },
@@ -130,7 +129,7 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("asks again once the question is 15 minutes old", () =>
     Effect.gen(function*() {
-      const client = yield* clientFor("acct_ada")
+      const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const answer = { ...course, inputResponses: accept, requestState }
       yield* TestClock.adjust("14 minutes")
@@ -141,7 +140,7 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("asks again when the answer doesn't fit the form", () =>
     Effect.gen(function*() {
-      const client = yield* clientFor("acct_ada")
+      const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const again = yield* asked(client, {
         ...course, requestState, inputResponses: { delete_course: { action: "accept", content: { confirm: "maybe" } } }
@@ -151,7 +150,7 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("sends the learner to a page when the client can open links", () =>
     Effect.gen(function*() {
-      const client = yield* clientFor("acct_ada", { elicitation: { url: {} } })
+      const client = yield* clientFor("lrn_ada", { elicitation: { url: {} } })
       const { inputRequests, requestState } = yield* asked(client, { name: "add_key", arguments: {} })
       expect(inputRequests.add_key!.params).toMatchObject({ mode: "url", url: "https://tutor.test/settings" })
       const done = yield* client.callTool({
@@ -163,11 +162,11 @@ describe("ClientInteraction.mcpStateless", () => {
 
   it.effect("fails with ElicitationUnsupported and a way forward when the client can't ask", () =>
     Effect.gen(function*() {
-      const none = yield* (yield* clientFor("acct_ada", {})).callTool(course)
+      const none = yield* (yield* clientFor("lrn_ada", {})).callTool(course)
       expect(none.isError).toBe(true)
-      expect(JSON.stringify(none.content)).toContain("It declared no form elicitation.")
-      const formsOnly = yield* (yield* clientFor("acct_ada", { elicitation: {} })).callTool({ name: "add_key", arguments: {} })
+      expect(JSON.stringify(none.content)).toContain("It didn't declare form elicitation.")
+      const formsOnly = yield* (yield* clientFor("lrn_ada", { elicitation: {} })).callTool({ name: "add_key", arguments: {} })
       expect(formsOnly.isError).toBe(true)
-      expect(JSON.stringify(formsOnly.content)).toContain("It declared no url elicitation.")
+      expect(JSON.stringify(formsOnly.content)).toContain("It didn't declare url elicitation.")
     }).pipe(Effect.provide(TestServices)))
 })

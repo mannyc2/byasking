@@ -71,5 +71,6 @@ export default Alchemy.Stack(
     })
 
     return { url: web.url, api: api.url }
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the stack's entry point
   }).pipe(Effect.provide(ApiLive))
 )

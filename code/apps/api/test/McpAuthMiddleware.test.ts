@@ -1,5 +1,4 @@
-import { Option, Redacted } from "effect"
-import { afterAll, beforeEach, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { neededScope } from "../src/auth/middleware.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { bookmarkAt } from "./support/fakeD1.ts"
@@ -22,26 +21,18 @@ describe("neededScope", () => {
 })
 
 describe("personal tokens", () => {
-  let standing = true
-  const app = makeTestApp({
-    credential: () =>
-      standing
-        ? Option.some({ tokenId: "tok_1", agent: "claude_code", scopes: ["tutor:read", "tutor:write"] } as any)
-        : Option.none()
-  })
+  const app = makeTestApp()
   const agent = agentOf(app)
-  beforeEach(() => {
-    standing = true
-    app.seen.objectCalls = 0
-  })
-  afterAll(() => app.runtime.dispose())
+  afterAll(() => app.dispose())
 
   it("refuses a forged token without calling a learner's object", async () => {
-    const token = Redacted.value((await agent.personalToken("acct_ada")).token)
+    const { learnerId, token } = await agent.personalToken("ada")
+    const bob = await app.learnerFor("bob")
+    const before = { objectCalls: app.seen.objectCalls, queries: app.seen.d1.queries }
     const last = token.at(-2) === "A" ? "B" : "A"
     const forged = [
       `${token.slice(0, -2)}${last}${token.at(-1)}`,
-      token.replace("acct_ada", "acct_bob"),
+      token.replace(learnerId, bob.learnerId),
       token.replace(/^stp_\d+/, "stp_9"),
       `stp_${"a".repeat(36)}`,
       "stp_"
@@ -52,16 +43,16 @@ describe("personal tokens", () => {
       expect(res.status, candidate).toBe(401)
       expect(res.headers.get("www-authenticate")).toContain("resource_metadata=")
     }
-    expect(app.seen.objectCalls).toBe(0)
-    expect(app.seen.d1.queries).toBe(0)
+    expect({ objectCalls: app.seen.objectCalls, queries: app.seen.d1.queries }).toEqual(before)
   })
 
   it("asks the learner's object every time, so a revoked token stops at the next call", async () => {
-    const token = Redacted.value((await agent.personalToken("acct_ada")).token)
+    const { revoke, token } = await agent.personalToken("ada")
+    const before = app.seen.objectCalls
     expect((await agent.rpc(token, "tools/list")).status).toBe(200)
     expect((await agent.rpc(token, "tools/list")).status).toBe(200)
-    expect(app.seen.objectCalls).toBe(2)
-    standing = false
+    expect(app.seen.objectCalls).toBe(before + 2)
+    await revoke()
     expect((await agent.rpc(token, "tools/list")).status).toBe(401)
   })
 })
@@ -81,17 +72,18 @@ describe("scopes and limits", () => {
       expect(challenge).toContain(`error="insufficient_scope"`)
       expect(challenge).toContain(`scope="tutor:read tutor:write"`)
     }
-    await app.runtime.dispose()
+    await app.dispose()
   })
 
   it("answers 429 over the edge limit, counted per learner and token", async () => {
     const app = makeTestApp({ allow: () => false })
     const agent = agentOf(app)
-    const res = await agent.rpc(Redacted.value((await agent.personalToken("acct_ada")).token), "tools/list")
+    const { learnerId, token, tokenId } = await agent.personalToken("ada")
+    const res = await agent.rpc(token, "tools/list")
     expect(res.status).toBe(429)
     expect(res.headers.get("retry-after")).toBe("60")
-    expect(app.seen.limited).toEqual(["acct_ada:tok_1"])
-    await app.runtime.dispose()
+    expect(app.seen.limited).toEqual([`${learnerId}:${tokenId}`])
+    await app.dispose()
   })
 })
 
@@ -99,7 +91,7 @@ describe("the D1 bookmark on /api/*", () => {
   const app = makeTestApp()
   const { call, seen } = app
   const ada = { cookie: "test_session=ada" }
-  afterAll(() => app.runtime.dispose())
+  afterAll(() => app.dispose())
 
   it("comes back on an API call, and the next call's session starts from it", async () => {
     const first = await call("/api/whoami", { headers: ada })

@@ -9,4 +9,4 @@ export class WorkerEntrypoint {
 }
 export class DurableObject extends WorkerEntrypoint {}
 export const env = {}
-export const waitUntil = (_: Promise<unknown>) => {}
+export const waitUntil = () => {}

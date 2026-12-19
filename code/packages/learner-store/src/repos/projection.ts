@@ -1,10 +1,18 @@
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
-import { and, asc, isNotNull, isNull, min, sql } from "drizzle-orm"
-import { Card, CourseId, CourseVersion, Level, SkillId } from "@tutor/domain"
+import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
+import { and, asc, eq, isNotNull, isNull, min, sql } from "drizzle-orm"
+import {
+  Card,
+  CourseId,
+  courseSkills,
+  CourseVersion,
+  type LearnerProjection,
+  Level,
+  PROJECTION_VERSION,
+  SkillId
+} from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { enrolments, skillState } from "../db/schema.ts"
 import { nowMs, utcOption } from "../db/time.ts"
-import { type LearnerProjection, PROJECTION_VERSION, skillsOf } from "../v3BridgeLogic.ts"
 
 /** The read model pages and agents fetch: enrolled courses and their skills, straight from the projection tables. */
 export const SkillView = Schema.Struct({
@@ -36,10 +44,12 @@ const decodeSkill = Schema.decodeUnknownSync(SkillView)
 export class ProjectionStore extends Context.Service<ProjectionStore, {
   /** Writes the projection's rows for the given courses. Runs inside the write's transaction. */
   readonly persist: (projection: LearnerProjection, courses: Iterable<CourseId>) => Effect.Effect<void, DbError>
+  /** Removes a deleted course from the projection tables. */
+  readonly forgetCourse: (courseId: CourseId) => Effect.Effect<void, DbError>
   /** The earliest review due across the learner's live courses: when the object's alarm should next fire. */
   readonly nextDueAt: Effect.Effect<Option.Option<DateTime.Utc>, DbError>
   readonly view: Effect.Effect<LearnerView, DbError>
-}>()("tutor/learner-store/ProjectionStore") {
+}>()("@tutor/learner-store/repos/projection/ProjectionStore") {
   static readonly layer = Layer.effect(
     ProjectionStore,
     Effect.gen(function*() {
@@ -51,12 +61,13 @@ export class ProjectionStore extends Context.Service<ProjectionStore, {
       ) {
         const now = yield* nowMs
         for (const courseId of new Set(courses)) {
-          const course = projection.courses.get(courseId)
-          if (course === undefined) continue
+          const found = HashMap.get(projection.courses, courseId)
+          if (Option.isNone(found)) continue
+          const course = found.value
           yield* db.insert(enrolments)
             .values({ courseId, title: course.title, version: course.version, enrolledAt: now })
             .onConflictDoUpdate({ target: enrolments.courseId, set: { title: course.title, version: course.version } })
-          const rows = skillsOf(projection, courseId).map((s) => ({
+          const rows = courseSkills(projection, course).map((s) => ({
             courseId,
             skillId: s.skillId,
             name: s.name,
@@ -87,6 +98,11 @@ export class ProjectionStore extends Context.Service<ProjectionStore, {
         }
       })
 
+      const forgetCourse = Effect.fn("ProjectionStore.forgetCourse")(function*(courseId: CourseId) {
+        yield* db.delete(skillState).where(eq(skillState.courseId, courseId))
+        yield* db.delete(enrolments).where(eq(enrolments.courseId, courseId))
+      })
+
       const nextDueAt = db.select({ next: min(skillState.dueAt) }).from(skillState)
         .where(and(isNotNull(skillState.dueAt), sql`${skillState.courseId} IN (SELECT course_id FROM enrolments WHERE deleted_at IS NULL)`))
         .pipe(Effect.map((rows) => utcOption(rows[0]?.next ?? null)), Effect.withSpan("ProjectionStore.nextDueAt"))
@@ -115,7 +131,7 @@ export class ProjectionStore extends Context.Service<ProjectionStore, {
         }
       }).pipe(Effect.withSpan("ProjectionStore.view"))
 
-      return ProjectionStore.of({ persist, nextDueAt, view })
+      return ProjectionStore.of({ persist, forgetCourse, nextDueAt, view })
     })
   )
 }

@@ -1,8 +1,9 @@
 import { DateTime } from "effect"
 import type { Card, LadderCard, Rating } from "@tutor/domain"
 
+const LAST_DAYS = 60
 /** Days until the next review at each ladder step. */
-export const LADDER_DAYS = [1, 3, 7, 14, 30, 60] as const
+export const LADDER_DAYS = [1, 3, 7, 14, 30, LAST_DAYS] as const
 const TOP = LADDER_DAYS.length - 1
 
 const clamp = (n: number) => Math.max(0, Math.min(TOP, n))
@@ -19,7 +20,7 @@ export const ladderNext = (card: Card, rate: Rating, at: DateTime.Utc): LadderCa
   return {
     _tag: "Ladder",
     step,
-    due: DateTime.add(at, { days: LADDER_DAYS[step]! }),
+    due: DateTime.add(at, { days: LADDER_DAYS[step] ?? LAST_DAYS }),
     reps: card.reps + 1,
     lapses: rate === "again" && card.step >= 0 ? card.lapses + 1 : card.lapses
   }

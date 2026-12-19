@@ -1,11 +1,10 @@
 import { Context, type DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { and, desc, eq, gt, isNull, lt, ne } from "drizzle-orm"
-import { CourseId, SessionClosed, SessionHandle, SkillId, TokenId } from "@tutor/domain"
+import { Agent, CourseId, SessionClosed, SessionHandle, SkillId, TokenId } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { sessions } from "../db/schema.ts"
 import { nowMs, utc, utcOption } from "../db/time.ts"
-import { Agent } from "../v3Bridge.ts"
 
 /** Another agent counts as tutoring the course right now if its session was seen this recently. */
 export const SESSION_LEASE = Duration.minutes(10)
@@ -34,7 +33,7 @@ const toRow = (r: typeof sessions.$inferSelect): SessionRow => ({
   startedAt: utc(r.startedAt),
   lastSeenAt: utc(r.lastSeenAt),
   endedAt: utcOption(r.endedAt),
-  focusNext: Option.map(Option.fromNullishOr(r.focusNext), SkillId.make),
+  focusNext: Option.map(Option.fromNullishOr(r.focusNext), (id) => SkillId.make(id)),
   nextStep: Option.fromNullishOr(r.nextStep)
 })
 
@@ -56,7 +55,7 @@ export class SessionRepo extends Context.Service<SessionRepo, {
   /** Closes every session idle past {@link SESSION_STALE_AFTER}; returns how many. */
   readonly closeStale: Effect.Effect<number, DbError>
   readonly latest: (courseId: CourseId) => Effect.Effect<Option.Option<SessionRow>, DbError>
-}>()("tutor/learner-store/SessionRepo") {
+}>()("@tutor/learner-store/repos/sessions/SessionRepo") {
   static readonly layer = Layer.effect(
     SessionRepo,
     Effect.gen(function*() {

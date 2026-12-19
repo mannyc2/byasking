@@ -3,6 +3,7 @@ import { SCOPES } from "@tutor/capability"
 import { Agent, LearnerId, TokenId } from "@tutor/domain"
 
 export const Scope = Schema.Literals(SCOPES)
+export type Scope = typeof Scope.Type
 
 /** Where a learner's data lives: `g` for global, `e` for kept in the EU. */
 export const Jurisdiction = Schema.Literals(["g", "e"])
@@ -23,4 +24,4 @@ export const Principal = Schema.Struct({
 })
 export type Principal = typeof Principal.Type
 
-export class CurrentPrincipal extends Context.Service<CurrentPrincipal, Principal>()("tutor/core/CurrentPrincipal") {}
+export class CurrentPrincipal extends Context.Service<CurrentPrincipal, Principal>()("@tutor/core/principal/CurrentPrincipal") {}

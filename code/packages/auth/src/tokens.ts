@@ -2,7 +2,10 @@ import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { LearnerId } from "@tutor/domain"
-import type { Jurisdiction } from "./v3Bridge.ts"
+import type { Jurisdiction } from "@tutor/core"
+
+/** Whether a bearer token uses the personal token prefix. */
+export const isPersonalToken = (token: string) => token.startsWith("stp_")
 
 /**
  * Personal tokens: `stp_<v>_<j>_<learnerId>_<random24>_<hmac16>`.
@@ -44,7 +47,7 @@ export const hashToken = Effect.fn("hashToken")(function*(token: string) {
   return yield* digest.digestHex(Digest.sha256, utf8.encode(token))
 })
 
-export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid>()("TokenKeyRingInvalid", {
+export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid, { readonly brand: unique symbol }>()("TokenKeyRingInvalid", {
   reason: Schema.String
 }) {
   override get message() {
@@ -56,7 +59,7 @@ export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid>
 export class TokenKeyRing extends Context.Service<TokenKeyRing, {
   readonly active: number
   readonly keys: ReadonlyMap<number, Mac.Key>
-}>()("tutor/auth/TokenKeyRing") {
+}>()("@tutor/auth/tokens/TokenKeyRing") {
   /** Builds a ring from secrets. Each secret's UTF-8 bytes are its key. */
   static readonly make = Effect.fn("TokenKeyRing.make")(function*(
     active: number,
@@ -101,7 +104,7 @@ export class TokenEdgeVerifier extends Context.Service<TokenEdgeVerifier, {
   readonly mint: (input: { readonly learnerId: LearnerId; readonly jurisdiction: Jurisdiction }) => Effect.Effect<MintedToken>
   /** The token's route when its shape and tag are right under a key the ring still has; none otherwise. */
   readonly verifyEdge: (token: string) => Effect.Effect<Option.Option<ParsedEdgeToken>>
-}>()("tutor/auth/TokenEdgeVerifier") {
+}>()("@tutor/auth/tokens/TokenEdgeVerifier") {
   static readonly layer = Layer.effect(
     TokenEdgeVerifier,
     Effect.gen(function*() {

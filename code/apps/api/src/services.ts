@@ -1,29 +1,34 @@
 import { Context, type Effect, type Option } from "effect"
 import type { HttpServerRequest, HttpServerResponse } from "effect/http"
-import type { LearnerStore, Principal } from "@tutor/core"
+import type { Principal } from "@tutor/core"
 import type { LearnerId } from "@tutor/domain"
+import type { LearnerClient } from "@tutor/learner-store"
 
-/** Each learner's object: their store, and the live socket it holds. */
+/** Finds a learner's object: the same id in another jurisdiction is another object. */
+export type LearnerAddress = Pick<Principal, "learnerId" | "jurisdiction">
+
+/** Each learner's object: their data behind typed calls, and the live socket it holds. */
 export class Learners extends Context.Service<Learners, {
-  readonly store: (principal: Principal) => LearnerStore["Service"]
+  readonly object: (learner: LearnerAddress) => LearnerClient<never>
   /** Forwards a WebSocket upgrade. The answer is the object's own, a 101 that carries the socket. */
   readonly live: (
-    learnerId: LearnerId,
+    learner: LearnerAddress,
     request: HttpServerRequest.HttpServerRequest
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
-}>()("tutor/api/Learners") {}
+}>()("@tutor/api/services/Learners") {}
 
 /** A coarse per-token limit at the edge, so a runaway client is stopped before it wakes a learner's object. */
 export class EdgeLimiter extends Context.Service<EdgeLimiter, {
   readonly allow: (key: string) => Effect.Effect<boolean>
-}>()("tutor/api/EdgeLimiter") {}
+}>()("@tutor/api/services/EdgeLimiter") {}
 
 export interface User {
   readonly id: string
   readonly email: string
 }
 
-/** Web sign-in, kept by Better Auth. */
+/** Web sign-in, kept by Better Auth. Every method answers for the request it's called in. */
+// oxlint-disable-next-line effecttsgo/leaking-requirements -- the request differs per call, so it can't come from the layer
 export class WebAccounts extends Context.Service<WebAccounts, {
   readonly currentUser: Effect.Effect<Option.Option<User>, never, HttpServerRequest.HttpServerRequest>
   /** Mails a link that lands on `callbackPath`, signed in. */
@@ -32,9 +37,9 @@ export class WebAccounts extends Context.Service<WebAccounts, {
   ) => Effect.Effect<void, never, HttpServerRequest.HttpServerRequest>
   /** Better Auth's own routes under /auth/. */
   readonly routes: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
-}>()("tutor/api/WebAccounts") {}
+}>()("@tutor/api/services/WebAccounts") {}
 
 /** Where to reach a learner outside the app. None once their account is gone. */
 export class LearnerContacts extends Context.Service<LearnerContacts, {
   readonly emailOf: (learnerId: LearnerId) => Effect.Effect<Option.Option<string>>
-}>()("tutor/api/LearnerContacts") {}
+}>()("@tutor/api/services/LearnerContacts") {}

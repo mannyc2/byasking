@@ -11,7 +11,7 @@ export class TurnstileVerifier extends Context.Service<TurnstileVerifier, {
   readonly siteKey: string
   /** False for a bad or missing answer, and also when Cloudflare can't be reached: no mail goes out unchecked. */
   readonly verify: (response: string, ip: Option.Option<string>) => Effect.Effect<boolean>
-}>()("tutor/api/TurnstileVerifier") {
+}>()("@tutor/api/auth/turnstile/TurnstileVerifier") {
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function*() {

@@ -4,14 +4,14 @@ import { McpSchema } from "effect/ai"
 import { defineContract, EndpointScope, modelText, NoInput, toHttpApi, toToolkit } from "../src/index.ts"
 
 /** Who is calling: provided per request, like a principal. */
-export class Caller extends Context.Service<Caller, { readonly name: string }>()("test/Caller") {}
+export class Caller extends Context.Service<Caller, { readonly name: string }>()("@tutor/capability/test/fixtures/Caller") {}
 
-export class Missing extends Schema.TaggedError<Missing>()("Missing", { id: Schema.String }) {
+export class Missing extends Schema.TaggedError<Missing, { readonly brand: unique symbol }>()("Missing", { id: Schema.String }) {
   override get message() {
     return `No note ${this.id}. Fix: list the notes first.`
   }
 }
-export class Malformed extends Schema.TaggedError<Malformed>()("Malformed", { part: Schema.String }) {}
+export class Malformed extends Schema.TaggedError<Malformed, { readonly brand: unique symbol }>()("Malformed", { part: Schema.String }) {}
 
 export interface Screen {
   readonly forms: boolean
@@ -101,7 +101,7 @@ export class DecodeErrors extends HttpApiMiddleware.Service<DecodeErrors>()("tes
   )
 }
 
-export class Refused extends Schema.TaggedError<Refused>()("Refused", { needed: Schema.String }) {}
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", { needed: Schema.String }) {}
 /** Turns everyone away from what needs the manage scope, unless their name is ann. */
 export class Authorize extends HttpApiMiddleware.Service<Authorize, { requires: Caller }>()("test/Authorize", {
   error: Refused.pipe(HttpApiSchema.status(403))

@@ -6,6 +6,7 @@ import type { Scope } from "./scope.ts"
 import { type FailureOf, toolOf } from "./tool.ts"
 
 /** Any service's key. Keys are invariant in both parameters, so nothing narrower holds them all. */
+// oxlint-disable-next-line typescript/no-explicit-any -- invariant, as above
 export type AnyKey = Context.Key<any, any>
 
 export interface Annotations {
@@ -110,6 +111,7 @@ export interface AnyContract {
 
 /** Any contract along with the service that runs it. */
 export interface Runnable extends AnyContract {
+  // oxlint-disable-next-line typescript/no-explicit-any -- holds contracts of every input, output and requirement
   readonly service: Effect.Effect<(input: any) => Effect.Effect<any, any, any>, never, any>
 }
 

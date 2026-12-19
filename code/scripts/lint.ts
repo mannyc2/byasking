@@ -39,6 +39,7 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
     "@tutor/auth"
   ],
   "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system"],
+  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system"],
   "@tutor/infra": ["@tutor/api", "@tutor/web"]
 }
 
@@ -71,9 +72,19 @@ const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
 
 const isVisibleTextFile = (file: string) =>
   (file.includes(`apps${sep}web${sep}src${sep}`) && !file.endsWith("forward.ts")) ||
+  file.includes(`apps${sep}gallery${sep}src${sep}`) ||
   file.endsWith(`apps${sep}api${sep}src${sep}pages.ts`)
 
 const isTest = (file: string) => file.includes(`${sep}test${sep}`) || file.endsWith(".test.ts")
+
+/** An element's `.key(...)`: it tells siblings apart and is never shown. */
+const isElementKey = (node: ts.Node) =>
+  ts.isCallExpression(node.parent) &&
+  ts.isPropertyAccessExpression(node.parent.expression) &&
+  node.parent.expression.name.text === "key"
+
+/** A path such as `/captures/${a}/${b}.png`. */
+const isPath = (node: ts.TemplateExpression) => /^\/\S+$/.test(node.head.text)
 
 export const lintSource = (file: string, pkg: string, text: string): ReadonlyArray<Finding> => {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
@@ -106,6 +117,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     }
     const browser =
       (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
+      pkg === "@tutor/gallery" ||
       (pkg === "@tutor/design-system" && !file.endsWith("build-css.ts"))
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)
@@ -115,6 +127,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     }
     if (
       pkg !== "@tutor/web" &&
+      pkg !== "@tutor/gallery" &&
       pkg !== "@tutor/design-system" &&
       /^effect\/ui\/html($|\/)/.test(specifier) &&
       !file.includes(`${sep}infra${sep}`)
@@ -158,7 +171,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
         )
       }
     }
-    if (visible && ts.isTemplateExpression(node)) {
+    if (visible && ts.isTemplateExpression(node) && !isElementKey(node) && !isPath(node)) {
       // `${a} · ${b}`: a span that is only a separator between two values.
       for (const span of node.templateSpans) {
         if (/^\s*(·|•|\||\/|—|–|-)\s*$/.test(span.literal.text) && span !== node.templateSpans.at(-1)) {

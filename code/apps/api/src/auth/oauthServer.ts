@@ -10,15 +10,13 @@ import {
 import { Context, Data, Effect, ErrorReporter, Layer, Option, Schema } from "effect"
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SCOPES } from "@tutor/capability"
-import { Principal } from "@tutor/core"
+import { isPersonalToken } from "@tutor/auth"
+import { Jurisdiction, Principal, type Scope } from "@tutor/core"
 import { LearnerId, TokenId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
 import { type KvBackend, kvNamespace } from "../oauthStore.ts"
 import { siteOrigin } from "../site.ts"
-import { isPersonalToken, Jurisdiction, makePrincipal } from "../v3Bridge.ts"
 import type { ConsentFacts } from "../pages.ts"
-
-export type Scope = Principal["scopes"][number]
 
 /** Scopes OAuth grants. Manage needs a step-up of its own. */
 export const GRANTABLE: ReadonlyArray<Scope> = ["tutor:read", "tutor:write"]
@@ -33,7 +31,7 @@ export const GrantProps = Schema.Struct({
 export type GrantProps = typeof GrantProps.Type
 
 /** A consent step the learner or their app has to fix. `redirectTo` sends the error back to the app. */
-export class ConsentRefused extends Schema.TaggedError<ConsentRefused>()("ConsentRefused", {
+export class ConsentRefused extends Schema.TaggedError<ConsentRefused, { readonly brand: unique symbol }>()("ConsentRefused", {
   reason: Schema.String,
   redirectTo: Schema.Option(Schema.String)
 }) {
@@ -55,7 +53,7 @@ export const Access = Data.taggedEnum<Access>()
 export class OAuthPlatform extends Context.Service<OAuthPlatform, {
   readonly kv: KvBackend
   readonly execution: Effect.Effect<ExecutionContext>
-}>()("tutor/api/OAuthPlatform") {}
+}>()("@tutor/api/auth/oauthServer/OAuthPlatform") {}
 
 export class OAuthServer extends Context.Service<OAuthServer, {
   /** Token, registration and metadata routes. */
@@ -74,7 +72,7 @@ export class OAuthServer extends Context.Service<OAuthServer, {
     readonly scopes: ReadonlyArray<Scope>
     readonly props: (client: { readonly id: string; readonly name: string }) => GrantProps
   }) => Effect.Effect<globalThis.Headers, ConsentRefused>
-}>()("tutor/api/OAuthServer") {
+}>()("@tutor/api/auth/oauthServer") {
   /**
    * The one place the OAuth library's Promises meet Effect. The library owns tokens, grants and consent handles; nothing
    * here keeps a verdict between requests, so a revoked grant stops working at once.
@@ -94,6 +92,7 @@ export class OAuthServer extends Context.Service<OAuthServer, {
 
       const consentStep = <A>(step: (oauth: OAuthHelpers) => Promise<A>): Effect.Effect<A, ConsentRefused> =>
         Effect.flatMap(environment, (env) =>
+          // oxlint-disable-next-line effecttsgo/unknown-in-effect-catch, effecttsgo/any-unknown-in-error-context -- sorted out just below
           Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: (error) => error })).pipe(
             Effect.catch((error) =>
               error instanceof AuthorizationError
@@ -190,12 +189,12 @@ const isGrantProps = Schema.is(GrantProps)
 const principalOf = ({ auth, props }: Accepted): Principal =>
   "tokenId" in props
     ? props
-    : makePrincipal({
+    : {
       ...props,
       tokenId: TokenId.make(`oauth:${auth.clientId}`),
       client: auth.clientId ?? "unknown",
       scopes: auth.scope.filter(isScope)
-    })
+    }
 
 const makeServers = (origin: string) => {
   const authorization = new OAuthAuthorizationServer<OAuthEnv>({

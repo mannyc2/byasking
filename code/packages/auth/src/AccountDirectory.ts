@@ -3,9 +3,9 @@ import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 import { and, asc, eq, isNotNull, lte, sql } from "drizzle-orm"
 import { LearnerId } from "@tutor/domain"
+import type { Jurisdiction } from "@tutor/core"
 import { AuthDb, type AuthDbError } from "./db/client.ts"
 import { learnerAlarms, learners, tombstones } from "./db/schema.ts"
-import type { Jurisdiction } from "./v3Bridge.ts"
 
 export interface LearnerDirectoryRow {
   readonly learnerId: LearnerId
@@ -74,7 +74,7 @@ export class AccountDirectory extends Context.Service<AccountDirectory, {
     readonly purgeAfter: Duration.Duration
   }) => Effect.Effect<void, AuthDbError>
   readonly isTombstoned: (learnerId: LearnerId) => Effect.Effect<boolean, AuthDbError>
-}>()("tutor/auth/AccountDirectory") {
+}>()("@tutor/auth/AccountDirectory") {
   static readonly layer = Layer.effect(
     AccountDirectory,
     Effect.gen(function*() {

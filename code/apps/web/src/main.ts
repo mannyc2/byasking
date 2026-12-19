@@ -18,9 +18,11 @@ const DevToolsLive = import.meta.env.DEV
   ? Layer.unwrap(Effect.map(Effect.promise(() => import("./devtools.ts")), (dev) => dev.DevToolsLive))
   : Layer.empty
 
-export const Main = Layer.suspend(() =>
-  BrowserHost.mount(App, Router.props(AppRoute), document.getElementById("app")!)
-).pipe(
+export const Main = Layer.suspend(() => {
+  const root = document.getElementById("app")
+  if (root === null) throw new Error("index.html has no #app element to mount on")
+  return BrowserHost.mount(App, Router.props(AppRoute), root)
+}).pipe(
   Layer.provide([
     BrowserRouter.layer({ routes: AppRoute }),
     HttpLive,

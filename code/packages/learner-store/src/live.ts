@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, PubSub, Result, Schema } from "effect"
 import { CourseId, LearnerId, TokenId } from "@tutor/domain"
-import { LiveChange, Principal } from "./v3Bridge.ts"
+import { LiveChange, Principal } from "@tutor/core"
 
 /**
  * The session page's live socket, on the learner's object. The Api Worker checks the sign-in cookie and forwards
@@ -76,7 +76,7 @@ export const deliver = (sockets: Iterable<LiveSocket>, change: LiveChange): Effe
  */
 export class LiveHub extends Context.Service<LiveHub, {
   readonly publish: (changes: Iterable<LiveChange>) => Effect.Effect<void>
-}>()("tutor/learner-store/LiveHub") {
+}>()("@tutor/learner-store/live/LiveHub") {
   static readonly layer = <R>(sockets: Effect.Effect<Iterable<LiveSocket>, never, R>) =>
     Layer.effect(
       LiveHub,

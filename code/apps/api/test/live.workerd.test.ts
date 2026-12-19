@@ -1,34 +1,48 @@
 /**
- * The live socket in workerd, the runtime Cloudflare runs: the real /api/live handler forwards the upgrade to a
- * learner object holding the engine on Durable Object SQLite, which accepts the socket as hibernatable and sends
- * the course's view each time the store moves. The page side is the web app's own feed code.
+ * The live socket in workerd, the runtime Cloudflare runs: the real /api/live handler forwards the upgrade to the real
+ * learner object on Durable Object SQLite, which accepts the socket as hibernatable and says each time the course moves.
+ * The page side is the web app's own feed code.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Effect, Exit, Fiber, Stream } from "effect"
+import { Deferred, Effect, Exit, Stream } from "effect"
 import * as Socket from "effect/socket/Socket"
+import type { Principal } from "@tutor/core"
+import { CourseId, EventId, HintCount, LearnerId, Level, type SessionHandle, SkillId, TokenId } from "@tutor/domain"
+import { learnerClient, learnerPorts, type WireResult } from "@tutor/learner-store"
 import { liveChanges } from "../../web/src/session/SessionFeed.ts"
 import { type Running, startWorkerd } from "./workerd/harness.ts"
 
-const LEARNER = "lrn_live"
-const agent = { learnerId: LEARNER, tokenId: "tok_cc", client: "personal", agent: "claude_code", scopes: ["tutor:write"], timeZone: "UTC" }
-const web = { learnerId: LEARNER, tokenId: `web:${LEARNER}`, client: "web", agent: "web", scopes: ["tutor:read", "tutor:write"], timeZone: "UTC" }
-
-/** A change the page shows: the agent records a check in the open session. */
-const recordCheck = () =>
-  call(agent, "record_check", {
-    eventId: crypto.randomUUID(), sessionId, skillId: "meno", kind: "practice", outcome: "correct", prompted: false,
-    hintCount: 0, targetLevel: 1, question: "Which premise would you question?", answerSummary: "The first one"
-  })
+const LEARNER = LearnerId.make("lrn_live")
+const agent: Principal = {
+  learnerId: LEARNER, tokenId: TokenId.make("tok_cc"), client: "personal", agent: "claude_code",
+  scopes: ["tutor:read", "tutor:write"], jurisdiction: "g"
+}
+const meno = CourseId.make("meno")
+const skillId = SkillId.make("meno")
+const eventId = () => EventId.make(crypto.randomUUID())
 
 let w: Running
-let sessionId: string
+let sessionId: SessionHandle
 
-const call = async (principal: object, tool: string, input: object): Promise<any> => {
-  const res = await fetch(`${w.http}/test/call`, { method: "POST", body: JSON.stringify({ learnerId: LEARNER, principal, tool, input }) })
-  const wire = (await res.json()) as { _tag: string; value?: unknown; error?: unknown }
-  if (wire._tag !== "Success") throw new Error(`${tool} failed: ${JSON.stringify(wire.error)}`)
-  return wire.value
-}
+/** The agent's own store, over the same calls the Worker makes. */
+const { store } = learnerPorts(
+  learnerClient((method, wire) =>
+    Effect.promise(async () => {
+      const res = await fetch(`${w.http}/test/call`, { method: "POST", body: JSON.stringify({ learnerId: LEARNER, method, wire }) })
+      if (!res.ok) throw new Error(`${method} failed: ${await res.text()}`)
+      return res.json<WireResult>()
+    })
+  ),
+  agent
+)
+
+/** A change the page shows: the agent records a check in the open session. */
+const recordCheck = Effect.suspend(() =>
+  store.recordCheck({
+    eventId: eventId(), sessionId, skillId, kind: "practice", outcome: "correct", prompted: false,
+    hintCount: HintCount.make(0), targetLevel: Level.make(1)
+  }, { outcome: "correct", grader: { _tag: "Agent" } })
+)
 
 /** A page's socket, with the messages it got so far and a way to wait for the next one. */
 const openPage = async (path: string) => {
@@ -38,7 +52,8 @@ const openPage = async (path: string) => {
   socket.addEventListener("message", (e) => {
     const m = JSON.parse(String(e.data))
     const next = waiting.shift()
-    next ? next(m) : got.push(m)
+    if (next === undefined) got.push(m)
+    else next(m)
   })
   await new Promise((resolve, reject) => {
     socket.addEventListener("open", resolve, { once: true })
@@ -64,17 +79,17 @@ const openPage = async (path: string) => {
   }
 }
 
-const socketsOpen = async () => (await (await fetch(`${w.http}/test/sockets?learner=${LEARNER}`)).json()) as number
+const socketsOpen = async () => (await fetch(`${w.http}/test/sockets?learner=${LEARNER}`)).json<number>()
 
 beforeAll(async () => {
   w = await startWorkerd()
-  await call(agent, "create_course", {
-    eventId: crypto.randomUUID(),
-    courseId: "meno",
-    title: "Meno's paradox",
-    skills: [{ id: "meno", name: "Meno's paradox", prerequisites: [] }]
-  })
-  sessionId = (await call(agent, "start_session", { eventId: crypto.randomUUID(), courseId: "meno" })).sessionId
+  sessionId = await Effect.runPromise(Effect.gen(function*() {
+    yield* store.createCourse({
+      eventId: eventId(), courseId: meno, title: "Meno's paradox",
+      skills: [{ id: skillId, name: "Meno's paradox", prerequisites: [] }]
+    })
+    return (yield* store.startSession({ eventId: eventId(), courseId: meno })).sessionId
+  }))
 }, 120_000)
 
 afterAll(async () => {
@@ -82,64 +97,54 @@ afterAll(async () => {
 })
 
 describe("the live socket in workerd", () => {
-  it("sends the view as a page opens, then each change to every open page, and nothing for a read", async () => {
+  it("tells every open page of each change, and nobody of a read", async () => {
     const one = await openPage(`/api/live?course=meno&user=${LEARNER}`)
     const two = await openPage(`/api/live?course=meno&user=${LEARNER}`)
-    const first = await one.next()
-    expect(first._tag).toBe("SessionChanged")
-    expect(first.view).toMatchObject({ courseId: "meno", session: { sessionId, agent: "Claude Code", ended: false } })
-    expect((await two.next()).view.seq).toBe(first.view.seq)
+    const elsewhere = await openPage(`/api/live?course=ethics&user=${LEARNER}`)
+    await Effect.runPromise(recordCheck)
+    const heard = await one.next()
+    expect(heard).toEqual({ _tag: "ProjectionChanged", courseId: "meno", seq: expect.any(Number) })
+    expect(await two.next()).toEqual(heard)
 
-    // The agent records a check: both pages hear of it.
-    await recordCheck()
-    const a = await one.next()
-    const b = await two.next()
-    expect(a.view.seq).toBeGreaterThan(first.view.seq)
-    expect(b.view.seq).toBe(a.view.seq)
-
-    // A read moves nothing, so no page hears about it.
-    await call(web, "list_courses", {})
+    // The page reads the course when it hears of a change, which must not count as another change.
+    const course = await Effect.runPromise(store.getCourse({ courseId: meno }))
+    expect(course).toMatchObject({ title: "Meno's paradox", activeAgent: "claude_code" })
     expect(await one.quiet()).toBe(true)
+    expect(await elsewhere.quiet(0)).toBe(true)
 
-    expect(await socketsOpen()).toBe(2)
-    await one.close()
-    await two.close()
+    expect(await socketsOpen()).toBe(3)
+    for (const page of [one, two, elsewhere]) await page.close()
     // A closed page lets go of its socket.
     for (let i = 0; i < 20 && (await socketsOpen()) > 0; i++) await new Promise((r) => setTimeout(r, 50))
     expect(await socketsOpen()).toBe(0)
   })
 
-  it("feeds the page's own socket code, which decodes each view", async () => {
-    const views = Socket.makeWebSocket(`${w.ws}/api/live?course=meno&user=${LEARNER}`).pipe(
-      Effect.map(liveChanges),
-      Stream.unwrap,
-      Stream.take(2),
-      Stream.runCollect,
-      Effect.provide(Socket.layerWebSocketConstructorGlobal)
-    )
-    const result = await Effect.runPromise(Effect.gen(function*() {
-      const fiber = yield* Effect.forkChild(views)
-      yield* Effect.sleep("300 millis")
-      yield* Effect.promise(recordCheck)
-      return yield* Fiber.join(fiber)
-    }))
-    expect(result).toHaveLength(2)
-    expect(result[1]!.seq).toBeGreaterThan(result[0]!.seq)
+  it("feeds the page's own socket code: once as it opens, then at each change", async () => {
+    const heard = await Effect.runPromise(Effect.gen(function*() {
+      const open = yield* Deferred.make<void>()
+      yield* Effect.forkChild(Effect.andThen(Deferred.await(open), recordCheck))
+      const socket = yield* Socket.makeWebSocket(`${w.ws}/api/live?course=meno&user=${LEARNER}`)
+      return yield* liveChanges(socket).pipe(
+        Stream.tap(() => Deferred.succeed(open, undefined)),
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.timeout("5 seconds")
+      )
+    }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)))
+    expect(heard).toHaveLength(2)
   })
 
-  it("refuses a signed-out page and a course the learner doesn't have", async () => {
+  it("refuses a signed-out page", async () => {
     await expect(openPage("/api/live?course=meno")).rejects.toThrow("refused")
-    await expect(openPage(`/api/live?course=nosuch&user=${LEARNER}`)).rejects.toThrow("refused")
     // A browser says only that the socket didn't open, so the page's code gets a status of 0.
-    const exit = await Effect.runPromise(
-      Socket.makeWebSocket(`${w.ws}/api/live?course=nosuch&user=${LEARNER}`).pipe(
+    const exit = await Effect.runPromiseExit(
+      Socket.makeWebSocket(`${w.ws}/api/live?course=meno`).pipe(
         Effect.map(liveChanges),
         Stream.unwrap,
         Stream.runCollect,
-        Effect.provide(Socket.layerWebSocketConstructorGlobal),
-        Effect.exit
+        Effect.provide(Socket.layerWebSocketConstructorGlobal)
       )
     )
-    expect(Exit.isFailure(exit) && exit.cause.reasons.map((r) => (r._tag === "Fail" ? (r.error as any).status : -1))).toEqual([0])
+    expect(exit).toEqual(Exit.fail(expect.objectContaining({ _tag: "ApiFailed", status: 0 })))
   })
 })

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, ErrorReporter, Layer, Schema } from "effect"
 import { TestConsole } from "effect/testing"
+import { ElicitationUnsupported } from "@tutor/domain"
 import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../src/errorReporter.ts"
 import { MailFailed } from "../src/mail.ts"
-import { ElicitationUnsupported } from "../src/v3Bridge.ts"
 
 const setup = () => {
   const points: Array<FailurePoint> = []
@@ -15,7 +15,7 @@ const setup = () => {
 }
 const lines = Effect.map(TestConsole.errorLines, (all) => all.map((line) => JSON.parse(String(line))))
 
-class CourseMissing extends Schema.TaggedError<CourseMissing>()("CourseMissing", {}) {
+class CourseMissing extends Schema.TaggedError<CourseMissing, { readonly brand: unique symbol }>()("CourseMissing", {}) {
   readonly [ErrorReporter.ignore] = true
 }
 

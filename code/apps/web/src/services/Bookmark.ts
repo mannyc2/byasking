@@ -11,7 +11,7 @@ export type BookmarkStorage = Pick<Storage, "getItem" | "setItem">
 export class Bookmark extends Context.Service<Bookmark, {
   readonly newest: Effect.Effect<Option.Option<string>>
   readonly saw: (bookmark: string) => Effect.Effect<void>
-}>()("tutor/web/Bookmark") {
+}>()("@tutor/web/services/Bookmark") {
   /**
    * Kept in memory, and in the tab's storage so a reload still reads its own writes. A browser can block storage, so
    * reaching for it may throw, and then memory alone does.

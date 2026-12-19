@@ -1,4 +1,5 @@
 import { Layer } from "effect"
+import type { Scope } from "@tutor/capability"
 import { configureByoKey, ByoKey } from "./byoKey.ts"
 import { Checks, recordCheck, voidCheck } from "./checks.ts"
 import { Courses, createCourse, deleteCourse, getCourse, listCourses } from "./courses.ts"
@@ -41,6 +42,11 @@ export const toolContracts = [
   exportMyData,
   configureByoKey
 ] as const
+
+/** The scope each tool needs, by its name, for a check at the edge before anything runs. */
+export const toolScopes: ReadonlyMap<string, Scope> = new Map(
+  toolContracts.map((contract) => [contract.contractName, contract.spec.scope])
+)
 
 /** The HTTP API's groups. */
 export const apiContracts = {

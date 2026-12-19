@@ -2,17 +2,17 @@ import { Clock, Context, DateTime, Effect, ErrorReporter, Layer, Option, Redacte
 import { Mac } from "effect/crypto"
 import * as Base64 from "effect/encoding/Base64"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { NotificationEndpoint, NotificationFailed, NotificationRouter, ReviewDue } from "@tutor/core"
 import type { LearnerId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
 import { Mailer, reviewsDueMail } from "../mail.ts"
 import type { KvBackend } from "../oauthStore.ts"
 import { LearnerContacts } from "../services.ts"
 import { siteOrigin } from "../site.ts"
-import { NotificationEndpoint, NotificationFailed, NotificationRouter, ReviewDue } from "../v3Bridge.ts"
 import { decodeBatch, type QueueMessage } from "./messages.ts"
 
 /** Webhook endpoints by learner, and the keys of reminders already sent. */
-export class NotificationStore extends Context.Service<NotificationStore, KvBackend>()("tutor/api/NotificationStore") {}
+export class NotificationStore extends Context.Service<NotificationStore, KvBackend>()("@tutor/api/queues/notifications/NotificationStore") {}
 
 const StoredEndpoint = Schema.fromJsonString(NotificationEndpoint)
 const endpointKey = (learnerId: LearnerId) => `endpoint:${learnerId}`
@@ -20,11 +20,11 @@ const endpointKey = (learnerId: LearnerId) => `endpoint:${learnerId}`
 const REMEMBER_SENT_SECONDS = 14 * 86_400
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
-const DueEvent = Schema.fromJsonString(Schema.Struct({
+const encodeDueEvent = Schema.encodeEffect(Schema.fromJsonString(Schema.Struct({
   type: Schema.Literal("reviews.due"),
   dueAt: Schema.DateTimeUtcFromString,
   dueCount: Schema.Int
-}))
+})))
 
 /**
  * Posts an event to a learner's endpoint, signed the Standard Webhooks way: HMAC-SHA256 over `id.timestamp.body`. The id
@@ -32,7 +32,7 @@ const DueEvent = Schema.fromJsonString(Schema.Struct({
  */
 export class McpEventWebhook extends Context.Service<McpEventWebhook, {
   readonly deliver: (endpoint: NotificationEndpoint, due: ReviewDue) => Effect.Effect<void, NotificationFailed>
-}>()("tutor/api/McpEventWebhook") {
+}>()("@tutor/api/queues/notifications/McpEventWebhook") {
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function*() {
@@ -49,7 +49,7 @@ export class McpEventWebhook extends Context.Service<McpEventWebhook, {
         deliver: Effect.fn("McpEventWebhook.deliver")(
           function*(endpoint, due) {
             const timestamp = String(Math.floor((yield* Clock.currentTimeMillis) / 1000))
-            const body = Schema.encodeSync(DueEvent)({ type: "reviews.due", dueAt: due.dueAt, dueCount: due.dueCount })
+            const body = yield* Effect.orDie(encodeDueEvent({ type: "reviews.due", dueAt: due.dueAt, dueCount: due.dueCount }))
             const key = yield* Mac.key(Mac.hmacSha256, utf8(Redacted.value(endpoint.secret)))
             const tag = yield* mac.sign(key, utf8(`${due.dedupeKey}.${timestamp}.${body}`))
             yield* client.execute(

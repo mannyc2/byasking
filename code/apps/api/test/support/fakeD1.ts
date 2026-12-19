@@ -51,7 +51,8 @@ export const fakeD1 = (db: DatabaseSync = new DatabaseSync(":memory:")): { d1: D
       }
     }
   }
-  return { d1: database as unknown as D1Database, log }
+  const d1: D1Database = database
+  return { d1, log }
 }
 
 export const bookmarkAt = (queries: number) => `${queries.toString(16).padStart(8, "0")}-00000000-00004f5e-0badc0de`

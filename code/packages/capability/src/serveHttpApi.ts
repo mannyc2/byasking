@@ -1,3 +1,6 @@
+/* oxlint-disable typescript/no-explicit-any, effecttsgo/any-unknown-in-error-context --
+   The handlers are built from a record of contracts, so nothing inside this file knows their types. `serveHttpApi`'s
+   own signature states them again for its callers. */
 import { type Array as Arr, Effect, Layer, Schema } from "effect"
 import * as McpSchema from "effect/ai/McpSchema"
 // lint-allow no-core-adapters: a type only, the router's own marker for a service each request provides
@@ -55,3 +58,6 @@ export const serveHttpApi = <Groups extends HttpApiGroup.Constraint, const G ext
   | HttpApiEndpoint.Middleware<HttpApiGroup.Endpoints<Groups>>
   | Request.From<"Requires", Dependencies<ContractsOf<G>>>
 > => Layer.mergeAll(Layer.empty, ...Object.entries(contracts).map(([id, group]) => serveGroup(api, id, group)))
+
+/** Mounts a projected HTTP API onto an Effect HttpRouter. */
+export const routeHttpApi = HttpApiBuilder.layer

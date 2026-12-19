@@ -1,10 +1,19 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
-import { Actor, type CourseId, type EventId, type SkillId } from "@tutor/domain"
+import {
+  Actor,
+  type CourseId,
+  EVENT_SCHEMA_VERSION,
+  type EventId,
+  EventRecord,
+  type LearnerProjection,
+  project,
+  type RuleSet,
+  type SkillId,
+  TutorEvent
+} from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { events } from "../db/schema.ts"
-import { EVENT_SCHEMA_VERSION, EventRecord, TutorEvent } from "../v3Bridge.ts"
-import { type LearnerProjection, project, type RuleSet } from "../v3BridgeLogic.ts"
 
 export interface AppendInput {
   /** The write's idempotency key; each event of the write is one part under it. */
@@ -39,9 +48,11 @@ export class EventJournal extends Context.Service<EventJournal, {
   readonly readBySkill: (courseId: CourseId, skillId: SkillId) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
   readonly hasEvent: (eventId: EventId) => Effect.Effect<boolean, DbError>
   readonly lastSeq: Effect.Effect<number, DbError>
+  /** Erases every event for a course, returning how many rows were removed. */
+  readonly forgetCourse: (courseId: CourseId) => Effect.Effect<number, DbError>
   /** Folds the whole log into the projection. */
   readonly replay: (rules: RuleSet) => Effect.Effect<LearnerProjection, DbError>
-}>()("tutor/learner-store/EventJournal") {
+}>()("@tutor/learner-store/repos/events/EventJournal") {
   static readonly layer = Layer.effect(
     EventJournal,
     Effect.gen(function*() {
@@ -88,11 +99,18 @@ export class EventJournal extends Context.Service<EventJournal, {
         Effect.map((rows) => rows[0]?.seq ?? 0)
       )
 
+      const forgetCourse = Effect.fn("EventJournal.forgetCourse")(function*(courseId: CourseId) {
+        const gone = yield* db.delete(events)
+          .where(sql`json_extract(${events.data}, '$.courseId') = ${courseId}`)
+          .returning({ seq: events.seq })
+        return gone.length
+      })
+
       const replay = Effect.fn("EventJournal.replay")(function*(rules: RuleSet) {
         return project(yield* readAll, rules)
       })
 
-      return EventJournal.of({ append, readAll, readBySkill, hasEvent, lastSeq, replay })
+      return EventJournal.of({ append, readAll, readBySkill, hasEvent, lastSeq, forgetCourse, replay })
     })
   )
 }

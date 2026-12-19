@@ -25,4 +25,4 @@ export class TranscriptStore extends Context.Service<TranscriptStore, {
   readonly appendTurns: (turns: ReadonlyArray<TranscriptTurn>) => Effect.Effect<number, WriteRefused>
   /** A conversation's turns, oldest first. */
   readonly listTurns: (externalSessionId: string) => Effect.Effect<ReadonlyArray<TranscriptTurn>>
-}>()("tutor/core/TranscriptStore") {}
+}>()("@tutor/core/ports/TranscriptStore") {}

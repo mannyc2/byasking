@@ -4,5 +4,5 @@
   "semi": false,
   "trailingComma": "none",
   "sortPackageJson": false,
-  "ignorePatterns": ["vendor/**", "pnpm-lock.yaml", "skills/**", "**/drizzle/**"]
+  "ignorePatterns": ["vendor/**", "pnpm-lock.yaml", "skills/**", "**/drizzle/**", "packages/design-system/css/**"]
 }

@@ -1,10 +1,19 @@
-import { Context, Effect, Layer, Match, Option, Result, Schema } from "effect"
+import { Context, Effect, HashMap, Layer, Match, Option, Result, Schema } from "effect"
 import {
+  Agent,
   CheckKind,
+  checkHistory,
   Confidence,
   CourseId,
   CoursePinned,
+  decideCheck,
+  decideEndSession,
+  decideEnroll,
+  decideLevelChange,
+  decideStartSession,
+  decideVoidCheck,
   EventId,
+  Grader,
   HintCount,
   IdempotencyConflict,
   InvalidSkillMap,
@@ -17,25 +26,20 @@ import {
   RateLimited,
   SessionClosed,
   SessionHandle,
+  ShortPlan,
   SkillId,
   SkillSeed,
   StaleLevel,
   TextRejected,
+  TutorEvent,
+  UnknownCheck,
   UnknownCourse,
   UnknownSkill
 } from "@tutor/domain"
+import type { Principal } from "@tutor/core"
 import { dieOnDbError } from "./db/client.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { type Decision, LearnerTx, type WriteContext } from "./tx.ts"
-import { Agent, Grader, type Principal, ShortPlan, TutorEvent } from "./v3Bridge.ts"
-import {
-  decideCheck,
-  decideEndSession,
-  decideEnroll,
-  decideLevelChange,
-  decideStartSession,
-  decideVoidCheck
-} from "./v3BridgeDeciders.ts"
 
 /** The writes the learner's object runs. Each one is decided on the projection inside one LearnerTx. */
 export const TutorCommand = Schema.TaggedUnion({
@@ -78,6 +82,7 @@ export type CommandOutcome = typeof CommandOutcome.Type
 export const CommandFailure = Schema.Union([
   UnknownCourse,
   UnknownSkill,
+  UnknownCheck,
   CoursePinned,
   InvalidSkillMap,
   StaleLevel,
@@ -99,27 +104,33 @@ const outcome = (otherAgent: Agent | null = null) => (after: { readonly seq: num
 const decided = <E>(result: Result.Result<ReadonlyArray<TutorEvent>, E>, otherAgent: Agent | null = null) =>
   Effect.map(Effect.fromResult(result), (events) => ({ events, respond: outcome(otherAgent) }))
 
+const encodeCommand = (command: TutorCommand) => Effect.orDie(Schema.encodeEffect(TutorCommand)(command))
+
 /** Runs one command for the caller, idempotently by `key`. */
 export class LearnerCommands extends Context.Service<LearnerCommands, {
   readonly execute: (principal: Principal, key: EventId, command: TutorCommand) => Effect.Effect<CommandOutcome, CommandFailure>
-}>()("tutor/learner-store/LearnerCommands") {
+}>()("@tutor/learner-store/commands/LearnerCommands") {
   static readonly layer = Layer.effect(
     LearnerCommands,
     Effect.gen(function*() {
       const tx = yield* LearnerTx
       const sessions = yield* SessionRepo
-      const encodeCommand = Schema.encodeSync(TutorCommand)
 
       const execute = Effect.fn("LearnerCommands.execute")(function*(principal: Principal, key: EventId, command: TutorCommand) {
-        const request = { principal, key, tool: command._tag, args: encodeCommand(command), output: CommandOutcome }
+        const request = { principal, key, tool: command._tag, args: yield* encodeCommand(command), output: CommandOutcome }
         const run = <E>(decide: (ctx: WriteContext) => Effect.Effect<Decision<CommandOutcome>, E>) => tx.write(request, decide)
 
         const result = yield* dieOnDbError(Match.valueTags(command, {
-          Enroll: (c) => run(({ projection }) => decided(decideEnroll(projection, c))),
+          Enroll: (c) =>
+            run(({ projection }) => {
+              const placed = new Map(c.placements.map((p) => [p.skillId, p.level]))
+              const skills = c.skills.map((s) => ({ ...s, placement: placed.get(s.id) }))
+              return decided(decideEnroll(projection, { courseId: c.courseId, title: c.title, skills }))
+            }),
           StartSession: (c) =>
             run(({ projection }) =>
               Effect.gen(function*() {
-                if (!projection.courses.has(c.courseId)) return yield* new UnknownCourse({ courseId: c.courseId })
+                if (!HashMap.has(projection.courses, c.courseId)) return yield* new UnknownCourse({ courseId: c.courseId })
                 const opened = yield* sessions.open({ courseId: c.courseId, tokenId: principal.tokenId, agent: principal.agent })
                 return yield* decided(
                   decideStartSession(projection, { courseId: c.courseId, session: opened.session }),
@@ -129,15 +140,15 @@ export class LearnerCommands extends Context.Service<LearnerCommands, {
             ),
           RecordCheck: ({ _tag, session, ...check }) =>
             run(({ projection }) =>
-              Effect.flatMap(sessions.touch(session), (s) =>
-                decided(decideCheck(projection, { _tag: "CheckRecorded", checkId: key, session, courseId: s.courseId, ...check }))
+              Effect.flatMap(sessions.touch(session), () =>
+                decided(decideCheck(projection, { checkId: key, session, ...check }))
               )
             ),
           ChangeLevel: (c) =>
             run(({ now, projection, timeZone }) =>
-              Effect.flatMap(sessions.touch(c.session), (s) =>
+              Effect.flatMap(sessions.touch(c.session), () =>
                 decided(decideLevelChange(projection, {
-                  courseId: s.courseId,
+                  session: c.session,
                   skillId: c.skillId,
                   expectedLevel: c.expectedLevel,
                   to: c.to,
@@ -147,17 +158,15 @@ export class LearnerCommands extends Context.Service<LearnerCommands, {
             ),
           EndSession: (c) =>
             run(({ projection }) =>
-              Effect.flatMap(sessions.end(c), (s) =>
+              Effect.flatMap(sessions.end(c), () =>
                 decided(decideEndSession(projection, {
-                  _tag: "SessionEnded",
                   session: c.session,
-                  courseId: s.courseId,
                   focusNext: c.focusNext,
                   nextStep: c.nextStep
                 }))
               )
             ),
-          VoidCheck: ({ _tag, ...c }) => run(({ projection }) => decided(decideVoidCheck(projection, c)))
+          VoidCheck: (c) => run(({ records }) => decided(decideVoidCheck(checkHistory(records, c.checkId), { checkId: c.checkId })))
         }))
         return result.output
       })

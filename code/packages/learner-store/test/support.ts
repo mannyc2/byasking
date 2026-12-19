@@ -2,6 +2,7 @@ import { Context, type DateTime, Effect, Layer, Option, Redacted, Ref } from "ef
 import { Mac, SecureRandom } from "effect/crypto"
 import { sql } from "drizzle-orm"
 import { CourseId, EventId, LearnerId, Level, SessionHandle, SkillId, TokenId } from "@tutor/domain"
+import type { Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { LearnerDbMemory } from "../src/db/memory.ts"
 import {
@@ -16,7 +17,6 @@ import {
   OutboxDispatcher,
   OutboxDispatchFailed,
   type OutboxMessage,
-  type Principal,
   type TutorCommand
 } from "../src/index.ts"
 
@@ -101,7 +101,7 @@ export class Recorded extends Context.Service<Recorded, {
   readonly sent: Ref.Ref<ReadonlyArray<OutboxMessage>>
   readonly refuseSends: Ref.Ref<boolean>
   readonly sockets: Ref.Ref<ReadonlyArray<LiveSocket>>
-}>()("test/Recorded") {}
+}>()("@tutor/learner-store/test/support/Recorded") {}
 
 const RecordedLive = Layer.effect(
   Recorded,

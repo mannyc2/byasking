@@ -7,6 +7,7 @@ const setup = () => {
   let now = 1_000_000
   const run = <A>(effect: Effect.Effect<A>) =>
     Effect.runPromise(Effect.flatMap(Clock.Clock, (clock) =>
+      // oxlint-disable-next-line typescript/no-misused-spread -- only the two readings below are asked for
       Effect.provideService(effect, Clock.Clock, { ...clock, currentTimeMillis: Effect.sync(() => now * 1000) })))
   return { kv: kvNamespace(tableBackend(new KvTable(nodeSql())), run), advance: (s: number) => void (now += s) }
 }

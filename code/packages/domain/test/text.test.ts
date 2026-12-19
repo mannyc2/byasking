@@ -21,7 +21,7 @@ describe("PlainText", () => {
     expect(Option.isSome(decode("🦊".repeat(120)))).toBe(true)
     expect(Option.isNone(decode("🦊".repeat(121)))).toBe(true)
     // One ligature becomes three letters.
-    expect(Option.isNone(Schema.decodeUnknownOption(PlainText(2))("ﬃ"))).toBe(true)
+    expect(Option.isNone(Schema.decodeOption(PlainText(2))("ﬃ"))).toBe(true)
   })
 
   it.prop("is a fixed point: a stored value decodes to itself", [Schema.String], ([raw]) =>
@@ -30,7 +30,7 @@ describe("PlainText", () => {
 
 describe("Name and MisconceptionCode", () => {
   it("refuses a name that is empty once trimmed", () => {
-    expect(Option.isNone(Schema.decodeUnknownOption(Name)(" \u200B "))).toBe(true)
+    expect(Option.isNone(Schema.decodeOption(Name)(" \u200B "))).toBe(true)
   })
   it("takes short snake_case codes only", () => {
     const is = Schema.is(MisconceptionCode)

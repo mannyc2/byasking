@@ -1,11 +1,11 @@
 import { Context, type DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { and, desc, eq, isNull } from "drizzle-orm"
-import { TokenId } from "@tutor/domain"
+import { Agent, TokenId } from "@tutor/domain"
+import { Scope } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { credentials } from "../db/schema.ts"
 import { nowMs, utc, utcOption } from "../db/time.ts"
-import { Agent, Scope } from "../v3Bridge.ts"
 
 /** A personal token as the settings page shows it: never the token, never its hash. */
 export interface CredentialView {
@@ -30,7 +30,6 @@ export interface StoreCredentialInput {
   readonly minted: { readonly hash: string; readonly prefix: string; readonly lastFour: string }
 }
 
-export const DEFAULT_TOKEN_LIFETIME = Duration.days(90)
 /** last_used_at is written at most this often, so authenticating stays a read. */
 const TOUCH_EVERY = Duration.hours(1)
 
@@ -61,7 +60,7 @@ export class CredentialsRepo extends Context.Service<CredentialsRepo, {
   readonly list: Effect.Effect<ReadonlyArray<CredentialView>, DbError>
   /** Whether a live token was revoked. */
   readonly revoke: (tokenId: TokenId) => Effect.Effect<boolean, DbError>
-}>()("tutor/learner-store/CredentialsRepo") {
+}>()("@tutor/learner-store/repos/credentials/CredentialsRepo") {
   static readonly layer = Layer.effect(
     CredentialsRepo,
     Effect.gen(function*() {

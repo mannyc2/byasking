@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Effect } from "effect"
-import { LearnerLimits, TranscriptTurn, TurnId } from "../src/index.ts"
+import { TurnId } from "@tutor/domain"
+import type { TranscriptTurn } from "@tutor/core"
+import { LearnerLimits } from "../src/index.ts"
 import { ALGEBRA, client, TestLearner } from "./support.ts"
 
 const turn = (id: string, at: number, externalSessionId = "conv-1"): TranscriptTurn => ({

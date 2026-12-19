@@ -47,7 +47,7 @@ export class LearnerStore extends Context.Service<LearnerStore, {
     LevelView,
     SessionClosed | UnknownSkill | StaleLevel | LevelChangeNotEarned
   >
-}>()("tutor/core/LearnerStore") {}
+}>()("@tutor/core/ports/LearnerStore") {}
 
 /** The learner's data at one moment, as the caller may see it. */
 export interface LearnerSnapshot {
@@ -91,4 +91,4 @@ export interface LearnerWrite<A, E> {
 export class LearnerTx extends Context.Service<LearnerTx, {
   readonly read: Effect.Effect<LearnerSnapshot>
   readonly write: <A, E>(write: LearnerWrite<A, E>) => Effect.Effect<A, E | WriteRefused>
-}>()("tutor/core/LearnerTx") {}
+}>()("@tutor/core/ports/LearnerStore/LearnerTx") {}

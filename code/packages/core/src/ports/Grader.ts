@@ -20,7 +20,7 @@ export interface Grade {
 /** Decides a check's outcome before it is recorded. */
 export class Grader extends Context.Service<Grader, {
   readonly grade: (check: ReportedCheck) => Effect.Effect<Grade>
-}>()("tutor/core/Grader") {
+}>()("@tutor/core/ports/Grader") {
   /** Takes the agent's word for it. */
   static readonly reported = Layer.succeed(Grader, {
     grade: ({ outcome }) => Effect.succeed({ outcome, grader: { _tag: "Agent" } })

@@ -13,7 +13,7 @@ import type { Limit } from "../limits.ts"
  */
 export class RateGate extends Context.Service<RateGate, {
   readonly take: (key: string, limit: Limit) => Effect.Effect<void, DbError | RateLimited>
-}>()("tutor/learner-store/RateGate") {
+}>()("@tutor/learner-store/repos/rateGate") {
   static readonly layer = Layer.effect(
     RateGate,
     Effect.gen(function*() {

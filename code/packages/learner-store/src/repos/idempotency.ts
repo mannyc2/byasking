@@ -1,4 +1,4 @@
-import { Context, Duration, Effect, Equal, Layer, Option } from "effect"
+import { Context, Duration, Effect, Equal, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { eq, lt } from "drizzle-orm"
 import { IdempotencyConflict } from "@tutor/domain"
@@ -17,6 +17,9 @@ export const canonicalJson = (value: unknown): string =>
       : v)
 
 const utf8 = new TextEncoder()
+const StoredResult = Schema.fromJsonString(Schema.Unknown)
+const encodeResult = Schema.encodeSync(StoredResult)
+const decodeResult = Schema.decodeSync(StoredResult)
 
 /**
  * Write idempotency by event id. A retry with the same tool and arguments gets the first result back; the same key
@@ -38,7 +41,7 @@ export class IdempotencyRepo extends Context.Service<IdempotencyRepo, {
     readonly result: unknown
   }) => Effect.Effect<void, DbError>
   readonly prune: Effect.Effect<number, DbError>
-}>()("tutor/learner-store/IdempotencyRepo") {
+}>()("@tutor/learner-store/repos/idempotency/IdempotencyRepo") {
   static readonly layer = Layer.effect(
     IdempotencyRepo,
     Effect.gen(function*() {
@@ -61,7 +64,7 @@ export class IdempotencyRepo extends Context.Service<IdempotencyRepo, {
         if (!Equal.equals(seen.tool, input.tool) || !Equal.equals(seen.argsHash, input.argsHash)) {
           return yield* new IdempotencyConflict({ key: input.key })
         }
-        return Option.some(seen.result)
+        return Option.some(decodeResult(seen.result))
       })
 
       const save = Effect.fn("IdempotencyRepo.save")(function*(input: {
@@ -70,7 +73,7 @@ export class IdempotencyRepo extends Context.Service<IdempotencyRepo, {
         readonly argsHash: string
         readonly result: unknown
       }) {
-        const row = { tool: input.tool, argsHash: input.argsHash, result: input.result, createdAt: yield* nowMs }
+        const row = { tool: input.tool, argsHash: input.argsHash, result: encodeResult(input.result), createdAt: yield* nowMs }
         yield* db.insert(idempotency).values({ key: input.key, ...row })
           .onConflictDoUpdate({ target: idempotency.key, set: row })
       })

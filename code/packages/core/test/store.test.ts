@@ -188,3 +188,20 @@ describe("deleting a course", () => {
       expect(yield* Effect.flip(store.getCourse({ courseId: course }))).toBeInstanceOf(UnknownCourse)
     }).pipe(Effect.scoped))
 })
+
+describe("a course's active agent", () => {
+  it.effect("is whoever was last seen teaching it, until their session ends or goes quiet", () =>
+    Effect.gen(function*() {
+      const { open, store } = yield* tutoring
+      const active = Effect.map(store.getCourse({ courseId: course }), (view) => view.activeAgent)
+      expect(yield* active).toBe("claude_code")
+      yield* TestClock.adjust("1 minute")
+      const cursor = yield* open({ ...everything, tokenId: TokenId.make("tok_2"), agent: "cursor" })
+      const { sessionId: second } = yield* cursor.startSession({ eventId: uuid(3), courseId: course })
+      expect(yield* active).toBe("cursor")
+      yield* cursor.endSession({ eventId: uuid(4), sessionId: second })
+      expect(yield* active).toBe("claude_code")
+      yield* TestClock.adjust("10 minutes")
+      expect(yield* active).toBeNull()
+    }).pipe(Effect.scoped))
+})

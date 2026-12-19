@@ -8,7 +8,7 @@ export type Me = typeof Me.Type
 /** The web app's I/O. It calls the API Worker's /api routes on the same origin. */
 export class Account extends Context.Service<Account, {
   readonly me: Effect.Effect<Me>
-}>()("tutor/web/Account") {
+}>()("@tutor/web/services/Account") {
   static readonly layerHttp = Layer.effect(
     Account,
     Effect.gen(function*() {

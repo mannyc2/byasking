@@ -5,28 +5,28 @@ import { CourseId, CourseVersion, EventId, JobId, SkillId } from "./ids.ts"
 // Every refusal the domain can give. Each is a value an agent can act on, so its message reads
 // `<what>. <why>. Fix: <step>`, and none is reported as a fault.
 
-export class UnknownSkill extends Schema.TaggedError<UnknownSkill>()("UnknownSkill", { skillId: SkillId }) {
+export class UnknownSkill extends Schema.TaggedError<UnknownSkill, { readonly brand: unique symbol }>()("UnknownSkill", { skillId: SkillId }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `No skill "${this.skillId}" in this course. Skill ids come from the course's map. Fix: call get_course and use one of its skill ids.`
   }
 }
 
-export class UnknownCourse extends Schema.TaggedError<UnknownCourse>()("UnknownCourse", { courseId: CourseId }) {
+export class UnknownCourse extends Schema.TaggedError<UnknownCourse, { readonly brand: unique symbol }>()("UnknownCourse", { courseId: CourseId }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `No course "${this.courseId}" for this learner. Course ids come from list_courses. Fix: call list_courses, or create_course first.`
   }
 }
 
-export class UnknownCheck extends Schema.TaggedError<UnknownCheck>()("UnknownCheck", { checkId: EventId }) {
+export class UnknownCheck extends Schema.TaggedError<UnknownCheck, { readonly brand: unique symbol }>()("UnknownCheck", { checkId: EventId }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `No check ${this.checkId} for this learner. A check's id is the eventId it was recorded with. Fix: call get_skill_history and use one of its checkIds.`
   }
 }
 
-export class LevelChangeNotEarned extends Schema.TaggedError<LevelChangeNotEarned>()("LevelChangeNotEarned", {
+export class LevelChangeNotEarned extends Schema.TaggedError<LevelChangeNotEarned, { readonly brand: unique symbol }>()("LevelChangeNotEarned", {
   skillId: SkillId,
   missing: Schema.Array(Schema.String)
 }) {
@@ -36,14 +36,14 @@ export class LevelChangeNotEarned extends Schema.TaggedError<LevelChangeNotEarne
   }
 }
 
-export class StaleLevel extends Schema.TaggedError<StaleLevel>()("StaleLevel", { skillId: SkillId, current: Level }) {
+export class StaleLevel extends Schema.TaggedError<StaleLevel, { readonly brand: unique symbol }>()("StaleLevel", { skillId: SkillId, current: Level }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `The level changed since you read it; it is now ${this.current}. Another agent or the learner moved it. Fix: decide again from level ${this.current} and send that as expectedLevel.`
   }
 }
 
-export class VersionConflict extends Schema.TaggedError<VersionConflict>()("VersionConflict", {
+export class VersionConflict extends Schema.TaggedError<VersionConflict, { readonly brand: unique symbol }>()("VersionConflict", {
   courseId: CourseId,
   currentVersion: CourseVersion
 }) {
@@ -53,7 +53,7 @@ export class VersionConflict extends Schema.TaggedError<VersionConflict>()("Vers
   }
 }
 
-export class IdempotencyConflict extends Schema.TaggedError<IdempotencyConflict>()("IdempotencyConflict", {
+export class IdempotencyConflict extends Schema.TaggedError<IdempotencyConflict, { readonly brand: unique symbol }>()("IdempotencyConflict", {
   key: Schema.String
 }) {
   readonly [ErrorReporter.ignore] = true
@@ -62,7 +62,7 @@ export class IdempotencyConflict extends Schema.TaggedError<IdempotencyConflict>
   }
 }
 
-export class TextRejected extends Schema.TaggedError<TextRejected>()("TextRejected", {
+export class TextRejected extends Schema.TaggedError<TextRejected, { readonly brand: unique symbol }>()("TextRejected", {
   field: Schema.String,
   reason: Schema.String
 }) {
@@ -72,14 +72,14 @@ export class TextRejected extends Schema.TaggedError<TextRejected>()("TextReject
   }
 }
 
-export class RateLimited extends Schema.TaggedError<RateLimited>()("RateLimited", { retryInSeconds: Schema.Int }) {
+export class RateLimited extends Schema.TaggedError<RateLimited, { readonly brand: unique symbol }>()("RateLimited", { retryInSeconds: Schema.Int }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `Too many writes just now. This learner's write rate limit was reached. Fix: wait ${this.retryInSeconds} seconds, then retry with the same eventId.`
   }
 }
 
-export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded>()("QuotaExceeded", {
+export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded, { readonly brand: unique symbol }>()("QuotaExceeded", {
   quota: Schema.String,
   limit: Schema.Int
 }) {
@@ -89,14 +89,14 @@ export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded>()("QuotaExc
   }
 }
 
-export class SessionClosed extends Schema.TaggedError<SessionClosed>()("SessionClosed", { session: Schema.String }) {
+export class SessionClosed extends Schema.TaggedError<SessionClosed, { readonly brand: unique symbol }>()("SessionClosed", { session: Schema.String }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `Session ${this.session} isn't open. It ended or was never started here. Fix: call start_session and use its sessionId.`
   }
 }
 
-export class CoursePinned extends Schema.TaggedError<CoursePinned>()("CoursePinned", {
+export class CoursePinned extends Schema.TaggedError<CoursePinned, { readonly brand: unique symbol }>()("CoursePinned", {
   courseId: CourseId,
   pinned: CourseVersion
 }) {
@@ -106,7 +106,7 @@ export class CoursePinned extends Schema.TaggedError<CoursePinned>()("CoursePinn
   }
 }
 
-export class InvalidSkillMap extends Schema.TaggedError<InvalidSkillMap>()("InvalidSkillMap", {
+export class InvalidSkillMap extends Schema.TaggedError<InvalidSkillMap, { readonly brand: unique symbol }>()("InvalidSkillMap", {
   problems: Schema.Array(Schema.String)
 }) {
   readonly [ErrorReporter.ignore] = true
@@ -115,14 +115,14 @@ export class InvalidSkillMap extends Schema.TaggedError<InvalidSkillMap>()("Inva
   }
 }
 
-export class UnknownJob extends Schema.TaggedError<UnknownJob>()("UnknownJob", { jobId: JobId }) {
+export class UnknownJob extends Schema.TaggedError<UnknownJob, { readonly brand: unique symbol }>()("UnknownJob", { jobId: JobId }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `No job ${this.jobId} for this learner. Finished jobs are kept only for a while. Fix: use the jobId the starting call returned, or start the work again.`
   }
 }
 
-export class InvalidJobState extends Schema.TaggedError<InvalidJobState>()("InvalidJobState", {
+export class InvalidJobState extends Schema.TaggedError<InvalidJobState, { readonly brand: unique symbol }>()("InvalidJobState", {
   jobId: JobId,
   status: Schema.String
 }) {
@@ -137,7 +137,7 @@ const ELICITATION_FIX = {
   url: "ask the learner to open the website's settings page"
 } as const
 
-export class ElicitationUnsupported extends Schema.TaggedError<ElicitationUnsupported>()("ElicitationUnsupported", {
+export class ElicitationUnsupported extends Schema.TaggedError<ElicitationUnsupported, { readonly brand: unique symbol }>()("ElicitationUnsupported", {
   mode: Schema.Literals(["form", "url"])
 }) {
   readonly [ErrorReporter.ignore] = true
@@ -150,7 +150,7 @@ export class ElicitationUnsupported extends Schema.TaggedError<ElicitationUnsupp
  * Why a store turned a write away before the domain saw it. Ports fail with this one error;
  * `Effect.unwrapReason("WriteRefused")` gives callers the reason itself.
  */
-export class WriteRefused extends Schema.TaggedError<WriteRefused>()("WriteRefused", {
+export class WriteRefused extends Schema.TaggedError<WriteRefused, { readonly brand: unique symbol }>()("WriteRefused", {
   reason: Schema.Union([IdempotencyConflict, RateLimited, QuotaExceeded])
 }) {
   readonly [ErrorReporter.ignore] = true

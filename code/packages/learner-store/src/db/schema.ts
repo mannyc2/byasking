@@ -85,7 +85,8 @@ export const idempotency = sqliteTable("idempotency", {
   key: text("key").primaryKey(),
   tool: text("tool").notNull(),
   argsHash: text("args_hash").notNull(),
-  result: text("result", { mode: "json" }).$type<unknown>().notNull(),
+  /** JSON, kept as text: a write that answers nothing stores `null`, which a JSON column would turn into NULL. */
+  result: text("result").notNull(),
   createdAt: integer("created_at").notNull()
 }, (t) => [index("idempotency_created").on(t.createdAt)])
 

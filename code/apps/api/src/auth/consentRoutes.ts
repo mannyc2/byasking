@@ -3,8 +3,8 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "ef
 import type { Principal } from "@tutor/core"
 import { consentPage, errorPage, pageResponse } from "../pages.ts"
 import { WebAccounts } from "../services.ts"
-import { AccountDirectory } from "../v3Bridge.ts"
 import { CsrfService } from "./csrf.ts"
+import { learnerOf } from "./d1Session.ts"
 import { type ConsentRefused, GRANTABLE, isGrantable, OAuthServer } from "./oauthServer.ts"
 
 const agentOf = ({ id, name }: { readonly id: string; readonly name: string }): Principal["agent"] => {
@@ -62,7 +62,7 @@ const answerConsent = Effect.gen(function*() {
   if (field("decision") !== "approve") return redirectWith(yield* oauth.denyConsent(request, handle))
 
   // The grant carries the learner's id, so no later MCP call has to look the account up.
-  const { jurisdiction, learnerId } = yield* (yield* AccountDirectory).ensureLearner(user.value)
+  const { jurisdiction, learnerId } = yield* learnerOf(user.value)
   const chosen = UrlParams.getAll(form, "scope").filter(isGrantable)
   return redirectWith(yield* oauth.approveConsent(request, handle, {
     userId: user.value.id,

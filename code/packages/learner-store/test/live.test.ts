@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Ref, Result } from "effect"
-import { CourseId, TokenId } from "@tutor/domain"
-import { concerns, deliver, JobId, LIVE_PRINCIPAL_HEADER, type LiveAttachment, readLiveRequest } from "../src/index.ts"
+import { CourseId, JobId, TokenId } from "@tutor/domain"
+import { concerns, deliver, LIVE_PRINCIPAL_HEADER, type LiveAttachment, readLiveRequest } from "../src/index.ts"
 import { ALGEBRA, enroll, execute, fakeSocket, LEARNER, principal, receivedBy, Recorded, TestLearner } from "./support.ts"
 
 const following = (courseId: CourseId | null): LiveAttachment => ({ learnerId: LEARNER, tokenId: TokenId.make("tok_a"), courseId })

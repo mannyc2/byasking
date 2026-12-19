@@ -1,5 +1,5 @@
 import { row, Span, Text } from "@tutor/design-system"
-import { CourseId } from "@tutor/domain"
+import { type Agent, CourseId } from "@tutor/domain"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"
@@ -7,16 +7,23 @@ import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { SessionFeed } from "../session/SessionFeed.ts"
 import { SessionLive } from "../session/SessionLive.ts"
-import type { SessionStatus } from "../v3Bridge.ts"
 import { Failure, Loading, Page, SkillList } from "./parts.ts"
 
+const AGENTS: Record<Agent, string> = {
+  claude_code: "Claude Code",
+  claude_ai: "Claude",
+  cursor: "Cursor",
+  chatgpt: "ChatGPT",
+  web: "The web tutor",
+  hosted: "The hosted tutor",
+  other: "Your agent"
+}
+
 /** Where the session stands, in one line. */
-const standing = (session: SessionStatus | null) =>
-  session === null
-    ? "No session yet. When your agent starts one for this course, it shows here."
-    : session.ended
-    ? "This session has ended."
-    : `${session.agent} is teaching this course.`
+const standing = (agent: Agent | null) =>
+  agent === null
+    ? "No session right now. When your agent starts one for this course, it shows here."
+    : `${AGENTS[agent]} is teaching this course.`
 
 /** Decision 22: a 6 px ink dot that pulses while the page is following the session. */
 const LiveDot = (h: Html.H<never>, connecting: boolean) =>
@@ -41,10 +48,10 @@ export const SessionPageNoDeps = Html.component({
       onInitial: () => Page(h, "Session")(LiveDot(h, true), Loading(h, "Loading your session.")),
       onFailure: ({ cause }) =>
         Page(h, "Session")(Failure(h, cause, AppRoute.Session.href({ params: { courseId: h.props.courseId } }))),
-      onSuccess: ({ value: { connected, course, session }, waiting }) =>
+      onSuccess: ({ value: { connected, course }, waiting }) =>
         Page(h, course.title)(
-          (!connected || (session !== null && !session.ended)) && LiveDot(h, waiting || !connected),
-          connected && Text(h, { tone: "quiet" }).attr("role", "status").children(standing(session)),
+          (!connected || course.activeAgent !== null) && LiveDot(h, waiting || !connected),
+          Text(h, { tone: "quiet" }).attr("role", "status").children(standing(course.activeAgent)),
           SkillList(h, course.skills)
         )
     })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Arbitrary, Option, Result, Schema } from "effect"
+import { Arbitrary, Option, Result, Schema, Struct } from "effect"
 import {
   checkHistory, decideCheck, decideEndSession, decideEnroll, decideLevelChange, decideStartSession, decideVoidCheck,
   emptyProjection, findSkill, Level, project, type RecordCheck, SessionHandle, SkillId, TutorEvent
@@ -11,7 +11,7 @@ const { _tag: _, courseId: __, ...recordCheck } = check()
 const command = (over: Partial<RecordCheck> = {}): RecordCheck => ({ ...recordCheck, ...over })
 const CheckInput = Arbitrary.map(
   Arbitrary.schema(TutorEvent.cases.CheckRecorded),
-  ({ _tag, courseId, ...rest }): RecordCheck => ({ ...rest, session, timeZone: null })
+  (event): RecordCheck => ({ ...Struct.omit(event, ["_tag", "courseId"]), session, timeZone: null })
 )
 
 describe("decideEnroll", () => {
@@ -103,6 +103,6 @@ describe("every decider", () => {
   it.prop("gives events that survive storage as JSON", [CheckInput], ([input]) => {
     const codec = Schema.toCodecJson(Schema.Array(TutorEvent))
     const events = Result.getOrThrow(decideCheck(ready, { ...input, skillId: b }))
-    expect(Schema.decodeUnknownSync(codec)(Schema.encodeSync(codec)(events))).toEqual(events)
+    expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)(events))).toEqual(events)
   })
 })

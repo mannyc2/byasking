@@ -1,10 +1,11 @@
-import { Context, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { desc, eq } from "drizzle-orm"
+import { InvalidJobState, type JobId, UnknownJob } from "@tutor/domain"
+import { type JobProgress, type JobStatus, JobView } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { jobs } from "../db/schema.ts"
-import { nowMs } from "../db/time.ts"
-import { InvalidJobState, type JobId, type JobProgress, type JobStatus, JobView, UnknownJob } from "../v3Bridge.ts"
+import { nowMs, utc } from "../db/time.ts"
 
 /** How long a job is kept after it starts when the caller names no TTL. */
 export const DEFAULT_JOB_TTL = Duration.days(1)
@@ -31,8 +32,8 @@ const toView = (r: typeof jobs.$inferSelect): JobView =>
     ttlMs: r.ttlMs,
     result: r.result ?? null,
     error: r.error ?? null,
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt
+    createdAt: DateTime.formatIso(utc(r.createdAt)),
+    updatedAt: DateTime.formatIso(utc(r.updatedAt))
   })
 
 /**
@@ -50,7 +51,12 @@ export class JobRepo extends Context.Service<JobRepo, {
   readonly list: (limit: number) => Effect.Effect<ReadonlyArray<JobView>, DbError>
   readonly update: (jobId: JobId, patch: JobPatch) => Effect.Effect<JobView, DbError | UnknownJob | InvalidJobState>
   readonly cancel: (jobId: JobId) => Effect.Effect<JobView, DbError | UnknownJob | InvalidJobState>
-}>()("tutor/learner-store/JobRepo") {
+  /** Hands `input` to a job that stopped at `input_required`, and sets it working again. */
+  readonly submitInput: (
+    jobId: JobId,
+    input: Schema.Json
+  ) => Effect.Effect<JobView, DbError | UnknownJob | InvalidJobState>
+}>()("@tutor/learner-store/repos/jobs/JobRepo") {
   static readonly layer = Layer.effect(
     JobRepo,
     Effect.gen(function*() {
@@ -121,7 +127,13 @@ export class JobRepo extends Context.Service<JobRepo, {
         return yield* update(jobId, { status: "cancelled", statusMessage: "Cancelled" })
       })
 
-      return JobRepo.of({ start, get, list, update, cancel })
+      const submitInput = Effect.fn("JobRepo.submitInput")(function*(jobId: JobId, input: Schema.Json) {
+        const { status } = yield* find(jobId)
+        if (status !== "input_required") return yield* new InvalidJobState({ jobId, status })
+        return yield* update(jobId, { status: "working", result: input })
+      })
+
+      return JobRepo.of({ start, get, list, update, cancel, submitInput })
     })
   )
 }

@@ -5,21 +5,26 @@ import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Config, Effect, identity, Layer, Logger } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpRouter } from "effect/http"
-import { storeFromStub } from "@tutor/learner-store"
+import { AnalyticsSinkError } from "@tutor/core"
+import { learnerClientFromStub } from "@tutor/learner-store"
 import LearnerLive, { Learner } from "@tutor/learner-store/Learner.do"
 import { AppRoutes } from "./app.ts"
 import { makeWebAccounts } from "./auth/betterAuth.ts"
+import { inWorker } from "./bindings.ts"
 import { CsrfService } from "./auth/csrf.ts"
 import { GlobalDatabase } from "./auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "./auth/oauthServer.ts"
+import { TokenVerifierLive } from "./auth/tokenKeys.ts"
 import { TurnstileVerifier } from "./auth/turnstile.ts"
 import { WorkerConfig } from "./config.ts"
+import { learnerContactsOver } from "./contacts.ts"
 import { inspectLocally } from "./dev.ts"
 import { ErrorReporterLive, FailureCounter } from "./errorReporter.ts"
 import { Mailer } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
 import { McpEventWebhook, notificationRouter, NotificationsConsumer, NotificationStore } from "./queues/notifications.ts"
+import { OutboxQueues } from "./queues/outbox.ts"
 import {
   AnalyticsBucket,
   AnalyticsDeadLetters,
@@ -29,9 +34,8 @@ import {
   NotificationsDeadLetters,
   NotificationsQueue
 } from "./resources.ts"
-import { EdgeLimiter, Learners, WebAccounts } from "./services.ts"
+import { EdgeLimiter, type LearnerAddress, Learners, WebAccounts } from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
-import { LearnerCredentials, learnerContactsOver, TokenEdgeVerifier, TokenKeyRing } from "./v3Bridge.ts"
 
 /** The API Worker: MCP at /mcp, OAuth, sign-in, the web API. It hosts the Learner and OAuthStore Durable Objects. */
 export class Api extends Cloudflare.Worker<Api, {}, Learner | OAuthStore>()("Api") {}
@@ -41,11 +45,13 @@ const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pip
 )
 
 export default Api.make(
-  {
+  Effect.map(Alchemy.Random("AnalyticsKey"), (analyticsKey) => ({
     main: import.meta.url,
     compatibility: { flags: ["nodejs_compat", "global_fetch_strictly_public"], date: "2026-11-17" },
-    observability: { enabled: true, logs: { enabled: true, invocationLogs: true } }
-  },
+    observability: { enabled: true, logs: { enabled: true, invocationLogs: true } },
+    // The learner's object reads this one itself, by name, to sign the pseudonym its facts go out under.
+    env: { ANALYTICS_KEY: analyticsKey.text }
+  })),
   Effect.gen(function*() {
     // The one input is TUTOR_DOMAIN, a zone on the account. The site's address and the mail sender come from it and
     // the stage (see site.ts); the stack gives the web Worker that hostname and onboards it for Email Sending.
@@ -66,7 +72,6 @@ export default Api.make(
     const secrets = {
       consentSecret: yield* (yield* Alchemy.Random("ConsentSecret")).text,
       tokenEdgeKey: yield* (yield* Alchemy.Random("TokenEdgeKey")).text,
-      analyticsKey: yield* (yield* Alchemy.Random("AnalyticsKey")).text,
       turnstileSiteKey: yield* turnstile.sitekey,
       turnstileSecret: yield* turnstile.secret
     }
@@ -77,8 +82,11 @@ export default Api.make(
     const mail = yield* Cloudflare.Email.Send(
       yield* Cloudflare.Email.SendEmail("MAIL", { allowedSenderAddresses: [sender] })
     )
-    const mailer = Mailer.make(sender, (message) => Effect.provide(mail.send(message), RuntimeContext.phantom))
+    const mailer = Mailer.make(sender, (message) => inWorker(mail.send(message)))
     const accounts = yield* makeWebAccounts(siteOrigin(domain, stage), mailer)
+
+    const stubOf = ({ jurisdiction, learnerId }: LearnerAddress) =>
+      (jurisdiction === "e" ? learners.jurisdiction("eu") : learners).getByName(learnerId)
 
     const DatabaseLive = Layer.effect(GlobalDatabase, database.raw)
     const BindingsLive = Layer.mergeAll(
@@ -88,8 +96,8 @@ export default Api.make(
       Layer.succeed(Mailer, mailer),
       Layer.succeed(WebAccounts, accounts),
       Layer.succeed(Learners, {
-        store: (principal) => storeFromStub(learners.getByName(principal.learnerId), principal),
-        live: (learnerId, request) => Effect.orDie(learners.getByName(learnerId).fetch(request))
+        object: (learner) => learnerClientFromStub(stubOf(learner)),
+        live: (learner, request) => Effect.orDie(stubOf(learner).fetch(request))
       }),
       Layer.succeed(EdgeLimiter, {
         allow: (key) =>
@@ -97,7 +105,7 @@ export default Api.make(
             Effect.map(({ success }) => success),
             // The learner's object has limits of its own, so a limiter that's down lets the call through.
             Effect.catch((error) => Effect.as(Effect.logWarning("The edge limiter failed", error), true)),
-            Effect.provide(RuntimeContext.phantom)
+            inWorker
           )
       }),
       Layer.succeed(OAuthPlatform, {
@@ -111,7 +119,8 @@ export default Api.make(
         put: (path, contents) =>
           bucket.put(path, contents, { httpMetadata: { contentType: "application/x-ndjson" } }).pipe(
             Effect.asVoid,
-            Effect.provide(RuntimeContext.phantom)
+            Effect.mapError((cause) => new AnalyticsSinkError({ cause })),
+            inWorker
           )
       })
     ).pipe(Layer.provide(RuntimeContext.phantom))
@@ -121,11 +130,7 @@ export default Api.make(
       OAuthServer.layer,
       CsrfService.layer,
       TurnstileVerifier.layer,
-      TokenEdgeVerifier.layer.pipe(
-        Layer.provide(Layer.effect(TokenKeyRing, Effect.flatMap(WorkerConfig, ({ tokenEdgeKey }) =>
-          TokenKeyRing.make(1, [[1, tokenEdgeKey]]))))
-      ),
-      LearnerCredentials.layerRefuseAll,
+      TokenVerifierLive,
       analyticsSinkR2,
       notificationRouter.pipe(Layer.provide(McpEventWebhook.layer))
     ).pipe(
@@ -160,8 +165,9 @@ export default Api.make(
       : running(yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provide(services)))
     return { fetch: app }
   }).pipe(
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the Worker's entry point
     Effect.provide(Layer.mergeAll(
-      LearnerLive,
+      LearnerLive.pipe(Layer.provide(OutboxQueues)),
       OAuthStoreLive,
       CloudflareD1(GlobalDb),
       Cloudflare.D1.QueryDatabaseBinding,

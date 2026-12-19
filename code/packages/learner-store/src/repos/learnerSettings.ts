@@ -34,7 +34,8 @@ export class LearnerSettingsRepo extends Context.Service<LearnerSettingsRepo, {
   readonly setProjectionVersion: (version: number) => Effect.Effect<void, DbError>
   readonly counters: Effect.Effect<LearnerCounters, DbError>
   readonly addCounts: (delta: Partial<LearnerCounters>) => Effect.Effect<void, DbError>
-}>()("tutor/learner-store/LearnerSettingsRepo") {
+  readonly setCounts: (counts: LearnerCounters) => Effect.Effect<void, DbError>
+}>()("@tutor/learner-store/repos/learnerSettings/LearnerSettingsRepo") {
   static readonly layer = Layer.effect(
     LearnerSettingsRepo,
     Effect.gen(function*() {
@@ -80,6 +81,10 @@ export class LearnerSettingsRepo extends Context.Service<LearnerSettingsRepo, {
         }).where(eq(learner.id, SINGLETON))
       })
 
+      const setCounts = Effect.fn("LearnerSettingsRepo.setCounts")(function*(counts: LearnerCounters) {
+        yield* update({ eventCount: counts.events, enrolmentCount: counts.enrolments, skillCount: counts.skills })
+      })
+
       return LearnerSettingsRepo.of({
         ensure,
         getSettings,
@@ -88,7 +93,8 @@ export class LearnerSettingsRepo extends Context.Service<LearnerSettingsRepo, {
         setNudges: (nudgesEnabled) => update({ nudgesEnabled }).pipe(Effect.withSpan("LearnerSettingsRepo.setNudges")),
         setProjectionVersion: (projectionVersion) => update({ projectionVersion }),
         counters: Effect.map(row, (r) => ({ events: r.eventCount, enrolments: r.enrolmentCount, skills: r.skillCount })),
-        addCounts
+        addCounts,
+        setCounts
       })
     })
   )

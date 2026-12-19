@@ -20,8 +20,7 @@ const text = (result: McpSchema.CallToolResult) =>
 
 /** The pause a call stops with. Anything else is a bug in the test or the tool. */
 const paused = <A, E>(call: Effect.Effect<A, E>) =>
-  Effect.flatMap(Effect.flip(call), (error) =>
-    error instanceof McpSchema.InputRequired ? Effect.succeed(error) : Effect.die(error))
+  Effect.filterOrElse(Effect.flip(call), (error) => error instanceof McpSchema.InputRequired, (error) => Effect.die(error))
 
 /** A course with an open session, over MCP. */
 const tutoring = Effect.gen(function*() {

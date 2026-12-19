@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Exit } from "effect"
-import { JobId, LearnerMethods, LearnerObject, serve } from "../src/index.ts"
+import { JobId } from "@tutor/domain"
+import { LearnerMethods, LearnerObject, serve } from "../src/index.ts"
 import { client, enroll, key, principal, TestLearner } from "./support.ts"
 
 describe("the Learner object's call boundary", () => {
@@ -19,7 +20,7 @@ describe("the Learner object's call boundary", () => {
       )
       expect(wire).toMatchObject({ _tag: "Success", value: { seq: 1, events: [{ _tag: "Enrolled", version: 1 }] } })
       const started = yield* LearnerObject.use((o) => o.call("startJob", { kind: "import", ttlMs: null, statusMessage: null }))
-      expect(started).toMatchObject({ _tag: "Success", value: { createdAt: 0, status: "working" } })
+      expect(started).toMatchObject({ _tag: "Success", value: { createdAt: "1970-01-01T00:00:00.000Z", status: "working" } })
     }).pipe(Effect.provide(TestLearner)))
 
   it.effect("treats a malformed call or an unknown method as a defect, not an answer", () =>

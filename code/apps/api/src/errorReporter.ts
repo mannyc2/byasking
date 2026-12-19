@@ -10,7 +10,7 @@ export interface FailurePoint {
 /** The `Failures` dataset, which the alert that counts failures reads. */
 export class FailureCounter extends Context.Service<FailureCounter, {
   readonly writeDataPoint: (point: FailurePoint) => void
-}>()("tutor/api/FailureCounter") {}
+}>()("@tutor/api/errorReporter/FailureCounter") {}
 
 /**
  * Records each failure twice, because the owner chose both alerts: one JSON line in Workers Logs, and one data point in

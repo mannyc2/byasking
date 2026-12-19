@@ -1,13 +1,12 @@
-import { Config, Context, type DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Config, Context, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Mac } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, min, sql } from "drizzle-orm"
-import type { CourseId, LearnerId } from "@tutor/domain"
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, min } from "drizzle-orm"
+import { AnalyticsFact, CohortId, type EventRecord, type LearnerId, toAnalyticsFact } from "@tutor/domain"
+import { ReviewDue } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { outbox } from "../db/schema.ts"
 import { nowMs, utcOption } from "../db/time.ts"
-import { AnalyticsFact, type EventRecord, ReviewDue } from "../v3Bridge.ts"
-import { toAnalyticsFact } from "../v3BridgeLogic.ts"
 
 const utf8 = new TextEncoder()
 
@@ -16,8 +15,8 @@ const utf8 = new TextEncoder()
  * base64url. Stable per learner, unlinkable without the key.
  */
 export class AnalyticsKey extends Context.Service<AnalyticsKey, {
-  readonly cohortOf: (learnerId: LearnerId) => Effect.Effect<string>
-}>()("tutor/learner-store/AnalyticsKey") {
+  readonly cohortOf: (learnerId: LearnerId) => Effect.Effect<CohortId>
+}>()("@tutor/learner-store/repos/outbox/AnalyticsKey") {
   static readonly layer = (secret: Redacted.Redacted<string>) =>
     Layer.effect(
       AnalyticsKey,
@@ -27,7 +26,7 @@ export class AnalyticsKey extends Context.Service<AnalyticsKey, {
         return AnalyticsKey.of({
           cohortOf: (learnerId) =>
             mac.sign(key, utf8.encode(learnerId)).pipe(
-              Effect.map((tag) => Base64Url.encode(tag.subarray(0, 16))),
+              Effect.map((tag) => CohortId.make(Base64Url.encode(tag.subarray(0, 16)))),
               Effect.orDie
             )
         })
@@ -60,11 +59,11 @@ const toMessage = (r: typeof outbox.$inferSelect): OutboxMessage =>
  * drained from the object's alarm: delivery is at least once, and each row carries a dedupe key for its consumer.
  */
 export class OutboxRepo extends Context.Service<OutboxRepo, {
-  /** One pseudonymous fact per event that has one. Returns how many were enqueued. */
+  /** One pseudonymous fact per event. Returns how many were enqueued. */
   readonly enqueueFacts: (learnerId: LearnerId, records: ReadonlyArray<EventRecord>) => Effect.Effect<number, DbError>
-  /** Schedules the course's reminder for when its earliest review falls due, replacing any pending one. */
+  /** Schedules the learner's next review reminder, replacing any pending one. */
   readonly scheduleReminder: (reminder: ReviewDue) => Effect.Effect<void, DbError>
-  readonly cancelReminders: (courseId: CourseId) => Effect.Effect<void, DbError>
+  readonly cancelReminders: Effect.Effect<void, DbError>
   /** Rows ready to send, oldest first. */
   readonly pending: (limit: number) => Effect.Effect<ReadonlyArray<OutboxMessage>, DbError>
   /**
@@ -79,7 +78,7 @@ export class OutboxRepo extends Context.Service<OutboxRepo, {
   readonly nextAvailableAt: Effect.Effect<Option.Option<DateTime.Utc>, DbError>
   /** Deletes rows sent more than {@link OUTBOX_RETENTION} ago. Returns how many. */
   readonly prune: Effect.Effect<number, DbError>
-}>()("tutor/learner-store/OutboxRepo") {
+}>()("@tutor/learner-store/repos/outbox/OutboxRepo") {
   static readonly layer = Layer.effect(
     OutboxRepo,
     Effect.gen(function*() {
@@ -90,44 +89,32 @@ export class OutboxRepo extends Context.Service<OutboxRepo, {
         learnerId: LearnerId,
         records: ReadonlyArray<EventRecord>
       ) {
+        if (records.length === 0) return 0
         const cohortId = yield* analytics.cohortOf(learnerId)
         const now = yield* nowMs
-        const rows = records.flatMap((r) =>
-          Option.match(toAnalyticsFact(r, cohortId), {
-            onNone: () => [],
-            onSome: (fact) => [{
-              channel: "analytics" as const,
-              dedupeKey: `fact:${r.seq}`,
-              payload: encodeFact(fact),
-              availableAt: now,
-              createdAt: now
-            }]
-          })
-        )
-        if (rows.length === 0) return 0
+        const rows = records.map((r) => ({
+          channel: "analytics" as const,
+          dedupeKey: `fact:${r.seq}`,
+          payload: encodeFact(toAnalyticsFact(r, cohortId)),
+          availableAt: now,
+          createdAt: now
+        }))
         const inserted = yield* db.insert(outbox).values(rows).onConflictDoNothing().returning({ id: outbox.id })
         return inserted.length
       })
 
-      const pendingReminders = (courseId: CourseId) =>
-        and(
-          eq(outbox.channel, "notification"),
-          isNull(outbox.dispatchedAt),
-          sql`json_extract(${outbox.payload}, '$.courseId') = ${courseId}`
-        )
-
-      const cancelReminders = Effect.fn("OutboxRepo.cancelReminders")(function*(courseId: CourseId) {
-        yield* db.delete(outbox).where(pendingReminders(courseId))
-      })
+      const cancelReminders = Effect.asVoid(
+        db.delete(outbox).where(and(eq(outbox.channel, "notification"), isNull(outbox.dispatchedAt)))
+      ).pipe(Effect.withSpan("OutboxRepo.cancelReminders"))
 
       const scheduleReminder = Effect.fn("OutboxRepo.scheduleReminder")(function*(reminder: ReviewDue) {
         const payload = encodeReminder(reminder)
-        yield* cancelReminders(reminder.courseId)
+        yield* cancelReminders
         yield* db.insert(outbox).values({
           channel: "notification",
-          dedupeKey: `review:${reminder.courseId}:${payload.dueAt}`,
+          dedupeKey: reminder.dedupeKey,
           payload,
-          availableAt: payload.dueAt,
+          availableAt: DateTime.toEpochMillis(reminder.dueAt),
           createdAt: yield* nowMs
         }).onConflictDoNothing()
       })
@@ -140,8 +127,8 @@ export class OutboxRepo extends Context.Service<OutboxRepo, {
         return rows.map(toMessage)
       })
 
-      const drain = <E, R>(dispatch: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, E, R>, limit: number) =>
-        Effect.gen(function*() {
+      const drain = Effect.fn("OutboxRepo.drain")(
+        function*<E, R>(dispatch: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, E, R>, limit: number) {
           const ready = yield* pending(limit)
           if (ready.length === 0) return 0
           yield* dispatch(ready)
@@ -150,7 +137,8 @@ export class OutboxRepo extends Context.Service<OutboxRepo, {
             .where(and(isNull(outbox.dispatchedAt), inArray(outbox.id, ready.map((m) => m.id))))
             .returning({ id: outbox.id })
           return sent.length
-        }).pipe(Effect.withSpan("OutboxRepo.drain"))
+        }
+      )
 
       const nextAvailableAt = db.select({ next: min(outbox.availableAt) }).from(outbox)
         .where(isNull(outbox.dispatchedAt))

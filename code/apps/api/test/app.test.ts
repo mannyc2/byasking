@@ -1,4 +1,3 @@
-import { Redacted } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
@@ -7,7 +6,7 @@ const app = makeTestApp()
 const { call, seen } = app
 const agent = agentOf(app)
 const form = { "content-type": "application/x-www-form-urlencoded" }
-afterAll(() => app.runtime.dispose())
+afterAll(() => app.dispose())
 
 describe("OAuth discovery", () => {
   it("answers an anonymous MCP request with the OAuth challenge", async () => {
@@ -49,8 +48,9 @@ describe("OAuth discovery", () => {
 
 describe("a course across two agents", () => {
   let personal = ""
+  let learnerId = ""
   beforeAll(async () => {
-    personal = Redacted.value((await agent.personalToken("acct_ada")).token)
+    ;({ learnerId, token: personal } = await agent.personalToken("ada"))
   })
 
   it("starts in Claude Code with a personal token and carries on from claude.ai over OAuth", async () => {
@@ -58,14 +58,14 @@ describe("a course across two agents", () => {
     expect(list.status).toBe(200)
     expect(list.json.result.tools.map((t: any) => t.name)).toContain("record_check")
     expect((await agent.tool(personal, "whoami")).structuredContent)
-      .toMatchObject({ learnerId: "acct_ada", client: "personal", timeZone: "UTC" })
+      .toMatchObject({ learnerId, client: "personal", agent: "claude_code", timeZone: "UTC" })
 
     const created = await agent.tool(personal, "create_course", { eventId: ev(1), ...COURSE })
     expect(created.isError).toBeFalsy()
     const session = (await agent.tool(personal, "start_session", { eventId: ev(2), courseId: "logic" })).structuredContent
     const check = {
       eventId: ev(3), sessionId: session.sessionId, skillId: "truth-tables", kind: "practice", outcome: "correct",
-      prompted: false, hintCount: 0, targetLevel: 1, question: "Truth table of AND?", answerSummary: "Only both true"
+      prompted: false, hintCount: 0, targetLevel: 1
     }
     const first = await agent.tool(personal, "record_check", check)
     expect(first.isError).toBeFalsy()
@@ -79,9 +79,9 @@ describe("a course across two agents", () => {
     const courses = await agent.tool(oauth.access_token, "list_courses")
     expect(courses.structuredContent.courses.map((c: any) => c.courseId)).toEqual(["logic"])
     expect((await agent.tool(oauth.access_token, "whoami")).structuredContent)
-      .toMatchObject({ learnerId: "acct_ada", client: oauth.clientId })
+      .toMatchObject({ learnerId, client: oauth.clientId, agent: "claude_ai" })
     const other = await agent.tool(oauth.access_token, "start_session", { eventId: ev(4), courseId: "logic" })
-    expect(other.structuredContent.otherAgent).toContain("Claude Code")
+    expect(other.structuredContent.otherAgent).toBe("claude_code")
 
     // Refresh rotates the token and keeps access.
     const refreshed = await agent.refresh(oauth.clientId, oauth.refresh_token)
@@ -149,7 +149,7 @@ describe("consent and sign-in", () => {
       expect(res.status).toBe(400)
     }
     expect(refusing.seen.links).toEqual([])
-    await refusing.runtime.dispose()
+    await refusing.dispose()
   })
 })
 
@@ -166,7 +166,7 @@ describe("the web app's calls", () => {
     const at = async (stage: string) => {
       const one = makeTestApp({ env: { STAGE: stage } })
       const res = await one.call("/api/docs")
-      await one.runtime.dispose()
+      await one.dispose()
       return res.status
     }
     expect(await at("dev_ada")).toBe(200)

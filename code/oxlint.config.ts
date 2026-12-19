@@ -35,7 +35,10 @@ const effect = base.compilerOptions.plugins[0]
 /** The SPEC.md Effect rules, as Oxlint rules. */
 export const specRules = toOxlintRules(effect?.diagnosticSeverity ?? {})
 
-/** The plugin's per-file overrides (plain Node tooling, which has no Effect runtime), as Oxlint overrides. */
+/**
+ * The plugin's per-file overrides, as Oxlint overrides: plain Node tooling, which has no Effect runtime, and tests,
+ * which drive Workers and sockets through their Promise APIs and give each case its own layer.
+ */
 const specOverrides: Array<OxlintOverride> = (effect?.overrides ?? []).map((override) => ({
   files: override.include,
   rules: toOxlintRules(override.options.diagnosticSeverity)
@@ -60,6 +63,11 @@ export default defineConfig({
       // SPEC.md: keep source files small and focused, about 250 lines at most.
       files: ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts"],
       rules: { "eslint/max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }] }
+    },
+    {
+      // Tests read untyped JSON answers, and one that asserts something missing is there fails, as it should.
+      files: ["**/test/**/*.ts"],
+      rules: { "typescript/no-explicit-any": "off", "typescript/no-non-null-assertion": "off" }
     },
     ...specOverrides
   ]

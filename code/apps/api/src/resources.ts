@@ -1,11 +1,12 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
 
 /**
- * Accounts, personal tokens and Better Auth's tables. Learning data lives in each learner's Durable Object. Reads may
- * come from a nearby replica; a request's D1 session keeps them in order (auth/d1Session.ts).
+ * The directory of learners, and Better Auth's tables, which it migrates itself. Tokens, settings and learning data
+ * live in each learner's Durable Object. Reads may come from a nearby replica; a request's D1 session keeps them in
+ * order (auth/d1Session.ts).
  */
 export const GlobalDb = Cloudflare.D1.Database("GlobalDb", {
-  migrations: new URL("../../../packages/auth/migrations", import.meta.url).pathname,
+  migrations: new URL("../../../packages/auth/drizzle", import.meta.url).pathname,
   readReplication: { mode: "auto" }
 })
 

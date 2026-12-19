@@ -1,8 +1,10 @@
 import { Layer } from "effect"
 import { HttpServer } from "effect/http"
+import { Grader } from "@tutor/core"
 import { ConsentRoutes } from "./auth/consentRoutes.ts"
 import { DirectoryMiddleware } from "./auth/d1Session.ts"
 import { SignInRoutes } from "./auth/signInRoutes.ts"
+import { WebAppLive } from "./config.ts"
 import { ApiDocs, ApiRoutes } from "./http/api.ts"
 import { WebRoutes } from "./http/webRoutes.ts"
 import { McpRoutes } from "./mcp/stateless.ts"
@@ -18,4 +20,4 @@ export const AppRoutes = Layer.mergeAll(
   WebRoutes,
   SignInRoutes,
   ConsentRoutes.pipe(Layer.provide(DirectoryMiddleware.layer))
-).pipe(Layer.provide(HttpServer.layerServices))
+).pipe(Layer.provide([HttpServer.layerServices, Grader.reported, WebAppLive]))

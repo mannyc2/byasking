@@ -1,7 +1,8 @@
 import { Effect, Layer } from "effect"
 import { Query } from "effect/ui"
+import { CourseList } from "@tutor/core/capabilities/courses"
+import { CourseView, DueReviews } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
-import { CourseList, CourseView, DueReviews } from "../v3Bridge.ts"
 import { ApiClient, ApiFailed, asApiFailed } from "./apiClient.ts"
 
 export class ListCourses extends Query.Service<ListCourses>()("tutor/web/ListCourses", {
@@ -20,7 +21,7 @@ export class GetDueReviews extends Query.Service<GetDueReviews>()("tutor/web/Get
   staleTime: "10 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(ApiClient, (client) => () => asApiFailed(client.read.get_due_reviews()))
+    Effect.map(ApiClient, (client) => () => asApiFailed(client.read.get_due_reviews({ query: {} })))
   )
 }
 

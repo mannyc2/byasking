@@ -4,4 +4,4 @@ import { Context } from "effect"
 export class WebApp extends Context.Service<WebApp, {
   /** The full address of one of its pages. */
   readonly url: (path: `/${string}`) => string
-}>()("tutor/core/WebApp") {}
+}>()("@tutor/core/ports/WebApp") {}

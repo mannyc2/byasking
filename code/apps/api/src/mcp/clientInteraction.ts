@@ -2,10 +2,9 @@ import { Clock, Duration, Effect, Layer, Option, Redacted, Result, Schema } from
 import { McpSchema, McpServer } from "effect/ai"
 import { Mac, SecureRandom } from "effect/crypto"
 import * as Base64Url from "effect/encoding/Base64Url"
-import { CurrentPrincipal } from "@tutor/core"
-import { LearnerId } from "@tutor/domain"
+import { ClientInteraction, CurrentPrincipal, ElicitOutcome, parseSurface, type Question } from "@tutor/core"
+import { ElicitationUnsupported, LearnerId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
-import { ClientInteraction, CurrentSurface, ElicitationUnsupported, ElicitOutcome, type Question, SurfaceMiddleware } from "../v3Bridge.ts"
 
 /** How long a learner has to answer before the question is asked again. */
 const ANSWER_WITHIN = Duration.minutes(15)
@@ -44,8 +43,8 @@ export const mcpStateless = Layer.effect(
     const random = yield* SecureRandom.SecureRandom
     const { consentSecret } = yield* WorkerConfig
     const { learnerId } = yield* CurrentPrincipal
-    const surface = yield* CurrentSurface
     const request = yield* McpSchema.McpRequestContext
+    const { elicitation } = parseSurface(request)
     const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
 
     const sign = Effect.fnUntraced(function*(question: Question) {
@@ -96,11 +95,11 @@ export const mcpStateless = Layer.effect(
 
     return {
       askForm: ({ schema, ...question }) =>
-        surface.elicitation.form
+        elicitation.form
           ? ask(question, { mode: "form", requestedSchema: formSchema(schema) }, Schema.decodeUnknownOption(schema))
           : Effect.fail(new ElicitationUnsupported({ mode: "form" })),
       askUrl: ({ url, ...question }) =>
-        surface.elicitation.url
+        elicitation.url
           ? Effect.flatMap(random.uuidV4(), (elicitationId) =>
             ask(question, { mode: "url", url, elicitationId }, () => Option.some<void>(undefined)))
           : Effect.fail(new ElicitationUnsupported({ mode: "url" }))
@@ -113,6 +112,7 @@ export const InteractionMiddleware = McpServer.middleware<{ provides: ClientInte
   Effect.gen(function*() {
     const services = yield* Effect.context<Mac.Mac | SecureRandom.SecureRandom | WorkerConfig>()
     const perCall = Layer.provide(mcpStateless, Layer.succeedContext(services))
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each call, from its request
     return (effect) => Effect.provide(effect, perCall)
   })
-).combine(SurfaceMiddleware)
+)

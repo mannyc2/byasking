@@ -8,9 +8,10 @@ export const logic = {
   version: 1,
   skills: [
     { skillId: "truth-tables", name: "Truth tables", prerequisites: [], level: 2, dueAt: null, misconceptions: [] },
-    { skillId: "validity", name: "Validity", prerequisites: ["truth-tables"], level: 0, dueAt: null, misconceptions: ["Takes a true conclusion for a valid argument"] }
+    { skillId: "validity", name: "Validity", prerequisites: ["truth-tables"], level: 0, dueAt: null, misconceptions: ["takes_truth_for_validity"] }
   ],
-  nextSkill: { skillId: "validity", name: "Validity", level: 0 }
+  nextSkill: { skillId: "validity", name: "Validity", level: 0 },
+  activeAgent: null
 }
 
 /** The API Worker as the page sees it: answers by path, and a record of each request's headers. */

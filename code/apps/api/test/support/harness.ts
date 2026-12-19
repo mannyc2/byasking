@@ -1,21 +1,23 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Option } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import type { Principal } from "@tutor/core"
-import { ladderNext } from "@tutor/scheduler"
-import { inProcessStore, LearnerEngine } from "@tutor/learner-store"
-import { GLOBAL_MIGRATIONS } from "@tutor/auth"
+import * as D1Client from "@effect/sql-d1/D1Client"
+import { AccountDirectory, AuthDb } from "@tutor/auth"
+import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
 import { AppRoutes } from "../../src/app.ts"
 import { CsrfService } from "../../src/auth/csrf.ts"
-import { GlobalDatabase } from "../../src/auth/d1Session.ts"
+import { GlobalDatabase, learnerOf } from "../../src/auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "../../src/auth/oauthServer.ts"
+import { TokenVerifierLive } from "../../src/auth/tokenKeys.ts"
 import { TurnstileVerifier } from "../../src/auth/turnstile.ts"
 import { WorkerConfig } from "../../src/config.ts"
 import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../../src/errorReporter.ts"
 import { KvTable, tableBackend } from "../../src/oauthStore.ts"
-import { EdgeLimiter, Learners, type User, WebAccounts } from "../../src/services.ts"
-import { LearnerCredentials, TokenEdgeVerifier, TokenKeyRing } from "../../src/v3Bridge.ts"
+import { EdgeLimiter, type LearnerAddress, Learners, type User, WebAccounts } from "../../src/services.ts"
 import { fakeD1 } from "./fakeD1.ts"
+import { learnerObjects } from "./learners.ts"
 import { nodeSql } from "./nodeSql.ts"
 
 export const ORIGIN = "https://tutor-dev.tutor.test"
@@ -25,7 +27,6 @@ export const TEST_ENV = {
   STAGE: "dev",
   CONSENT_SECRET: "test-consent-secret-at-least-32-characters",
   TOKEN_EDGE_KEY: "test-token-edge-key-at-least-32-characters",
-  ANALYTICS_KEY: "test-analytics-key-at-least-32-characters",
   TURNSTILE_SITE_KEY: "site-key",
   TURNSTILE_SECRET: "turnstile-secret"
 }
@@ -54,36 +55,41 @@ export const fakeHttp = (answer: (request: Request) => Response) => {
   return { layer, requests }
 }
 
-/** The whole app over fakes: learners' stores in memory, D1 and the OAuth store on node:sqlite, sign-in by test cookie. */
+/** A fake D1 with the directory's generated migrations, the same files Alchemy applies on deploy. */
+export const directoryD1 = () => {
+  const fake = fakeD1()
+  for (const name of readdirSync(AUTH_MIGRATIONS_DIR, { withFileTypes: true })) {
+    if (name.isDirectory()) void fake.d1.exec(readFileSync(join(AUTH_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
+  }
+  return fake
+}
+
+/**
+ * The whole app over fakes: each learner's real object in memory, D1 and the OAuth store on node:sqlite, and sign-in by
+ * test cookie.
+ */
 export const makeTestApp = (options: {
   readonly env?: Partial<typeof TEST_ENV>
-  /** What a learner's object says about a personal token. By default every token the edge accepts stands. */
-  readonly credential?: () => Option.Option<Pick<Principal, "tokenId" | "agent" | "scopes">>
   readonly allow?: (key: string) => boolean
   readonly turnstile?: boolean
 } = {}) => {
   const users: Record<string, User> = {
-    ada: { id: "acct_ada", email: "ada@example.com" },
-    bob: { id: "acct_bob", email: "bob@example.com" }
+    ada: { id: "user_ada", email: "ada@example.com" },
+    bob: { id: "user_bob", email: "bob@example.com" }
   }
-  const { d1, log: d1Log } = fakeD1()
-  for (const migration of GLOBAL_MIGRATIONS) void d1.exec(migration.sql)
-  const engines = new Map<string, LearnerEngine>()
-  const engineFor = (learnerId: string) => {
-    const engine = engines.get(learnerId) ??
-      new LearnerEngine(nodeSql(), { schedule: ladderNext, newId: () => crypto.randomUUID() })
-    engines.set(learnerId, engine)
-    return engine
-  }
+  const { d1, log: d1Log } = directoryD1()
   const seen = {
     d1: d1Log,
     /** Calls that would wake a learner's object. */
     objectCalls: 0,
     links: [] as Array<{ readonly email: string; readonly callbackPath: string }>,
-    live: [] as Array<{ readonly learnerId: string; readonly request: HttpServerRequest.HttpServerRequest }>,
+    live: [] as Array<{ readonly learner: LearnerAddress; readonly request: HttpServerRequest.HttpServerRequest }>,
     failures: [] as Array<FailurePoint>,
     limited: [] as Array<string>
   }
+  const learners = learnerObjects(() => {
+    seen.objectCalls++
+  })
   const turnstile = fakeHttp(() => Response.json({ success: options.turnstile ?? true }))
   const event = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext
 
@@ -94,28 +100,11 @@ export const makeTestApp = (options: {
     Layer.succeed(EdgeLimiter, {
       allow: (key) => Effect.sync(() => (seen.limited.push(key), options.allow?.(key) ?? true))
     }),
-    Layer.succeed(LearnerCredentials, {
-      authenticate: () =>
-        Effect.sync(() => {
-          seen.objectCalls++
-          return options.credential === undefined
-            ? Option.some({ tokenId: "tok_1", agent: "claude_code", scopes: ["tutor:read", "tutor:write"] } as unknown as Principal)
-            : options.credential()
-        })
-    }),
     Layer.succeed(Learners, {
-      store: (principal) => {
-        const store = inProcessStore(engineFor(principal.learnerId), principal)
-        return {
-          call: (contract, input) => {
-            seen.objectCalls++
-            return store.call(contract, input)
-          }
-        }
-      },
-      live: (learnerId, request) =>
+      object: ({ learnerId }) => learners.object(learnerId),
+      live: (learner, request) =>
         Effect.sync(() => {
-          seen.live.push({ learnerId, request })
+          seen.live.push({ learner, request })
           return HttpServerResponse.text("forwarded")
         })
     }),
@@ -131,10 +120,7 @@ export const makeTestApp = (options: {
     OAuthServer.layer,
     CsrfService.layer,
     TurnstileVerifier.layer.pipe(Layer.provide(turnstile.layer)),
-    TokenEdgeVerifier.layer.pipe(
-      Layer.provide(Layer.effect(TokenKeyRing, Effect.flatMap(WorkerConfig, ({ tokenEdgeKey }) =>
-        TokenKeyRing.make(1, [[1, tokenEdgeKey]]))))
-    )
+    TokenVerifierLive
   ).pipe(Layer.provideMerge(Bindings), Layer.provideMerge(ConfigTest(options.env)), Layer.provideMerge(CryptoTest))
 
   const runtime = ManagedRuntime.make(Services)
@@ -154,5 +140,12 @@ export const makeTestApp = (options: {
       )
     )
   }
-  return { call, engineFor, runtime, seen, turnstile, users }
+  const Directory = AccountDirectory.layer.pipe(Layer.provide(AuthDb.layer), Layer.provide(D1Client.layer({ db: d1 })))
+  /** The learner a user signs in as. */
+  const learnerFor = (user: "ada" | "bob") => runtime.runPromise(Effect.provide(learnerOf(users[user]!), Directory))
+  const dispose = async () => {
+    await runtime.dispose()
+    await learners.dispose()
+  }
+  return { call, dispose, learnerFor, objectOf: learners.object, runtime, seen, turnstile }
 }

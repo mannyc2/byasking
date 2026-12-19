@@ -1234,6 +1234,25 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "activeAgent": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "claude_code",
+                            "claude_ai",
+                            "cursor",
+                            "chatgpt",
+                            "web",
+                            "hosted",
+                            "other",
+                          ],
+                          "type": "string",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
                     "courseId": {
                       "type": "string",
                     },
@@ -1333,6 +1352,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                     "version",
                     "skills",
                     "nextSkill",
+                    "activeAgent",
                   ],
                   "type": "object",
                 },
@@ -2138,32 +2158,12 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                           "additionalProperties": false,
                           "properties": {
                             "done": {
-                              "anyOf": [
-                                {
-                                  "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
-                                },
-                              ],
+                              "type": "number",
                             },
                             "total": {
                               "anyOf": [
                                 {
                                   "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
                                 },
                                 {
                                   "type": "null",
@@ -2364,32 +2364,12 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                           "additionalProperties": false,
                           "properties": {
                             "done": {
-                              "anyOf": [
-                                {
-                                  "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
-                                },
-                              ],
+                              "type": "number",
                             },
                             "total": {
                               "anyOf": [
                                 {
                                   "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
                                 },
                                 {
                                   "type": "null",
@@ -2560,32 +2540,12 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                           "additionalProperties": false,
                           "properties": {
                             "done": {
-                              "anyOf": [
-                                {
-                                  "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
-                                },
-                              ],
+                              "type": "number",
                             },
                             "total": {
                               "anyOf": [
                                 {
                                   "type": "number",
-                                },
-                                {
-                                  "enum": [
-                                    "Infinity",
-                                    "-Infinity",
-                                    "NaN",
-                                  ],
-                                  "type": "string",
                                 },
                                 {
                                   "type": "null",
@@ -3976,32 +3936,12 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
                 "additionalProperties": true,
                 "properties": {
                   "done": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
-                      },
-                    ],
+                    "type": "number",
                   },
                   "total": {
                     "anyOf": [
                       {
                         "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
                       },
                       {
                         "type": "null",
@@ -5020,6 +4960,25 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
       "schema": {
         "additionalProperties": true,
         "properties": {
+          "activeAgent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude_code",
+                  "claude_ai",
+                  "cursor",
+                  "chatgpt",
+                  "web",
+                  "hosted",
+                  "other",
+                ],
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
           "courseId": {
             "type": "string",
           },
@@ -5119,6 +5078,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
           "version",
           "skills",
           "nextSkill",
+          "activeAgent",
         ],
         "type": "object",
       },
@@ -5286,32 +5246,12 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
                 "additionalProperties": true,
                 "properties": {
                   "done": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
-                      },
-                    ],
+                    "type": "number",
                   },
                   "total": {
                     "anyOf": [
                       {
                         "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
                       },
                       {
                         "type": "null",
@@ -5639,32 +5579,12 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
                 "additionalProperties": true,
                 "properties": {
                   "done": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
-                      },
-                    ],
+                    "type": "number",
                   },
                   "total": {
                     "anyOf": [
                       {
                         "type": "number",
-                      },
-                      {
-                        "enum": [
-                          "Infinity",
-                          "-Infinity",
-                          "NaN",
-                        ],
-                        "type": "string",
                       },
                       {
                         "type": "null",

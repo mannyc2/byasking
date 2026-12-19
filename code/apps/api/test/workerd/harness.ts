@@ -48,6 +48,8 @@ export interface Running {
   readonly http: string
   readonly ws: string
   readonly stop: () => Promise<void>
+  /** What workerd has printed, which is where an uncaught error in the Worker goes. */
+  readonly log: () => string
 }
 
 /** Builds the test Worker and serves it in workerd on a free port, with the objects' SQLite in a new folder. */
@@ -73,6 +75,7 @@ export const startWorkerd = async (): Promise<Running> => {
   return {
     http,
     ws: `ws://127.0.0.1:${port}`,
+    log: () => log,
     stop: () =>
       new Promise((resolve) => {
         if (child.exitCode !== null) return resolve()

@@ -41,6 +41,7 @@ export default Learner.make(
   Effect.gen(function*() {
     const migrations = yield* Cloudflare.SqlMigrations(LEARNER_MIGRATIONS_PATH)
     const dispatcher = yield* OutboxDispatcher
+    // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- Alchemy runs the inner Effect once per activation
     return Effect.gen(function*() {
       const state = yield* Cloudflare.DurableObjectState
       const runtime = yield* RuntimeContext

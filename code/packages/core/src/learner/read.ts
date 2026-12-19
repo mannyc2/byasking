@@ -1,7 +1,7 @@
 import { Array as Arr, DateTime, HashMap, Option, Order, Result } from "effect"
 import {
   type CourseId, type CourseState, courseSkills, type EventRecord, findSkill, isDue, localDay, type MasteryRules,
-  nextSkill, type SkillId, type SkillState, UnknownCourse, UnknownSkill
+  nextSkill, type OpenSession, type SkillId, type SkillState, UnknownCourse, UnknownSkill
 } from "@tutor/domain"
 import type { CourseList } from "../capabilities/courses.ts"
 import type { DataPage, ExportMyData } from "../capabilities/data.ts"
@@ -67,6 +67,20 @@ export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): Cou
   }).sort((a, b) => a.courseId < b.courseId ? -1 : 1)
 })
 
+/** An agent counts as still tutoring a course this long after its last call. */
+const LEASE = { minutes: 10 }
+
+const lastSeen = Order.mapInput(Order.Number, (session: OpenSession) => DateTime.toEpochMillis(session.lastSeenAt))
+
+/** The sessions going on in a course now, the one seen last first. */
+export const activeSessions = ({ now, projection }: LearnerSnapshot, courseId: CourseId): ReadonlyArray<OpenSession> =>
+  Arr.sort(
+    Array.from(HashMap.values(projection.sessions)).filter((session) =>
+      session.courseId === courseId && DateTime.isGreaterThan(DateTime.add(session.lastSeenAt, LEASE), now)
+    ),
+    Order.flip(lastSeen)
+  )
+
 export const viewCourse = (snapshot: LearnerSnapshot, course: CourseState, rules: MasteryRules): CourseView => ({
   courseId: course.courseId,
   title: course.title,
@@ -76,7 +90,8 @@ export const viewCourse = (snapshot: LearnerSnapshot, course: CourseState, rules
     name: skill.name,
     prerequisites: skill.prerequisites
   })),
-  nextSkill: nextToTeach(snapshot, course.courseId, rules)
+  nextSkill: nextToTeach(snapshot, course.courseId, rules),
+  activeAgent: activeSessions(snapshot, course.courseId)[0]?.actor.agent ?? null
 })
 
 const byDueDate = Order.mapInput(Order.Number, (review: DueReview) => DateTime.toEpochMillis(review.dueAt))

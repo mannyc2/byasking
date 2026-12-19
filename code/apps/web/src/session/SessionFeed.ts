@@ -1,11 +1,9 @@
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 import * as Socket from "effect/socket/Socket"
+import { LiveChange } from "@tutor/core/live"
+import type { CourseView } from "@tutor/core/views"
 import type { CourseId } from "@tutor/domain"
 import { ApiClient, ApiFailed, asApiFailed } from "../services/apiClient.ts"
-import { type CourseView, LiveChange, type SessionStatus } from "../v3Bridge.ts"
-
-/** The close code the learner's object sends for a course the learner isn't enrolled in. */
-const CLOSE_UNKNOWN_COURSE = 4404
 
 const decodeChange = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveChange))
 
@@ -15,27 +13,33 @@ const liveUrl = (courseId: string) => {
   return `${protocol === "https:" ? "wss" : "ws"}://${host}/api/live?course=${encodeURIComponent(courseId)}`
 }
 
-/** What one live socket says, until it drops. A drop fails with status 0, and an unknown course with 404. */
-export const liveChanges = (socket: Socket.Socket) =>
-  Stream.fromPull(Socket.readerString(socket)).pipe(
-    Stream.mapEffect((text) => decodeChange(text)),
-    Stream.map(({ view }) => view),
-    Stream.mapError((e) =>
-      Socket.isSocketError(e) && e.reason._tag === "SocketCloseError" && e.reason.code === CLOSE_UNKNOWN_COURSE
-        ? new ApiFailed({ status: 404 })
-        : new ApiFailed({ status: 0 })
-    ),
-    // The server never ends the socket on purpose, so an end is a drop too.
-    Stream.concat(Stream.fail(new ApiFailed({ status: 0 }))),
-    Stream.scoped
-  )
+/**
+ * Word of each change to the course, until the socket drops, which fails with status 0. The first word comes as the
+ * socket opens: the course may have moved while nobody was listening.
+ */
+export const liveChanges = (socket: Socket.Socket): Stream.Stream<void, ApiFailed> =>
+  Stream.unwrap(Effect.map(Socket.readerString(socket), (pull) =>
+    Stream.concat(
+      Stream.succeed(undefined),
+      Stream.fromPull(Effect.succeed(pull)).pipe(
+        Stream.mapEffect((text) => decodeChange(text)),
+        // The page shows no diagrams yet, and an import's checks move the course as they are recorded.
+        Stream.filter((change) => change._tag === "ProjectionChanged"),
+        Stream.map(() => undefined)
+      )
+    ))).pipe(
+      Stream.mapError(() => new ApiFailed({ status: 0 })),
+      // The server never ends the socket on purpose, so an end is a drop too.
+      Stream.concat(Stream.fail(new ApiFailed({ status: 0 }))),
+      Stream.scoped
+    )
 
 /** The session page's I/O: the course, and word of each change to it. */
 export class SessionFeed extends Context.Service<SessionFeed, {
   readonly course: (courseId: CourseId) => Effect.Effect<CourseView, ApiFailed>
-  /** The latest session's status, when the socket opens and each time the learner's store moves. */
-  readonly changes: (courseId: CourseId) => Stream.Stream<SessionStatus | null, ApiFailed>
-}>()("tutor/web/SessionFeed") {
+  /** Gives a value when the socket opens and each time the course moves. */
+  readonly changes: (courseId: CourseId) => Stream.Stream<void, ApiFailed>
+}>()("@tutor/web/session/SessionFeed") {
   static readonly layerHttp = Layer.effect(
     SessionFeed,
     Effect.gen(function*() {
@@ -49,7 +53,7 @@ export class SessionFeed extends Context.Service<SessionFeed, {
               Effect.map(liveChanges),
               Effect.provideService(Socket.WebSocketConstructor, sockets)
             )
-          ).pipe(Stream.map(({ session }) => session))
+          )
       }
     })
   ).pipe(Layer.provide(ApiClient.layer))

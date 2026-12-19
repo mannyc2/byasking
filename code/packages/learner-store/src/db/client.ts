@@ -29,7 +29,7 @@ export const dieOnDbError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 export class LearnerDb extends Context.Service<LearnerDb, {
   readonly db: LearnerDatabase
   readonly transaction: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E | SqlError, R>
-}>()("tutor/learner-store/LearnerDb") {
+}>()("@tutor/learner-store/db/client/LearnerDb") {
   static readonly fromDatabase = (db: LearnerDatabase): LearnerDb["Service"] =>
     LearnerDb.of({ db, transaction: (effect) => db.transaction(() => effect) })
 }

@@ -104,8 +104,10 @@ export class KvTable {
       ...(row.expires_at !== null ? { expiration: Number(row.expires_at) } : {}),
       ...(row.metadata !== null ? { metadata: JSON.parse(String(row.metadata)) } : {})
     }))
-    const complete = rows.length <= limit
-    return complete ? { keys, list_complete: true } : { keys, list_complete: false, cursor: keys.at(-1)!.name }
+    const last = keys.at(-1)
+    return rows.length <= limit || last === undefined
+      ? { keys, list_complete: true }
+      : { keys, list_complete: false, cursor: last.name }
   }
 }
 

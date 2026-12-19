@@ -4,7 +4,7 @@ import * as Domain from "@tutor/domain"
 import { Scope } from "./principal.ts"
 
 /** The caller's token doesn't reach this far. MCP hides such a tool; HTTP has to answer. */
-export class ScopeMissing extends Schema.TaggedError<ScopeMissing>()("ScopeMissing", { needed: Scope }) {
+export class ScopeMissing extends Schema.TaggedError<ScopeMissing, { readonly brand: unique symbol }>()("ScopeMissing", { needed: Scope }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `This call needs the ${this.needed} scope. The token it came with doesn't have it. Fix: ask the learner to connect again and grant ${this.needed}.`

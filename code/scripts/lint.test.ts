@@ -89,6 +89,10 @@ describe("repo lint", () => {
       []
     )
     expect(rules("packages/core/src/a.ts", "@tutor/core", `const s = "a / b"`)).toEqual([])
+    // An element's key and a path aren't shown to anyone.
+    expect(rules("apps/web/src/a.ts", "@tutor/web", "h.p(text).key(`${index}-${word}`)")).toEqual([])
+    expect(rules("apps/web/src/a.ts", "@tutor/web", "const src = `/captures/${exhibit}/${surface}.png`")).toEqual([])
+    expect(rules("apps/web/src/a.ts", "@tutor/web", "h.p(`${done}/${total}`)")).toEqual(["separator"])
   })
 
   it("passes on the repo as it stands", () => {

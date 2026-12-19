@@ -8,7 +8,7 @@ export interface QueueMessage {
   readonly retry: () => void
 }
 
-export class UnreadableMessage extends Schema.TaggedError<UnreadableMessage>()("UnreadableMessage", {
+export class UnreadableMessage extends Schema.TaggedError<UnreadableMessage, { readonly brand: unique symbol }>()("UnreadableMessage", {
   messageId: Schema.String,
   cause: Schema.Defect()
 }) {

@@ -1,18 +1,17 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Fiber, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
+import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
 import { ApiFailed } from "../src/services/apiClient.ts"
 import { follow } from "../src/session/SessionLive.ts"
-import { CourseView, type SessionStatus } from "../src/v3Bridge.ts"
 import { logic } from "./support/api.ts"
 
 const courseId = CourseId.make("logic")
-const teaching: SessionStatus = { agent: "Claude Code", ended: false }
-const course = Schema.decodeUnknownSync(Schema.toCodecJson(CourseView))(logic)
+const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(logic)
 
-/** A feed from scripts: each course read, and each socket's messages, which end the way that socket closed. */
-const scripted = (reads: Array<number>, sockets: Array<{ readonly says: Array<SessionStatus | null>; readonly closes: number }>) => {
+/** A feed from scripts: each course read, and how often each socket spoke, which ends the way that socket closed. */
+const scripted = (reads: Array<number>, sockets: Array<{ readonly says: number; readonly closes: number }>) => {
   let read = 0
   let opened = 0
   return {
@@ -26,8 +25,11 @@ const scripted = (reads: Array<number>, sockets: Array<{ readonly says: Array<Se
         }),
       changes: () =>
         Stream.suspend(() => {
-          const socket = sockets[opened++] ?? { says: [], closes: 404 }
-          return Stream.concat(Stream.fromIterable(socket.says), Stream.fail(new ApiFailed({ status: socket.closes })))
+          const socket = sockets[opened++] ?? { says: 0, closes: 404 }
+          return Stream.concat(
+            Stream.map(Stream.fromIterable(Array.from({ length: socket.says })), () => undefined),
+            Stream.fail(new ApiFailed({ status: socket.closes }))
+          )
         })
     }
   }
@@ -40,22 +42,22 @@ describe("the live session feed", () => {
     Effect.gen(function*() {
       const seen: Array<string> = []
       const { feed, opened } = scripted([], [
-        { says: [null, teaching], closes: 0 },
-        { says: [{ ...teaching, ended: true }], closes: 404 }
+        { says: 2, closes: 0 },
+        { says: 1, closes: 404 }
       ])
       const fiber = yield* follow(feed, courseId).pipe(
-        Stream.runForEach((live) => Effect.sync(() => seen.push(`${live.course.title} ${live.connected ? live.session?.ended ?? "none" : "connecting"}`))),
+        Stream.runForEach((live) => Effect.sync(() => seen.push(`${live.course.title} ${live.connected ? "live" : "connecting"}`))),
         Effect.forkChild
       )
       yield* TestClock.adjust("500 millis")
-      const first = ["Read 1 connecting", "Read 2 none", "Read 3 false"]
+      const first = ["Read 1 connecting", "Read 2 live", "Read 3 live"]
       expect(seen).toEqual(first)
       // The second socket waits a second after the drop.
       expect(opened()).toBe(1)
       yield* TestClock.adjust("2 seconds")
       expect(statusOf(yield* Fiber.await(fiber))).toBe(404)
       // Read 4 asked why the socket dropped.
-      expect(seen).toEqual([...first, "Read 5 true"])
+      expect(seen).toEqual([...first, "Read 5 live"])
     }))
 
   it.effect("stops at once for a signed-out page or a missing course, without opening a socket", () =>
@@ -71,7 +73,7 @@ describe("the live session feed", () => {
   it.effect("waits longer each time when sockets are refused, with the course still showing", () =>
     Effect.gen(function*() {
       const seen: Array<boolean> = []
-      const { feed, opened } = scripted([], Array.from({ length: 100 }, () => ({ says: [], closes: 0 })))
+      const { feed, opened } = scripted([], Array.from({ length: 100 }, () => ({ says: 0, closes: 0 })))
       const fiber = yield* follow(feed, courseId).pipe(
         Stream.runForEach(({ connected }) => Effect.sync(() => seen.push(connected))),
         Effect.forkChild
@@ -85,7 +87,7 @@ describe("the live session feed", () => {
 
   it.effect("stops when a dropped socket turns out to be a sign-in that ran out", () =>
     Effect.gen(function*() {
-      const { feed, opened } = scripted([200, 200, 401], [{ says: [teaching], closes: 0 }])
+      const { feed, opened } = scripted([200, 200, 401], [{ says: 1, closes: 0 }])
       expect(statusOf(yield* follow(feed, courseId).pipe(Stream.runDrain, Effect.exit))).toBe(401)
       expect(opened()).toBe(1)
     }))

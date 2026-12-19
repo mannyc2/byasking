@@ -44,7 +44,7 @@ export class ClientInteraction extends Context.Service<ClientInteraction, {
   readonly askUrl: (
     question: UrlQuestion
   ) => Effect.Effect<ElicitOutcome<void>, InputRequired | ElicitationUnsupported>
-}>()("tutor/core/ClientInteraction") {
+}>()("@tutor/core/ports/ClientInteraction") {
   /** For calls from our own signed-in pages: the click was the answer. */
   static readonly firstParty = Layer.succeed(ClientInteraction, {
     askForm: ({ firstParty }) => Effect.succeed(ElicitOutcome.Accepted({ value: firstParty })),

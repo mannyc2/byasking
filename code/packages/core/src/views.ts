@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import {
-  CheckKind, CourseId, CourseVersion, EventId, HintCount, Level, LevelChangeReason, MisconceptionCode, Outcome, SkillId
+  Agent, CheckKind, CourseId, CourseVersion, EventId, HintCount, Level, LevelChangeReason, MisconceptionCode, Outcome, SkillId
 } from "@tutor/domain"
 
 // What capabilities answer with. Fields are camelCase, and null marks a value that isn't there.
@@ -38,7 +38,9 @@ export const CourseView = Schema.Struct({
   title: Schema.String,
   version: CourseVersion,
   skills: Schema.Array(SkillView),
-  nextSkill: Schema.NullOr(NextSkill)
+  nextSkill: Schema.NullOr(NextSkill),
+  /** The agent tutoring the course right now. */
+  activeAgent: Schema.NullOr(Agent)
 })
 export type CourseView = typeof CourseView.Type
 

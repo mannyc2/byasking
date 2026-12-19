@@ -9,7 +9,7 @@ import { ladderNext } from "./ladder.ts"
 export class ReviewScheduler extends Context.Service<ReviewScheduler, {
   readonly kind: "ladder"
   readonly next: ScheduleNext
-}>()("tutor/scheduler/ReviewScheduler") {
+}>()("@tutor/scheduler/ReviewScheduler") {
   static readonly ladder = Layer.succeed(ReviewScheduler, ReviewScheduler.of({ kind: "ladder", next: ladderNext }))
 
   static readonly layer = Layer.unwrap(Effect.gen(function*() {

@@ -164,7 +164,7 @@ Parse by fixed widths, never by splitting on `_`. The base64url alphabet itself 
 ## The Worker (`apps/api`)
 
 - One Effect `Layer` graph and one `HttpRouter`: `ErrorReporter.layer`, `WebCrypto.layer`, `FetchHttpClient.layer`, `Logger.consoleJson` (or `Logger.pretty` in dev). There are no Promise islands, no `run()`/`bridge()` wrappers, no mutable module-level state and no raw `fetch()`.
-- **Configuration:** `WorkerConfig`, built with `Config.all` and `Struct.assign`: `TUTOR_DOMAIN`, `stage`, and the secrets as `Redacted` (`consentSecret`, `tokenEdgeKey`, `analyticsKey`, `turnstileSecret`), plus `turnstileSiteKey`.
+- **Configuration:** `WorkerConfig`, built with `Config.all` and `Struct.assign`: `TUTOR_DOMAIN`, `stage`, and the secrets as `Redacted` (`consentSecret`, `tokenEdgeKey`, `turnstileSecret`), plus `turnstileSiteKey`. The Learner object reads `ANALYTICS_KEY` itself, from the same Worker's environment.
 - **Errors:** domain errors set `ErrorReporter.ignore`, so `ErrorReporter.layer` reports only defects: as JSON to Workers Logs and to the Analytics Engine `Failures` dataset.
 - **HTTP API:** `HttpApiBuilder.layer(TutorApi)`, plus `HttpApiScalar.layer({ path: "/api/docs" })` in dev only.
 - **Resources:** `GlobalDb` (with read replication), `AnalyticsQueue`, `NotificationsQueue`, their dead-letter queues, and `AnalyticsBucket`, all declared in Alchemy (`apps/infra/alchemy.run.ts`).

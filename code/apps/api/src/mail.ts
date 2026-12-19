@@ -11,7 +11,7 @@ export interface MailMessage {
 }
 
 /** Carries the binding's error code and never the address, because this error is logged. */
-export class MailFailed extends Schema.TaggedError<MailFailed>()("MailFailed", { code: Schema.String }) {
+export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand: unique symbol }>()("MailFailed", { code: Schema.String }) {
   get [ErrorReporter.attributes]() {
     return { code: this.code }
   }
@@ -30,7 +30,7 @@ export const errorCode = (error: unknown): string =>
 
 export class Mailer extends Context.Service<Mailer, {
   readonly send: (message: MailMessage) => Effect.Effect<void, MailFailed>
-}>()("tutor/api/Mailer") {
+}>()("@tutor/api/mail/Mailer") {
   /** Sends from one address through a client whose failures carry the binding's own error as their cause. */
   static readonly make = <E extends { readonly cause?: unknown }>(
     from: string,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Duration, Effect, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { AnalyticsKey, DRAIN_RETRY, LearnerObject, OutboxDispatcher, type OutboxMessage, OutboxRepo } from "../src/index.ts"
-import { ALGEBRA, check, client, enroll, execute, LEARNER, openSession, query, Recorded, TestLearner } from "./support.ts"
+import { check, client, enroll, execute, LEARNER, openSession, query, Recorded, TestLearner } from "./support.ts"
 
 const sent = Recorded.use((r) => Ref.get(r.sent))
 const alarm = Recorded.use((r) => Ref.get(r.alarm))
@@ -47,7 +47,11 @@ describe("outbox", () => {
       expect(first).toHaveLength(1)
       const due = (yield* client.view({})).courses[0]?.skills.find((s) => s.dueAt !== null)?.dueAt
       expect(first[0]?.available_at).toBe(due === undefined || due === null ? -1 : DateTime.toEpochMillis(due))
-      expect(JSON.parse(first[0]?.payload ?? "{}")).toMatchObject({ learnerId: LEARNER, courseId: ALGEBRA, dueSkills: 1 })
+      expect(JSON.parse(first[0]?.payload ?? "{}")).toMatchObject({
+        _tag: "ReviewDue",
+        learnerId: LEARNER,
+        dueCount: 1
+      })
 
       // A day on, the first session has gone stale: the next check comes in a new one.
       yield* TestClock.adjust(Duration.days(1))
@@ -91,7 +95,11 @@ describe("the learner's alarm", () => {
       yield* TestClock.adjust(Duration.days(1))
       yield* runAlarm
       const reminder = (yield* sent)[3]
-      expect(reminder?.channel === "notification" && reminder.reminder).toMatchObject({ learnerId: LEARNER, courseId: ALGEBRA })
+      expect(reminder?.channel === "notification" && reminder.reminder).toMatchObject({
+        _tag: "ReviewDue",
+        learnerId: LEARNER,
+        dueCount: 1
+      })
       expect((yield* reminders)[0]?.dispatched_at).not.toBeNull()
       // Nothing is pending and nothing is due: the alarm is cleared.
       expect(yield* alarm).toEqual(Option.none())
@@ -143,9 +151,14 @@ describe("OutboxDispatcher.fromQueues", () => {
       })
       yield* dispatcher.send(ready)
       expect(analytics).toHaveLength(3)
-      expect(analytics[0]).toMatchObject({ dedupeKey: "fact:1", body: { _tag: "Enrolled", occurredAt: 0 } })
+      expect(analytics[0]).toMatchObject({ _tag: "Enrolled", seq: 1, occurredAt: 0 })
       expect(notifications).toEqual([
-        { dedupeKey: expect.stringMatching(/^review:algebra:\d+$/), body: expect.objectContaining({ courseId: "algebra" }) }
+        expect.objectContaining({
+          _tag: "ReviewDue",
+          dedupeKey: expect.stringMatching(/^review:lrn_.*:\d+$/),
+          learnerId: LEARNER,
+          dueCount: 1
+        })
       ])
     }).pipe(Effect.provide(TestLearner)))
 })

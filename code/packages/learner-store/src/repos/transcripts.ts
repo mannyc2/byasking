@@ -1,8 +1,9 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { and, asc, eq, gt, or } from "drizzle-orm"
+import { TranscriptTurn } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { transcriptTurns } from "../db/schema.ts"
-import { TranscriptTurn } from "../v3Bridge.ts"
+import { utc } from "../db/time.ts"
 
 export interface AppendTurnsResult {
   readonly inserted: number
@@ -22,7 +23,7 @@ export class TranscriptRepo extends Context.Service<TranscriptRepo, {
     readonly limit: number
     readonly after?: { readonly occurredAt: DateTime.Utc; readonly turnId: string }
   }) => Effect.Effect<ReadonlyArray<TranscriptTurn>, DbError>
-}>()("tutor/learner-store/TranscriptRepo") {
+}>()("@tutor/learner-store/repos/transcripts/TranscriptRepo") {
   static readonly layer = Layer.effect(
     TranscriptRepo,
     Effect.gen(function*() {
@@ -58,7 +59,7 @@ export class TranscriptRepo extends Context.Service<TranscriptRepo, {
           )))
           .orderBy(asc(transcriptTurns.occurredAt), asc(transcriptTurns.turnId))
           .limit(input.limit)
-        return rows.map((r) => decodeTurn(r))
+        return rows.map((r) => decodeTurn({ ...r, occurredAt: DateTime.formatIso(utc(r.occurredAt)) }))
       })
 
       return TranscriptRepo.of({ appendTurns, listTurns })

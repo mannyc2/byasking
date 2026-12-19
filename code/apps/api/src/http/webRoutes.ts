@@ -21,8 +21,8 @@ const me = Effect.gen(function*() {
 
 /**
  * GET /api/live?course=<id> as a WebSocket: the session page's live view of one course. The Worker checks the sign-in
- * cookie and the page's origin, then forwards the upgrade to the learner's object, which holds the socket and sends the
- * course's view each time the store moves.
+ * cookie and the page's origin, then forwards the upgrade to the learner's object, which holds the socket and says each
+ * time something in the course moves.
  */
 const live = Effect.gen(function*() {
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -40,7 +40,7 @@ const live = Effect.gen(function*() {
   headers.delete("cookie")
   headers.set(LIVE_PRINCIPAL_HEADER, encodePrincipal(principal))
   const upgrade = new Request(`https://learner/live?course=${courseId}`, { method: "GET", headers })
-  return yield* (yield* Learners).live(principal.learnerId, HttpServerRequest.fromWeb(upgrade))
+  return yield* (yield* Learners).live(principal, HttpServerRequest.fromWeb(upgrade))
 })
 
 const home = HttpServerResponse.text("Socratic tutor. Connect your agent to /mcp.")
