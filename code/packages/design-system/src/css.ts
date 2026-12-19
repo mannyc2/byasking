@@ -6,13 +6,35 @@
  *   <html data-theme="light">   (or "dark"; follows the system when absent)
  */
 import { gridMins } from "./options/layout.ts"
-import { font, layout, motion, opacity, radius, space, type Theme, themes, type } from "./tokens.ts"
+import { fieldsCss } from "./styles/fields.ts"
+import { overlayCss } from "./styles/overlay.ts"
+import { plotCss } from "./styles/plot.ts"
+import { readingCss } from "./styles/reading.ts"
+import { sessionCss } from "./styles/session.ts"
+import { stageCss } from "./styles/stage.ts"
+import {
+  font,
+  inkAt,
+  type InkStrength,
+  inkStrength,
+  layout,
+  motion,
+  opacity,
+  radius,
+  space,
+  type Theme,
+  themes,
+  type
+} from "./tokens.ts"
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).replace(/([a-z])(\d)/g, "$1$2")
+
+const inkStrengths = Object.keys(inkStrength) as ReadonlyArray<InkStrength>
 
 const themeVars = (theme: Theme): string =>
   [
     ...Object.entries(theme.neutral).map(([k, v]) => `--n-${kebab(k)}: ${v};`),
+    ...inkStrengths.map((k) => `--ink-${k}: ${inkAt(theme, k)};`),
     ...Object.entries(theme.signal).flatMap(([k, hue]) =>
       Object.entries(hue as Record<string, string>).map(([part, v]) => `--sig-${kebab(k)}-${part}: ${v};`)
     ),
@@ -139,10 +161,9 @@ ${Object.keys(type)
 .p-press[data-emphasis="bare"]:hover { color: var(--n-text); background: var(--n-sunken); }
 .p-press[data-disabled] { opacity: var(--o-disabled); cursor: not-allowed; }
 .p-press[data-pressed] { border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
-.p-input { width: 100%; min-height: var(--touch); padding: 0 var(--sp-3); font: var(--t-body); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); }
-.p-input::placeholder { color: var(--n-text-muted); }
-.p-input:focus { outline: 2px solid var(--n-focus); outline-offset: -1px; border-color: transparent; }
-
+.p-press[data-icon-only] { width: var(--touch); padding: 0; }
+.p-press[data-icon-only][data-size="small"] { width: 36px; }
+${fieldsCss}
 /* ---- signals --------------------------------------------------------- */
 ${hueSelectors}
 /* Browsers paint <mark> yellow, which here only means "look here". */
@@ -154,80 +175,7 @@ ${hueSelectors}
 .p-mark[data-state="own"] { text-decoration: underline dashed; text-decoration-color: var(--hue-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
 button.p-mark { font: inherit; border: 0; padding: 0; cursor: pointer; }
 
-/* ---- stage ----------------------------------------------------------- */
-.p-scene { position: relative; background: var(--n-surface); border: 1px solid var(--n-line); border-radius: var(--r-3); padding: var(--sp-8); min-height: 320px; display: flex; flex-direction: column; gap: var(--sp-6); }
-.p-scene-bar { display: flex; align-items: center; gap: var(--sp-3); font: var(--t-small); color: var(--n-text-muted); }
-.p-scene-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-5); }
-.p-node { --halo: var(--n-surface); display: block; width: 100%; text-align: left; font: 400 17px/1.4 var(--font-ui); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); padding: var(--sp-3) var(--sp-4); transition: opacity var(--d-reveal) var(--ease), border-color var(--d-reveal) var(--ease), background-color var(--d-reveal) var(--ease), box-shadow var(--d-reveal) var(--ease); }
-.p-node[data-role="reading"] { font: var(--t-reading); font-size: 18px; }
-.p-node[data-link] { background: var(--hue-fill); border: 2px solid var(--hue-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
-.p-node[data-state="agree"] { --halo: var(--sig-agree-fill); position: relative; border: 2px solid var(--sig-agree-line); box-shadow: 0 0 0 3px var(--halo); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
-.p-node[data-state="agree"]::after { content: "\\2713"; position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--sig-agree-line); color: var(--n-surface); font: 700 12px/18px var(--font-ui); text-align: center; }
-.p-node[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); text-decoration-thickness: 2px; }
-.p-node[data-state="attention"] { background: var(--sig-attention-fill); }
-.p-node[data-state="own"] { border: 2px dashed var(--sig-own-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
-/* Outside the node's own outline, which belongs to its signal. */
-.p-node[data-selected] { box-shadow: 0 0 0 3px var(--halo), 0 0 0 5px var(--n-text); }
-.p-node[data-selected]:focus-visible { outline-offset: 5px; }
-button.p-node { cursor: pointer; }
-button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-quiet); }
-.p-node[data-dimmed], .p-code-line[data-dimmed] { opacity: var(--o-dimmed); }
-.p-join { position: relative; height: var(--sp-6); margin: 0 calc(100% / var(--count, 3) / 2); border: 1px solid var(--n-line-strong); border-top: 0; border-radius: 0 0 var(--r-1) var(--r-1); }
-.p-join::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4) - 1px); height: var(--sp-4); border-left: 1px solid var(--n-line-strong); }
-.p-track { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); position: relative; }
-.p-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; border-top: 1px solid var(--n-line-strong); }
-.p-track[data-axis="vertical"] { grid-auto-flow: row; grid-auto-rows: auto; }
-.p-track[data-axis="vertical"]::before { left: 7px; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 1px solid var(--n-line-strong); }
-.p-point { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-6); }
-.p-point[data-axis="vertical"] { padding: 0 0 0 var(--sp-8); }
-.p-point::before { content: ""; position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--n-surface); border: 2px solid var(--n-line-strong); }
-.p-point[data-link]::before, .p-point[data-state]::before { background: var(--hue-fill); border-color: var(--hue-line); }
-.p-point[data-state="own"]::before { background: var(--n-surface); border-style: dashed; }
-.p-code { margin: 0; font: var(--t-code); background: var(--n-sunken); border-radius: var(--r-2); padding: var(--sp-4) 0; overflow-x: auto; }
-.p-code-line { display: block; font: inherit; padding: 0 var(--sp-4) 0 calc(var(--sp-4) + 3ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
-.p-code-line::before { content: attr(data-number); position: absolute; left: var(--sp-3); width: 2ch; text-align: right; color: var(--n-text-muted); }
-.p-code-line[data-link], .p-code-line[data-state] { background: var(--hue-fill); box-shadow: inset 3px 0 0 var(--hue-line); }
-.p-code-line[data-state="own"] { background: none; box-shadow: none; outline: 2px dashed var(--hue-line); outline-offset: -2px; }
-.p-code-line[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); }
-.p-tok[data-kind="keyword"] { font-weight: 500; }
-.p-tok[data-kind="string"] { color: var(--n-text-quiet); }
-.p-tok[data-kind="comment"] { color: var(--n-text-muted); font-style: italic; }
-.p-tok[data-kind="name"] { color: var(--n-text); }
-/* ---- session --------------------------------------------------------- */
-.p-caption { margin: 0 auto; max-width: var(--measure); text-align: center; font: var(--t-reading); font-size: 22px; line-height: 1.55; color: var(--n-text); text-wrap: pretty; }
-.p-caption[data-ask] { font-weight: 600; line-height: 1.45; text-wrap: balance; }
-.p-guess { margin: var(--sp-2) 0 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: baseline; font: var(--t-small); color: var(--n-text-quiet); }
-.p-guess-change { font: inherit; font-weight: 500; color: var(--n-action); background: none; border: 0; padding: var(--sp-1) 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--n-line-strong); text-underline-offset: 3px; }
-.p-guess-change:hover { text-decoration-color: currentColor; }
-.p-item { position: relative; }
-.p-item-actions { position: absolute; top: var(--sp-2); right: var(--sp-2); }
-.p-item-trigger { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; font: 700 15px/1 var(--font-ui); letter-spacing: 0.05em; color: var(--n-text-quiet); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); cursor: pointer; opacity: 0; transition: opacity var(--d-quick) var(--ease); }
-.p-item:hover .p-item-trigger, .p-item:focus-within .p-item-trigger, .p-item[data-open] .p-item-trigger, .p-item-trigger[data-popup-open] { opacity: 1; }
-.p-item-trigger:hover { color: var(--n-text); }
-@media (hover: none) { .p-item-trigger { opacity: 1; } }
-.p-item > .p-node { padding-right: calc(var(--sp-4) + 36px); }
-.p-menu-positioner { margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; color: inherit; }
-.p-menu { min-width: 232px; padding: var(--sp-1) 0; background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); box-shadow: 0 6px 20px color-mix(in srgb, var(--n-text) 12%, transparent); outline: none; }
-.p-menu-item { padding: var(--sp-2) var(--sp-4); font: var(--t-body); font-size: 15px; color: var(--n-text); cursor: pointer; outline: none; }
-.p-menu-item[data-highlighted] { background: var(--n-sunken); }
-.p-dots { list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; align-items: center; position: relative; width: 100%; max-width: 360px; }
-.p-dots::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 1.5px solid var(--n-line-strong); }
-.p-dots > li { position: relative; display: grid; place-items: center; }
-.p-dot { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: none; border: 0; cursor: pointer; }
-.p-dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--n-surface); border: 1.5px solid var(--n-line-strong); transition: width var(--d-quick) var(--ease), height var(--d-quick) var(--ease), background-color var(--d-quick) var(--ease); }
-.p-dot[data-state]::before { background: var(--n-action); border-color: var(--n-action); }
-.p-dot[data-state="current"]::before { width: 14px; height: 14px; }
-.p-dot:hover::before { border-color: var(--n-text); }
-.p-askbar { display: flex; gap: var(--sp-3); align-items: center; width: 100%; max-width: 760px; }
-.p-askbar > .p-input { flex: 1 1 auto; }
-@media (max-width: 640px) {
-  .p-caption { font-size: 17px; }
-  .p-dots { max-width: none; }
-}
-.p-word { transition: color var(--d-reveal) var(--ease); }
-.p-word[data-state="waiting"] { color: var(--n-text-waiting); }
-.p-word[data-state="current"] { color: var(--n-text); }
-.p-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+${stageCss}${plotCss}${readingCss}${sessionCss}${overlayCss}.p-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `
 
 /** Tokens and element defaults for sandboxed artifacts, which can't see the app's CSS. */

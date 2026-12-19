@@ -15,8 +15,8 @@ export const Scene = <M>(h: Native.Tags<M>, o: SceneOptions) =>
     borderWidth: 1,
     borderColor: color.line,
     borderRadius: radius[3],
-    padding: space[5],
-    minHeight: 320,
+    padding: space[o.size === "compact" ? 4 : 5],
+    minHeight: o.size === "compact" ? 0 : 320,
     gap: space[6]
   })
 

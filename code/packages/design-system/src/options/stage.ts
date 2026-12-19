@@ -10,6 +10,8 @@ import type { Signal } from "./signal.ts"
 
 export interface SceneOptions {
   readonly label: string
+  /** `compact` takes only the room it needs, for previews and the MCP App's inline frame. */
+  readonly size?: "full" | "compact"
 }
 
 /** One thing on the stage: a premise, a claim, a step, an option. Pressable when given `onPress`. */

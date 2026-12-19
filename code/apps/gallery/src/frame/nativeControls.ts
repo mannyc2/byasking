@@ -1,0 +1,131 @@
+/**
+ * The controls iOS draws itself, as HTML that looks like them: symbols, text
+ * fields, switches and segmented controls. Only the simulator shows the real
+ * ones; these are here so an exhibit's layout, words and presses are true.
+ */
+import { icons } from "@tutor/design-system/options"
+import { Predicate } from "effect"
+import type { Router, View } from "effect/ui"
+import type { Html } from "effect/ui/html"
+import { colorFromNative, cssFromNative } from "./nativeStyle.ts"
+
+export type NativeElement<M> = View.Element<M, Router.Router>
+
+export const wordsOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined)
+
+/** Props that say what a view is, or only matter to a real device. The rest is style. */
+export const notStyle = new Set([
+  "accessible",
+  "accessibilityElementsHidden",
+  "accessibilityHint",
+  "accessibilityLabel",
+  "accessibilityRole",
+  "accessibilityState",
+  "accessibilityValue",
+  "accessibilityViewIsModal",
+  "allowFontScaling",
+  "autoCapitalize",
+  "autoCorrect",
+  "collapsable",
+  "contentContainerStyle",
+  "editable",
+  "focusable",
+  "hitSlop",
+  "horizontal",
+  "keyboardType",
+  "maxLength",
+  "multiline",
+  "numberOfLines",
+  "placeholder",
+  "placeholderTextColor",
+  "returnKeyType",
+  "role",
+  "secureTextEntry",
+  "textAlignVertical",
+  "value"
+])
+
+/** An SF Symbol, which only Apple devices have, as the web's drawing of the same icon. */
+const drawSymbol = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
+  const { accessibilityLabel, name, size, tintColor } = node.props
+  const icon = Object.values(icons).find(({ symbol }) => symbol === name)
+  if (icon === undefined) throw new Error(`The iOS preview has no drawing for the symbol ${String(name)}.`)
+  return h.svg
+    .key(key)
+    .class("p-icon")
+    .attrs({ viewBox: "0 0 24 24", "aria-hidden": accessibilityLabel === undefined ? "true" : undefined })
+    .attrs({ role: accessibilityLabel === undefined ? undefined : "img", "aria-label": wordsOf(accessibilityLabel) })
+    .style({ width: `${Number(size)}px`, height: `${Number(size)}px`, color: colorFromNative("tintColor", tintColor) })
+    .children(h.path.attr("d", icon.path))
+}
+
+const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
+  const typed = node.handlers["input"]
+  const send = ({ value }: { readonly value: string }) => (Predicate.isFunction(typed) ? typed({ value }) : typed)
+  const value = wordsOf(node.props["value"]) ?? ""
+  const style = cssFromNative(node.props, notStyle)
+  const attrs = {
+    "aria-label": wordsOf(node.props["accessibilityLabel"]),
+    "aria-description": wordsOf(node.props["accessibilityHint"]),
+    placeholder: wordsOf(node.props["placeholder"]),
+    disabled: node.props["editable"] === false ? "" : undefined
+  }
+  return node.props["multiline"] === true
+    ? h.textarea.key(key).class("g-native").attrs(attrs).value(value).style(style).on("input", send)
+    : h.input
+        .key(key)
+        .class("g-native")
+        .attrs({ ...attrs, type: node.props["secureTextEntry"] === true ? "password" : "text" })
+        .value(value)
+        .style(style)
+        .on("input", send)
+}
+
+/** The message a control sends for what the learner changed. */
+const sent = <M>(handler: unknown, payload: object): M | undefined =>
+  // SAFETY: a native view's handler is a message or a function to one, and this view was built for `M`.
+  (Predicate.isFunction(handler) ? handler(payload) : handler) as M | undefined
+
+const drawSwitch = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
+  const { accessibilityHint, accessibilityLabel, disabled, trackColor, value } = node.props
+  const on = value === true
+  const track = Predicate.hasProperty(trackColor, "true") ? trackColor.true : undefined
+  return h.button
+    .key(key)
+    .class("g-ios-switch")
+    .attrs({ type: "button", role: "switch", "aria-checked": on ? "true" : "false" })
+    .attrs({ "aria-label": wordsOf(accessibilityLabel), "aria-description": wordsOf(accessibilityHint) })
+    .disabled(disabled === true)
+    .style(on && track !== undefined ? { background: colorFromNative("trackColor", track) } : {})
+    .on("click", () => sent<M>(node.handlers["change"], { checked: !on }))
+    .children(h.span)
+}
+
+const drawSegmented = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
+  const { accessibilityLabel, disabled, segments, value } = node.props
+  const labels = Array.isArray(segments) ? segments.map(String) : []
+  return h.div
+    .key(key)
+    .class("g-ios-segments")
+    .attrs({ role: "group", "aria-label": wordsOf(accessibilityLabel) })
+    .children(
+      labels.map((label, index) =>
+        h.button
+          .key(label)
+          .attrs({ type: "button", "aria-pressed": index === value ? "true" : "false" })
+          .disabled(disabled === true)
+          .on("click", () => sent<M>(node.handlers["change"], { index }))
+          .children(label)
+      )
+    )
+}
+
+type Draw = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => View.Content<M, never>
+
+/** What draws each control, by its native tag. */
+export const controls: ReadonlyMap<string, Draw> = new Map<string, Draw>([
+  ["input", drawInput],
+  ["sfSymbol", drawSymbol],
+  ["switch", drawSwitch],
+  ["segmented", drawSegmented]
+])

@@ -105,7 +105,7 @@ export const ItemActions = <M>(
             .positioner(h.div.class("p-menu-positioner"))
             .children(
               menu
-                .popup(h.div.class("p-menu"))
+                .popup(h.div.class("p-float p-menu"))
                 .children(
                   actions.map(({ value, label }) =>
                     menu.item({ element: h.div.class("p-menu-item"), value }).children(label)

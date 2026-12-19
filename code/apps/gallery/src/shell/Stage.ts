@@ -31,13 +31,34 @@ const Inspector = (h: H, model: GalleryModel, exhibit: Exhibit) => {
   )
 }
 
-const Variants = (h: H, model: GalleryModel, exhibit: Exhibit) =>
-  ExhibitFrame(h, {
-    title: `${exhibit.title}, every variant`,
-    config: frameConfig(model, exhibit, "web-desktop", { matrix: true }),
-    width: null,
-    height: 1000
-  })
+/** All on one page, or a page each for what covers the page it's on. */
+const Variants = (h: H, model: GalleryModel, exhibit: Exhibit) => {
+  if (exhibit.coversPage !== true) {
+    return ExhibitFrame(h, {
+      title: `${exhibit.title}, every variant`,
+      config: frameConfig(model, exhibit, "web-desktop", { matrix: true }),
+      width: null,
+      height: 1000
+    })
+  }
+  const { height, width } = viewportById(exhibit.defaultViewport)
+  return Row(h, { gap: 6, wrap: true, align: "start" }).children(
+    exhibit.states.map(({ description, id, label }) =>
+      Figure(
+        h,
+        { name: label, details: [description] },
+        ExhibitFrame(h, {
+          title: `${exhibit.title}, ${label}`,
+          config: frameConfig(model, exhibit, surfaceAt(exhibit.defaultViewport), { state: id }),
+          width,
+          height,
+          scale: VIEWPORT_SCALE,
+          pinned: true
+        })
+      ).key(id)
+    )
+  )
+}
 
 /** A frame under two lines of caption, so that frames side by side start level. */
 const Figure = (

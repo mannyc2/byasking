@@ -1,10 +1,10 @@
 import type { Native } from "@effect/ui-native"
-import type { View } from "effect/ui"
+import type { Router, View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { SyncChange } from "./protocol.ts"
 import type { SurfaceId, ThemeName, ViewportId } from "./surfaces.ts"
 
-export type ExhibitGroup = "Tokens" | "Primitives" | "Session" | "Screens"
+export type ExhibitGroup = "Tokens" | "Primitives" | "Fields" | "Overlays" | "Session" | "Screens"
 export type ExhibitKind = "token" | "primitive" | "component" | "screen"
 
 export interface VariantOption {
@@ -48,11 +48,13 @@ export interface Exhibit {
   readonly states: ReadonlyArray<StateCase>
   readonly surfaces: ReadonlyArray<SurfaceId>
   readonly defaultViewport: ViewportId
+  /** It opens over the whole page, so its states can't share one. */
+  readonly coversPage?: boolean
   readonly renderWeb: <M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>
   readonly renderMatrix?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
   readonly renderTerminal?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
   /** The real iOS view, built from the native primitives. */
-  readonly renderNative?: (<M>(h: Native.Tags<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
+  readonly renderNative?: (<M>(h: Native.Tags<M>, ctx: RenderContext<M>) => View.Content<M, Router.Router>) | undefined
   /** A mock-up of the iOS view, drawn with web primitives, until there's a real one. */
   readonly renderIos?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
 }

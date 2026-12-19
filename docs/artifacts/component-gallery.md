@@ -28,7 +28,7 @@ Dark, reduced motion, "Show parts" and colour vision apply to every frame in eve
 | iOS | 390 × 844 | Live, drawn by a browser, or a mock-up |
 
 - **Live** runs the component itself.
-- **Live, drawn by a browser** is the real iOS view. A native view is a tree of data, so `src/frame/NativeView.ts` writes that tree as HTML. Layout, colours, type and presses are the view's own. How iOS breaks lines, and what only UIKit draws (sheets, menus, haptics), still needs a simulator. A style the drawing doesn't know throws, so nothing goes missing quietly.
+- **Live, drawn by a browser** is the real iOS view. A native view is a tree of data, so `src/frame/NativeView.ts` writes that tree as HTML. Layout, colours, type and presses are the view's own. The system's own controls and sheets are drawn to look like it in `src/frame/nativeControls.ts` and `frame.css`, so only their place, words and presses are true. How iOS breaks lines, how its sheets move, menus and haptics still need a simulator. A style or control the drawing doesn't know throws, so nothing goes missing quietly.
 - **Mock-up** is HTML made to look like a surface we haven't built the view for yet. It shows the intended design and proves nothing about a real terminal or phone. That's every terminal frame today, and iOS for the session stage, StatedGuess and Today.
 
 The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole session stage, our tallest screen, because a frame in the thread can't be scrolled.
@@ -48,6 +48,7 @@ The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole sessi
 | `variants` | One axis per option of the component. The default must be one of the options. |
 | `surfaces` | Only the surfaces it's really drawn on. |
 | `defaultViewport` | The width Inspect opens at. |
+| `coversPage` | Set it for anything that opens over the whole page. Its states then get a frame each on Variants, because two open dialogs can't share a page. |
 | `code` | Optional. The shortest real use of it. |
 | `renderWeb` | Required. Web and MCP both use it. |
 | `renderNative` | The real iOS view, from `@tutor/design-system/native`. Replaces `renderIos`. |

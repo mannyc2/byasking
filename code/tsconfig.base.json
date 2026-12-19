@@ -35,7 +35,8 @@
           "effect/LayerMap",
           "@effect/vitest",
           "@effect/sql-d1",
-          "@effect/sql-sqlite-node"
+          "@effect/sql-sqlite-node",
+          "effect/ByteSize"
         ],
         "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools", "@effect/ui-native", "@effect-diagram/board"],
         "diagnosticSeverity": {

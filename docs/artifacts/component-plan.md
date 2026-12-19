@@ -36,6 +36,17 @@ These ten rules apply to every component below. They follow shadcn's patterns (c
 
 The plan keeps six primitive modules as they are or with small changes (five primitives change), moves the session module to components, and adds 29 primitives: 19 general ones and 10 field primitives over the kit. Each general one is here because at least two components below need it; each field primitive wraps a kit control that a component needs.
 
+### Built so far (2026-12-19)
+
+In `code/packages/design-system`, on web and iOS unless noted, each with an exhibit in the gallery:
+
+- **General:** Icon, Time, Meter, Facts, StepList, Notice, Band, Command, Kbd, Skeleton, Disclosure, NavLink, Tabs, Scroll, Announce, and `shortcuts` (web only).
+- **Fields:** ChoiceGroup, Switch, Checkbox, SecretField and CodeField. SelectField, DateField, TimeField, Slider and FileDrop are web only until there's a Swift module for the system's pickers.
+- **Overlays:** Dialog, Sheet, Peek and Toast. The plan's `overlay` became these four.
+- **Charts and graph:** LinePlot, BarPlot and Graph. The plan's `Plot` became the first two, and `Edge` is part of `Graph`.
+
+Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them). `Embed` waits on whether free-form HTML beats are kept. Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
+
 ### What stays and what changes
 
 | Module | Primitives today | Change |

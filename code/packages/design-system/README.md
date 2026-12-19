@@ -15,8 +15,20 @@ To add or change a primitive:
 2. Write both views under the same name. `test/contract.test.ts` fails if one is missing.
 3. Show it in the gallery on both surfaces (`docs/artifacts/component-gallery.md`).
 
+Some rules the views share:
+
+- **The page owns the state.** A field's value, the open tab and whether a dialog is open all come in as options, and a press sends a message. Nothing keeps its own copy.
+- **Closing is a request.** `Dialog` stays open until the page says otherwise. A `Sheet` can't refuse, because a swipe has already closed it on iOS.
+- **iOS has no live regions.** A view that has to be heard draws `Announce`, which asks VoiceOver to speak.
+
+## Not on iOS yet
+
+`DateField`, `TimeField`, `SelectField`, `Slider`, `FileDrop` and `shortcuts` are web only. So is the half height of a `Sheet`, which is always full height on iOS. The system has all of these, but `@effect/ui-native` doesn't wrap them, so they need a small Swift module, built and tried on a Mac. `test/contract.test.ts` holds the list.
+
 `src/web/session.ts` is the exception: its pieces are moving to the components package, which will give them their iOS views.
 
-After changing `tokens.ts` or `css.ts`, run `pnpm --filter @tutor/design-system run css`. Colours, the accepted designs and the reasons behind them are in `docs/research/design-system/DECISIONS.md`.
+## Styles
+
+The web stylesheet is written in `src/css.ts` and, by family, in `src/styles/`. After changing those or `tokens.ts`, run `pnpm --filter @tutor/design-system run css`. Colours, the accepted designs and the reasons behind them are in `docs/research/design-system/DECISIONS.md`.
 
 The iOS app has to bundle the three font families named in `tokens.ts`.

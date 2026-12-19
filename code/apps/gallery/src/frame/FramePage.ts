@@ -64,7 +64,7 @@ export const FramePageNoDeps = Html.component({
       variants: resolveVariants(exhibit, config.variants),
       onSync: (change: SyncChange) => FrameMessage.ChangedExhibit({ change })
     }
-    if (!config.matrix) return page.children(SurfaceView(h, exhibit, ctx))
+    if (!config.matrix || exhibit.coversPage === true) return page.children(SurfaceView(h, exhibit, ctx))
     return page.children(h.div.class("g-web").children(exhibit.renderMatrix?.(h, ctx) ?? VariantSheet(h, exhibit, ctx)))
   }
 })

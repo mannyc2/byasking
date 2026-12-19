@@ -51,19 +51,17 @@ export const stagePrimitivesExhibit = defineExhibit({
           Span(h, { role: "small" }).children("The slave boy")
         )
       ),
-      Scene(h, { label: "Join example" })
-        .class("g-compact-scene")
-        .children(
-          SceneBody(h).children(
-            grid(h.div, { gap: 3, cols: 3 }).children(
-              Node(h, { label: "Premise one", signal: { link: "link1" } }),
-              Node(h, { label: "Premise two", dimmed: true }),
-              Node(h, { label: "Premise three", signal: { state: "agree" } })
-            ),
-            Join(h, 3),
-            Node(h, { label: "Conclusion", dimmed: true })
-          )
-        ),
+      Scene(h, { label: "Join example", size: "compact" }).children(
+        SceneBody(h).children(
+          grid(h.div, { gap: 3, cols: 3 }).children(
+            Node(h, { label: "Premise one", signal: { link: "link1" } }),
+            Node(h, { label: "Premise two", dimmed: true }),
+            Node(h, { label: "Premise three", signal: { state: "agree" } })
+          ),
+          Join(h, 3),
+          Node(h, { label: "Conclusion", dimmed: true })
+        )
+      ),
       Text(h, { role: "reading" }).children(
         words.flatMap((w, i) => [Word(h, wordState(i, revealed)).key(`${i}-${w}`).children(w), " "])
       )

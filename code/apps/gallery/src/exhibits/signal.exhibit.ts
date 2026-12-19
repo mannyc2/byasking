@@ -66,21 +66,19 @@ export const signalExhibit = defineExhibit({
         Mark(h, sig).children("the first premise"),
         " while the rest of the stage stays quiet."
       ),
-      Scene(h, { label: "Signal stage" })
-        .class("g-compact-scene")
-        .children(
-          SceneBody(h).children(
-            grid(h.div, { gap: 3, min: 160 }).children(
-              Node(h, {
-                label: "You either know what you seek or you do not.",
-                signal: sig,
-                selected,
-                onPress: ctx.onSync({ state: selected ? "default" : "selected" })
-              }),
-              Node(h, { label: "If you know it, you need not inquire.", dimmed: focusing })
-            )
+      Scene(h, { label: "Signal stage", size: "compact" }).children(
+        SceneBody(h).children(
+          grid(h.div, { gap: 3, min: 160 }).children(
+            Node(h, {
+              label: "You either know what you seek or you do not.",
+              signal: sig,
+              selected,
+              onPress: ctx.onSync({ state: selected ? "default" : "selected" })
+            }),
+            Node(h, { label: "If you know it, you need not inquire.", dimmed: focusing })
           )
         )
+      )
     )
   },
   renderMatrix: (h, ctx) =>

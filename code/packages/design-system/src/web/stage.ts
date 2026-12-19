@@ -12,7 +12,8 @@ import type {
 import { signal } from "./signal.ts"
 
 /** The stage's frame. Light, like every reading surface. */
-export const Scene = <M>(h: Html.H<M>, o: SceneOptions) => h.section.class("p-scene").attr("aria-label", o.label)
+export const Scene = <M>(h: Html.H<M>, o: SceneOptions) =>
+  h.section.class("p-scene").attr("aria-label", o.label).attr("data-size", o.size)
 
 /** The scene's top line: where you are, the step, controls. */
 export const SceneBar = <M>(h: Html.H<M>) => h.div.class("p-scene-bar")

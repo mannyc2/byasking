@@ -10,7 +10,7 @@ const unsupported = (name: string, value: unknown) =>
   new Error(`The iOS preview can't draw ${name}: ${JSON.stringify(value)}. Add it to nativeStyle.ts.`)
 
 /** A colour that iOS picks by theme becomes one the browser picks by theme. */
-const color = (name: string, value: unknown): string => {
+export const colorFromNative = (name: string, value: unknown): string => {
   if (typeof value === "string") return value
   const pair = Predicate.hasProperty(value, "dynamic") ? value.dynamic : undefined
   if (
@@ -42,9 +42,22 @@ const shadow = (name: string, value: unknown): string => {
     .filter(Predicate.isObject)
     .map((item) => {
       const sizes = ["offsetX", "offsetY", "blurRadius", "spreadDistance"].map((key) => part(item, key)).join(" ")
-      return `${sizes} ${color(name, Predicate.hasProperty(item, "color") ? item.color : undefined)}`
+      return `${sizes} ${colorFromNative(name, Predicate.hasProperty(item, "color") ? item.color : undefined)}`
     })
     .join(", ")
+}
+
+/** Moving and turning, which is all our views do. */
+const transform = (name: string, value: unknown): string => {
+  if (!Array.isArray(value)) throw unsupported(name, value)
+  return value
+    .map((step) => {
+      if (Predicate.hasProperty(step, "translateX")) return `translateX(${length(name, step.translateX)})`
+      if (Predicate.hasProperty(step, "translateY")) return `translateY(${length(name, step.translateY)})`
+      if (Predicate.hasProperty(step, "rotate") && typeof step.rotate === "string") return `rotate(${step.rotate})`
+      throw unsupported(name, value)
+    })
+    .join(" ")
 }
 
 type Convert = (name: string, value: unknown) => string
@@ -62,10 +75,11 @@ const converters = new Map<string, Convert>([
     "flexDirection flexGrow flexShrink flexWrap justifyContent alignItems alignSelf position overflow zIndex opacity borderStyle fontWeight fontStyle textAlign textDecorationLine textDecorationStyle"
   ),
   ...each(
-    color,
+    colorFromNative,
     "color backgroundColor borderColor borderTopColor borderRightColor borderBottomColor borderLeftColor textDecorationColor"
   ),
   ["boxShadow", shadow],
+  ["transform", transform],
   ["fontFamily", (name, value) => `"${word(name, value)}", -apple-system, system-ui`],
   ["fontVariant", (name, value) => (Array.isArray(value) ? value.join(" ") : word(name, value))]
 ])

@@ -4,24 +4,19 @@ import { type HeadingLevel, headingRoles, type TextOptions, type Tone } from "..
 import { layout, type } from "../tokens.ts"
 import { color, textStyle } from "./theme.ts"
 
-const toneColor = {
+export const toneColor = {
   default: color.text,
   quiet: color.textQuiet,
   muted: color.textMuted
 } satisfies Record<Tone, Native.Color>
 
-/** The look of a role and tone, for text inside another primitive. */
-export const textLook = (o: TextOptions = {}): Native.TextStyle => ({
-  ...textStyle[o.role ?? "body"],
-  color: toneColor[o.tone ?? "default"],
-  ...(o.numeric === true ? { fontVariant: ["tabular-nums"] } : {})
-})
-
 /** A paragraph. It shrinks to fit a row, as text on the web does, unless `nowrap` keeps it whole. */
 export const Text = <M>(h: Native.Tags<M>, o: TextOptions = {}) =>
   h.text
     .style({
-      ...textLook(o),
+      ...textStyle[o.role ?? "body"],
+      color: toneColor[o.tone ?? "default"],
+      ...(o.numeric === true ? { fontVariant: ["tabular-nums"] } : {}),
       flexShrink: o.nowrap === true ? 0 : 1,
       ...(o.role === "reading" ? { maxWidth: layout.measure * type.reading[0] } : {})
     })

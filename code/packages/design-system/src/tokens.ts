@@ -48,6 +48,8 @@ export interface Neutrals {
   readonly inverse: string
   readonly onInverse: string
   readonly focus: string
+  /** Laid over the page behind a dialog or a sheet. Dark in both themes, so the page steps back. */
+  readonly scrim: string
 }
 
 /** One signal hue: a fill to sit behind text, a line for strokes, and a text shade. */
@@ -101,7 +103,8 @@ export const light: Theme = {
     onDanger: "#FBFBFC",
     inverse: "#161B22",
     onInverse: "#F4F5F7",
-    focus: "#0072B2"
+    focus: "#0072B2",
+    scrim: "#161B2266"
   },
   signal: {
     link1: { fill: "#D5E5F3", line: "#0072B2", text: "#005A8C" },
@@ -132,7 +135,8 @@ export const dark: Theme = {
     onDanger: "#15181D",
     inverse: "#E6E9ED",
     onInverse: "#15181D",
-    focus: "#56B4E9"
+    focus: "#56B4E9",
+    scrim: "#080A0DA6"
   },
   signal: {
     link1: { fill: "#17324A", line: "#56B4E9", text: "#8CCBF0" },
@@ -197,7 +201,23 @@ export type Radius = keyof typeof radius
 export const opacity = { dimmed: 0.35, disabled: 0.45 } as const
 
 /**
- * Motion. No overshoot. `reveal` is a word or cue arriving on the text
+ * Ink at less than full strength, for shapes and hairlines that belong to
+ * the words beside them: an empty step of a meter, the edge of a key, the
+ * edge of a notice, and a chart's grid and bars.
+ */
+export const inkStrength = { grid: 0.08, empty: 0.12, key: 0.15, notice: 0.2, bar: 0.25 } as const
+export type InkStrength = keyof typeof inkStrength
+
+/** A theme's ink at one strength, as `#RRGGBBAA`. */
+export const inkAt = (theme: Theme, strength: InkStrength): string =>
+  theme.neutral.text +
+  Math.round(inkStrength[strength] * 255)
+    .toString(16)
+    .toUpperCase()
+    .padStart(2, "0")
+
+/**
+ * Motion. No overshoot. `quick` is a word arriving on the text
  * clock; `scene` is the stage changing. Reduced motion drops all of it.
  */
 export const motion = {

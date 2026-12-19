@@ -150,10 +150,6 @@
 }
 
 /* ---- session and today ----------------------------------------------- */
-.g-compact-scene {
-  min-height: 0;
-  padding: var(--sp-5);
-}
 .g-session {
   max-width: 1120px;
   margin: 0 auto;
@@ -387,6 +383,68 @@
   flex: 1;
 }
 
+/* The system's windows. Fixed to the frame, which is the phone. */
+.g-ios-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+.g-ios-modal[data-sheet] {
+  top: 64px;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 0 0 100vmax var(--n-scrim);
+}
+
+/* The system's own controls, as iOS 26 draws them. */
+.g-ios-switch {
+  flex: none;
+  width: 51px;
+  height: 31px;
+  padding: 2px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--n-line-strong);
+  cursor: pointer;
+}
+.g-ios-switch > span {
+  display: block;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--n-surface);
+  transition: transform var(--d-base) var(--ease);
+}
+.g-ios-switch[aria-checked="true"] > span {
+  transform: translateX(20px);
+}
+.g-ios-segments {
+  display: flex;
+  height: 32px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--ink-empty);
+}
+.g-ios-segments > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--sp-2);
+  font:
+    500 13px/1 -apple-system,
+    system-ui;
+  color: var(--n-text);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.g-ios-segments > button[aria-pressed="true"] {
+  background: var(--n-surface);
+  box-shadow: 0 1px 3px var(--ink-empty);
+}
+
 /* What React Native gives every view before its own style. `NativeView` writes the rest inline. */
 .g-native {
   position: relative;
@@ -404,6 +462,10 @@
     14px/1.2 -apple-system,
     system-ui;
   text-align: start;
+}
+textarea.g-native {
+  field-sizing: content;
+  resize: none;
 }
 .g-native-text {
   display: block;
