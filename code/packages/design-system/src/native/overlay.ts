@@ -5,9 +5,9 @@ import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { SafeArea } from "@effect/ui-native/kit/SafeArea"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
 import { layout, radius, space } from "../tokens.ts"
-import { Pressable, pressedStyle } from "./action.ts"
+import { Pressable } from "./action.ts"
 import { Text } from "./text.ts"
-import { color, kitHelper } from "./theme.ts"
+import { color, kitHelper, pressedStyle } from "./theme.ts"
 
 /**
  * Asks before going on. The system's alert holds only words, and these list

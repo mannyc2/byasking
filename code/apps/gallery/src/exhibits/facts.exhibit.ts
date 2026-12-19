@@ -3,9 +3,7 @@ import type { TimeForm } from "@tutor/design-system/options"
 import { Facts, Stack, Text, Time } from "@tutor/design-system/web"
 import { DateTime } from "effect"
 import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
-
-/** A fixed moment, so a URL always shows the same thing. */
-const now = DateTime.makeZonedUnsafe("2026-12-19T10:20:00Z", { timeZone: "Europe/Athens" })
+import { now } from "./samples.ts"
 
 const offsets: Record<string, Partial<DateTime.DateTime.PartsForMath>> = {
   overdue: { days: -2 },

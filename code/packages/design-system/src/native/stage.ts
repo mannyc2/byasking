@@ -5,8 +5,7 @@ import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { describeSignal, type Signal, signalHue, type State } from "../options/signal.ts"
 import type { NodeOptions, PointOptions, SceneOptions, TrackOptions } from "../options/stage.ts"
 import { opacity, radius, space } from "../tokens.ts"
-import { pressedStyle } from "./action.ts"
-import { color, hue, textStyle } from "./theme.ts"
+import { color, hue, pressedStyle, textStyle } from "./theme.ts"
 
 /** The stage's frame. Its label names the region; each part inside is read on its own. */
 export const Scene = <M>(h: Native.Tags<M>, o: SceneOptions) =>

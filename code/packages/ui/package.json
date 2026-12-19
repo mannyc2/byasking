@@ -1,0 +1,21 @@
+{
+  "name": "@tutor/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./logic": "./src/logic.ts",
+    "./web": "./src/web.ts",
+    "./native": "./src/native.ts",
+    "./ui.css": "./src/ui.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@effect/ui-native": "4.2.1",
+    "@tutor/design-system": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "effect": "4.2.1"
+  }
+}

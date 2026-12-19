@@ -125,6 +125,9 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -189,6 +192,9 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@types/node@26.6.12)(effect@4.2.1)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)(react-devtools-core@6.1.5)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.3)
@@ -321,6 +327,21 @@ importers:
 
   packages/scheduler:
     dependencies:
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
+  packages/ui:
+    dependencies:
+      '@effect/ui-native':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../design-system
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain

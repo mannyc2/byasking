@@ -60,8 +60,10 @@ export const TextField = <M>(h: Native.Tags<M>, o: TextFieldOptions<M>) =>
       .value(o.value)
       .placeholder(o.placeholder)
       .on("input", ({ value }) => o.onUpdate(value))
+      .on("submit", () => o.onSubmit?.())
       .props({
         ...keyboards[o.kind ?? "text"],
+        ...(o.onSubmit === undefined ? {} : { returnKeyType: "send" }),
         accessibilityLabel: o.label,
         accessibilityHint: inputHint(o),
         placeholderTextColor: color.textMuted,

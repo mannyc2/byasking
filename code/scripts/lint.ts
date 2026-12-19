@@ -25,6 +25,7 @@ export interface Finding {
 export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/domain": [],
   "@tutor/design-system": [],
+  "@tutor/ui": ["@tutor/domain", "@tutor/design-system"],
   "@tutor/scheduler": ["@tutor/domain"],
   "@tutor/capability": ["@tutor/domain"],
   "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler"],
@@ -38,8 +39,8 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
     "@tutor/learner-store",
     "@tutor/auth"
   ],
-  "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system"],
-  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system"],
+  "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system", "@tutor/ui"],
+  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/ui"],
   "@tutor/infra": ["@tutor/api", "@tutor/web"]
 }
 
@@ -76,6 +77,7 @@ const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
 const isVisibleTextFile = (file: string) =>
   (file.includes(`apps${sep}web${sep}src${sep}`) && !file.endsWith("forward.ts")) ||
   file.includes(`apps${sep}gallery${sep}src${sep}`) ||
+  file.includes(`packages${sep}ui${sep}src${sep}`) ||
   file.endsWith(`apps${sep}api${sep}src${sep}pages.ts`)
 
 const isTest = (file: string) => file.includes(`${sep}test${sep}`) || file.endsWith(".test.ts")
@@ -121,6 +123,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     const browser =
       (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
       pkg === "@tutor/gallery" ||
+      pkg === "@tutor/ui" ||
       (pkg === "@tutor/design-system" && !file.endsWith("build-css.ts"))
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)
@@ -131,6 +134,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     if (
       pkg !== "@tutor/web" &&
       pkg !== "@tutor/gallery" &&
+      pkg !== "@tutor/ui" &&
       pkg !== "@tutor/design-system" &&
       /^effect\/ui\/html($|\/)/.test(specifier) &&
       !file.includes(`${sep}infra${sep}`)

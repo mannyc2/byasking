@@ -1,4 +1,5 @@
 import "@tutor/design-system/tutor.css"
+import "@tutor/ui/ui.css"
 import "./frame.css"
 import { Effect, Layer } from "effect"
 import { BrowserHost } from "effect/ui/html"

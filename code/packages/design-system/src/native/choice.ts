@@ -4,11 +4,10 @@ import { Segmented } from "@effect/ui-native/kit/Segmented"
 import { Switch as KitSwitch } from "@effect/ui-native/kit/Switch"
 import type { CheckboxOptions, Choice, ChoiceGroupOptions, SwitchOptions } from "../options/choice.ts"
 import { layout, opacity, radius, space } from "../tokens.ts"
-import { pressedStyle } from "./action.ts"
 import { FieldFrame } from "./field.ts"
 import { glyph } from "./icon.ts"
 import { Text } from "./text.ts"
-import { color, kitHelper } from "./theme.ts"
+import { color, kitHelper, pressedStyle } from "./theme.ts"
 
 /** A label and what it means, as one thing to VoiceOver, which hears both from the control. */
 const words = <M>(

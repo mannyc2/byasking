@@ -47,8 +47,8 @@ missing: gather it, don't argue.
 
 ## Levels
 
-0 not met, 1 recognises it, 2 explains it with help, 3 uses it unaided, 4 uses it on a later day, 5 handles
-edge cases and can teach it back. Move up one level at a time; move down whenever answers show a gap.
+0 not met, 1 recognises it, 2 explains it with help, 3 uses it unaided, 4 uses it on a later day, 5 handles edge cases and can teach it back.
+Move up one level at a time; move down whenever answers show a gap.
 
 ## Finish
 

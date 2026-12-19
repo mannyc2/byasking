@@ -105,6 +105,10 @@ const inWords = { relative, day, date, clock } satisfies Record<
 export const timeWords = ({ at, form = "relative", now }: TimeOptions): string =>
   inWords[form](DateTime.setZone(at, now.zone), now) ?? ""
 
+/** How many days off it is on the learner's calendar: 0 for today, -1 for yesterday. */
+export const daysAway = ({ at, now }: Pick<TimeOptions, "at" | "now">): number =>
+  daysApart(DateTime.setZone(at, now.zone), now)
+
 /** Whether the words leave the moment open, so a screen reader should hear it in full after them. */
 export const isLoose = ({ form = "relative" }: TimeOptions): boolean => form === "relative" || form === "day"
 

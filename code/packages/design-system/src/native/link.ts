@@ -2,9 +2,9 @@ import type { Native } from "@effect/ui-native"
 import { Link as KitLink } from "@effect/ui-native/kit/Link"
 import type { NavLinkOptions } from "../options/link.ts"
 import { layout, space } from "../tokens.ts"
-import { buttonLook, pressedStyle } from "./action.ts"
+import { buttonLook } from "./action.ts"
 import { glyph } from "./icon.ts"
-import { color, textStyle } from "./theme.ts"
+import { color, pressedStyle, textStyle } from "./theme.ts"
 
 /** A link to another screen. The app's router follows it, so it needs no message. */
 export const NavLink = <M>(h: Native.Tags<M>, o: NavLinkOptions) => {

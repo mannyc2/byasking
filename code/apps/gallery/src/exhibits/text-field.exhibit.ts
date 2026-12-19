@@ -1,6 +1,6 @@
 import * as Ios from "@tutor/design-system/native"
 import type { TextFieldOptions, TextKind } from "@tutor/design-system/options"
-import { AskBar, Node, Stack, TextField } from "@tutor/design-system/web"
+import { TextField } from "@tutor/design-system/web"
 import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
 
 const answer = "He would defend the third premise because recognition needs a mark."
@@ -47,15 +47,11 @@ const field = <M>(ctx: RenderContext<M>): TextFieldOptions<M> => {
 
 export const textFieldExhibit = defineExhibit({
   id: "text-field",
-  title: "TextField and AskBar",
+  title: "TextField",
   group: "Fields",
   kind: "primitive",
-  summary:
-    "A label that's always there, with help or what went wrong underneath in words. AskBar only waits for an answer.",
-  code: [
-    'TextField(h, { key: "reason", label: "Your reason", value, onUpdate })',
-    'AskBar(h, { label: "Your answer", value, placeholder, onUpdate, onSubmit })'
-  ],
+  summary: "A label that's always there, with help or what went wrong underneath in words.",
+  code: ['TextField(h, { key: "reason", label: "Your reason", value, onUpdate, onSubmit })'],
   variants: [
     {
       key: "kind",
@@ -83,50 +79,13 @@ export const textFieldExhibit = defineExhibit({
     }
   ],
   states: [
-    { id: "empty", label: "Empty", description: "Waiting for input; Send remains plain." },
-    { id: "typing", label: "Typing", description: "Draft entered; Send turns ink primary." },
-    { id: "submitted", label: "Sent", description: "Answer joined the stage as an own node." },
+    { id: "empty", label: "Empty", description: "The placeholder is an example and never the label." },
+    { id: "typing", label: "Typing", description: "Full ink once there are words." },
     { id: "error", label: "Wrong", description: "What's wrong and how to fix it. The edge turns ink, not red." },
     { id: "disabled", label: "Disabled", description: "Drawn at 45 percent, and it can't be typed in." }
   ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
   defaultViewport: "tablet",
-  renderWeb: (h, ctx) => {
-    const draft = ctx.state === "typing" ? answer : ""
-    return Stack(h, { gap: 5 }).children(
-      TextField(h, field(ctx)),
-      AskBar(h, {
-        label: "Your answer",
-        value: draft,
-        placeholder: "Press a premise, or type your answer",
-        onUpdate: (value) => ctx.onSync({ state: value.trim() === "" ? "empty" : "typing" }),
-        onSubmit: ctx.onSync({ state: "submitted" })
-      }),
-      ctx.state === "submitted" && Node(h, { label: answer, signal: { state: "own" } })
-    )
-  },
-  renderTerminal: (h, ctx) => {
-    const draft = ctx.state === "typing" ? answer : ""
-    return h.div
-      .class("g-tui-body")
-      .children(
-        ctx.state === "submitted" && h.div.class("g-tui-line g-tui-own").children(`own  ${answer}`),
-        h.div.class("g-tui-line g-tui-muted").children("Your answer"),
-        h.div
-          .class("g-tui-prompt")
-          .children(
-            h.span.class("g-tui-bold").children("> "),
-            h.span.children(draft === "" ? "Press a premise, or type your answer" : draft),
-            h.span.class("g-tui-cursor").children(" ")
-          ),
-        h.div
-          .class("g-tui-footer")
-          .children(draft === "" ? "type to answer   :harder   esc back" : "enter send   esc clear")
-      )
-  },
-  renderNative: (h, ctx) =>
-    Ios.Stack(h, { gap: 4 }).children(
-      Ios.TextField(h, field(ctx)),
-      ctx.state === "submitted" && Ios.Node(h, { label: answer, signal: { state: "own" } })
-    )
+  renderWeb: (h, ctx) => TextField(h, field(ctx)),
+  renderNative: (h, ctx) => Ios.TextField(h, field(ctx))
 })

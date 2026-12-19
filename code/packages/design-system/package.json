@@ -9,6 +9,7 @@
     "./options": "./src/options/index.ts",
     "./web": "./src/web/index.ts",
     "./native": "./src/native/index.ts",
+    "./native/theme": "./src/native/theme.ts",
     "./tokens": "./src/tokens.ts",
     "./tutor.css": "./css/tutor.css",
     "./tutor-artifact.css": "./css/tutor-artifact.css"

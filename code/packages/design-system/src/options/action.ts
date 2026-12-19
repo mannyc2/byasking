@@ -27,7 +27,7 @@ export interface PressableOptions<M> {
 
 /** What every field has: a label, always, and room for words underneath. */
 export interface FieldOptions {
-  /** Stable and unique among siblings, so the field keeps its focus. */
+  /** Stable, and unique in the component that draws it, so the field keeps its focus. */
   readonly key: string
   readonly label: string
   /** Leaves the label to screen readers. */
@@ -49,4 +49,9 @@ export interface TextFieldOptions<M> extends FieldOptions {
   /** Grows with what's typed, for answers longer than a line. */
   readonly multiline?: boolean
   readonly onUpdate: (value: string) => M
+  /**
+   * Return was pressed. `undefined` sends nothing, so leave it set while there's
+   * nothing to send. Not with `multiline`, where Return starts a new line.
+   */
+  readonly onSubmit?: () => M | undefined
 }

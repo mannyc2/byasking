@@ -7,22 +7,25 @@ import { allContrastChecks } from "../src/core/contrast.ts"
 import { defaultState, defaultVariants, type Exhibit } from "../src/core/exhibit.ts"
 import { encodeFrameHash, type FrameConfig, GalleryBridge } from "../src/core/protocol.ts"
 import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
+import { statedGuessExhibit } from "../src/exhibits/stated-guess.exhibit.ts"
 import { FramePage } from "../src/frame/FramePage.ts"
 
 const TestLive = GalleryBridge.layerTest.pipe(Layer.provideMerge(TestHost.layer()))
 
+const baseConfig = (exhibit: Exhibit): FrameConfig => ({
+  exhibit: exhibit.id,
+  surface: "web-desktop",
+  theme: "light",
+  cvd: "none",
+  reducedMotion: false,
+  showParts: false,
+  matrix: false,
+  state: defaultState(exhibit),
+  variants: defaultVariants(exhibit)
+})
+
 const configs = (exhibit: Exhibit): ReadonlyArray<FrameConfig> => {
-  const base: FrameConfig = {
-    exhibit: exhibit.id,
-    surface: "web-desktop",
-    theme: "light",
-    cvd: "none",
-    reducedMotion: false,
-    showParts: false,
-    matrix: false,
-    state: defaultState(exhibit),
-    variants: defaultVariants(exhibit)
-  }
+  const base = baseConfig(exhibit)
   return [
     { ...base, matrix: true },
     ...exhibit.surfaces.flatMap((surface) => [
@@ -61,6 +64,21 @@ describe("the gallery's standard", () => {
           }).pipe(Effect.scoped, Effect.provide(TestLive)),
         { discard: true }
       )
+  )
+
+  it.effect("starts a component in the state an exhibit picks, on the web and on iOS", () =>
+    Effect.gen(function* () {
+      const text = (surface: "web-desktop" | "ios", state: string) =>
+        Effect.gen(function* () {
+          const hash = encodeFrameHash({ ...baseConfig(statedGuessExhibit), surface, state })
+          return (yield* HtmlPlay.make(FramePage, { hash })).root.text()
+        }).pipe(Effect.scoped, Effect.provide(TestLive))
+      for (const surface of ["web-desktop", "ios"] as const) {
+        expect(yield* text(surface, "stated")).not.toContain("Undo")
+        expect(yield* text(surface, "choosing")).toContain("Cancel")
+        expect(yield* text(surface, "changed")).toContain("Undo")
+      }
+    })
   )
 
   it("has a style for each class the exhibits and frames use", () => {

@@ -5,7 +5,7 @@ export interface Tab<V extends string> {
 
 /** Switches between a few views that share a place. The page owns which one, so a link can open any. */
 export interface TabsOptions<M, V extends string> {
-  /** Stable and unique among siblings. */
+  /** Stable, and unique in the component that draws it. */
   readonly key: string
   /** What the tabs are of, for screen readers: "Course". */
   readonly label: string

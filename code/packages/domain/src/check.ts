@@ -4,6 +4,16 @@ import { JobId } from "./ids.ts"
 export const Level = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 })).pipe(Schema.brand("Level"))
 export type Level = typeof Level.Type
 
+/** What each level means, from 0 to 5. The tutor grades by these words, and the learner reads the same ones. */
+export const levelMeanings = [
+  "not met",
+  "recognises it",
+  "explains it with help",
+  "uses it unaided",
+  "uses it on a later day",
+  "handles edge cases and can teach it back"
+] as const
+
 export const CheckKind = Schema.Literals(["diagnostic", "practice", "review", "edge_case", "teachback", "final"])
 export type CheckKind = typeof CheckKind.Type
 

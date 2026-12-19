@@ -1,6 +1,6 @@
 # @tutor/design-system
 
-The tokens and primitives every surface is built from. Each primitive has one contract and a view per surface.
+The tokens and primitives every surface is built from. Each primitive has one contract and a view per surface. The tutor's own components are built from these, in `@tutor/ui`.
 
 | Import                         | What's in it                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------ |
@@ -25,7 +25,7 @@ Some rules the views share:
 
 `DateField`, `TimeField`, `SelectField`, `Slider`, `FileDrop` and `shortcuts` are web only. So is the half height of a `Sheet`, which is always full height on iOS. The system has all of these, but `@effect/ui-native` doesn't wrap them, so they need a small Swift module, built and tried on a Mac. `test/contract.test.ts` holds the list.
 
-`src/web/session.ts` is the exception: its pieces are moving to the components package, which will give them their iOS views.
+`Menu` is on iOS, as a card of ours at the foot of the screen. The system's own menu needs the same Swift module.
 
 ## Styles
 

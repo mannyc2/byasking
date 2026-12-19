@@ -2,10 +2,9 @@ import type { Native } from "@effect/ui-native"
 import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import type { DisclosureOptions } from "../options/disclosure.ts"
 import { layout, space } from "../tokens.ts"
-import { pressedStyle } from "./action.ts"
 import { glyph } from "./icon.ts"
 import { Text } from "./text.ts"
-import { color } from "./theme.ts"
+import { color, pressedStyle } from "./theme.ts"
 
 /** Shows more in place. */
 export const Disclosure = <M, R = never>(

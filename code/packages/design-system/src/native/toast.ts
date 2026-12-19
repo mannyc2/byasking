@@ -6,9 +6,8 @@ import { Effect, Schema, Stream } from "effect"
 import { Subscription, UiSchema } from "effect/ui"
 import { type ToastOptions, toastTime } from "../options/toast.ts"
 import { radius, space } from "../tokens.ts"
-import { pressedStyle } from "./action.ts"
 import { Announce } from "./scroll.ts"
-import { color, kitHelper, textStyle } from "./theme.ts"
+import { color, kitHelper, pressedStyle, textStyle } from "./theme.ts"
 
 const Elapsed = UiSchema.TaggedEnum({ Elapsed: {} })
 

@@ -1,6 +1,8 @@
 // The tutoring skill the server hands to agents: skill://socratic-tutor/SKILL.md through the Skills extension,
 // and the `tutor` prompt for clients without it. Our own words; state lives in the tools, not in the chat.
 // scripts/write-generated.ts writes this text to skills/socratic-tutor/SKILL.md for people who install it by hand.
+import { levelMeanings } from "@tutor/domain"
+
 export const SKILL_URI = "skill://socratic-tutor/SKILL.md"
 
 export const SKILL_MD = `---
@@ -52,8 +54,8 @@ missing: gather it, don't argue.
 
 ## Levels
 
-0 not met, 1 recognises it, 2 explains it with help, 3 uses it unaided, 4 uses it on a later day, 5 handles
-edge cases and can teach it back. Move up one level at a time; move down whenever answers show a gap.
+${levelMeanings.map((meaning, level) => `${level} ${meaning}`).join(", ")}.
+Move up one level at a time; move down whenever answers show a gap.
 
 ## Finish
 

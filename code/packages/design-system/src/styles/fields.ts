@@ -2,7 +2,7 @@
 export const fieldsCss = `/* ---- fields ---------------------------------------------------------- */
 .p-field-words { display: flex; gap: var(--sp-2); font: var(--t-small); color: var(--n-text-quiet); }
 .p-field-words[data-error] { color: var(--n-text); }
-.p-input { width: 100%; min-height: var(--touch); padding: 0 var(--sp-3); font: var(--t-body); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); }
+.p-input { width: 100%; min-height: var(--touch); padding: 0 var(--sp-3); font: var(--t-body); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); text-overflow: ellipsis; }
 textarea.p-input { display: block; padding: 10px var(--sp-3); field-sizing: content; min-height: calc(3lh + 22px); resize: vertical; }
 .p-input[aria-invalid="true"] { border-color: var(--n-text); }
 .p-input:disabled { opacity: var(--o-disabled); }

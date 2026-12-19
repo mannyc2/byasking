@@ -1,5 +1,6 @@
 import { row, Span, Text } from "@tutor/design-system/web"
 import { type Agent, CourseId } from "@tutor/domain"
+import { agentNames } from "@tutor/ui/logic"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"
@@ -9,21 +10,11 @@ import { SessionFeed } from "../session/SessionFeed.ts"
 import { SessionLive } from "../session/SessionLive.ts"
 import { Failure, Loading, Page, SkillList } from "./parts.ts"
 
-const AGENTS: Record<Agent, string> = {
-  claude_code: "Claude Code",
-  claude_ai: "Claude",
-  cursor: "Cursor",
-  chatgpt: "ChatGPT",
-  web: "The web tutor",
-  hosted: "The hosted tutor",
-  other: "Your agent"
-}
-
 /** Where the session stands, in one line. */
 const standing = (agent: Agent | null) =>
   agent === null
     ? "No session right now. When your agent starts one for this course, it shows here."
-    : `${AGENTS[agent]} is teaching this course.`
+    : `${agentNames[agent]} is teaching this course.`
 
 /** Decision 22: a 6 px ink dot that pulses while the page is following the session. */
 const LiveDot = (h: Html.H<never>, connecting: boolean) =>

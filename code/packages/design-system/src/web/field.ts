@@ -51,20 +51,23 @@ export const GroupFrame = <M>(h: Html.H<M>, o: FieldOptions, control: View.Conte
 
 /** A labelled text input. */
 export const TextField = <M>(h: Html.H<M>, o: TextFieldOptions<M>) =>
-  FieldFrame(h, o, (field) =>
-    o.multiline === true
-      ? field
-          .control(h.textarea.class("p-input").attr("placeholder", o.placeholder))
-          .value(o.value)
-          .on("input", ({ value }) => o.onUpdate(value))
-      : Input(h, {
-          element: field.control(
-            h.input
-              .class("p-input")
-              .attr("type", o.kind ?? "text")
-              .attr("placeholder", o.placeholder)
-          ),
-          props: { value: o.value, disabled: field.disabled },
-          onUpdate: ({ value }) => o.onUpdate(value)
-        })
-  )
+  FieldFrame(h, o, (field) => {
+    if (o.multiline === true) {
+      return field
+        .control(h.textarea.class("p-input").attr("placeholder", o.placeholder))
+        .value(o.value)
+        .on("input", ({ value }) => o.onUpdate(value))
+    }
+    const input = Input(h, {
+      element: field.control(
+        h.input
+          .class("p-input")
+          .attr("type", o.kind ?? "text")
+          .attr("placeholder", o.placeholder)
+      ),
+      props: { value: o.value, disabled: field.disabled },
+      onUpdate: ({ value }) => o.onUpdate(value)
+    })
+    // A form tells a Return that sends from one that picks a word in an input method.
+    return o.onSubmit === undefined ? input : h.form.on("submit", o.onSubmit, { preventDefault: true }).children(input)
+  })

@@ -4,7 +4,7 @@ import type { Html } from "effect/ui/html"
 import type { SyncChange } from "./protocol.ts"
 import type { SurfaceId, ThemeName, ViewportId } from "./surfaces.ts"
 
-export type ExhibitGroup = "Tokens" | "Primitives" | "Fields" | "Overlays" | "Session" | "Screens"
+export type ExhibitGroup = "Tokens" | "Primitives" | "Fields" | "Overlays" | "Session" | "Components" | "Screens"
 export type ExhibitKind = "token" | "primitive" | "component" | "screen"
 
 export interface VariantOption {

@@ -11,9 +11,8 @@ import {
   PLOT_HEIGHT
 } from "../options/plot.ts"
 import { radius, space } from "../tokens.ts"
-import { pressedStyle } from "./action.ts"
 import { Measured, strokes } from "./stroke.ts"
-import { color, hue, ink, kitHelper, textStyle } from "./theme.ts"
+import { color, hue, ink, kitHelper, pressedStyle, textStyle } from "./theme.ts"
 
 const FOOT = 24
 const DOT = 12

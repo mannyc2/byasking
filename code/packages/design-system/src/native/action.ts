@@ -4,10 +4,7 @@ import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import type { Emphasis, PressableOptions } from "../options/action.ts"
 import { layout, opacity, radius, space } from "../tokens.ts"
 import { glyph } from "./icon.ts"
-import { color, textStyle } from "./theme.ts"
-
-/** What a press looks like while the finger is down. */
-export const pressedStyle: Native.ViewStyle = { opacity: 0.6 }
+import { color, pressedStyle, textStyle } from "./theme.ts"
 
 const emphasisLook = {
   primary: { view: { backgroundColor: color.action, borderColor: color.action }, text: color.onAction },

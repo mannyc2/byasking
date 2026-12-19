@@ -7,8 +7,8 @@
 import { Announce } from "@tutor/design-system/web"
 import * as Native from "@effect/ui-native/Native"
 import { identity, Predicate } from "effect"
-import { type Router, View } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import { Component, type Router, View } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { MeasuredFrame } from "./MeasuredFrame.ts"
 import { controls, type NativeElement, notStyle, wordsOf } from "./nativeControls.ts"
 import { cssFromNative } from "./nativeStyle.ts"
@@ -54,10 +54,42 @@ const pressedOpacity = (node: NativeElement<unknown>): string | undefined => {
   return Predicate.hasProperty(style, "opacity") ? String(style.opacity) : undefined
 }
 
-/** The few components our views have inside them. Most draw nothing; a screen reader still hears what the phone would say. */
+/** A component of ours with state. It needs nothing from the phone, so it runs here too. */
+type Stateful = Component.Component<string, unknown, unknown, unknown, unknown>
+
+/** Its own logic, with its native view drawn like any other. */
+const previewOf = (component: Stateful) =>
+  Html.component({
+    name: component.definition.name,
+    props: component.props,
+    model: component.model,
+    message: component.message,
+    events: component.events
+  }).make({
+    init: ($) => {
+      const first = component.init($.props)
+      return $.set(first.model)
+        .run(...first.commands)
+        .emit(...first.events)
+    },
+    update: ($, message) => {
+      const next = component.update($.model, message, $.props)
+      return $.set(next.model)
+        .run(...next.commands)
+        .emit(...next.events)
+    },
+    view: (h, model) => draw(h, component.view(model, h.props), false, "native")
+  })
+
+const isStateful = (u: unknown): u is Stateful => Component.isComponent(u)
+
+/** One preview per component, so a redraw finds the one that's already up and its state. */
+const previews = new WeakMap<Stateful, ReturnType<typeof previewOf>>()
+
+/** The components our views have inside them. Some only the phone can run, and those draw nothing or a stand-in. */
 const drawComponent = <M>(
   h: Html.H<M>,
-  { component, props, view }: View.Child<M, Router.Router>,
+  { component, key, onEmit, props, view }: View.Child<M, Router.Router>,
   at: string
 ): View.Content<M, never> => {
   const definition = Predicate.hasProperty(component, "definition") ? component.definition : undefined
@@ -74,7 +106,10 @@ const drawComponent = <M>(
   }
   // Nothing here counts down, so a toast stays up to be looked at.
   if (name === "Countdown") return View.text("")
-  throw new Error(`The iOS preview can't draw the component ${String(name)}. Draw its view instead.`)
+  if (!isStateful(component)) throw new Error(`The iOS preview can't run ${String(name)}.`)
+  const preview = previews.get(component) ?? previewOf(component)
+  previews.set(component, preview)
+  return preview(h, { key, props, onEmit })
 }
 
 /** A window of the system's over the screen: a sheet, or one the view paints itself. */

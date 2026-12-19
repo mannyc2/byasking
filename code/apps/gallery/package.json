@@ -13,6 +13,7 @@
     "@effect/ui-native": "4.2.1",
     "@tutor/design-system": "workspace:*",
     "@tutor/domain": "workspace:*",
+    "@tutor/ui": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

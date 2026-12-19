@@ -11,7 +11,7 @@ export const glyph = <M>(h: Html.H<M>, name: IconName) =>
 
 export const Icon = <M>(h: Html.H<M>, o: IconOptions) =>
   text(h.span, { role: o.role ?? "body", ...(o.tone === undefined ? {} : { tone: o.tone }) })
-    .style({ display: "inline-flex" })
+    .style({ display: "inline-flex", flexShrink: "0" })
     .attr("role", o.label === undefined ? undefined : "img")
     .attr("aria-label", o.label)
     .children(glyph(h, o.name))

@@ -87,6 +87,9 @@ describe("repo lint", () => {
       rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Signal } from "@tutor/design-system/options"`)
     ).toEqual([])
     expect(rules("apps/web/src/session/S.logic.ts", "@tutor/web", `import { Component } from "effect/ui"`)).toEqual([])
+    const drawn = `import { Node } from "@tutor/design-system/web"`
+    expect(rules("packages/ui/src/caption/caption.logic.ts", "@tutor/ui", drawn)).toEqual(["logic-has-no-host"])
+    expect(rules("packages/ui/src/caption/caption.web.ts", "@tutor/ui", drawn)).toEqual([])
     expect(rules("apps/web/src/session/S.web.ts", "@tutor/web", `import { Html } from "effect/ui/html"`)).toEqual([])
   })
 

@@ -4,11 +4,11 @@ import {
   beatIndexOf,
   CONCLUSION,
   derivePremiseSignal,
+  EXAMPLES,
   PREMISES,
-  readingOption,
   SESSION_BEATS,
   toReading
-} from "../components/sessionBeats.ts"
+} from "./session-stage.beats.ts"
 import { type RenderContext, variantValue } from "../core/exhibit.ts"
 
 /** The session as a tree of lines, for the terminal. */
@@ -17,7 +17,6 @@ export const SessionTerminal = <M>(h: Html.H<M>, ctx: RenderContext<M>) => {
   const beat = beatByState(ctx.state)
   const reading = toReading(variantValue(ctx.variants, "reading", "half"))
   const picked = variantValue(ctx.variants, "picked", "none")
-  const activeReading = readingOption(reading)
   const dots = SESSION_BEATS.map((_, i) => (i <= step ? "●" : "○")).join("")
   return h.div.class("g-tui-body").children(
     h.div
@@ -45,7 +44,7 @@ export const SessionTerminal = <M>(h: Html.H<M>, ctx: RenderContext<M>) => {
           .on("click", ctx.onSync({ variants: { ...ctx.variants, picked: picked === p.id ? "none" : p.id } }))
           .children(`${branch} [${idx + 1}] ${p.label}`)
       }),
-      beat.half && h.div.class("g-tui-line g-tui-own").children(`│   └─ own  ${activeReading.nodeText}`),
+      beat.half && h.div.class("g-tui-line g-tui-own").children(`│   └─ own  ${EXAMPLES[reading]}`),
       h.div
         .class(`g-tui-line ${beat.conclusion !== undefined && reading === "half" ? "g-tui-attention" : ""}`)
         .children(`╰──⇒ ${CONCLUSION}`)

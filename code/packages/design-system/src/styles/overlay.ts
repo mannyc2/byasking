@@ -48,6 +48,10 @@ export const overlayCss = `/* ---- overlays ------------------------------------
 .p-tab-panel { flex: 1; min-width: 0; outline-offset: 4px; }
 .p-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .p-scroll[data-axis="across"] { display: flex; overflow: auto hidden; }
+.p-menu-positioner { margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; color: inherit; }
+.p-menu { min-width: 232px; padding: var(--sp-1) 0; }
+.p-menu-item { padding: var(--sp-2) var(--sp-4); font: var(--t-body); font-size: 15px; color: var(--n-text); cursor: pointer; outline: none; }
+.p-menu-item[data-highlighted] { background: var(--n-sunken); }
 @media (max-width: 640px) {
   .p-dialog-actions > * { flex: 1 1 auto; }
   .p-toasts { inset: auto var(--sp-4) calc(var(--above, 0px) + var(--sp-4) + env(safe-area-inset-bottom, 0px)); width: auto; }

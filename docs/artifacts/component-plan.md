@@ -42,10 +42,10 @@ In `code/packages/design-system`, on web and iOS unless noted, each with an exhi
 
 - **General:** Icon, Time, Meter, Facts, StepList, Notice, Band, Command, Kbd, Skeleton, Disclosure, NavLink, Tabs, Scroll, Announce, and `shortcuts` (web only).
 - **Fields:** ChoiceGroup, Switch, Checkbox, SecretField and CodeField. SelectField, DateField, TimeField, Slider and FileDrop are web only until there's a Swift module for the system's pickers.
-- **Overlays:** Dialog, Sheet, Peek and Toast. The plan's `overlay` became these four.
+- **Overlays:** Dialog, Sheet, Peek, Menu and Toast. The plan's `overlay` became these five.
 - **Charts and graph:** LinePlot, BarPlot and Graph. The plan's `Plot` became the first two, and `Edge` is part of `Graph`.
 
-Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them). `Embed` waits on whether free-form HTML beats are kept. Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
+Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them; none has yet). `Embed` waits on whether free-form HTML beats are kept. Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
 
 ### What stays and what changes
 
@@ -121,6 +121,21 @@ All ten wrap kit components the way `TextField` does: a label always present, er
 
 Twenty components appear on several screens. The session's own components follow in their section.
 
+### Components built so far (2026-12-19)
+
+In `code/packages/ui`, on web and iOS, each with an exhibit in the gallery:
+
+- **Session:** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar.
+- **Every screen:** PageHeader, Section, EmptyState, ErrorState, DataList, LevelMeter, MissingEvidence, Due, Provenance, Citation, WhyPanel and ConfirmDialog.
+
+Each is one function that takes options, which is the `Default` of rule 1. The parts in the tables below are added when a screen needs another arrangement. Decision 29 in `DECISIONS.md` has the reasons and the other differences.
+
+Not built, and why:
+
+- **CopyField** is the `Command` primitive, and **Notice** is `Notice`, `Band` and `Toast`.
+- **AgentMark** is a name in `agentNames`. A badge can come if a name alone turns out to be hard to spot.
+- **FilterBar** waits for History, **StepUpPrompt** for Settings, and **KeyHints** for the session's own frame. Each has one user so far.
+
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
 | PageHeader | Root, Title, Description, Actions, Back | size: page, section | none | `stack`, `row`, `Heading`, `text`, `NavLink`, `part` |
@@ -162,7 +177,7 @@ ItemMenu.Root(h, { key: node.id, label: `Actions for ${node.text}`, actions: "tu
 Provenance.Root(h).children(Provenance.Author(h, { agent: "claude-code" }), Provenance.Time(h, { at }))
 // renders "Claude Code" and "3 days ago" in their own places, never joined by a separator
 
-LevelMeter.Default(h, { level: 3, size: "small" })   // label reads "Level 3: can do with help"
+LevelMeter.Default(h, { level: 3, size: "small" })   // label reads "Level 3: uses it unaided"
 Due.Default(h, { due: { _tag: "Today" } })
 Citation.Root(h, { ref: "Meno 82b", onOpen: OpenedCitation }).children(Citation.Peek(h, { passage }))
 ConfirmDialog.Default(h, { open, title: "Void this check?", body: "The level is worked out again without it.", confirm: "Void check", weight: "destructive", onEmit })
@@ -510,7 +525,7 @@ export const levelMeterVariants = variants({
   defaults: { size: "regular", label: "shown" }
 })
 export const levelMeterParts = { root: "meter", segments: "presentation", label: "text" } as const   // role per part
-export const levelWords = (level: Level): string => ["unaware", "heard of it", "can follow", "can do with help", "independent", "can teach it"][level]
+export const levelWords = (level: Level): string => levelMeanings[level]   // from @tutor/domain, which the tutor's instructions read too
 export const levelLabel = (level: Level) => `Level ${level}: ${levelWords(level)}`
 
 // level-meter.web.ts
@@ -524,7 +539,7 @@ export const LevelMeter = {
     LevelMeter.Root(h, o).children(LevelMeter.Segments(h), o.label === "hidden" ? null : LevelMeter.Label(h, o))
 }
 
-// level-meter.tui.ts: same parts, drawn as "▰▰▰▱▱▱ Level 3: can do with help"
+// level-meter.tui.ts: same parts, drawn as "▰▰▰▱▱ Level 3: uses it unaided"
 ```
 
 ### A stateful component: StatedGuess

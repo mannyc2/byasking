@@ -1,0 +1,50 @@
+import type { PressableOptions, TextFieldOptions } from "@tutor/design-system/options"
+
+/**
+ * Where the learner types. It only waits: what's sent joins the stage, and
+ * no conversation builds up around it.
+ */
+export interface AnswerBarOptions<M> {
+  /** Stable, and unique in the component that draws it. */
+  readonly key: string
+  /** What's being asked for: "Your answer". */
+  readonly label: string
+  readonly placeholder: string
+  readonly value: string
+  /** What the learner pressed on the stage, which goes along with the words. */
+  readonly selection?: { readonly text: string; readonly onClear: M } | undefined
+  readonly sending?: boolean
+  /** Why it didn't send. The words stay, so the learner can try again. */
+  readonly error?: string | undefined
+  readonly onUpdate: (value: string) => M
+  readonly onSubmit: M
+}
+
+/** There's something to send, and it isn't on its way yet. Pressing a part of the stage is an answer by itself. */
+export const canSend = (o: Pick<AnswerBarOptions<unknown>, "value" | "selection" | "sending">): boolean =>
+  o.sending !== true && (o.value.trim() !== "" || o.selection !== undefined)
+
+/** The field and its button, for a surface to place. */
+export const answerBar = <M>(
+  o: AnswerBarOptions<M>
+): { readonly field: TextFieldOptions<M>; readonly send: PressableOptions<M> } => {
+  const ready = canSend(o)
+  return {
+    field: {
+      key: o.key,
+      label: o.label,
+      hideLabel: true,
+      placeholder: o.placeholder,
+      value: o.value,
+      error: o.error,
+      onUpdate: o.onUpdate,
+      onSubmit: () => (ready ? o.onSubmit : undefined)
+    },
+    send: {
+      label: o.sending === true ? "Sending" : "Send",
+      emphasis: ready ? "primary" : "plain",
+      disabled: o.sending ?? false,
+      ...(ready ? { onPress: o.onSubmit } : {})
+    }
+  }
+}

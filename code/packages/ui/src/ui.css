@@ -1,0 +1,234 @@
+/* The components' own styles. Most of a component is primitives, so there's little here. */
+.c-caption {
+  margin: 0 auto;
+  max-width: var(--measure);
+  text-align: center;
+  font: var(--t-reading);
+  font-size: 22px;
+  line-height: 1.55;
+  color: var(--n-text);
+  text-wrap: pretty;
+}
+.c-caption[data-voice="ask"] {
+  font-weight: 600;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.c-caption[data-voice="earlier"] {
+  color: var(--n-text-quiet);
+}
+
+.c-item {
+  position: relative;
+}
+.c-item > .p-node {
+  padding-right: calc(var(--sp-4) + 36px);
+}
+.c-item-menu {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-1);
+}
+.c-item-menu .p-press {
+  background: var(--n-surface);
+  opacity: 0;
+  transition: opacity var(--d-quick) var(--ease);
+}
+.c-item:hover .p-press,
+.c-item:focus-within .p-press,
+.c-item[data-open] .p-press {
+  opacity: 1;
+}
+
+.c-dots {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-dots::before {
+  content: "";
+  position: absolute;
+  inset: 50% calc(50% / var(--steps)) auto;
+  border-top: 1.5px solid var(--n-line-strong);
+}
+.c-dots > li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.c-dot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.c-dot::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--n-action);
+  border: 1.5px solid var(--n-action);
+  transition:
+    width var(--d-quick) var(--ease),
+    height var(--d-quick) var(--ease);
+}
+.c-dot[data-step="current"]::before {
+  width: 14px;
+  height: 14px;
+}
+.c-dot[data-step="later"]::before {
+  background: var(--n-surface);
+  border-color: var(--n-line-strong);
+}
+.c-dot:hover::before {
+  border-color: var(--n-text);
+}
+
+/* A bare button has room around its words for the finger. Here they line up with the sentence, also when they wrap. */
+.c-guess-actions {
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+.c-answer {
+  width: 100%;
+  max-width: 760px;
+}
+
+.c-page-title {
+  width: 100%;
+}
+.c-page-words {
+  max-width: 36em;
+}
+.c-page-action {
+  margin-top: var(--sp-3);
+}
+
+.c-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--n-line);
+}
+.c-list > li {
+  position: relative;
+  display: grid;
+  align-content: center;
+  align-items: center;
+  min-height: 56px;
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--n-line);
+}
+.c-list[data-compact] > li {
+  min-height: 36px;
+  padding: var(--sp-1) 0;
+}
+.c-list[data-ends] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(var(--ends), auto);
+}
+.c-list[data-ends] > li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: var(--sp-5);
+}
+.c-list-words {
+  min-width: 0;
+}
+.c-list[data-compact] .c-list-words {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-3);
+}
+.c-list-end {
+  white-space: nowrap;
+}
+.c-list-end:last-child {
+  justify-self: end;
+}
+/* The link covers its row, so all of it can be pressed. */
+.c-list-link {
+  font: var(--t-label);
+  text-decoration-color: transparent;
+}
+.c-list-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.c-list-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.c-evidence {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-evidence > li {
+  display: flex;
+  gap: var(--sp-3);
+}
+.c-evidence-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1.5px solid var(--n-text);
+  border-radius: 50%;
+}
+.c-evidence > [data-met] .c-evidence-mark {
+  border: 2px solid var(--sig-agree-line);
+}
+
+.c-quote {
+  margin: 0;
+}
+.c-quote blockquote {
+  margin: 0;
+}
+.c-losses {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+@media (hover: none) {
+  .c-item-menu .p-press {
+    opacity: 1;
+  }
+}
+@media (max-width: 640px) {
+  .c-caption {
+    font-size: 17px;
+  }
+  .c-dots {
+    max-width: none;
+  }
+  .c-list[data-ends] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .c-list[data-ends] .c-list-words {
+    grid-row: 1 / span 4;
+  }
+  .c-list-end {
+    grid-column: 2;
+    justify-self: end;
+  }
+}

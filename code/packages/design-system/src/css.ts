@@ -10,7 +10,6 @@ import { fieldsCss } from "./styles/fields.ts"
 import { overlayCss } from "./styles/overlay.ts"
 import { plotCss } from "./styles/plot.ts"
 import { readingCss } from "./styles/reading.ts"
-import { sessionCss } from "./styles/session.ts"
 import { stageCss } from "./styles/stage.ts"
 import {
   font,
@@ -175,7 +174,7 @@ ${hueSelectors}
 .p-mark[data-state="own"] { text-decoration: underline dashed; text-decoration-color: var(--hue-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
 button.p-mark { font: inherit; border: 0; padding: 0; cursor: pointer; }
 
-${stageCss}${plotCss}${readingCss}${sessionCss}${overlayCss}.p-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+${stageCss}${plotCss}${readingCss}${overlayCss}.p-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `
 
 /** Tokens and element defaults for sandboxed artifacts, which can't see the app's CSS. */

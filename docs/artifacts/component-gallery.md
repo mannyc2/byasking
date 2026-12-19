@@ -29,7 +29,7 @@ Dark, reduced motion, "Show parts" and colour vision apply to every frame in eve
 
 - **Live** runs the component itself.
 - **Live, drawn by a browser** is the real iOS view. A native view is a tree of data, so `src/frame/NativeView.ts` writes that tree as HTML. Layout, colours, type and presses are the view's own. The system's own controls and sheets are drawn to look like it in `src/frame/nativeControls.ts` and `frame.css`, so only their place, words and presses are true. How iOS breaks lines, how its sheets move, menus and haptics still need a simulator. A style or control the drawing doesn't know throws, so nothing goes missing quietly.
-- **Mock-up** is HTML made to look like a surface we haven't built the view for yet. It shows the intended design and proves nothing about a real terminal or phone. That's every terminal frame today, and iOS for the session stage, StatedGuess and Today.
+- **Mock-up** is HTML made to look like a surface we haven't built the view for yet. It shows the intended design and proves nothing about a real terminal or phone. That's every terminal frame today, and iOS for Today.
 
 The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole session stage, our tallest screen, because a frame in the thread can't be scrolled.
 
@@ -51,17 +51,17 @@ The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole sessi
 | `coversPage` | Set it for anything that opens over the whole page. Its states then get a frame each on Variants, because two open dialogs can't share a page. |
 | `code` | Optional. The shortest real use of it. |
 | `renderWeb` | Required. Web and MCP both use it. |
-| `renderNative` | The real iOS view, from `@tutor/design-system/native`. Replaces `renderIos`. |
+| `renderNative` | The real iOS view, from `@tutor/design-system/native` and `@tutor/ui/native`. Replaces `renderIos`. |
 | `renderTerminal`, `renderIos` | Mock-ups. If `surfaces` lists the terminal it needs `renderTerminal`; if it lists iOS it needs `renderNative` or `renderIos`, never both. |
 | `renderMatrix` | Optional. Without it, the Variants sheet is made from `states` and `variants`. |
 
 Rules for the render functions:
 
-- **Draw the real component.** Import it from `@tutor/design-system/web` or `/native`. Never copy its markup into an exhibit.
+- **Draw the real component.** Import it from `@tutor/design-system` or `@tutor/ui`, under `/web` or `/native`. Never copy its markup into an exhibit.
 - **Everything comes from `ctx`.** Read the state and variants from it, and keep nothing outside it, so that a URL always shows the same thing.
 - **Report changes with `ctx.onSync`.** That's how the other frames follow.
 - **Put `ctx.instance` in a component's `key`.** The Variants sheet draws the same component many times on one page, and a repeated key crashes it.
-- **Share logic, not looks.** What a component does belongs in `src/components`, and each surface draws it its own way.
+- **Start a component that keeps state with `startedFrom`** (`src/frame/startedFrom.ts`). It takes the model a state stands for and runs from there, so every state can be pressed. Put `ctx.state` in its `key`, or it keeps the model it had.
 - **Classes start with `g-`** and are styled in `src/frame.css`. Styles for the gallery itself start with `s-` and are in `src/gallery.css`.
 
 ## What the tests check
@@ -71,6 +71,7 @@ Rules for the render functions:
 - its id is unique and its group is listed
 - its declared surfaces match its render functions
 - it draws in every state and every option, on every surface it names
+- a component that keeps state starts in the one the exhibit picked, on the web and on iOS
 - every `g-` class has a style
 - every colour pair meets its contrast target
 

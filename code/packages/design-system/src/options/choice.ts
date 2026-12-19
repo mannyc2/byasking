@@ -28,6 +28,6 @@ export interface SwitchOptions<M> {
 }
 
 export interface CheckboxOptions<M> extends SwitchOptions<M> {
-  /** Stable and unique among siblings. */
+  /** Stable, and unique in the component that draws it. */
   readonly key: string
 }

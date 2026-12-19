@@ -4,7 +4,7 @@
  * name for screen readers.
  */
 export interface OverlayOptions<M> {
-  /** Stable and unique among siblings. */
+  /** Stable, and unique in the component that draws it. */
   readonly key: string
   readonly open: boolean
   readonly title: string
@@ -30,7 +30,7 @@ export interface SheetOptions<M> extends OverlayOptions<M> {
 
 /** A closer look at one thing, beside the words that name it: a citation, or why the tutor said something. */
 export interface PeekOptions<M> {
-  /** Stable and unique among siblings. */
+  /** Stable, and unique in the component that draws it. */
   readonly key: string
   /** The words that open it. */
   readonly label: string

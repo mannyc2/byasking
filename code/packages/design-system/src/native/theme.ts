@@ -53,5 +53,8 @@ const textRole = (role: TypeRole): Native.TextStyle => {
 /** The type roles. Sizes are at the default text size; iOS scales them with Dynamic Type. */
 export const textStyle: { readonly [K in TypeRole]: Native.TextStyle } = Record.map(type, (_, role) => textRole(role))
 
+/** What a press looks like while the finger is down. */
+export const pressedStyle: Native.ViewStyle = { opacity: 0.6 }
+
 /** The kit's controls ask for a component's whole `h`, and only read its type. A primitive needs just the builders. */
 export const kitHelper = <M>(h: Native.Tags<M>): Native.H<M> => h as Native.H<M>
