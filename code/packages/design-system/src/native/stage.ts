@@ -37,14 +37,27 @@ const nodeForm = {
   agree: {
     view: {
       borderWidth: 2,
-      borderColor: hue.agree.line,
-      boxShadow: boxShadow([{ offsetX: 0, offsetY: 0, spreadDistance: 3, color: hue.agree.fill }])
+      borderColor: hue.agree.line
     }
   },
   conflict: { text: { textDecorationLine: "line-through", textDecorationColor: hue.conflict.line } },
   attention: { view: { backgroundColor: hue.attention.fill } },
   own: { view: { borderWidth: 2, borderStyle: "dashed", borderColor: hue.own.line } }
 } satisfies Record<State, NodeLook>
+
+/** Rings outside the node's own outline, which belongs to its signal. The first in the list is drawn on top. */
+const nodeRings = (o: NodeOptions<unknown>): Native.ViewStyle => {
+  const agreed = o.signal?.state === "agree"
+  const ring = (spreadDistance: number, ringColor: Native.Color) => ({
+    offsetX: 0,
+    offsetY: 0,
+    spreadDistance,
+    color: ringColor
+  })
+  if (!agreed && o.selected !== true) return {}
+  const halo = ring(3, agreed ? hue.agree.fill : color.surface)
+  return { boxShadow: boxShadow(o.selected === true ? [halo, ring(5, color.text)] : [halo]) }
+}
 
 const nodeLook = (o: NodeOptions<unknown>): Required<NodeLook> => {
   const drawn = o.signal?.link === undefined ? undefined : signalHue(o.signal)
@@ -54,8 +67,8 @@ const nodeLook = (o: NodeOptions<unknown>): Required<NodeLook> => {
     borderWidth: 1,
     borderColor: color.lineStrong,
     ...(drawn === undefined ? {} : { backgroundColor: hue[drawn].fill, borderWidth: 2, borderColor: hue[drawn].line }),
-    ...(o.selected === true ? { borderWidth: 2, borderColor: color.text } : {}),
-    ...form.view
+    ...form.view,
+    ...nodeRings(o)
   }
   // A 2 px border takes a pixel from the padding, so nothing moves when it appears.
   const thicker = (view.borderWidth ?? 1) - 1

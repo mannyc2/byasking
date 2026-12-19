@@ -94,6 +94,22 @@ describe("Node on iOS", () => {
       expect(Locator.textOf(node("agree"))).toContain("✓")
     }).pipe(Effect.scoped, onPhone)
   )
+
+  it.effect("keeps its signal's outline when it's picked, and adds the ring outside", () =>
+    Effect.gen(function* () {
+      const play = yield* show((h) =>
+        Scene(h, { label: "Meno" }).children(
+          Node(h, { label: "mine", signal: { state: "own" } }).key("mine"),
+          Node(h, { label: "mine, picked", signal: { state: "own" }, selected: true }).key("picked")
+        )
+      )
+      const plain = viewNamed(play, "mine").props
+      const picked = viewNamed(play, "mine, picked").props
+      expect(picked).toMatchObject({ borderStyle: "dashed", borderColor: plain["borderColor"] })
+      expect(plain["boxShadow"]).toBeUndefined()
+      expect(picked["boxShadow"]).toBeDefined()
+    }).pipe(Effect.scoped, onPhone)
+  )
 })
 
 describe("Grid on iOS", () => {

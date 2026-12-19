@@ -22,7 +22,7 @@ export interface NodeOptions<M> {
   readonly onPress?: M | undefined
   /** Set in the reading face, for quoted text. */
   readonly reading?: boolean
-  /** Picked by the learner as (part of) an answer: a 2 px ink ring. */
+  /** Picked by the learner as (part of) an answer: a 2 px ink ring, outside whatever its signal draws. */
   readonly selected?: boolean
 }
 

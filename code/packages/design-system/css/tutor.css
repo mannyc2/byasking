@@ -264,29 +264,32 @@ body { margin: 0; background: var(--n-ground); color: var(--n-text); font: var(-
 [data-link="conflict"], [data-state="conflict"] { --hue-fill: var(--sig-conflict-fill); --hue-line: var(--sig-conflict-line); --hue-text: var(--sig-conflict-text); }
 [data-link="attention"], [data-state="attention"] { --hue-fill: var(--sig-attention-fill); --hue-line: var(--sig-attention-line); --hue-text: var(--sig-attention-text); }
 [data-link="own"], [data-state="own"] { --hue-fill: var(--sig-own-fill); --hue-line: var(--sig-own-line); --hue-text: var(--sig-own-text); }
-.p-mark { border-radius: 2px; transition: background-color var(--d-reveal) var(--ease), text-decoration-color var(--d-reveal) var(--ease); }
+/* Browsers paint <mark> yellow, which here only means "look here". */
+.p-mark { background: none; color: inherit; border-radius: 2px; transition: background-color var(--d-reveal) var(--ease), text-decoration-color var(--d-reveal) var(--ease); }
 .p-mark[data-link] { text-decoration: underline; text-decoration-color: var(--hue-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; text-decoration-skip-ink: auto; }
 .p-mark[data-state="attention"] { background: var(--hue-fill); box-shadow: 0 0 0 2px var(--hue-fill); }
 .p-mark[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--hue-line); text-decoration-thickness: 2px; }
 .p-mark[data-state="agree"] { text-decoration: underline double; text-decoration-color: var(--hue-line); text-underline-offset: 0.22em; }
 .p-mark[data-state="own"] { text-decoration: underline dashed; text-decoration-color: var(--hue-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
-button.p-mark { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button.p-mark { font: inherit; border: 0; padding: 0; cursor: pointer; }
 
 /* ---- stage ----------------------------------------------------------- */
 .p-scene { position: relative; background: var(--n-surface); border: 1px solid var(--n-line); border-radius: var(--r-3); padding: var(--sp-8); min-height: 320px; display: flex; flex-direction: column; gap: var(--sp-6); }
 .p-scene-bar { display: flex; align-items: center; gap: var(--sp-3); font: var(--t-small); color: var(--n-text-muted); }
 .p-scene-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-5); }
-.p-node { display: block; width: 100%; text-align: left; font: 400 17px/1.4 var(--font-ui); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); padding: var(--sp-3) var(--sp-4); transition: opacity var(--d-reveal) var(--ease), border-color var(--d-reveal) var(--ease), background-color var(--d-reveal) var(--ease), box-shadow var(--d-reveal) var(--ease); }
+.p-node { --halo: var(--n-surface); display: block; width: 100%; text-align: left; font: 400 17px/1.4 var(--font-ui); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); padding: var(--sp-3) var(--sp-4); transition: opacity var(--d-reveal) var(--ease), border-color var(--d-reveal) var(--ease), background-color var(--d-reveal) var(--ease), box-shadow var(--d-reveal) var(--ease); }
 .p-node[data-role="reading"] { font: var(--t-reading); font-size: 18px; }
 .p-node[data-link] { background: var(--hue-fill); border: 2px solid var(--hue-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
-.p-node[data-selected] { border: 2px solid var(--n-text); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
-.p-node[data-state="agree"] { position: relative; border: 2px solid var(--sig-agree-line); box-shadow: 0 0 0 3px var(--sig-agree-fill); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
+.p-node[data-state="agree"] { --halo: var(--sig-agree-fill); position: relative; border: 2px solid var(--sig-agree-line); box-shadow: 0 0 0 3px var(--halo); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
 .p-node[data-state="agree"]::after { content: "\2713"; position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--sig-agree-line); color: var(--n-surface); font: 700 12px/18px var(--font-ui); text-align: center; }
 .p-node[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); text-decoration-thickness: 2px; }
 .p-node[data-state="attention"] { background: var(--sig-attention-fill); }
 .p-node[data-state="own"] { border: 2px dashed var(--sig-own-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
+/* Outside the node's own outline, which belongs to its signal. */
+.p-node[data-selected] { box-shadow: 0 0 0 3px var(--halo), 0 0 0 5px var(--n-text); }
+.p-node[data-selected]:focus-visible { outline-offset: 5px; }
 button.p-node { cursor: pointer; }
-button.p-node:hover { border-color: var(--n-text-quiet); }
+button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-quiet); }
 .p-node[data-dimmed], .p-code-line[data-dimmed] { opacity: var(--o-dimmed); }
 .p-join { position: relative; height: var(--sp-6); margin: 0 calc(100% / var(--count, 3) / 2); border: 1px solid var(--n-line-strong); border-top: 0; border-radius: 0 0 var(--r-1) var(--r-1); }
 .p-join::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4) - 1px); height: var(--sp-4); border-left: 1px solid var(--n-line-strong); }
