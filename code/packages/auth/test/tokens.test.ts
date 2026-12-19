@@ -1,67 +1,128 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer } from "effect"
-import { TestClock } from "effect/testing"
-import * as D1Client from "@effect/sql-d1/D1Client"
-import { GLOBAL_MIGRATIONS, mintToken, tokenKind, TokenStore } from "../src/index.ts"
-import { fakeD1 } from "./fakeD1.ts"
+import { ConfigProvider, Effect, Exit, Layer, Option, Redacted } from "effect"
+import { Digest } from "effect/crypto"
+import { LearnerId } from "@tutor/domain"
+import { hashToken, TokenEdgeVerifier, TokenKeyRing } from "../src/index.ts"
 
-const setup = () => {
-  const db = fakeD1()
-  for (const m of GLOBAL_MIGRATIONS) db.exec(m.sql)
-  return TokenStore.layer.pipe(Layer.provide(D1Client.layer({ db })))
+const learnerId = LearnerId.make("lrn_0123456789abcdef0123456789abcdef")
+const secret = (s: string) => Redacted.make(s)
+
+/** A verifier on its own key ring. Nothing else is provided: no database, no object, so verification can't do I/O. */
+const verifier = (active: number, keys: ReadonlyArray<readonly [number, string]>) =>
+  TokenEdgeVerifier.layerWebCrypto.pipe(
+    Layer.provide(TokenKeyRing.layer(active, keys.map(([v, s]) => [v, secret(s)] as const)))
+  )
+
+const v1 = verifier(1, [[1, "key-one-0123456789abcdef0123456789"]])
+const v1v2 = verifier(2, [[1, "key-one-0123456789abcdef0123456789"], [2, "key-two-0123456789abcdef0123456789"]])
+const v2Only = verifier(2, [[2, "key-two-0123456789abcdef0123456789"]])
+const forger = verifier(1, [[1, "not-the-real-key-000000000000000000"]])
+
+const mint = (jurisdiction: "g" | "e" = "g") =>
+  TokenEdgeVerifier.use((t) => t.mint({ learnerId, jurisdiction }))
+const verify = (token: string) => TokenEdgeVerifier.use((t) => t.verifyEdge(token))
+
+/** Changes the character at `index` to another one from the base64url alphabet. */
+const flip = (token: string, index: number) => {
+  const i = index < 0 ? token.length + index : index
+  return token.slice(0, i) + (token[i] === "A" ? "B" : "A") + token.slice(i + 1)
 }
 
-describe("token format", () => {
-  it("mints tokens that pass their own checksum, and refuses a changed character", async () => {
-    const { token, prefix, lastFour, hash } = await mintToken("stp")
-    expect(token).toMatch(/^stp_[0-9A-Za-z]{36}$/)
-    expect(tokenKind(token)).toBe("stp")
-    expect(prefix).toBe(token.slice(0, 8))
-    expect(lastFour).toBe(token.slice(-4))
-    expect(hash).toHaveLength(64)
-    const flipped = token.slice(0, 10) + (token[10] === "a" ? "b" : "a") + token.slice(11)
-    expect(tokenKind(flipped)).toBeNull()
-    expect(tokenKind("stp_short")).toBeNull()
-  })
+describe("keyed HMAC personal tokens", () => {
+  it.effect("mints stp_<v>_<j>_<learnerId>_<random24>_<hmac16> and verifies it at the edge", () =>
+    Effect.gen(function*() {
+      const minted = yield* mint("e")
+      expect(minted.token).toMatch(/^stp_1_e_lrn_[0-9a-f]{32}_[A-Za-z0-9_-]{32}_[A-Za-z0-9_-]{22}$/)
+      expect(minted.prefix).toMatch(/^stp_1_e_[A-Za-z0-9_-]{4}$/)
+      expect(minted.lastFour).toBe(minted.token.slice(-4))
+      expect(minted.hash).toMatch(/^[0-9a-f]{64}$/)
+      expect(minted.hash).toBe(yield* hashToken(minted.token).pipe(Effect.provide(Digest.layerWebCrypto)))
+      expect(yield* verify(minted.token)).toEqual(Option.some({ version: 1, jurisdiction: "e", learnerId }))
+    }).pipe(Effect.provide(v1)))
+
+  it.effect("mints a different token every time", () =>
+    Effect.gen(function*() {
+      const a = yield* mint()
+      const b = yield* mint()
+      expect(a.token).not.toBe(b.token)
+      expect(a.hash).not.toBe(b.hash)
+    }).pipe(Effect.provide(v1)))
+
+  it.effect("refuses any tampered character: random part, tag, learner, jurisdiction or version", () =>
+    Effect.gen(function*() {
+      const { token } = yield* mint()
+      const parts = token.split("_")
+      const tampered = [
+        flip(token, -30), // inside the random part
+        flip(token, -1), // the tag's last character, including its unused low bits
+        flip(token, -10), // inside the tag
+        token.replace("lrn_0123", "lrn_1123"),
+        token.replace("stp_1_g_", "stp_1_e_"),
+        token.replace("stp_1_", "stp_2_"),
+        `${parts.slice(0, -1).join("_")}_${"A".repeat(22)}`
+      ]
+      for (const t of tampered) expect(yield* verify(t)).toEqual(Option.none())
+    }).pipe(Effect.provide(v1)))
+
+  it.effect("refuses malformed tokens without looking anything up", () =>
+    Effect.gen(function*() {
+      for (const t of ["", "stp_", "sta_1_g_lrn_x_a_b", "stp_0_g_lrn_1_" + "A".repeat(32) + "_" + "A".repeat(22), "Bearer xyz"]) {
+        expect(yield* verify(t)).toEqual(Option.none())
+      }
+    }).pipe(Effect.provide(v1)))
+
+  // The two rings are built one after the other: Layer memoizes the shared verifier layer within a scope, so nesting
+  // one provide inside the other would sign both tokens with whichever ring was built first.
+  it.effect("refuses a well-formed token forged under another key", () =>
+    Effect.gen(function*() {
+      const forged = yield* mint().pipe(Effect.provide(forger))
+      const genuine = yield* mint().pipe(Effect.provide(v1))
+      expect(forged.token).toMatch(/^stp_1_g_/)
+      expect(yield* verify(forged.token).pipe(Effect.provide(v1))).toEqual(Option.none())
+      expect(yield* verify(genuine.token).pipe(Effect.provide(forger))).toEqual(Option.none())
+      expect(Option.isSome(yield* verify(genuine.token).pipe(Effect.provide(v1)))).toBe(true)
+    }))
 })
 
-describe("TokenStore", () => {
-  it.effect("authenticates a personal token, then not after revoke", () =>
+describe("key rotation", () => {
+  it.effect("mints with the active version and still verifies older ones until they are retired", () =>
     Effect.gen(function*() {
-      const store = yield* TokenStore
-      yield* store.ensureAccount({ id: "acct_1", email: "a@example.com", timeZone: "America/New_York" })
-      const created = yield* store.create({
-        accountId: "acct_1", name: "Laptop", agent: "claude_code", scopes: ["tutor:read", "tutor:write"]
-      })
-      const p = yield* store.authenticate(created.token)
-      expect(p).toMatchObject({
-        learnerId: "acct_1", tokenId: created.id, client: "personal", agent: "claude_code",
-        scopes: ["tutor:read", "tutor:write"], timeZone: "America/New_York"
-      })
-      expect((yield* store.list("acct_1"))[0]).toMatchObject({ name: "Laptop", lastFour: created.token.slice(-4) })
-      expect(yield* store.authenticate(created.token.slice(0, -1) + "x")).toBeNull()
-      expect(yield* store.revoke("acct_2", created.id)).toBe(false)
-      expect(yield* store.revoke("acct_1", created.id)).toBe(true)
-      expect(yield* store.authenticate(created.token)).toBeNull()
-    }).pipe(Effect.provide(setup())) as Effect.Effect<void, unknown>)
+      const old = yield* mint().pipe(Effect.provide(v1))
+      const current = yield* mint().pipe(Effect.provide(v1v2))
+      expect(current.token.startsWith("stp_2_g_")).toBe(true)
 
-  it.effect("expires a token after 90 days by default", () =>
+      const both = yield* Effect.all([verify(old.token), verify(current.token)]).pipe(Effect.provide(v1v2))
+      expect(both.map(Option.isSome)).toEqual([true, true])
+
+      const retired = yield* Effect.all([verify(old.token), verify(current.token)]).pipe(Effect.provide(v2Only))
+      expect(retired.map(Option.isSome)).toEqual([false, true])
+    }))
+
+  it.effect("reads the ring from the environment, with TOKEN_EDGE_KEY standing in for v1", () =>
     Effect.gen(function*() {
-      const store = yield* TokenStore
-      yield* store.ensureAccount({ id: "acct_1", email: "a@example.com" })
-      const created = yield* store.create({ accountId: "acct_1", name: "CI", agent: "other", scopes: ["tutor:read"] })
-      yield* TestClock.adjust("89 days")
-      expect(yield* store.authenticate(created.token)).not.toBeNull()
-      yield* TestClock.adjust("2 days")
-      expect(yield* store.authenticate(created.token)).toBeNull()
-    }).pipe(Effect.provide(setup())) as Effect.Effect<void, unknown>)
-})
+      const env = (record: Record<string, string>) =>
+        TokenEdgeVerifier.layerWebCrypto.pipe(
+          Layer.provide(TokenKeyRing.layerConfig),
+          Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(record)))
+        )
+      const old = yield* mint().pipe(Effect.provide(env({ TOKEN_EDGE_KEY: "key-one-0123456789abcdef0123456789" })))
+      const rotated = env({
+        TOKEN_EDGE_KEY_VERSION: "2",
+        TOKEN_EDGE_KEY_V1: "key-one-0123456789abcdef0123456789",
+        TOKEN_EDGE_KEY_V2: "key-two-0123456789abcdef0123456789"
+      })
+      const current = yield* mint().pipe(Effect.provide(rotated))
+      expect(current.token.startsWith("stp_2_")).toBe(true)
+      expect(Option.isSome(yield* verify(old.token).pipe(Effect.provide(rotated)))).toBe(true)
 
-describe("generated files", () => {
-  it("keeps the migration files in step with the schema", async () => {
-    const { readFileSync } = await import("node:fs")
-    for (const m of GLOBAL_MIGRATIONS) {
-      expect(readFileSync(new URL(`../migrations/${m.name}.sql`, import.meta.url), "utf8")).toBe(m.sql.trimStart())
-    }
-  })
+      const missing = yield* Effect.exit(mint().pipe(Effect.provide(env({ TOKEN_EDGE_KEY_VERSION: "3" }))))
+      expect(Exit.isFailure(missing)).toBe(true)
+    }))
+
+  it.effect("refuses a ring without a key for its active version", () =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip(TokenKeyRing.make(2, [[1, secret("k")]]))
+      expect(error._tag).toBe("TokenKeyRingInvalid")
+      expect(error.message).toContain("Fix:")
+    }))
 })

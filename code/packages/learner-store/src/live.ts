@@ -1,94 +1,94 @@
-import { DateTime, Result, Schema } from "effect"
-import { getSession, LiveChange, Principal } from "@tutor/core"
-import type { LearnerEngine } from "./engine.ts"
+import { Context, Effect, Layer, Option, PubSub, Result, Schema } from "effect"
+import { CourseId, LearnerId, TokenId } from "@tutor/domain"
+import { LiveChange, Principal } from "./v3Bridge.ts"
 
 /**
  * The session page's live socket, on the learner's object. The Api Worker checks the sign-in cookie and forwards
- * the upgrade here with the learner's principal in this header. A Durable Object is reachable only through its
- * bindings, so only the Worker can set it; the Worker drops any copy a browser sends.
+ * the upgrade to `/api/live` here with the learner's principal, JSON encoded, in this header. A Durable Object is
+ * reachable only through its bindings, so only the Worker can set it; the Worker drops any copy a browser sends.
  */
 export const LIVE_PRINCIPAL_HEADER = "x-tutor-live-principal"
 
 /** The hibernation tag on every live socket, so the object finds them all again after it wakes. */
 export const LIVE_TAG = "live"
 
-/** Close code for a course the learner isn't enrolled in. The page stops retrying on it. */
-export const CLOSE_UNKNOWN_COURSE = 4404
+/** Kept with each socket through hibernation: whose it is, and the course it follows (null: all of them). */
+export const LiveAttachment = Schema.Struct({ learnerId: LearnerId, tokenId: TokenId, courseId: Schema.NullOr(CourseId) })
+export type LiveAttachment = typeof LiveAttachment.Type
 
-/** The part of a workerd WebSocket the live socket uses. */
-export interface LiveSocketLike {
-  send(data: string): void
-  close(code?: number, reason?: string): void
-  serializeAttachment(value: unknown): void
-  deserializeAttachment(): unknown
+export interface LiveRefusal {
+  readonly status: 401 | 404 | 426
+  readonly message: string
 }
 
-/** Kept with each socket through hibernation: whose it is, which course it follows, and the last seq it got. */
-interface Attachment {
-  readonly courseId: string
-  readonly principal: unknown
-  readonly sent: number
-}
+const decodePrincipal = Schema.decodeUnknownOption(Schema.fromJsonString(Principal))
+const decodeCourse = Schema.decodeUnknownOption(CourseId)
+const decodeAttachment = Schema.decodeUnknownOption(LiveAttachment)
+const encodeChange = Schema.encodeSync(Schema.fromJsonString(LiveChange))
 
-const COURSE = /^[a-z0-9][a-z0-9-]{0,63}$/
-const decodePrincipal = Schema.decodeUnknownSync(Principal)
-const encodeChange = Schema.encodeSync(LiveChange)
-
-/** Reads a forwarded upgrade: the course and the principal the Worker set, or the status to refuse it with. */
+/** Reads a forwarded upgrade: what to attach to the socket, or the status to refuse it with. */
 export const readLiveRequest = (
-  url: string,
-  headers: { get(name: string): string | null }
-): { readonly courseId: string; readonly principal: unknown } | { readonly status: number; readonly message: string } => {
-  if ((headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return { status: 426, message: "Open this as a WebSocket." }
-  const courseId = new URL(url).searchParams.get("course") ?? ""
-  if (!COURSE.test(courseId)) return { status: 404, message: "No such course." }
-  const raw = headers.get(LIVE_PRINCIPAL_HEADER)
-  if (raw === null) return { status: 401, message: "Sign in to follow this session." }
-  try {
-    const principal = JSON.parse(raw) as unknown
-    decodePrincipal(principal)
-    return { courseId, principal }
-  } catch {
-    return { status: 401, message: "Sign in to follow this session." }
+  url: URL,
+  header: (name: string) => string | null
+): Result.Result<LiveAttachment, LiveRefusal> => {
+  if ((header("upgrade") ?? "").toLowerCase() !== "websocket") {
+    return Result.fail({ status: 426, message: "Open this as a WebSocket." })
   }
+  const principal = decodePrincipal(header(LIVE_PRINCIPAL_HEADER))
+  if (Option.isNone(principal)) return Result.fail({ status: 401, message: "Sign in to follow this session." })
+  const course = url.searchParams.get("course")
+  const courseId = course === null ? Option.some(null) : decodeCourse(course)
+  if (Option.isNone(courseId)) return Result.fail({ status: 404, message: "No such course." })
+  return Result.succeed({ learnerId: principal.value.learnerId, tokenId: principal.value.tokenId, courseId: courseId.value })
+}
+
+/** The part of a hibernatable WebSocket the hub uses. Alchemy's `Cloudflare.WebSocket` has it. */
+export interface LiveSocket {
+  send(data: string): Effect.Effect<void>
+  deserializeAttachment<T>(): T | null
+}
+
+/** Whether a socket following `attachment` wants `change`. Jobs aren't tied to a course: every socket gets them. */
+export const concerns = (attachment: LiveAttachment, change: LiveChange): boolean => {
+  if (attachment.courseId === null || change._tag === "JobChanged") return true
+  return change.courseId === null || change.courseId === attachment.courseId
 }
 
 /**
- * Whether the learner has the course. The object checks before it accepts a socket, and answers 404 for a course
- * the learner doesn't have, so the page learns it at once rather than from a close.
+ * Sends `change` to every socket that wants it. A socket without a readable attachment is skipped, and one that fails
+ * to send (it closed between the lookup and the send) doesn't stop the others. Returns how many were sent.
  */
-export const hasCourse = (engine: LearnerEngine, principal: unknown, courseId: string, now: DateTime.Utc): boolean =>
-  Result.isSuccess(engine.handle(decodePrincipal(principal), getSession, { courseId } as any, now))
-
-/** Marks a newly accepted socket with its course and principal. Nothing has been sent on it yet. */
-export const attach = (socket: LiveSocketLike, courseId: string, principal: unknown): void =>
-  socket.serializeAttachment({ courseId, principal, sent: -1 } satisfies Attachment)
-
-/**
- * Sends one socket its course's view, if the store has moved since the view it last got. A course that has gone
- * since the socket opened closes it with {@link CLOSE_UNKNOWN_COURSE}.
- */
-export const sendView = (engine: LearnerEngine, socket: LiveSocketLike, now: DateTime.Utc): void => {
-  const a = socket.deserializeAttachment() as Attachment | null
-  if (a === null || typeof a !== "object") return
-  const result = engine.handle(decodePrincipal(a.principal), getSession, { courseId: a.courseId } as any, now)
-  if (Result.isFailure(result)) {
-    socket.close(CLOSE_UNKNOWN_COURSE, "You aren't enrolled in this course.")
-    return
-  }
-  const view = result.success
-  if (view.seq === a.sent) return
-  socket.send(JSON.stringify(encodeChange({ _tag: "SessionChanged", view })))
-  socket.serializeAttachment({ ...a, sent: view.seq } satisfies Attachment)
+export const deliver = (sockets: Iterable<LiveSocket>, change: LiveChange): Effect.Effect<number> => {
+  const data = encodeChange(change)
+  const targets = Array.from(sockets).filter((socket) =>
+    Option.match(decodeAttachment(socket.deserializeAttachment()), {
+      onNone: () => false,
+      onSome: (a) => concerns(a, change)
+    })
+  )
+  return Effect.forEach(targets, (socket) => socket.send(data).pipe(Effect.as(1), Effect.catchCause(() => Effect.succeed(0))))
+    .pipe(Effect.map((sent) => sent.reduce((n, s) => n + s, 0)))
 }
 
-/** Sends every open socket its view. One socket that fails to send doesn't stop the others. */
-export const broadcast = (engine: LearnerEngine, sockets: Iterable<LiveSocketLike>, now: DateTime.Utc): void => {
-  for (const socket of sockets) {
-    try {
-      sendView(engine, socket, now)
-    } catch {
-      // A socket that closed between the lookup and the send; the runtime drops it.
-    }
-  }
+/**
+ * Fans the object's changes out to its live sockets. Methods publish after their write commits; one subscriber,
+ * started with the hub, sends each change to the sockets open at that moment. The page then fetches what moved.
+ */
+export class LiveHub extends Context.Service<LiveHub, {
+  readonly publish: (changes: Iterable<LiveChange>) => Effect.Effect<void>
+}>()("tutor/learner-store/LiveHub") {
+  static readonly layer = <R>(sockets: Effect.Effect<Iterable<LiveSocket>, never, R>) =>
+    Layer.effect(
+      LiveHub,
+      Effect.gen(function*() {
+        const hub = yield* PubSub.unbounded<LiveChange>()
+        const subscription = yield* PubSub.subscribe(hub)
+        yield* PubSub.take(subscription).pipe(
+          Effect.flatMap((change) => Effect.flatMap(sockets, (open) => deliver(open, change))),
+          Effect.forever,
+          Effect.forkScoped
+        )
+        return LiveHub.of({ publish: (changes) => Effect.asVoid(PubSub.publishAll(hub, changes)) })
+      })
+    )
 }
