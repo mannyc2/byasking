@@ -20,9 +20,12 @@ export const TranscriptTurn = Schema.Struct({
 export type TranscriptTurn = typeof TranscriptTurn.Type
 
 /** One learner's raw conversations, kept apart from the events. */
-export class TranscriptStore extends Context.Service<TranscriptStore, {
-  /** Stores turns it hasn't seen, by externalSessionId and turnId, and answers how many were new. */
-  readonly appendTurns: (turns: ReadonlyArray<TranscriptTurn>) => Effect.Effect<number, WriteRefused>
-  /** A conversation's turns, oldest first. */
-  readonly listTurns: (externalSessionId: string) => Effect.Effect<ReadonlyArray<TranscriptTurn>>
-}>()("@tutor/core/ports/TranscriptStore") {}
+export class TranscriptStore extends Context.Service<
+  TranscriptStore,
+  {
+    /** Stores turns it hasn't seen, by externalSessionId and turnId, and answers how many were new. */
+    readonly appendTurns: (turns: ReadonlyArray<TranscriptTurn>) => Effect.Effect<number, WriteRefused>
+    /** A conversation's turns, oldest first. */
+    readonly listTurns: (externalSessionId: string) => Effect.Effect<ReadonlyArray<TranscriptTurn>>
+  }
+>()("@tutor/core/ports/TranscriptStore") {}

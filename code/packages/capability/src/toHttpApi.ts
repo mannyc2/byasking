@@ -36,7 +36,11 @@ const groupOf = <
   C extends HttpContract,
   Decode extends HttpApiMiddleware.AnyId,
   Authorize extends HttpApiMiddleware.AnyId
->(id: Id, contracts: Arr.NonEmptyReadonlyArray<C>, { authorize, decodeErrors }: ApiMiddleware<Decode, Authorize>) =>
+>(
+  id: Id,
+  contracts: Arr.NonEmptyReadonlyArray<C>,
+  { authorize, decodeErrors }: ApiMiddleware<Decode, Authorize>
+) =>
   HttpApiGroup.make(id)
     .add(...Arr.map(contracts, (contract): C["endpoint"] => contract.endpoint))
     .middleware(decodeErrors)
@@ -48,11 +52,18 @@ export const toHttpApi = <
   const G extends ApiGroups,
   Decode extends HttpApiMiddleware.AnyId,
   Authorize extends HttpApiMiddleware.AnyId
->(contracts: G, middleware: ApiMiddleware<Decode, Authorize>) =>
+>(
+  contracts: G,
+  middleware: ApiMiddleware<Decode, Authorize>
+) =>
   HttpApi.make("TutorApi").add(
     groupOf<"read", G["read"][number], Decode, Authorize>("read", contracts.read, middleware),
     groupOf<"write", G["write"][number], Decode, Authorize>("write", contracts.write, middleware),
     groupOf<"manage", G["manage"][number], Decode, Authorize>("manage", contracts.manage, middleware),
     groupOf<"jobs", G["jobs"][number], Decode, Authorize>("jobs", contracts.jobs, middleware),
-    groupOf<"transcripts", G["transcripts"][number], Decode, Authorize>("transcripts", contracts.transcripts, middleware)
+    groupOf<"transcripts", G["transcripts"][number], Decode, Authorize>(
+      "transcripts",
+      contracts.transcripts,
+      middleware
+    )
   )

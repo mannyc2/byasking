@@ -13,7 +13,12 @@ describe("a frame's address", () => {
 
   it("falls back to a plain view for anything it can't read", () => {
     expect(decodeFrameHash("#exhibit=pressable&surface=fridge&theme=beige", "")).toMatchObject({
-      exhibit: "pressable", surface: "web-desktop", theme: "light", cvd: "none", matrix: false, variants: {}
+      exhibit: "pressable",
+      surface: "web-desktop",
+      theme: "light",
+      cvd: "none",
+      matrix: false,
+      variants: {}
     })
   })
 })

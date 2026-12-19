@@ -12,8 +12,8 @@ export const layoutExhibit = defineExhibit({
   kind: "primitive",
   summary: "Composable decorators for stack, row, auto-collapsing grid, single-layer box, and hairline dividers.",
   code: [
-    'stack(h.section, { gap: 4 }).children(...)',
-    'grid(h.div, { gap: 4, min: 200 }).children(...)',
+    "stack(h.section, { gap: 4 }).children(...)",
+    "grid(h.div, { gap: 4, min: 200 }).children(...)",
     'box(h.aside, { pad: 5, surface: "surface", line: true, radius: 3 })'
   ],
   variants: [
@@ -74,12 +74,16 @@ export const layoutExhibit = defineExhibit({
       ctx.state === "fixed"
         ? Grid(h, { gap, cols: 3 }).children(
             items.slice(0, 3).map((item) =>
-              box(h.div, { pad: 3, surface: "sunken", radius: rad }).key(item).children(Span(h, { role: "small" }).children(item))
+              box(h.div, { pad: 3, surface: "sunken", radius: rad })
+                .key(item)
+                .children(Span(h, { role: "small" }).children(item))
             )
           )
         : Grid(h, { gap, min: 160 }).children(
             items.map((item) =>
-              box(h.div, { pad: 3, surface: "sunken", radius: rad }).key(item).children(Span(h, { role: "small" }).children(item))
+              box(h.div, { pad: 3, surface: "sunken", radius: rad })
+                .key(item)
+                .children(Span(h, { role: "small" }).children(item))
             )
           )
     )
@@ -88,49 +92,53 @@ export const layoutExhibit = defineExhibit({
     Stack(h, { gap: 5 }).children(
       Row(h, { gap: 3, wrap: true }).children(
         (["ground", "surface", "sunken"] as const).map((surface) =>
-          Box(h, { pad: 4, surface, line: true, radius: 2 }).key(surface).children(
-            Span(h, { role: "small" }).children(`surface: ${surface}`)
-          )
+          Box(h, { pad: 4, surface, line: true, radius: 2 })
+            .key(surface)
+            .children(Span(h, { role: "small" }).children(`surface: ${surface}`))
         )
       ),
       grid(h.div, { gap: 3, cols: 3 }).children(
         ([1, 2, 3] as const).map((n) =>
-          Box(h, { pad: 3, surface: "surface", line: true, radius: n }).key(String(n)).children(
-            Span(h, { role: "small" }).children(`radius ${n}`)
-          )
+          Box(h, { pad: 3, surface: "surface", line: true, radius: n })
+            .key(String(n))
+            .children(Span(h, { role: "small" }).children(`radius ${n}`))
         )
       )
     ),
   renderTerminal: (h, ctx) =>
-    h.div.class("g-tui-body").children(
-      h.div.class("g-tui-line g-tui-bold").children("┌─ Box container ──────────────────────────┐"),
-      h.div.class("g-tui-line").children("│ One container layer with cell padding.   │"),
-      h.div.class("g-tui-line g-tui-muted").children("└──────────────────────────────────────────┘"),
-      h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────────"),
-      h.div.class("g-tui-line").children(
-        ctx.state === "fixed"
-          ? "[Premise one]   [Premise two]   [Premise three]"
-          : "├─ Premise one"
+    h.div
+      .class("g-tui-body")
+      .children(
+        h.div.class("g-tui-line g-tui-bold").children("┌─ Box container ──────────────────────────┐"),
+        h.div.class("g-tui-line").children("│ One container layer with cell padding.   │"),
+        h.div.class("g-tui-line g-tui-muted").children("└──────────────────────────────────────────┘"),
+        h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────────"),
+        h.div
+          .class("g-tui-line")
+          .children(ctx.state === "fixed" ? "[Premise one]   [Premise two]   [Premise three]" : "├─ Premise one"),
+        ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise two"),
+        ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise three"),
+        ctx.state !== "fixed" && h.div.class("g-tui-line").children("└─ Conclusion")
       ),
-      ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise two"),
-      ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise three"),
-      ctx.state !== "fixed" && h.div.class("g-tui-line").children("└─ Conclusion")
-    ),
   renderIos: (h, ctx) =>
-    Stack(h, { gap: 3 }).class("g-ios-content").children(
-      Box(h, { pad: 4, surface: "surface", line: true, radius: 3 }).children(
-        Stack(h, { gap: 1 }).children(
-          Span(h, { role: "label" }).children("Box container"),
-          Text(h, { role: "small", tone: "quiet" }).children("Native stack spacing mapped to iOS points.")
-        )
-      ),
-      Stack(h, { gap: 2 }).children(
-        (ctx.state === "fixed" ? ["Premise one", "Premise two", "Premise three"] : ["Premise one", "Premise two", "Premise three", "Conclusion"]).map(
-          (item) =>
-            Box(h, { pad: 3, surface: "surface", line: true, radius: 2 }).key(item).children(
-              Span(h, { role: "small" }).children(item)
-            )
+    Stack(h, { gap: 3 })
+      .class("g-ios-content")
+      .children(
+        Box(h, { pad: 4, surface: "surface", line: true, radius: 3 }).children(
+          Stack(h, { gap: 1 }).children(
+            Span(h, { role: "label" }).children("Box container"),
+            Text(h, { role: "small", tone: "quiet" }).children("Native stack spacing mapped to iOS points.")
+          )
+        ),
+        Stack(h, { gap: 2 }).children(
+          (ctx.state === "fixed"
+            ? ["Premise one", "Premise two", "Premise three"]
+            : ["Premise one", "Premise two", "Premise three", "Conclusion"]
+          ).map((item) =>
+            Box(h, { pad: 3, surface: "surface", line: true, radius: 2 })
+              .key(item)
+              .children(Span(h, { role: "small" }).children(item))
+          )
         )
       )
-    )
 })

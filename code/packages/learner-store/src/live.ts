@@ -13,7 +13,11 @@ export const LIVE_PRINCIPAL_HEADER = "x-tutor-live-principal"
 export const LIVE_TAG = "live"
 
 /** Kept with each socket through hibernation: whose it is, and the course it follows (null: all of them). */
-export const LiveAttachment = Schema.Struct({ learnerId: LearnerId, tokenId: TokenId, courseId: Schema.NullOr(CourseId) })
+export const LiveAttachment = Schema.Struct({
+  learnerId: LearnerId,
+  tokenId: TokenId,
+  courseId: Schema.NullOr(CourseId)
+})
 export type LiveAttachment = typeof LiveAttachment.Type
 
 export interface LiveRefusal {
@@ -39,7 +43,11 @@ export const readLiveRequest = (
   const course = url.searchParams.get("course")
   const courseId = course === null ? Option.some(null) : decodeCourse(course)
   if (Option.isNone(courseId)) return Result.fail({ status: 404, message: "No such course." })
-  return Result.succeed({ learnerId: principal.value.learnerId, tokenId: principal.value.tokenId, courseId: courseId.value })
+  return Result.succeed({
+    learnerId: principal.value.learnerId,
+    tokenId: principal.value.tokenId,
+    courseId: courseId.value
+  })
 }
 
 /** The part of a hibernatable WebSocket the hub uses. Alchemy's `Cloudflare.WebSocket` has it. */
@@ -66,21 +74,28 @@ export const deliver = (sockets: Iterable<LiveSocket>, change: LiveChange): Effe
       onSome: (a) => concerns(a, change)
     })
   )
-  return Effect.forEach(targets, (socket) => socket.send(data).pipe(Effect.as(1), Effect.catchCause(() => Effect.succeed(0))))
-    .pipe(Effect.map((sent) => sent.reduce((n, s) => n + s, 0)))
+  return Effect.forEach(targets, (socket) =>
+    socket.send(data).pipe(
+      Effect.as(1),
+      Effect.catchCause(() => Effect.succeed(0))
+    )
+  ).pipe(Effect.map((sent) => sent.reduce((n, s) => n + s, 0)))
 }
 
 /**
  * Fans the object's changes out to its live sockets. Methods publish after their write commits; one subscriber,
  * started with the hub, sends each change to the sockets open at that moment. The page then fetches what moved.
  */
-export class LiveHub extends Context.Service<LiveHub, {
-  readonly publish: (changes: Iterable<LiveChange>) => Effect.Effect<void>
-}>()("@tutor/learner-store/live/LiveHub") {
+export class LiveHub extends Context.Service<
+  LiveHub,
+  {
+    readonly publish: (changes: Iterable<LiveChange>) => Effect.Effect<void>
+  }
+>()("@tutor/learner-store/live/LiveHub") {
   static readonly layer = <R>(sockets: Effect.Effect<Iterable<LiveSocket>, never, R>) =>
     Layer.effect(
       LiveHub,
-      Effect.gen(function*() {
+      Effect.gen(function* () {
         const hub = yield* PubSub.unbounded<LiveChange>()
         const subscription = yield* PubSub.subscribe(hub)
         yield* PubSub.take(subscription).pipe(

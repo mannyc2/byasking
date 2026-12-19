@@ -22,7 +22,8 @@ export const SessionStartedView = Schema.Struct({
 export type SessionStartedView = typeof SessionStartedView.Type
 
 export const startSession = defineContract("start_session", {
-  description: "Start tutoring a course. Returns the sessionId the write tools take, the reviews due, the skill to " +
+  description:
+    "Start tutoring a course. Returns the sessionId the write tools take, the reviews due, the skill to " +
     "focus on, the step the last session left, and open misconceptions. otherAgent names another agent still " +
     `tutoring the course; you may go on anyway. ${DATA_NOTE}`,
   scope: "tutor:write",
@@ -47,7 +48,8 @@ export const SessionEndedView = Schema.Struct({ dueReviews: Schema.Int, nextDueA
 export type SessionEndedView = typeof SessionEndedView.Type
 
 export const endSession = defineContract("end_session", {
-  description: "End a session. Its checks are already recorded, so there is nothing to sum up. If the next session " +
+  description:
+    "End a session. Its checks are already recorded, so there is nothing to sum up. If the next session " +
     "should open a certain way, give focusNext (a skill id) or nextStep (a few words, at most 120 characters).",
   scope: "tutor:write",
   input: EndSession,
@@ -60,9 +62,11 @@ export const endSession = defineContract("end_session", {
     exposed: true,
     toModelOutput: ({ dueReviews, nextDueAt }) =>
       modelText(
-        dueReviews > 0 ? `Session ended. Reviews due now: ${dueReviews}.`
-        : nextDueAt === null ? "Session ended. No reviews are planned yet."
-        : `Session ended. Next review: ${DateTime.formatIsoDateUtc(nextDueAt)}.`
+        dueReviews > 0
+          ? `Session ended. Reviews due now: ${dueReviews}.`
+          : nextDueAt === null
+            ? "Session ended. No reviews are planned yet."
+            : `Session ended. Next review: ${DateTime.formatIsoDateUtc(nextDueAt)}.`
       )
   }
 })

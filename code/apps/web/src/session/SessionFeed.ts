@@ -18,31 +18,37 @@ const liveUrl = (courseId: string) => {
  * socket opens: the course may have moved while nobody was listening.
  */
 export const liveChanges = (socket: Socket.Socket): Stream.Stream<void, ApiFailed> =>
-  Stream.unwrap(Effect.map(Socket.readerString(socket), (pull) =>
-    Stream.concat(
-      Stream.succeed(undefined),
-      Stream.fromPull(Effect.succeed(pull)).pipe(
-        Stream.mapEffect((text) => decodeChange(text)),
-        // The page shows no diagrams yet, and an import's checks move the course as they are recorded.
-        Stream.filter((change) => change._tag === "ProjectionChanged"),
-        Stream.map(() => undefined)
+  Stream.unwrap(
+    Effect.map(Socket.readerString(socket), (pull) =>
+      Stream.concat(
+        Stream.succeed(undefined),
+        Stream.fromPull(Effect.succeed(pull)).pipe(
+          Stream.mapEffect((text) => decodeChange(text)),
+          // The page shows no diagrams yet, and an import's checks move the course as they are recorded.
+          Stream.filter((change) => change._tag === "ProjectionChanged"),
+          Stream.map(() => undefined)
+        )
       )
-    ))).pipe(
-      Stream.mapError(() => new ApiFailed({ status: 0 })),
-      // The server never ends the socket on purpose, so an end is a drop too.
-      Stream.concat(Stream.fail(new ApiFailed({ status: 0 }))),
-      Stream.scoped
     )
+  ).pipe(
+    Stream.mapError(() => new ApiFailed({ status: 0 })),
+    // The server never ends the socket on purpose, so an end is a drop too.
+    Stream.concat(Stream.fail(new ApiFailed({ status: 0 }))),
+    Stream.scoped
+  )
 
 /** The session page's I/O: the course, and word of each change to it. */
-export class SessionFeed extends Context.Service<SessionFeed, {
-  readonly course: (courseId: CourseId) => Effect.Effect<CourseView, ApiFailed>
-  /** Gives a value when the socket opens and each time the course moves. */
-  readonly changes: (courseId: CourseId) => Stream.Stream<void, ApiFailed>
-}>()("@tutor/web/session/SessionFeed") {
+export class SessionFeed extends Context.Service<
+  SessionFeed,
+  {
+    readonly course: (courseId: CourseId) => Effect.Effect<CourseView, ApiFailed>
+    /** Gives a value when the socket opens and each time the course moves. */
+    readonly changes: (courseId: CourseId) => Stream.Stream<void, ApiFailed>
+  }
+>()("@tutor/web/session/SessionFeed") {
   static readonly layerHttp = Layer.effect(
     SessionFeed,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* ApiClient
       const sockets = yield* Socket.WebSocketConstructor
       return {

@@ -3,11 +3,16 @@ import { Arbitrary, Schema } from "effect"
 import { inPrerequisiteOrder, SkillId, type SkillSeed, validateSkillMap } from "../src/index.ts"
 
 const seed = (id: string, ...prerequisites: ReadonlyArray<string>): SkillSeed => ({
-  id: SkillId.make(id), name: id, prerequisites: prerequisites.map((p) => SkillId.make(p))
+  id: SkillId.make(id),
+  name: id,
+  prerequisites: prerequisites.map((p) => SkillId.make(p))
 })
 /** Skills that only need earlier ones, so every generated map is valid. */
 const ValidMap = Arbitrary.map(
-  Arbitrary.array(Arbitrary.schema(Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 })))), { minLength: 1, maxLength: 10 }),
+  Arbitrary.array(Arbitrary.schema(Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 })))), {
+    minLength: 1,
+    maxLength: 10
+  }),
   (rows) => rows.map((needs, i) => seed(`s${i}`, ...new Set(needs.filter((n) => n < i).map((n) => `s${n}`)))).reverse()
 )
 

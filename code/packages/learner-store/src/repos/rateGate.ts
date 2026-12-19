@@ -11,26 +11,36 @@ import type { Limit } from "../limits.ts"
  * call. A call is allowed while `now >= TAT - tolerance`, and moves TAT on by one emission interval. It runs inside
  * the write's transaction, so a write that fails for any other reason doesn't spend the caller's allowance.
  */
-export class RateGate extends Context.Service<RateGate, {
-  readonly take: (key: string, limit: Limit) => Effect.Effect<void, DbError | RateLimited>
-}>()("@tutor/learner-store/repos/rateGate") {
+export class RateGate extends Context.Service<
+  RateGate,
+  {
+    readonly take: (key: string, limit: Limit) => Effect.Effect<void, DbError | RateLimited>
+  }
+>()("@tutor/learner-store/repos/rateGate") {
   static readonly layer = Layer.effect(
     RateGate,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { db } = yield* LearnerDb
 
-      const take = Effect.fn("RateGate.take")(function*(key: string, limit: Limit) {
+      const take = Effect.fn("RateGate.take")(function* (key: string, limit: Limit) {
         const now = yield* nowMs
         const interval = Duration.toMillis(limit.period) / limit.count
         const tolerance = interval * (limit.burst - 1)
-        const rows = yield* db.select({ tat: rateBuckets.tat }).from(rateBuckets).where(eq(rateBuckets.key, key)).limit(1)
+        const rows = yield* db
+          .select({ tat: rateBuckets.tat })
+          .from(rateBuckets)
+          .where(eq(rateBuckets.key, key))
+          .limit(1)
         const tat = Math.max(rows[0]?.tat ?? now, now)
         const allowAt = tat - tolerance
         if (now < allowAt) {
           return yield* new RateLimited({ retryInSeconds: Math.max(1, Math.ceil((allowAt - now) / 1000)) })
         }
         const next = Math.round(tat + interval)
-        yield* db.insert(rateBuckets).values({ key, tat: next }).onConflictDoUpdate({ target: rateBuckets.key, set: { tat: next } })
+        yield* db
+          .insert(rateBuckets)
+          .values({ key, tat: next })
+          .onConflictDoUpdate({ target: rateBuckets.key, set: { tat: next } })
       })
 
       return RateGate.of({ take })

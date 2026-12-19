@@ -23,7 +23,7 @@ export const whoami = defineContract("whoami", {
 })
 
 export const WhoAmI = whoami.layer(() =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const { agent, client, learnerId, scopes } = yield* CurrentPrincipal
     const store = yield* LearnerStore
     const { timeZone } = yield* store.settings

@@ -36,15 +36,18 @@ export interface UrlQuestion extends Question {
  * the client asks, then sends the same call again with the answer. So anything before a question runs twice, and has
  * to be safe to.
  */
-export class ClientInteraction extends Context.Service<ClientInteraction, {
-  readonly askForm: <A, E extends Record<string, unknown>>(
-    question: FormQuestion<A, E>
-  ) => Effect.Effect<ElicitOutcome<A>, InputRequired | ElicitationUnsupported>
-  /** Sends the learner to a page. Secrets are only ever given there, never in a form the client can read. */
-  readonly askUrl: (
-    question: UrlQuestion
-  ) => Effect.Effect<ElicitOutcome<void>, InputRequired | ElicitationUnsupported>
-}>()("@tutor/core/ports/ClientInteraction") {
+export class ClientInteraction extends Context.Service<
+  ClientInteraction,
+  {
+    readonly askForm: <A, E extends Record<string, unknown>>(
+      question: FormQuestion<A, E>
+    ) => Effect.Effect<ElicitOutcome<A>, InputRequired | ElicitationUnsupported>
+    /** Sends the learner to a page. Secrets are only ever given there, never in a form the client can read. */
+    readonly askUrl: (
+      question: UrlQuestion
+    ) => Effect.Effect<ElicitOutcome<void>, InputRequired | ElicitationUnsupported>
+  }
+>()("@tutor/core/ports/ClientInteraction") {
   /** For calls from our own signed-in pages: the click was the answer. */
   static readonly firstParty = Layer.succeed(ClientInteraction, {
     askForm: ({ firstParty }) => Effect.succeed(ElicitOutcome.Accepted({ value: firstParty })),

@@ -25,7 +25,8 @@ describe("PlainText", () => {
   })
 
   it.prop("is a fixed point: a stored value decodes to itself", [Schema.String], ([raw]) =>
-    Option.match(decode(raw), { onNone: () => true, onSome: (text) => Option.getOrNull(decode(text)) === text }))
+    Option.match(decode(raw), { onNone: () => true, onSome: (text) => Option.getOrNull(decode(text)) === text })
+  )
 })
 
 describe("Name and MisconceptionCode", () => {

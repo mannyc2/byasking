@@ -50,7 +50,11 @@ export const LearnerMethods = {
     failure: Schema.Never
   }),
   settings: method({ input: Empty, success: SettingsWire, failure: Schema.Never }),
-  setTimeZone: method({ input: Schema.Struct({ timeZone: Schema.String }), success: Schema.Void, failure: TextRejected }),
+  setTimeZone: method({
+    input: Schema.Struct({ timeZone: Schema.String }),
+    success: Schema.Void,
+    failure: TextRejected
+  }),
   setNudges: method({ input: Schema.Struct({ enabled: Schema.Boolean }), success: Schema.Void, failure: Schema.Never }),
   mintCredential: method({
     input: Schema.Struct({
@@ -69,14 +73,26 @@ export const LearnerMethods = {
     failure: Schema.Never
   }),
   listCredentials: method({ input: Empty, success: Schema.Array(CredentialWire), failure: Schema.Never }),
-  revokeCredential: method({ input: Schema.Struct({ tokenId: TokenId }), success: Schema.Boolean, failure: Schema.Never }),
+  revokeCredential: method({
+    input: Schema.Struct({ tokenId: TokenId }),
+    success: Schema.Boolean,
+    failure: Schema.Never
+  }),
   startJob: method({
-    input: Schema.Struct({ kind: Schema.String, ttlMs: Schema.NullOr(Schema.Int), statusMessage: Schema.NullOr(Schema.String) }),
+    input: Schema.Struct({
+      kind: Schema.String,
+      ttlMs: Schema.NullOr(Schema.Int),
+      statusMessage: Schema.NullOr(Schema.String)
+    }),
     success: JobView,
     failure: Schema.Never
   }),
   getJob: method({ input: Schema.Struct({ jobId: JobId }), success: JobView, failure: UnknownJob }),
-  listJobs: method({ input: Schema.Struct({ limit: Schema.Int }), success: Schema.Array(JobView), failure: Schema.Never }),
+  listJobs: method({
+    input: Schema.Struct({ limit: Schema.Int }),
+    success: Schema.Array(JobView),
+    failure: Schema.Never
+  }),
   updateJob: method({
     input: Schema.Struct({
       jobId: JobId,

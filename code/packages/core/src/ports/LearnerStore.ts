@@ -1,7 +1,21 @@
 import { Context, Data, type Effect, type Result, Schema } from "effect"
 import type {
-  Actor, CourseId, EventId, EventRecord, InvalidSkillMap, CoursePinned, LearnerProjection, LevelChangeNotEarned,
-  SessionClosed, StaleLevel, TextRejected, TutorEvent, UnknownCheck, UnknownCourse, UnknownSkill, WriteRefused
+  Actor,
+  CourseId,
+  EventId,
+  EventRecord,
+  InvalidSkillMap,
+  CoursePinned,
+  LearnerProjection,
+  LevelChangeNotEarned,
+  SessionClosed,
+  StaleLevel,
+  TextRejected,
+  TutorEvent,
+  UnknownCheck,
+  UnknownCourse,
+  UnknownSkill,
+  WriteRefused
 } from "@tutor/domain"
 import type { CheckRecordedView, RecordCheck, VoidCheck } from "../capabilities/checks.ts"
 import type { CourseCreated, CourseList, CreateCourse, DeleteCourse, GetCourse } from "../capabilities/courses.ts"
@@ -26,28 +40,31 @@ type Write<I, A, E = never> = (input: I) => Effect.Effect<A, E | WriteRefused>
  * One learner's courses, bound to the caller: no call names a learner. Inputs and outputs are the contracts' own, so
  * an adapter can carry every call to where the learner's data is.
  */
-export class LearnerStore extends Context.Service<LearnerStore, {
-  readonly settings: Effect.Effect<LearnerSettings>
-  readonly listCourses: Effect.Effect<CourseList>
-  readonly getCourse: (input: GetCourse) => Effect.Effect<CourseView, UnknownCourse>
-  readonly getDueReviews: (input: GetDueReviews) => Effect.Effect<DueReviews, UnknownCourse>
-  readonly getSkillHistory: (input: GetSkillHistory) => Effect.Effect<SkillHistory, UnknownCourse | UnknownSkill>
-  readonly exportMyData: (input: ExportMyData) => Effect.Effect<DataPage>
-  readonly createCourse: Write<CreateCourse, CourseCreated, InvalidSkillMap | CoursePinned>
-  readonly deleteCourse: Write<DeleteCourse, void, UnknownCourse>
-  readonly startSession: Write<StartSession, SessionStartedView, UnknownCourse>
-  readonly endSession: Write<EndSession, SessionEndedView, SessionClosed | UnknownSkill>
-  readonly recordCheck: (
-    input: RecordCheck,
-    grade: Grade
-  ) => Effect.Effect<CheckRecordedView, SessionClosed | UnknownSkill | TextRejected | WriteRefused>
-  readonly voidCheck: Write<VoidCheck, SkillStanding, UnknownCheck>
-  readonly requestLevelChange: Write<
-    RequestLevelChange,
-    LevelView,
-    SessionClosed | UnknownSkill | StaleLevel | LevelChangeNotEarned
-  >
-}>()("@tutor/core/ports/LearnerStore") {}
+export class LearnerStore extends Context.Service<
+  LearnerStore,
+  {
+    readonly settings: Effect.Effect<LearnerSettings>
+    readonly listCourses: Effect.Effect<CourseList>
+    readonly getCourse: (input: GetCourse) => Effect.Effect<CourseView, UnknownCourse>
+    readonly getDueReviews: (input: GetDueReviews) => Effect.Effect<DueReviews, UnknownCourse>
+    readonly getSkillHistory: (input: GetSkillHistory) => Effect.Effect<SkillHistory, UnknownCourse | UnknownSkill>
+    readonly exportMyData: (input: ExportMyData) => Effect.Effect<DataPage>
+    readonly createCourse: Write<CreateCourse, CourseCreated, InvalidSkillMap | CoursePinned>
+    readonly deleteCourse: Write<DeleteCourse, void, UnknownCourse>
+    readonly startSession: Write<StartSession, SessionStartedView, UnknownCourse>
+    readonly endSession: Write<EndSession, SessionEndedView, SessionClosed | UnknownSkill>
+    readonly recordCheck: (
+      input: RecordCheck,
+      grade: Grade
+    ) => Effect.Effect<CheckRecordedView, SessionClosed | UnknownSkill | TextRejected | WriteRefused>
+    readonly voidCheck: Write<VoidCheck, SkillStanding, UnknownCheck>
+    readonly requestLevelChange: Write<
+      RequestLevelChange,
+      LevelView,
+      SessionClosed | UnknownSkill | StaleLevel | LevelChangeNotEarned
+    >
+  }
+>()("@tutor/core/ports/LearnerStore") {}
 
 /** The learner's data at one moment, as the caller may see it. */
 export interface LearnerSnapshot {
@@ -88,7 +105,10 @@ export interface LearnerWrite<A, E> {
  * The atomic boundary under LearnerStore. A write checks the eventId and the limits, decides, changes the log and
  * stores the answer in one transaction, or does none of it.
  */
-export class LearnerTx extends Context.Service<LearnerTx, {
-  readonly read: Effect.Effect<LearnerSnapshot>
-  readonly write: <A, E>(write: LearnerWrite<A, E>) => Effect.Effect<A, E | WriteRefused>
-}>()("@tutor/core/ports/LearnerStore/LearnerTx") {}
+export class LearnerTx extends Context.Service<
+  LearnerTx,
+  {
+    readonly read: Effect.Effect<LearnerSnapshot>
+    readonly write: <A, E>(write: LearnerWrite<A, E>) => Effect.Effect<A, E | WriteRefused>
+  }
+>()("@tutor/core/ports/LearnerStore/LearnerTx") {}

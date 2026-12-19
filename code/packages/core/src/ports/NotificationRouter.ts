@@ -19,14 +19,20 @@ export const NotificationEndpoint = Schema.Struct({
 })
 export type NotificationEndpoint = typeof NotificationEndpoint.Type
 
-export class NotificationFailed extends Schema.TaggedError<NotificationFailed, { readonly brand: unique symbol }>()("NotificationFailed", {
-  channel: Schema.Literals(["webhook", "email"]),
-  cause: Schema.Defect()
-}) {}
+export class NotificationFailed extends Schema.TaggedError<NotificationFailed, { readonly brand: unique symbol }>()(
+  "NotificationFailed",
+  {
+    channel: Schema.Literals(["webhook", "email"]),
+    cause: Schema.Defect()
+  }
+) {}
 
 /** Where reminders go: a learner's webhook when they have one, email otherwise. */
-export class NotificationRouter extends Context.Service<NotificationRouter, {
-  readonly dispatchDue: (due: ReviewDue) => Effect.Effect<void, NotificationFailed>
-  readonly registerEndpoint: (learnerId: LearnerId, endpoint: NotificationEndpoint) => Effect.Effect<void>
-  readonly disableEndpoint: (learnerId: LearnerId) => Effect.Effect<void>
-}>()("@tutor/core/ports/NotificationRouter") {}
+export class NotificationRouter extends Context.Service<
+  NotificationRouter,
+  {
+    readonly dispatchDue: (due: ReviewDue) => Effect.Effect<void, NotificationFailed>
+    readonly registerEndpoint: (learnerId: LearnerId, endpoint: NotificationEndpoint) => Effect.Effect<void>
+    readonly disableEndpoint: (learnerId: LearnerId) => Effect.Effect<void>
+  }
+>()("@tutor/core/ports/NotificationRouter") {}

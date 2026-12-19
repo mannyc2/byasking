@@ -43,6 +43,9 @@ export const readingOption = (id: ReadingId): ReadingOption =>
     nodeText: "Half knowing: the word on the tip of your tongue."
   }
 
+/** A variant's value as a reading. */
+export const toReading = (v: string): ReadingId => (v === "knowing" || v === "not" ? v : "half")
+
 export interface SessionBeat {
   readonly id: string
   readonly label: string
@@ -126,8 +129,7 @@ export const beatIndexOf = (stateId: string): number => {
   return index >= 0 ? index : SESSION_BEATS.length - 1
 }
 
-export const beatByState = (stateId: string): SessionBeat =>
-  SESSION_BEATS[beatIndexOf(stateId)] ?? FIRST_BEAT
+export const beatByState = (stateId: string): SessionBeat => SESSION_BEATS[beatIndexOf(stateId)] ?? FIRST_BEAT
 
 export const derivePremiseSignal = (
   beat: SessionBeat,
@@ -137,12 +139,6 @@ export const derivePremiseSignal = (
 ): StageSignal | undefined => {
   const breaksP1 = reading === "half"
   const base: StageSignal | undefined =
-    premiseId === "p1"
-      ? beat.p1 === undefined
-        ? undefined
-        : breaksP1
-        ? beat.p1
-        : { link: "link1" }
-      : undefined
+    premiseId === "p1" ? (beat.p1 === undefined ? undefined : breaksP1 ? beat.p1 : { link: "link1" }) : undefined
   return pressed === premiseId ? { ...base, state: "own" } : base
 }

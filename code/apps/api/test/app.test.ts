@@ -57,15 +57,26 @@ describe("a course across two agents", () => {
     const list = await agent.rpc(personal, "tools/list")
     expect(list.status).toBe(200)
     expect(list.json.result.tools.map((t: any) => t.name)).toContain("record_check")
-    expect((await agent.tool(personal, "whoami")).structuredContent)
-      .toMatchObject({ learnerId, client: "personal", agent: "claude_code", timeZone: "UTC" })
+    expect((await agent.tool(personal, "whoami")).structuredContent).toMatchObject({
+      learnerId,
+      client: "personal",
+      agent: "claude_code",
+      timeZone: "UTC"
+    })
 
     const created = await agent.tool(personal, "create_course", { eventId: ev(1), ...COURSE })
     expect(created.isError).toBeFalsy()
-    const session = (await agent.tool(personal, "start_session", { eventId: ev(2), courseId: "logic" })).structuredContent
+    const session = (await agent.tool(personal, "start_session", { eventId: ev(2), courseId: "logic" }))
+      .structuredContent
     const check = {
-      eventId: ev(3), sessionId: session.sessionId, skillId: "truth-tables", kind: "practice", outcome: "correct",
-      prompted: false, hintCount: 0, targetLevel: 1
+      eventId: ev(3),
+      sessionId: session.sessionId,
+      skillId: "truth-tables",
+      kind: "practice",
+      outcome: "correct",
+      prompted: false,
+      hintCount: 0,
+      targetLevel: 1
     }
     const first = await agent.tool(personal, "record_check", check)
     expect(first.isError).toBeFalsy()
@@ -78,8 +89,11 @@ describe("a course across two agents", () => {
     const oauth = await agent.connect("ada", "tutor:read tutor:write")
     const courses = await agent.tool(oauth.access_token, "list_courses")
     expect(courses.structuredContent.courses.map((c: any) => c.courseId)).toEqual(["logic"])
-    expect((await agent.tool(oauth.access_token, "whoami")).structuredContent)
-      .toMatchObject({ learnerId, client: oauth.clientId, agent: "claude_ai" })
+    expect((await agent.tool(oauth.access_token, "whoami")).structuredContent).toMatchObject({
+      learnerId,
+      client: oauth.clientId,
+      agent: "claude_ai"
+    })
     const other = await agent.tool(oauth.access_token, "start_session", { eventId: ev(4), courseId: "logic" })
     expect(other.structuredContent.otherAgent).toBe("claude_code")
 
@@ -99,7 +113,9 @@ describe("a course across two agents", () => {
         "mcp-protocol-version": "2025-11-25"
       },
       body: JSON.stringify({
-        jsonrpc: "2.0", id: 1, method: "initialize",
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
         params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "old", version: "1" } }
       })
     })
@@ -127,7 +143,9 @@ describe("consent and sign-in", () => {
         method: "POST",
         headers: form,
         body: new URLSearchParams({
-          email: "ada@example.com", return_to: returnTo, "cf-turnstile-response": "solved"
+          email: "ada@example.com",
+          return_to: returnTo,
+          "cf-turnstile-response": "solved"
         })
       })
     expect((await signIn("/authorize?client_id=1")).status).toBe(200)

@@ -26,26 +26,33 @@ export interface BatchStatement {
  * The global directory database. D1 has no interactive transactions, so writes that must land together go through
  * `batch`, which D1 runs as one atomic request.
  */
-export class AuthDb extends Context.Service<AuthDb, {
-  readonly db: AuthDatabase
-  readonly batch: (statements: ReadonlyArray<BatchStatement>) => Effect.Effect<void, SqlError>
-}>()("@tutor/auth/db/client/AuthDb") {
+export class AuthDb extends Context.Service<
+  AuthDb,
+  {
+    readonly db: AuthDatabase
+    readonly batch: (statements: ReadonlyArray<BatchStatement>) => Effect.Effect<void, SqlError>
+  }
+>()("@tutor/auth/db/client/AuthDb") {
   /**
    * Production: Drizzle over `D1Client`, with every query logged through Effect. The caller provides the client,
    * built from the D1 session for the request's `x-d1-bookmark` so reads after a write see it.
    */
   static readonly layer = Layer.effect(
     AuthDb,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* D1Client.D1Client
       const db = yield* D1Drizzle.make({})
       return AuthDb.of({
         db,
         batch: (statements) =>
-          Effect.asVoid(client.batch(statements.map((s) => {
-            const { sql, params } = s.toSQL()
-            return client.unsafe(sql, params)
-          })))
+          Effect.asVoid(
+            client.batch(
+              statements.map((s) => {
+                const { sql, params } = s.toSQL()
+                return client.unsafe(sql, params)
+              })
+            )
+          )
       })
     })
   ).pipe(Layer.provide(Layer.merge(D1Drizzle.DefaultServices, EffectLogger.layer)))

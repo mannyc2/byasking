@@ -11,7 +11,7 @@ const COURSE = /^[a-z0-9][a-z0-9-]{0,63}$/
 const encodePrincipal = Schema.encodeSync(Schema.fromJsonString(Principal))
 
 /** GET /api/me: who is signed in here, for the page's header. A visitor who isn't gets a null, not an error. */
-const me = Effect.gen(function*() {
+const me = Effect.gen(function* () {
   const user = yield* (yield* WebAccounts).currentUser
   return HttpServerResponse.jsonUnsafe(
     { email: Option.getOrNull(Option.map(user, ({ email }) => email)) },
@@ -24,7 +24,7 @@ const me = Effect.gen(function*() {
  * cookie and the page's origin, then forwards the upgrade to the learner's object, which holds the socket and says each
  * time something in the course moves.
  */
-const live = Effect.gen(function*() {
+const live = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   if (request.headers.upgrade?.toLowerCase() !== "websocket") {
     return problem(426, "upgrade_required", "Open this as a WebSocket.", { upgrade: "websocket" })
@@ -51,5 +51,9 @@ export const WebRoutes = Layer.mergeAll(
   HttpRouter.add("GET", "/api/me", me),
   HttpRouter.add("GET", "/api/live", live).pipe(Layer.provide(DirectoryMiddleware.layer)),
   HttpRouter.add("*", "/api/*", problem(404, "not_found", "No such call.")),
-  HttpRouter.add("*", "/*", Effect.flatMap(OAuthServer, (oauth) => oauth.routes))
+  HttpRouter.add(
+    "*",
+    "/*",
+    Effect.flatMap(OAuthServer, (oauth) => oauth.routes)
+  )
 )

@@ -29,20 +29,26 @@ export type EndpointOf<
   O extends Schema.Top,
   E extends ReadonlyArray<Schema.Top>,
   Http extends HttpRoute | undefined
-> = Http extends HttpRoute ? HttpApiEndpoint.HttpApiEndpoint<
-    Name,
-    Http["method"],
-    Http["path"],
-    Http["method"] extends "GET" ? HasParams<Http["path"]> extends true ? Schema.toCodecStringTree<I> : never : never,
-    Http["method"] extends "GET" ?
-      [true, I] extends [HasParams<Http["path"]>, unknown] | [unknown, NoInput] ? never
-      : Schema.toCodecStringTree<I>
-      : never,
-    Http["method"] extends "POST" ? Schema.toCodecJson<I> : never,
-    never,
-    Schema.toCodecJson<O>,
-    JsonCodec<E[number]>
-  >
+> = Http extends HttpRoute
+  ? HttpApiEndpoint.HttpApiEndpoint<
+      Name,
+      Http["method"],
+      Http["path"],
+      Http["method"] extends "GET"
+        ? HasParams<Http["path"]> extends true
+          ? Schema.toCodecStringTree<I>
+          : never
+        : never,
+      Http["method"] extends "GET"
+        ? [true, I] extends [HasParams<Http["path"]>, unknown] | [unknown, NoInput]
+          ? never
+          : Schema.toCodecStringTree<I>
+        : never,
+      Http["method"] extends "POST" ? Schema.toCodecJson<I> : never,
+      never,
+      Schema.toCodecJson<O>,
+      JsonCodec<E[number]>
+    >
   : undefined
 
 /** The scope an endpoint needs, on its annotations. One that never says needs the widest. */
@@ -64,10 +70,13 @@ interface EndpointSpec<
 }
 
 /** Which part of a request holds the contract's input. */
-export const inputPart = (
-  { method, path }: { readonly method: string; readonly path: string }
-): "payload" | "params" | "query" =>
-  method === "POST" ? "payload" : path.includes("/:") ? "params" : "query"
+export const inputPart = ({
+  method,
+  path
+}: {
+  readonly method: string
+  readonly path: string
+}): "payload" | "params" | "query" => (method === "POST" ? "payload" : path.includes("/:") ? "params" : "query")
 
 // The signature says where the route puts the input; the body puts it there.
 export function endpointOf<
@@ -79,12 +88,13 @@ export function endpointOf<
 >(name: Name, spec: EndpointSpec<I, O, E, Http>): EndpointOf<Name, I, O, E, Http>
 export function endpointOf(
   name: string,
-  { errors: error, http, input, output: success, scope }: EndpointSpec<
-    InputSchema,
-    Schema.Top,
-    ReadonlyArray<Schema.Top>,
-    HttpRoute | undefined
-  >
+  {
+    errors: error,
+    http,
+    input,
+    output: success,
+    scope
+  }: EndpointSpec<InputSchema, Schema.Top, ReadonlyArray<Schema.Top>, HttpRoute | undefined>
 ): HttpApiEndpoint.Constraint | undefined {
   if (http === undefined) return undefined
   switch (inputPart(http)) {

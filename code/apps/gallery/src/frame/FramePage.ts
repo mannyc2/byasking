@@ -73,4 +73,3 @@ export const FramePage = FramePageNoDeps.pipe(Component.provide(TellGallery.laye
 
 /** The props for the page as it opens, from its address. */
 export const framePageProps = GalleryBridge.use((bridge) => Effect.map(bridge.currentHash, (hash) => ({ hash })))
-

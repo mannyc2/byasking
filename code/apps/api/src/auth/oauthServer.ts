@@ -31,10 +31,13 @@ export const GrantProps = Schema.Struct({
 export type GrantProps = typeof GrantProps.Type
 
 /** A consent step the learner or their app has to fix. `redirectTo` sends the error back to the app. */
-export class ConsentRefused extends Schema.TaggedError<ConsentRefused, { readonly brand: unique symbol }>()("ConsentRefused", {
-  reason: Schema.String,
-  redirectTo: Schema.Option(Schema.String)
-}) {
+export class ConsentRefused extends Schema.TaggedError<ConsentRefused, { readonly brand: unique symbol }>()(
+  "ConsentRefused",
+  {
+    reason: Schema.String,
+    redirectTo: Schema.Option(Schema.String)
+  }
+) {
   readonly [ErrorReporter.ignore] = true
 }
 
@@ -50,36 +53,48 @@ export type Access = Data.TaggedEnum<{
 export const Access = Data.taggedEnum<Access>()
 
 /** What the OAuth library runs on: its key-value store, and the current event, which it may keep alive. */
-export class OAuthPlatform extends Context.Service<OAuthPlatform, {
-  readonly kv: KvBackend
-  readonly execution: Effect.Effect<ExecutionContext>
-}>()("@tutor/api/auth/oauthServer/OAuthPlatform") {}
+export class OAuthPlatform extends Context.Service<
+  OAuthPlatform,
+  {
+    readonly kv: KvBackend
+    readonly execution: Effect.Effect<ExecutionContext>
+  }
+>()("@tutor/api/auth/oauthServer/OAuthPlatform") {}
 
-export class OAuthServer extends Context.Service<OAuthServer, {
-  /** Token, registration and metadata routes. */
-  readonly routes: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
-  /** Checks the request's bearer token. A personal token is valid only if the caller has already verified it. */
-  readonly authenticate: (request: Request, personal: Option.Option<Principal>) => Effect.Effect<Access>
-  /** The 403 that asks a client to step up to more scopes. */
-  readonly stepUp: (auth: OAuthResourceAuth, scopes: ReadonlyArray<Scope>) => HttpServerResponse.HttpServerResponse
-  readonly beginConsent: (request: Request) => Effect.Effect<
-    { readonly facts: ConsentFacts; readonly handle: string; readonly headers: globalThis.Headers },
-    ConsentRefused
-  >
-  readonly denyConsent: (request: Request, handle: string) => Effect.Effect<globalThis.Headers, ConsentRefused>
-  readonly approveConsent: (request: Request, handle: string, options: {
-    readonly userId: string
-    readonly scopes: ReadonlyArray<Scope>
-    readonly props: (client: { readonly id: string; readonly name: string }) => GrantProps
-  }) => Effect.Effect<globalThis.Headers, ConsentRefused>
-}>()("@tutor/api/auth/oauthServer") {
+export class OAuthServer extends Context.Service<
+  OAuthServer,
+  {
+    /** Token, registration and metadata routes. */
+    readonly routes: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
+    /** Checks the request's bearer token. A personal token is valid only if the caller has already verified it. */
+    readonly authenticate: (request: Request, personal: Option.Option<Principal>) => Effect.Effect<Access>
+    /** The 403 that asks a client to step up to more scopes. */
+    readonly stepUp: (auth: OAuthResourceAuth, scopes: ReadonlyArray<Scope>) => HttpServerResponse.HttpServerResponse
+    readonly beginConsent: (
+      request: Request
+    ) => Effect.Effect<
+      { readonly facts: ConsentFacts; readonly handle: string; readonly headers: globalThis.Headers },
+      ConsentRefused
+    >
+    readonly denyConsent: (request: Request, handle: string) => Effect.Effect<globalThis.Headers, ConsentRefused>
+    readonly approveConsent: (
+      request: Request,
+      handle: string,
+      options: {
+        readonly userId: string
+        readonly scopes: ReadonlyArray<Scope>
+        readonly props: (client: { readonly id: string; readonly name: string }) => GrantProps
+      }
+    ) => Effect.Effect<globalThis.Headers, ConsentRefused>
+  }
+>()("@tutor/api/auth/oauthServer") {
   /**
    * The one place the OAuth library's Promises meet Effect. The library owns tokens, grants and consent handles; nothing
    * here keeps a verdict between requests, so a revoked grant stops working at once.
    */
   static readonly layer = Layer.effect(
     this,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { domain, stage } = yield* WorkerConfig
       const { execution, kv } = yield* OAuthPlatform
       const { authorization, resource } = makeServers(siteOrigin(domain, stage))
@@ -93,22 +108,23 @@ export class OAuthServer extends Context.Service<OAuthServer, {
       const consentStep = <A>(step: (oauth: OAuthHelpers) => Promise<A>): Effect.Effect<A, ConsentRefused> =>
         Effect.flatMap(environment, (env) =>
           // oxlint-disable-next-line effecttsgo/unknown-in-effect-catch, effecttsgo/any-unknown-in-error-context -- sorted out just below
-          Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: (error) => error })).pipe(
-            Effect.catch((error) =>
-              error instanceof AuthorizationError
-                ? Effect.fail(
+          Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: (error) => error })
+        ).pipe(
+          Effect.catch((error) =>
+            error instanceof AuthorizationError
+              ? Effect.fail(
                   new ConsentRefused({ reason: error.description, redirectTo: Option.fromNullishOr(error.redirectTo) })
                 )
-                : error instanceof CimdFetchError
+              : error instanceof CimdFetchError
                 ? Effect.fail(
-                  new ConsentRefused({ reason: "This app could not be verified.", redirectTo: Option.none() })
-                )
+                    new ConsentRefused({ reason: "This app could not be verified.", redirectTo: Option.none() })
+                  )
                 : Effect.die(error)
-            )
           )
+        )
 
       return {
-        routes: Effect.gen(function*() {
+        routes: Effect.gen(function* () {
           const request = yield* Effect.orDie(HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest))
           const isResource = new URL(request.url).pathname.startsWith("/.well-known/oauth-protected-resource")
           const env = yield* environment
@@ -121,7 +137,7 @@ export class OAuthServer extends Context.Service<OAuthServer, {
             )
           )
         }),
-        authenticate: Effect.fn("OAuthServer.authenticate")(function*(request, personal) {
+        authenticate: Effect.fn("OAuthServer.authenticate")(function* (request, personal) {
           const accepted: Array<Accepted> = []
           const env: ResourceEnv = {
             ...(yield* environment),
@@ -141,15 +157,18 @@ export class OAuthServer extends Context.Service<OAuthServer, {
         stepUp: (auth, scopes) => HttpServerResponse.fromWeb(insufficientScope(auth, [...scopes])),
         beginConsent: Effect.fn("OAuthServer.beginConsent")((request: Request) =>
           consentStep((oauth) =>
-            oauth.parseAuthRequest(request).then((asked) =>
-              Promise.all([oauth.describeConsent(asked), oauth.beginConsent(asked)])
-            )
+            oauth
+              .parseAuthRequest(request)
+              .then((asked) => Promise.all([oauth.describeConsent(asked), oauth.beginConsent(asked)]))
           ).pipe(Effect.map(([facts, consent]) => ({ facts, handle: consent.handle, headers: consent.headers })))
         ),
         denyConsent: Effect.fn("OAuthServer.denyConsent")((request: Request, handle: string) =>
-          Effect.map(consentStep((oauth) => oauth.denyConsent(request, handle)), ({ headers }) => headers)
+          Effect.map(
+            consentStep((oauth) => oauth.denyConsent(request, handle)),
+            ({ headers }) => headers
+          )
         ),
-        approveConsent: Effect.fn("OAuthServer.approveConsent")(function*(request, handle, { props, scopes, userId }) {
+        approveConsent: Effect.fn("OAuthServer.approveConsent")(function* (request, handle, { props, scopes, userId }) {
           const approved = yield* consentStep((oauth) => oauth.approveConsent(request, handle, { scope: [...scopes] }))
           const { clientId, redirectUri, scope } = approved.request
           const client = yield* consentStep((oauth) => oauth.lookupClient(clientId))
@@ -190,11 +209,11 @@ const principalOf = ({ auth, props }: Accepted): Principal =>
   "tokenId" in props
     ? props
     : {
-      ...props,
-      tokenId: TokenId.make(`oauth:${auth.clientId}`),
-      client: auth.clientId ?? "unknown",
-      scopes: auth.scope.filter(isScope)
-    }
+        ...props,
+        tokenId: TokenId.make(`oauth:${auth.clientId}`),
+        client: auth.clientId ?? "unknown",
+        scopes: auth.scope.filter(isScope)
+      }
 
 const makeServers = (origin: string) => {
   const authorization = new OAuthAuthorizationServer<OAuthEnv>({
@@ -221,9 +240,9 @@ const makeServers = (origin: string) => {
     validateToken: (env) => (audience, token) => {
       if (!isPersonalToken(token)) {
         // A grant whose props this version can't read counts as no grant, so the app asks the learner again.
-        return authorization.validateToken(audience, token, env).then((valid) =>
-          valid !== null && isGrantProps(valid.props) ? valid : null
-        )
+        return authorization
+          .validateToken(audience, token, env)
+          .then((valid) => (valid !== null && isGrantProps(valid.props) ? valid : null))
       }
       const { personal } = env
       return Promise.resolve(

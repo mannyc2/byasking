@@ -28,19 +28,25 @@ const px = (n: number) => `${n}px`
  * An exhibit in a page of its own, so media queries and `vh` see the width it's given and not the gallery's. `scale`
  * shrinks the picture and leaves the layout alone. A `pinned` one can't be pressed.
  */
-export const ExhibitFrame = <M>(h: Html.H<M>, o: {
-  readonly title: string
-  readonly config: FrameConfig
-  /** Null fills the space there is. */
-  readonly width: number | null
-  readonly height: number
-  readonly scale?: number
-  readonly pinned?: boolean
-}) => {
+export const ExhibitFrame = <M>(
+  h: Html.H<M>,
+  o: {
+    readonly title: string
+    readonly config: FrameConfig
+    /** Null fills the space there is. */
+    readonly width: number | null
+    readonly height: number
+    readonly scale?: number
+    readonly pinned?: boolean
+  }
+) => {
   const scale = o.scale ?? 1
   return h.div
     .class("s-frame")
-    .style({ width: o.width === null ? "100%" : px(Math.round(o.width * scale)), height: px(Math.round(o.height * scale)) })
+    .style({
+      width: o.width === null ? "100%" : px(Math.round(o.width * scale)),
+      height: px(Math.round(o.height * scale))
+    })
     .children(
       h.iframe
         .attr("title", o.title)

@@ -4,9 +4,10 @@ import { call, LearnerMethods, type LearnerMethodName, type Method, type WireRes
 /** Sends one encoded call to the learner's object: its stub's `call`, in the Worker. A call that can't be sent dies. */
 export type Send<R> = (method: LearnerMethodName, wire: unknown) => Effect.Effect<WireResult, never, R>
 
-type Fn<T, R> = T extends Method<infer IA, infer _II, infer AA, infer _AI, infer EA, infer _EI>
-  ? (input: IA) => Effect.Effect<AA, EA, R>
-  : never
+type Fn<T, R> =
+  T extends Method<infer IA, infer _II, infer AA, infer _AI, infer EA, infer _EI>
+    ? (input: IA) => Effect.Effect<AA, EA, R>
+    : never
 
 /** The Learner object's methods, typed, over a stub. Transport failures are defects; declared failures are typed. */
 export type LearnerClient<R> = { readonly [K in LearnerMethodName]: Fn<(typeof LearnerMethods)[K], R> }

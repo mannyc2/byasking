@@ -17,7 +17,8 @@ export const DataPage = Schema.Struct({
 export type DataPage = typeof DataPage.Type
 
 export const exportMyData = defineContract("export_my_data", {
-  description: "Everything recorded about this learner, oldest first, a page at a time. Send nextAfterSeq as afterSeq " +
+  description:
+    "Everything recorded about this learner, oldest first, a page at a time. Send nextAfterSeq as afterSeq " +
     "for the next page.",
   scope: "tutor:manage",
   input: ExportMyData,
@@ -31,7 +32,9 @@ export const exportMyData = defineContract("export_my_data", {
     toModelOutput: ({ events, nextAfterSeq }) =>
       modelText(
         `Exported ${events.length} events; the client has them.` +
-          (nextAfterSeq === null ? " That is all of them." : ` There are more: call again with afterSeq ${nextAfterSeq}.`)
+          (nextAfterSeq === null
+            ? " That is all of them."
+            : ` There are more: call again with afterSeq ${nextAfterSeq}.`)
       )
   }
 })

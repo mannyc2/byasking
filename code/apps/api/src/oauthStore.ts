@@ -68,18 +68,23 @@ export class KvTable {
   }
 
   put(key: string, value: string, options: PutOptions | undefined, nowSeconds: number): void {
-    const expires = options?.expiration ?? (options?.expirationTtl !== undefined ? nowSeconds + options.expirationTtl : null)
+    const expires =
+      options?.expiration ?? (options?.expirationTtl !== undefined ? nowSeconds + options.expirationTtl : null)
     const metadata = options?.metadata === undefined ? null : JSON.stringify(options.metadata)
     this.sql.transaction(() => {
       this.sql.run(
         "INSERT INTO kv (key, value, expires_at, metadata) VALUES (?, ?, ?, ?) " +
           "ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at, metadata = excluded.metadata",
-        key, value, expires === null ? null : Math.floor(expires), metadata
+        key,
+        value,
+        expires === null ? null : Math.floor(expires),
+        metadata
       )
       // Expired rows go a few at a time, so no single write pays for a large sweep.
       this.sql.run(
         "DELETE FROM kv WHERE key IN (SELECT key FROM kv WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?)",
-        nowSeconds, SWEEP_BATCH
+        nowSeconds,
+        SWEEP_BATCH
       )
     })
   }
@@ -96,7 +101,11 @@ export class KvTable {
     const rows = this.sql.all(
       "SELECT key, expires_at, metadata FROM kv WHERE substr(key, 1, ?) = ? AND key > ? " +
         "AND (expires_at IS NULL OR expires_at > ?) ORDER BY key LIMIT ?",
-      prefix.length, prefix, after, nowSeconds, limit + 1
+      prefix.length,
+      prefix,
+      after,
+      nowSeconds,
+      limit + 1
     )
     const page = rows.slice(0, limit)
     const keys = page.map((row): ListedKey => ({
@@ -143,10 +152,10 @@ const asText = (value: unknown): Effect.Effect<string> =>
   Predicate.isString(value)
     ? Effect.succeed(value)
     : value instanceof ArrayBuffer || ArrayBuffer.isView(value)
-    ? Effect.succeed(new TextDecoder().decode(value))
-    : value instanceof ReadableStream
-    ? Effect.promise(() => new Response(value).text())
-    : Effect.succeed(String(value))
+      ? Effect.succeed(new TextDecoder().decode(value))
+      : value instanceof ReadableStream
+        ? Effect.promise(() => new Response(value).text())
+        : Effect.succeed(String(value))
 
 /**
  * The KV namespace shape the OAuth library reads from `env.OAUTH_KV`. The library calls it with Promises, so this is
@@ -155,11 +164,13 @@ const asText = (value: unknown): Effect.Effect<string> =>
 export const kvNamespace = (backend: KvBackend, run: <A>(effect: Effect.Effect<A>) => Promise<A>) => ({
   get: (key: string, options?: unknown) => run(Effect.map(backend.get(key), (value) => readAs(value, options))),
   getWithMetadata: (key: string, options?: unknown) =>
-    run(Effect.map(backend.getWithMetadata(key), ({ metadata, value }) => ({
-      value: readAs(value, options),
-      metadata,
-      cacheStatus: null
-    }))),
+    run(
+      Effect.map(backend.getWithMetadata(key), ({ metadata, value }) => ({
+        value: readAs(value, options),
+        metadata,
+        cacheStatus: null
+      }))
+    ),
   put: (key: string, value: unknown, options?: PutOptions) =>
     run(Effect.flatMap(asText(value), (text) => backend.put(key, text, options))),
   delete: (key: string) => run(backend.delete(key)),

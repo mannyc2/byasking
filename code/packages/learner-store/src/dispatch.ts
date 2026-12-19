@@ -4,10 +4,13 @@ import { ReviewDue } from "@tutor/core"
 import type { OutboxMessage } from "./repos/outbox.ts"
 
 /** A queue refused a batch. The rows stay pending and the next alarm sends them again. */
-export class OutboxDispatchFailed extends Schema.TaggedError<OutboxDispatchFailed, { readonly brand: unique symbol }>()("OutboxDispatchFailed", {
-  channel: Schema.Literals(["notification", "analytics"]),
-  reason: Schema.String
-}) {
+export class OutboxDispatchFailed extends Schema.TaggedError<OutboxDispatchFailed, { readonly brand: unique symbol }>()(
+  "OutboxDispatchFailed",
+  {
+    channel: Schema.Literals(["notification", "analytics"]),
+    reason: Schema.String
+  }
+) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
     return `The ${this.channel} queue refused a batch: ${this.reason}. The rows stay pending for the next alarm.`
@@ -28,13 +31,16 @@ const encodeFact = Schema.encodeEffect(AnalyticsFact)
  * Where the alarm sends the outbox. The Learner object requires it and its host Worker provides it, bound to the
  * notifications and analytics queues.
  */
-export class OutboxDispatcher extends Context.Service<OutboxDispatcher, {
-  readonly send: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, OutboxDispatchFailed>
-}>()("@tutor/learner-store/dispatch/OutboxDispatcher") {
+export class OutboxDispatcher extends Context.Service<
+  OutboxDispatcher,
+  {
+    readonly send: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, OutboxDispatchFailed>
+  }
+>()("@tutor/learner-store/dispatch/OutboxDispatcher") {
   /** Splits a batch by channel and sends each part, encoded, to its queue. */
   static readonly fromQueues = (queues: QueueSenders): OutboxDispatcher["Service"] =>
     OutboxDispatcher.of({
-      send: Effect.fn("OutboxDispatcher.send")(function*(messages) {
+      send: Effect.fn("OutboxDispatcher.send")(function* (messages) {
         const reminders = yield* Effect.forEach(
           messages.flatMap((m) => (m.channel === "notification" ? [m] : [])),
           (m) => encodeReminder(m.reminder).pipe(Effect.orDie)

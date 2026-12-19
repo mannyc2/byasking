@@ -20,8 +20,9 @@ const current = (is: boolean) => (is ? "page" : undefined)
 
 /** Every exhibit by group, and a box to find one. */
 export const Sidebar = (h: H, model: GalleryModel, mode: GalleryMode, shown: Exhibit | undefined) => {
-  const groups = EXHIBIT_GROUPS.map((group) => ({ group, found: exhibitsByGroup(group, model.query) }))
-    .filter(({ found }) => found.length > 0)
+  const groups = EXHIBIT_GROUPS.map((group) => ({ group, found: exhibitsByGroup(group, model.query) })).filter(
+    ({ found }) => found.length > 0
+  )
   return stack(h.aside.class("s-side"), { gap: 5 }).children(
     Span(h, { role: "label" }).children("Component gallery"),
     h.input
@@ -34,36 +35,46 @@ export const Sidebar = (h: H, model: GalleryModel, mode: GalleryMode, shown: Exh
     stack(h.nav.attr("aria-label", "Exhibits"), { gap: 5 }).children(
       groups.length === 0 && Text(h, { role: "small", tone: "muted" }).children("Nothing matches."),
       groups.map(({ found, group }) =>
-        Stack(h, { gap: 1 }).key(group).children(
-          Span(h, { role: "small", tone: "muted" }).children(group),
-          h.ul.class("s-list").children(
-            found.map((exhibit) =>
-              h.li.key(exhibit.id).children(
-                h.a
-                  .attr("href", hrefFor(mode, exhibit.id))
-                  .attr("aria-current", current(exhibit.id === shown?.id))
-                  .children(exhibit.title)
+        Stack(h, { gap: 1 })
+          .key(group)
+          .children(
+            Span(h, { role: "small", tone: "muted" }).children(group),
+            h.ul.class("s-list").children(
+              found.map((exhibit) =>
+                h.li.key(exhibit.id).children(
+                  h.a
+                    .attr("href", hrefFor(mode, exhibit.id))
+                    .attr("aria-current", current(exhibit.id === shown?.id))
+                    .children(exhibit.title)
+                )
               )
             )
           )
-        )
       )
     )
   )
 }
 
-const Choice = (h: H, o: {
-  readonly label: string
-  readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
-  readonly picked: string
-  readonly onPick: (value: string) => GalleryMessage
-}) =>
-  Row(h, { gap: 2, wrap: true }).attr("role", "group").attr("aria-label", o.label).children(
-    Span(h, { role: "small", tone: "muted" }).class("s-choice-label").children(o.label),
-    o.options.map(({ label, value }) =>
-      Pressable(h, { size: "small", pressed: value === o.picked, onPress: o.onPick(value) }).key(value).children(label)
+const Choice = (
+  h: H,
+  o: {
+    readonly label: string
+    readonly options: ReadonlyArray<{ readonly value: string; readonly label: string }>
+    readonly picked: string
+    readonly onPick: (value: string) => GalleryMessage
+  }
+) =>
+  Row(h, { gap: 2, wrap: true })
+    .attr("role", "group")
+    .attr("aria-label", o.label)
+    .children(
+      Span(h, { role: "small", tone: "muted" }).class("s-choice-label").children(o.label),
+      o.options.map(({ label, value }) =>
+        Pressable(h, { size: "small", pressed: value === o.picked, onPress: o.onPick(value) })
+          .key(value)
+          .children(label)
+      )
     )
-  )
 
 const toVision = Schema.decodeUnknownSync(CvdMode)
 
@@ -75,7 +86,9 @@ const Seen = (h: H, model: GalleryModel) =>
       pressed: model.theme === "dark",
       onPress: Msg.PickedTheme({ theme: model.theme === "dark" ? "light" : "dark" })
     }).children("Dark"),
-    Pressable(h, { size: "small", pressed: model.reducedMotion, onPress: Msg.ToggledMotion() }).children("Reduced motion"),
+    Pressable(h, { size: "small", pressed: model.reducedMotion, onPress: Msg.ToggledMotion() }).children(
+      "Reduced motion"
+    ),
     Pressable(h, { size: "small", pressed: model.showParts, onPress: Msg.ToggledParts() }).children("Show parts"),
     h.select
       .class("p-input s-select")
@@ -96,7 +109,11 @@ export const Controls = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: 
     Row(h, { gap: 4, justify: "between", wrap: true }).children(
       row(h.nav.class("s-tabs").attr("aria-label", "Ways of looking at it"), { gap: 4 }).children(
         MODES.map(([id, label]) =>
-          h.a.key(id).attr("href", hrefFor(id, exhibit.id)).attr("aria-current", current(id === mode)).children(label)
+          h.a
+            .key(id)
+            .attr("href", hrefFor(id, exhibit.id))
+            .attr("aria-current", current(id === mode))
+            .children(label)
         )
       ),
       Seen(h, model)

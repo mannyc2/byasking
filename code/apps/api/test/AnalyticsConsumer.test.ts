@@ -18,9 +18,14 @@ const setup = (fail = false) => {
   const files = new Map<string, string>()
   const layer = analyticsSinkR2.pipe(
     Layer.provide(CryptoTest),
-    Layer.provide(Layer.succeed(FactFiles, {
-      put: (path, contents) => fail ? Effect.fail(new AnalyticsSinkError({ cause: "R2 is down" })) : Effect.sync(() => void files.set(path, contents))
-    }))
+    Layer.provide(
+      Layer.succeed(FactFiles, {
+        put: (path, contents) =>
+          fail
+            ? Effect.fail(new AnalyticsSinkError({ cause: "R2 is down" }))
+            : Effect.sync(() => void files.set(path, contents))
+      })
+    )
   )
   const rows = () => [...files.values()].flatMap((text) => text.trimEnd().split("\n")).map((line) => JSON.parse(line))
   return { files, layer, rows }
@@ -29,7 +34,7 @@ const setup = (fail = false) => {
 describe("AnalyticsConsumer", () => {
   it.effect("writes one file of JSON lines per day, and the same batch again writes the same files", () => {
     const { files, layer, rows } = setup()
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const bodies = [fact(1), fact(2, "2026-12-19"), fact(3, "2026-12-19")]
       yield* AnalyticsConsumer(batchOf(bodies).stream)
       const once = new Map(files)
@@ -46,7 +51,7 @@ describe("AnalyticsConsumer", () => {
 
   it.effect("keeps one row for a fact delivered twice in a batch, and every fact one write gave", () => {
     const { layer, rows } = setup()
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       yield* AnalyticsConsumer(batchOf([fact(1), fact(1), fact(1, undefined, { _tag: "CheckVoided", seq: 2 })]).stream)
       expect(rows().map((row) => row._tag)).toEqual(["SessionStarted", "CheckVoided"])
     }).pipe(Effect.provide(layer))
@@ -54,7 +59,7 @@ describe("AnalyticsConsumer", () => {
 
   it.effect("sends back only the message it can't read", () => {
     const { layer, rows } = setup()
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const { settled, stream } = batchOf([fact(1), { _tag: "Nonsense" }])
       yield* AnalyticsConsumer(stream)
       expect(settled).toEqual({ m2: "retry" })
@@ -63,8 +68,9 @@ describe("AnalyticsConsumer", () => {
   })
 
   it.effect("fails the batch when the sink is down, so the queue brings it back", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const error = yield* Effect.flip(AnalyticsConsumer(batchOf([fact(1)]).stream))
       expect(error._tag).toBe("AnalyticsSinkError")
-    }).pipe(Effect.provide(setup(true).layer)))
+    }).pipe(Effect.provide(setup(true).layer))
+  )
 })

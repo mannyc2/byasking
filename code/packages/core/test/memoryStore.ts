@@ -1,6 +1,12 @@
 import { DateTime, Effect, Layer, Ref, Result, Schema } from "effect"
 import {
-  type Actor, type CourseId, EVENT_SCHEMA_VERSION, type EventRecord, IdempotencyConflict, project, type TutorEvent,
+  type Actor,
+  type CourseId,
+  EVENT_SCHEMA_VERSION,
+  type EventRecord,
+  IdempotencyConflict,
+  project,
+  type TutorEvent,
   WriteRefused
 } from "@tutor/domain"
 import { ladderNext } from "@tutor/scheduler"
@@ -16,7 +22,10 @@ interface Memory {
 }
 
 const settings = { timeZone: "UTC", nudgesEnabled: true }
-const isAbout = (courseId: CourseId) => ({ event }: EventRecord) => event.courseId === courseId
+const isAbout =
+  (courseId: CourseId) =>
+  ({ event }: EventRecord) =>
+    event.courseId === courseId
 
 /** LearnerTx on a Ref: what the learner's object does with SQLite, without limits or an outbox. */
 export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
@@ -27,7 +36,12 @@ export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
     actor,
     now
   })
-  const append = (records: ReadonlyArray<EventRecord>, events: ReadonlyArray<TutorEvent>, eventId: EventRecord["eventId"], now: DateTime.Utc) => [
+  const append = (
+    records: ReadonlyArray<EventRecord>,
+    events: ReadonlyArray<TutorEvent>,
+    eventId: EventRecord["eventId"],
+    now: DateTime.Utc
+  ) => [
     ...records,
     ...events.map((event, part): EventRecord => ({
       seq: (records.at(-1)?.seq ?? 0) + part + 1,
@@ -40,7 +54,7 @@ export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
     }))
   ]
   const write = <A, E>({ decide, eventId, input, operation, output }: LearnerWrite<A, E>) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const now = yield* DateTime.now
       const request = JSON.stringify([operation, input])
       const result = yield* Ref.modify(memory, (state): [Result.Result<A, E | WriteRefused>, Memory] => {
@@ -76,4 +90,7 @@ export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
 
 export const emptyMemory: Memory = { records: [], answers: new Map() }
 export const MemoryTx = (actor: Actor) =>
-  Layer.effect(LearnerTx, Effect.map(Ref.make(emptyMemory), (memory) => memoryTx(memory, actor)))
+  Layer.effect(
+    LearnerTx,
+    Effect.map(Ref.make(emptyMemory), (memory) => memoryTx(memory, actor))
+  )

@@ -1,12 +1,14 @@
 import type { Exhibit, ExhibitGroup } from "../core/exhibit.ts"
+import { codeWalkExhibit } from "./code-walk.exhibit.ts"
 import { pressableExhibit, textFieldExhibit } from "./action.exhibit.ts"
 import { layoutExhibit } from "./layout.exhibit.ts"
 import { sessionStageExhibit } from "./session-stage.exhibit.ts"
 import { signalExhibit } from "./signal.exhibit.ts"
-import { codeWalkExhibit, stagePrimitivesExhibit } from "./stage.exhibit.ts"
+import { stagePrimitivesExhibit } from "./stage.exhibit.ts"
 import { statedGuessExhibit } from "./stated-guess.exhibit.ts"
 import { todayScreenExhibit } from "./today.exhibit.ts"
-import { tokensColourExhibit, tokensScaleExhibit, tokensTypeExhibit } from "./tokens.exhibit.ts"
+import { tokensScaleExhibit, tokensTypeExhibit } from "./tokens.exhibit.ts"
+import { tokensColourExhibit } from "./tokens-colour.exhibit.ts"
 
 export const EXHIBIT_GROUPS: ReadonlyArray<ExhibitGroup> = ["Screens", "Session", "Primitives", "Tokens"]
 

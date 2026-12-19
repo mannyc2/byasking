@@ -19,7 +19,14 @@ describe("routes", () => {
   })
 
   it("takes anything else, or a course id that can't be one, for a page that doesn't exist", () => {
-    for (const url of ["/nowhere", "/courses", "/courses/Logic", "/courses/a%20b", "/session/-meno", "/session/meno/x"]) {
+    for (const url of [
+      "/nowhere",
+      "/courses",
+      "/courses/Logic",
+      "/courses/a%20b",
+      "/session/-meno",
+      "/session/meno/x"
+    ]) {
       expect(parsed(url)._tag, url).toBe("NotFound")
     }
   })

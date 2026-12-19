@@ -13,10 +13,14 @@ const clamp = (n: number) => Math.max(0, Math.min(TOP, n))
  * A correct review never brings a due date forward, and a wrong one never lengthens the interval.
  */
 export const ladderNext = (card: Card, rate: Rating, at: DateTime.Utc): LadderCard => {
-  const step = rate === "again" ? 0
-    : rate === "hard" ? clamp(card.step)
-    : rate === "good" ? clamp(card.step + 1)
-    : clamp(card.step + 2)
+  const step =
+    rate === "again"
+      ? 0
+      : rate === "hard"
+        ? clamp(card.step)
+        : rate === "good"
+          ? clamp(card.step + 1)
+          : clamp(card.step + 2)
   return {
     _tag: "Ladder",
     step,

@@ -1,10 +1,33 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, DateTime, Equal, HashMap, Hash, Option, Schema } from "effect"
 import {
-  courseSkills, emptyProjection, type EventRecord, findSkill, isDue, type LearnerProjection, nextSkill, project, SkillKey,
+  courseSkills,
+  emptyProjection,
+  type EventRecord,
+  findSkill,
+  isDue,
+  type LearnerProjection,
+  nextSkill,
+  project,
+  SkillKey,
   type TutorEvent
 } from "../src/index.ts"
-import { a, actor, b, check, course, day, enrolled, level, record, rules, session, started, stateOf, uuid } from "./fixtures.ts"
+import {
+  a,
+  actor,
+  b,
+  check,
+  course,
+  day,
+  enrolled,
+  level,
+  record,
+  rules,
+  session,
+  started,
+  stateOf,
+  uuid
+} from "./fixtures.ts"
 
 const codes = ["mixes_up_or", "drops_negation", "affirms_consequent"] as const
 const Codes = Schema.Array(Schema.Literals(codes))
@@ -22,11 +45,13 @@ type CheckStep = typeof CheckStep.Type
 /** A course with one session, the given checks, and a void after each check marked so. */
 const history = (steps: ReadonlyArray<CheckStep>): ReadonlyArray<EventRecord> => {
   const at = (hour: number) => DateTime.add(day(2), { hours: hour })
-  const events = steps.flatMap(({ hour, skill, voided, ...rest }, i): ReadonlyArray<readonly [TutorEvent, DateTime.Utc]> => {
-    const checkId = uuid(500 + i)
-    const taken = [check({ checkId, skillId: skill, ...rest }), at(hour)] as const
-    return voided ? [taken, [{ _tag: "CheckVoided", checkId, courseId: course, skillId: skill }, at(hour)]] : [taken]
-  })
+  const events = steps.flatMap(
+    ({ hour, skill, voided, ...rest }, i): ReadonlyArray<readonly [TutorEvent, DateTime.Utc]> => {
+      const checkId = uuid(500 + i)
+      const taken = [check({ checkId, skillId: skill, ...rest }), at(hour)] as const
+      return voided ? [taken, [{ _tag: "CheckVoided", checkId, courseId: course, skillId: skill }, at(hour)]] : [taken]
+    }
+  )
   return [record(1, enrolled, day(1)), record(2, started, day(1)), ...events.map(([e, t], i) => record(i + 3, e, t))]
 }
 const Steps = Arbitrary.array(Arbitrary.schema(CheckStep), { maxLength: 12 })
@@ -34,24 +59,40 @@ const skill = (p: LearnerProjection, id = a) => Option.getOrThrow(findSkill(p, c
 const theCourse = (p: LearnerProjection) => Option.getOrThrow(HashMap.get(p.courses, course))
 
 describe("project", () => {
-  it.prop("gives the same state whatever order events arrive in", [Steps, Schema.Array(Schema.Int)], ([steps, keys]) => {
-    const records = history(steps)
-    const shuffled = records.map((r, i) => ({ r, key: keys[i] ?? i })).sort((x, y) => x.key - y.key).map(({ r }) => r)
-    return Equal.equals(project(shuffled, rules), project(records, rules))
-  })
-
-  it.prop("keeps a misconception open exactly when its last mention noted it without resolving it", [Steps], ([steps]) => {
-    const p = project(history(steps), rules)
-    const byTime = steps.map((s, i) => ({ s, i })).sort((x, y) => x.s.hour - y.s.hour || x.i - y.i).map(({ s }) => s)
-    for (const id of [a, b]) {
-      const counted = byTime.filter((s) => s.skill === id && !s.voided)
-      const open = codes.filter((code) => {
-        const last = counted.findLast((s) => s.misconceptions.includes(code) || s.resolvedMisconceptions.includes(code))
-        return last !== undefined && !last.resolvedMisconceptions.includes(code)
-      })
-      expect([...skill(p, id).misconceptions].sort()).toEqual([...open].sort())
+  it.prop(
+    "gives the same state whatever order events arrive in",
+    [Steps, Schema.Array(Schema.Int)],
+    ([steps, keys]) => {
+      const records = history(steps)
+      const shuffled = records
+        .map((r, i) => ({ r, key: keys[i] ?? i }))
+        .sort((x, y) => x.key - y.key)
+        .map(({ r }) => r)
+      return Equal.equals(project(shuffled, rules), project(records, rules))
     }
-  })
+  )
+
+  it.prop(
+    "keeps a misconception open exactly when its last mention noted it without resolving it",
+    [Steps],
+    ([steps]) => {
+      const p = project(history(steps), rules)
+      const byTime = steps
+        .map((s, i) => ({ s, i }))
+        .sort((x, y) => x.s.hour - y.s.hour || x.i - y.i)
+        .map(({ s }) => s)
+      for (const id of [a, b]) {
+        const counted = byTime.filter((s) => s.skill === id && !s.voided)
+        const open = codes.filter((code) => {
+          const last = counted.findLast(
+            (s) => s.misconceptions.includes(code) || s.resolvedMisconceptions.includes(code)
+          )
+          return last !== undefined && !last.resolvedMisconceptions.includes(code)
+        })
+        expect([...skill(p, id).misconceptions].sort()).toEqual([...open].sort())
+      }
+    }
+  )
 
   it.prop("leaves a voided check out, as if it had never been recorded", [Steps], ([steps]) => {
     const kept = project(history(steps.filter((s) => !s.voided)), rules)
@@ -72,7 +113,11 @@ describe("project", () => {
   it("tracks what the last session left for the next, and which sessions are open", () => {
     const open = stateOf([enrolled, started])
     expect(Option.getOrThrow(HashMap.get(open.sessions, session))).toEqual({
-      session, courseId: course, actor, startedAt: day(1), lastSeenAt: day(1)
+      session,
+      courseId: course,
+      actor,
+      startedAt: day(1),
+      lastSeenAt: day(1)
     })
     const ended: TutorEvent = { _tag: "SessionEnded", session, courseId: course, focusNext: b, nextStep: "Try a proof" }
     const p = stateOf([enrolled, started, ended])
@@ -82,7 +127,12 @@ describe("project", () => {
 
   it("starts evidence over at a new level", () => {
     const raised: TutorEvent = {
-      _tag: "LevelChanged", courseId: course, skillId: a, from: level(0), to: level(1), reason: "requested"
+      _tag: "LevelChanged",
+      courseId: course,
+      skillId: a,
+      from: level(0),
+      to: level(1),
+      reason: "requested"
     }
     expect(skill(stateOf([enrolled, started, check(), raised]))).toMatchObject({ level: 1, evidence: [], version: 4 })
   })
@@ -102,7 +152,12 @@ describe("project", () => {
 describe("reading a projection", () => {
   it("lists prerequisites first, and teaches the first skill whose prerequisites are ready", () => {
     const placed: TutorEvent = {
-      _tag: "LevelChanged", courseId: course, skillId: a, from: level(0), to: level(3), reason: "placement"
+      _tag: "LevelChanged",
+      courseId: course,
+      skillId: a,
+      from: level(0),
+      to: level(3),
+      reason: "placement"
     }
     const p = stateOf([enrolled])
     expect(courseSkills(p, theCourse(p)).map((s) => s.skillId)).toEqual([a, b])
@@ -112,7 +167,11 @@ describe("reading a projection", () => {
   })
   it("calls a skill due from the moment its card says so", () => {
     const p = stateOf([enrolled, started, check()])
-    expect([isDue(skill(p), day(1)), isDue(skill(p), day(2)), isDue(skill(p, b), day(30))]).toEqual([false, true, false])
+    expect([isDue(skill(p), day(1)), isDue(skill(p), day(2)), isDue(skill(p, b), day(30))]).toEqual([
+      false,
+      true,
+      false
+    ])
   })
 })
 

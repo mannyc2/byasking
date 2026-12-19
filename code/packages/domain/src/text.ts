@@ -22,9 +22,8 @@ const toPlain = SchemaTransformation.transform({
  * lengthen it.
  */
 export const PlainText = (max: number) =>
-  Schema.String
-    .annotate({ description: `Plain text, at most ${max} characters, no links or markup` })
-    .pipe(Schema.decodeTo(
+  Schema.String.annotate({ description: `Plain text, at most ${max} characters, no links or markup` }).pipe(
+    Schema.decodeTo(
       Schema.String.check(
         Schema.isMaxCodePoints(max, { message: `it is longer than ${max} characters` }),
         lacks(HTML, "markup"),
@@ -32,7 +31,8 @@ export const PlainText = (max: number) =>
         lacks(URL, "a link")
       ),
       toPlain
-    ))
+    )
+  )
 
 /** A course's title or a skill's name. */
 export const Name = PlainText(120).check(Schema.isMinLength(1, { message: "it is empty" }))

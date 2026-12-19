@@ -14,17 +14,23 @@ export const AUTH_MIGRATIONS_DIR = fileURLToPath(new URL("../../drizzle", import
  */
 export const AuthDbMemory = Layer.effect(
   AuthDb,
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const client = yield* SqliteClient.SqliteClient
     const db = yield* NodeDrizzle.makeWithDefaults()
     yield* migrate(db, { migrationsFolder: AUTH_MIGRATIONS_DIR }).pipe(Effect.orDie)
     return AuthDb.of({
       db,
       batch: (statements) =>
-        client.withTransaction(Effect.forEach(statements, (s) => {
-          const { sql, params } = s.toSQL()
-          return client.unsafe(sql, params).raw
-        }, { discard: true }))
+        client.withTransaction(
+          Effect.forEach(
+            statements,
+            (s) => {
+              const { sql, params } = s.toSQL()
+              return client.unsafe(sql, params).raw
+            },
+            { discard: true }
+          )
+        )
     })
   })
 ).pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:" })), Layer.orDie)

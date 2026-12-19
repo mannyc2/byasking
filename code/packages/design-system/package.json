@@ -2,7 +2,9 @@
   "name": "@tutor/design-system",
   "private": true,
   "type": "module",
-  "imports": { "#ds/*": "./src/*" },
+  "imports": {
+    "#ds/*": "./src/*"
+  },
   "exports": {
     ".": "./src/primitives/index.ts",
     "./tokens": "./src/tokens.ts",
@@ -13,5 +15,7 @@
     "typecheck": "tsc -p .",
     "css": "node --experimental-strip-types src/build-css.ts"
   },
-  "dependencies": { "effect": "4.2.1" }
+  "dependencies": {
+    "effect": "4.2.1"
+  }
 }

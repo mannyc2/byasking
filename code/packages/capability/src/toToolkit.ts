@@ -15,14 +15,12 @@ export const toToolkit = <const C extends ToolContract>(contracts: ReadonlyArray
   const toolkit = Toolkit.make(...tools)
   // A handler is stored under its tool. So a toolkit of the same tools, typed openly, takes them all as one record.
   const open = Toolkit.make(...contracts.map((contract): Tool.Any => contract.tool))
-  const layer: Layer.Layer<
-    Tool.HandlersFor<Toolkit.Tools<typeof toolkit>>,
-    never,
-    Implementations<C>
-  > = open.toLayer(Effect.gen(function*() {
-    const runs = new Map<string, Effect.Success<Runnable["service"]>>()
-    for (const contract of contracts) runs.set(contract.contractName, yield* contract.service)
-    return Object.fromEntries(runs)
-  }))
+  const layer: Layer.Layer<Tool.HandlersFor<Toolkit.Tools<typeof toolkit>>, never, Implementations<C>> = open.toLayer(
+    Effect.gen(function* () {
+      const runs = new Map<string, Effect.Success<Runnable["service"]>>()
+      for (const contract of contracts) runs.set(contract.contractName, yield* contract.service)
+      return Object.fromEntries(runs)
+    })
+  )
   return { toolkit, layer, tools }
 }

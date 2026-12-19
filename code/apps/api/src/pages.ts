@@ -28,11 +28,15 @@ const htmlHeaders = (extra?: Headers) => {
 
 /** A page as a response. It goes through a web Response because the OAuth library's headers may set several cookies. */
 export const pageResponse = (html: string, options: { readonly status?: number; readonly headers?: Headers } = {}) =>
-  HttpServerResponse.fromWeb(new Response(html, { status: options.status ?? 200, headers: htmlHeaders(options.headers) }))
+  HttpServerResponse.fromWeb(
+    new Response(html, { status: options.status ?? 200, headers: htmlHeaders(options.headers) })
+  )
 
-export const signInPage = (
-  options: { readonly returnTo: string; readonly siteKey: Option.Option<string>; readonly error?: string | undefined }
-) =>
+export const signInPage = (options: {
+  readonly returnTo: string
+  readonly siteKey: Option.Option<string>
+  readonly error?: string | undefined
+}) =>
   page(
     "Sign in to Socratic tutor",
     `<h1>Sign in</h1>
@@ -41,13 +45,20 @@ ${options.error ? `<p class="warn">${escape(options.error)}</p>` : ""}
 <form method="post" action="/sign-in">
 <input type="hidden" name="return_to" value="${escape(options.returnTo)}">
 <p><label>Email<br><input type="email" name="email" required autocomplete="email"></label></p>
-${Option.isSome(options.siteKey) ? `<div class="cf-turnstile" data-sitekey="${escape(options.siteKey.value)}"></div>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : ""}
+${
+  Option.isSome(options.siteKey)
+    ? `<div class="cf-turnstile" data-sitekey="${escape(options.siteKey.value)}"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+    : ""
+}
 <p><button type="submit">Email me a link</button></p></form>`
   )
 
 export const checkEmailPage = () =>
-  page("Check your email", `<h1>Check your email</h1><p>If that address can sign in, a link is on its way. It works once, for 10 minutes.</p>`)
+  page(
+    "Check your email",
+    `<h1>Check your email</h1><p>If that address can sign in, a link is on its way. It works once, for 10 minutes.</p>`
+  )
 
 export interface ConsentFacts {
   readonly clientName: string
@@ -71,4 +82,5 @@ ${d.scope.map((s) => `<p><label><input type="checkbox" name="scope" value="${esc
 <p><button name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button></p></form>`
   )
 
-export const errorPage = (message: string) => page("Something went wrong", `<h1>That didn't work</h1><p>${escape(message)}</p>`)
+export const errorPage = (message: string) =>
+  page("Something went wrong", `<h1>That didn't work</h1><p>${escape(message)}</p>`)

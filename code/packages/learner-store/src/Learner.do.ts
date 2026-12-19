@@ -35,27 +35,31 @@ const environment = Layer.mergeAll(
   ReviewScheduler.layer
 )
 
-const refuse = (status: number, message: string) => HttpServerResponse.jsonUnsafe({ error: "refused", message }, { status })
+const refuse = (status: number, message: string) =>
+  HttpServerResponse.jsonUnsafe({ error: "refused", message }, { status })
 
 export default Learner.make(
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const migrations = yield* Cloudflare.SqlMigrations(LEARNER_MIGRATIONS_PATH)
     const dispatcher = yield* OutboxDispatcher
     // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- Alchemy runs the inner Effect once per activation
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
       const runtime = yield* RuntimeContext
       const inRuntime = <A>(effect: Effect.Effect<A, never, RuntimeContext>) =>
         Effect.provideService(effect, RuntimeContext, runtime)
       const name = Schema.decodeUnknownOption(LearnerId)(state.id.name)
-      if (Option.isNone(name)) return yield* Effect.die("A Learner object is addressed by its learner id: use getByName")
+      if (Option.isNone(name))
+        return yield* Effect.die("A Learner object is addressed by its learner id: use getByName")
 
       const clock = AlarmClock.of({
         set: (at) =>
-          inRuntime(Option.match(at, {
-            onNone: () => state.storage.deleteAlarm(),
-            onSome: (t) => state.storage.setAlarm(DateTime.toEpochMillis(t))
-          }))
+          inRuntime(
+            Option.match(at, {
+              onNone: () => state.storage.deleteAlarm(),
+              onSome: (t) => state.storage.setAlarm(DateTime.toEpochMillis(t))
+            })
+          )
       })
       // Built once per activation, in the activation's scope: migrations apply here, before any method runs, and
       // the live hub's subscriber lives as long as the object stays awake.
@@ -77,7 +81,7 @@ export default Learner.make(
         alarm: () => object.alarm,
         // The session page's live socket at /api/live. The Api Worker has checked the cookie and set the principal
         // header. The socket is hibernatable, so an idle object with pages open costs nothing.
-        fetch: Effect.gen(function*() {
+        fetch: Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           const url = new URL(request.url, "https://learner.internal")
           const live = readLiveRequest(url, (header) => request.headers[header.toLowerCase()] ?? null)

@@ -6,7 +6,14 @@ import { Tool } from "effect/ai"
 import * as JsonSchema from "effect/JsonSchema"
 import { SkillId } from "@tutor/domain"
 import {
-  apiContracts, Capabilities, ClientInteraction, type Principal, toolContracts, TutorApi, TutorApiHandlers, TutorTools
+  apiContracts,
+  Capabilities,
+  ClientInteraction,
+  type Principal,
+  toolContracts,
+  TutorApi,
+  TutorApiHandlers,
+  TutorTools
 } from "../src/index.ts"
 import { AppServices, course, everything, newCourse, principal, requestServices, uuid } from "./world.ts"
 
@@ -14,10 +21,12 @@ import { AppServices, course, everything, newCourse, principal, requestServices,
 const serverFor = (caller: Principal) => {
   const PerRequest = HttpRouter.middleware<{
     provides: Layer.Success<ReturnType<typeof requestServices>> | ClientInteraction
-  }>()(Effect.map(
-    Layer.build(Layer.merge(requestServices(caller), ClientInteraction.firstParty)),
-    (services) => (answer) => Effect.provideContext(answer, services)
-  ))
+  }>()(
+    Effect.map(
+      Layer.build(Layer.merge(requestServices(caller), ClientInteraction.firstParty)),
+      (services) => (answer) => Effect.provideContext(answer, services)
+    )
+  )
   return TutorApiHandlers.pipe(
     Layer.provide(Capabilities),
     Layer.provide(AppServices),
@@ -29,7 +38,7 @@ const makeClient = HttpApiTest.groups(TutorApi, ["read", "write", "manage", "job
 
 /** One raw request, for what the typed client can't send. */
 const send = (method: "GET" | "POST", path: string, body?: unknown) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const app = yield* HttpRouter.toHttpEffect(HttpApiBuilder.layer(TutorApi))
     const request = HttpClientRequest.make(method)(`http://localhost${path}`)
     const sent = body === undefined ? request : yield* HttpClientRequest.bodyJson(request, body)
@@ -45,13 +54,19 @@ describe("the wire", () => {
     expect(OpenApi.fromApi(TutorApi)).toMatchSnapshot()
   })
   it("is the same tool schemas as before, in JSON Schema draft 7", () => {
-    const draft7 = (schema: Schema.Top) =>
-      JsonSchema.toDocumentDraft07(Schema.toJsonSchemaDocument(schema))
-    expect(Object.fromEntries(TutorTools.tools.map((tool) => [tool.name, {
-      description: tool.description,
-      input: draft7(tool.parametersSchema),
-      output: draft7(tool.successSchema)
-    }]))).toMatchSnapshot()
+    const draft7 = (schema: Schema.Top) => JsonSchema.toDocumentDraft07(Schema.toJsonSchemaDocument(schema))
+    expect(
+      Object.fromEntries(
+        TutorTools.tools.map((tool) => [
+          tool.name,
+          {
+            description: tool.description,
+            input: draft7(tool.parametersSchema),
+            output: draft7(tool.successSchema)
+          }
+        ])
+      )
+    ).toMatchSnapshot()
   })
   it("gives every tool an input that is an object", () => {
     for (const tool of TutorTools.tools) expect(Tool.getJsonSchema(tool)).toMatchObject({ type: "object" })
@@ -73,11 +88,17 @@ describe("the wire", () => {
 
 layer(serverFor(everything))("TutorApi", (it) => {
   it.effect("runs a course from creating it to deleting it", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { manage, read, write } = yield* makeClient
-      const payload = { ...newCourse, courseId: course, skills: newCourse.skills.map((s) => ({
-        ...s, id: SkillId.make(s.id), prerequisites: s.prerequisites.map((p) => SkillId.make(p))
-      })) }
+      const payload = {
+        ...newCourse,
+        courseId: course,
+        skills: newCourse.skills.map((s) => ({
+          ...s,
+          id: SkillId.make(s.id),
+          prerequisites: s.prerequisites.map((p) => SkillId.make(p))
+        }))
+      }
       expect(yield* write.create_course({ payload })).toMatchObject({ version: 1, nextSkill: { skillId: "tables" } })
       const { sessionId } = yield* write.start_session({ payload: { eventId: uuid(2), courseId: course } })
       const view = yield* read.get_course({ params: { courseId: course } })
@@ -86,15 +107,18 @@ layer(serverFor(everything))("TutorApi", (it) => {
       expect((yield* read.whoami()).timeZone).toBe("UTC")
       yield* write.end_session({ payload: { eventId: uuid(3), sessionId } })
       expect((yield* manage.export_my_data({ query: {} })).events.map((r) => r.event._tag)).toEqual([
-        "Enrolled", "SessionStarted", "SessionEnded"
+        "Enrolled",
+        "SessionStarted",
+        "SessionEnded"
       ])
       const deletion = { eventId: uuid(4), courseId: course }
       expect(yield* manage.delete_course({ payload: deletion })).toEqual({ outcome: "deleted" })
       expect(yield* read.list_courses()).toEqual({ courses: [] })
-    }))
+    })
+  )
 
   it.effect("stores a transcript once and starts an import from it", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { jobs } = yield* makeClient
       const turn = { turnId: "t1", role: "learner", text: "It's <b>false</b>", occurredAt: "2026-12-19T10:00:00.000Z" }
       const turns = { externalSessionId: "chat-1", source: "claude-code-hook", turns: [turn] }
@@ -104,44 +128,55 @@ layer(serverFor(everything))("TutorApi", (it) => {
       expect(submitted).toMatchObject({ status: 200, body: { kind: "ImportSession", status: "working" } })
       const job = yield* jobs.get_job({ params: { jobId: submitted.body.jobId } })
       expect(job.status).toBe("working")
-    }))
+    })
+  )
 
   it.effect("answers each refusal with its status and itself", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       expect(yield* send("GET", "/api/courses/nope")).toEqual({
-        status: 404, body: { _tag: "UnknownCourse", courseId: "nope" }
+        status: 404,
+        body: { _tag: "UnknownCourse", courseId: "nope" }
       })
       const closed = { eventId: uuid(30), sessionId: "s_gone" }
       expect(yield* send("POST", "/api/sessions/end", closed)).toEqual({
-        status: 409, body: { _tag: "SessionClosed", session: "s_gone" }
+        status: 409,
+        body: { _tag: "SessionClosed", session: "s_gone" }
       })
-    }))
+    })
+  )
 
   it.effect("names the field when a request doesn't decode", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const linked = { ...newCourse, eventId: uuid(40), title: "See https://example.com" }
       expect(yield* send("POST", "/api/courses", linked)).toEqual({
-        status: 422, body: { _tag: "TextRejected", field: "title", reason: "it contains a link" }
+        status: 422,
+        body: { _tag: "TextRejected", field: "title", reason: "it contains a link" }
       })
       const nested = { ...newCourse, eventId: uuid(41), skills: [{ ...newCourse.skills[0], name: "x".repeat(121) }] }
       expect(yield* send("POST", "/api/courses", nested)).toEqual({
-        status: 422, body: { _tag: "TextRejected", field: "skills.0.name", reason: "it is longer than 120 characters" }
+        status: 422,
+        body: { _tag: "TextRejected", field: "skills.0.name", reason: "it is longer than 120 characters" }
       })
       expect(yield* send("GET", "/api/reviews/due?limit=0")).toMatchObject({
-        status: 422, body: { _tag: "TextRejected", field: "limit" }
+        status: 422,
+        body: { _tag: "TextRejected", field: "limit" }
       })
-    }))
+    })
+  )
 })
 
 layer(serverFor(principal(["tutor:read"])))("a caller who may only read", (it) => {
   it.effect("can read, and is told which scope anything else needs", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       expect((yield* send("GET", "/api/courses")).status).toBe(200)
       expect(yield* send("POST", "/api/courses", newCourse)).toEqual({
-        status: 403, body: { _tag: "ScopeMissing", needed: "tutor:write" }
+        status: 403,
+        body: { _tag: "ScopeMissing", needed: "tutor:write" }
       })
       expect(yield* send("GET", "/api/export")).toEqual({
-        status: 403, body: { _tag: "ScopeMissing", needed: "tutor:manage" }
+        status: 403,
+        body: { _tag: "ScopeMissing", needed: "tutor:manage" }
       })
-    }))
+    })
+  )
 })

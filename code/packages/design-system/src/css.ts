@@ -21,8 +21,12 @@ const themeVars = (theme: Theme): string =>
 
 const staticVars = (): string =>
   [
-    ...Object.entries(font).filter(([k]) => k !== "googleCss").map(([k, v]) => `--font-${k}: ${v};`),
-    ...Object.entries(type).map(([k, [size, lh, weight, face]]) => `--t-${kebab(k)}: ${weight} ${size}px/${lh} var(--font-${face});`),
+    ...Object.entries(font)
+      .filter(([k]) => k !== "googleCss")
+      .map(([k, v]) => `--font-${k}: ${v};`),
+    ...Object.entries(type).map(
+      ([k, [size, lh, weight, face]]) => `--t-${kebab(k)}: ${weight} ${size}px/${lh} var(--font-${face});`
+    ),
     ...Object.entries(space).map(([k, v]) => `--sp-${k}: ${v}px;`),
     ...Object.entries(radius).map(([k, v]) => `--r-${k}: ${v}px;`),
     ...Object.entries(motion.duration).map(([k, v]) => `--d-${k}: ${v}ms;`),
@@ -57,15 +61,29 @@ const signalKinds = ["link1", "link2", "link3", "agree", "conflict", "attention"
 
 /** Maps a signal attribute onto three local properties every primitive reads. */
 const hueSelectors = signalKinds
-  .map((k) => `[data-link="${k}"], [data-state="${k}"] { --hue-fill: var(--sig-${k}-fill); --hue-line: var(--sig-${k}-line); --hue-text: var(--sig-${k}-text); }`)
+  .map(
+    (k) =>
+      `[data-link="${k}"], [data-state="${k}"] { --hue-fill: var(--sig-${k}-fill); --hue-line: var(--sig-${k}-line); --hue-text: var(--sig-${k}-text); }`
+  )
   .join("\n")
 
 const spaceKeys = Object.keys(space)
 const optionSelectors = [
-  ...spaceKeys.map((k) => `[data-gap="${k}"] { --gap: var(--sp-${k}); } [data-pad="${k}"] { --pad: var(--sp-${k}); } [data-space="${k}"] { --space: var(--sp-${k}); }`),
+  ...spaceKeys.map(
+    (k) =>
+      `[data-gap="${k}"] { --gap: var(--sp-${k}); } [data-pad="${k}"] { --pad: var(--sp-${k}); } [data-space="${k}"] { --space: var(--sp-${k}); }`
+  ),
   ...Object.keys(radius).map((k) => `[data-radius="${k}"] { --radius: var(--r-${k}); }`),
-  ...Object.entries({ start: "flex-start", center: "center", end: "flex-end", stretch: "stretch", baseline: "baseline" }).map(([k, v]) => `[data-align="${k}"] { --align: ${v}; }`),
-  ...Object.entries({ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }).map(([k, v]) => `[data-justify="${k}"] { --justify: ${v}; }`),
+  ...Object.entries({
+    start: "flex-start",
+    center: "center",
+    end: "flex-end",
+    stretch: "stretch",
+    baseline: "baseline"
+  }).map(([k, v]) => `[data-align="${k}"] { --align: ${v}; }`),
+  ...Object.entries({ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }).map(
+    ([k, v]) => `[data-justify="${k}"] { --justify: ${v}; }`
+  ),
   ...gridMins.map((m) => `[data-min="${m}"] { --min: ${m}px; }`),
   ...[2, 3, 4].map((n) => `[data-cols="${n}"] { --cols: ${n}; }`)
 ].join("\n")
@@ -99,7 +117,9 @@ body { margin: 0; background: var(--n-ground); color: var(--n-text); font: var(-
 
 /* ---- text ------------------------------------------------------------ */
 .p-text { margin: 0; font: var(--t-body); color: var(--n-text); }
-${Object.keys(type).map((k) => `.p-text[data-role="${k}"] { font: var(--t-${kebab(k)}); }`).join("\n")}
+${Object.keys(type)
+  .map((k) => `.p-text[data-role="${k}"] { font: var(--t-${kebab(k)}); }`)
+  .join("\n")}
 .p-text[data-role="reading"] { max-width: var(--measure); }
 .p-text[data-role="title"], .p-text[data-role="heading"] { letter-spacing: -0.01em; text-wrap: balance; }
 .p-text[data-tone="quiet"] { color: var(--n-text-quiet); }

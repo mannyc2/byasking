@@ -13,7 +13,7 @@ const heading = (name: string) => HtmlLocator.role("heading", { name })
 
 /** The gallery at an address, with a frame's side of the bridge in the test's hands. */
 const open = (url: string) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const fromFrames = yield* Queue.unbounded<SyncPayload>()
     const services = yield* Layer.build(
       Layer.mergeAll(
@@ -33,16 +33,19 @@ const open = (url: string) =>
 
 describe("the gallery", () => {
   it.effect("opens on the first exhibit, and finds another", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { play } = yield* open("/")
       yield* play.expect(heading("Session stage")).toExist()
       yield* play.type(HtmlLocator.label("Find an exhibit"), "press")
-      yield* play.expect(HtmlLocator.role("link", { name: "Pressable" })).toHaveAttributes({ href: "/exhibit/pressable" })
+      yield* play
+        .expect(HtmlLocator.role("link", { name: "Pressable" }))
+        .toHaveAttributes({ href: "/exhibit/pressable" })
       yield* play.expect(HtmlLocator.role("link", { name: "Today screen" })).toBeAbsent()
-    }).pipe(Effect.scoped))
+    }).pipe(Effect.scoped)
+  )
 
   it.effect("keeps what was picked from one view to the next, and starts over on another exhibit", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { play, router } = yield* open("/exhibit/pressable")
       yield* play.click(button("Disabled"))
       yield* play.click(button("Danger"))
@@ -54,10 +57,11 @@ describe("the gallery", () => {
       yield* router.navigate(hrefFor("inspector", "pressable"))
       yield* play.expect(button("Idle")).toHaveAttributes({ "aria-pressed": "true" })
       yield* play.expect(button("Primary")).toHaveAttributes({ "aria-pressed": "true" })
-    }).pipe(Effect.scoped))
+    }).pipe(Effect.scoped)
+  )
 
   it.effect("follows what is pressed inside a frame, if it's the exhibit on show", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { fromFrames, play } = yield* open("/surfaces/pressable")
       yield* Queue.offer(fromFrames, { kind: "tutor-gallery-sync", exhibit: "text-field", state: "typing" })
       yield* Queue.offer(fromFrames, { kind: "tutor-gallery-sync", exhibit: "pressable", state: "pressed" })
@@ -65,18 +69,20 @@ describe("the gallery", () => {
       yield* Effect.yieldNow
       yield* play.expect(button("Pressed")).toHaveAttributes({ "aria-pressed": "true" })
       yield* play.expect(button("Primary")).toHaveAttributes({ "aria-pressed": "true" })
-    }).pipe(Effect.scoped))
+    }).pipe(Effect.scoped)
+  )
 
   it.effect("says when there is no such exhibit", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { play } = yield* open("/exhibit/sundial")
       yield* play.expect(Locator.text("Open the first one")).toExist()
-    }).pipe(Effect.scoped))
+    }).pipe(Effect.scoped)
+  )
 })
 
 describe("a frame", () => {
   it.effect("shows what was pressed in it, and tells the gallery", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const told = yield* Ref.make<ReadonlyArray<SyncPayload>>([])
       const hash = encodeFrameHash({ ...decodeFrameHash("", "pressable"), state: "idle" })
       const play = yield* HtmlPlay.make(FramePage, { hash }).pipe(
@@ -92,5 +98,6 @@ describe("a frame", () => {
       yield* play.click(button("Start review"))
       yield* play.expect(button("Start review")).toHaveAttributes({ "aria-pressed": "true" })
       expect(yield* Ref.get(told)).toEqual([{ kind: "tutor-gallery-sync", exhibit: "pressable", state: "pressed" }])
-    }).pipe(Effect.scoped))
+    }).pipe(Effect.scoped)
+  )
 })

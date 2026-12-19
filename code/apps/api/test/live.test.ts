@@ -29,7 +29,11 @@ describe("/api/live", () => {
     expect(new URL(request.originalUrl).searchParams.get("course")).toBe("meno")
     expect(request.headers.upgrade).toBe("websocket")
     expect(request.headers.cookie).toBeUndefined()
-    expect(JSON.parse(request.headers[LIVE_PRINCIPAL_HEADER]!))
-      .toMatchObject({ learnerId, client: "web", tokenId: `web:${learnerId}`, jurisdiction: "g" })
+    expect(JSON.parse(request.headers[LIVE_PRINCIPAL_HEADER]!)).toMatchObject({
+      learnerId,
+      client: "web",
+      tokenId: `web:${learnerId}`,
+      jurisdiction: "g"
+    })
   })
 })

@@ -53,41 +53,49 @@ const toView = (r: typeof credentials.$inferSelect): CredentialView => ({
  * The learner's personal tokens. The edge has already checked a token's HMAC; this is the authoritative check, by the
  * SHA-256 of the whole token, on the object's own table: a revoked token stops on the very next call, with no D1 read.
  */
-export class CredentialsRepo extends Context.Service<CredentialsRepo, {
-  readonly mint: (input: StoreCredentialInput) => Effect.Effect<CredentialView, DbError>
-  /** The credential for a token that is known, unrevoked and unexpired; none for anything else. */
-  readonly authenticate: (token: string) => Effect.Effect<Option.Option<CredentialView>, DbError>
-  readonly list: Effect.Effect<ReadonlyArray<CredentialView>, DbError>
-  /** Whether a live token was revoked. */
-  readonly revoke: (tokenId: TokenId) => Effect.Effect<boolean, DbError>
-}>()("@tutor/learner-store/repos/credentials/CredentialsRepo") {
+export class CredentialsRepo extends Context.Service<
+  CredentialsRepo,
+  {
+    readonly mint: (input: StoreCredentialInput) => Effect.Effect<CredentialView, DbError>
+    /** The credential for a token that is known, unrevoked and unexpired; none for anything else. */
+    readonly authenticate: (token: string) => Effect.Effect<Option.Option<CredentialView>, DbError>
+    readonly list: Effect.Effect<ReadonlyArray<CredentialView>, DbError>
+    /** Whether a live token was revoked. */
+    readonly revoke: (tokenId: TokenId) => Effect.Effect<boolean, DbError>
+  }
+>()("@tutor/learner-store/repos/credentials/CredentialsRepo") {
   static readonly layer = Layer.effect(
     CredentialsRepo,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { db } = yield* LearnerDb
       const digest = yield* Digest.Digest
       const random = yield* SecureRandom.SecureRandom
 
-      const mint = Effect.fn("CredentialsRepo.mint")(function*(input: StoreCredentialInput) {
+      const mint = Effect.fn("CredentialsRepo.mint")(function* (input: StoreCredentialInput) {
         const now = yield* nowMs
-        const rows = yield* db.insert(credentials).values({
-          tokenId: `tok_${yield* random.uuidV4()}`,
-          name: input.name,
-          agent: input.agent,
-          hash: input.minted.hash,
-          prefix: input.minted.prefix,
-          lastFour: input.minted.lastFour,
-          scopes: input.scopes,
-          createdAt: now,
-          expiresAt: Option.getOrNull(Option.map(input.expiresIn, (d) => now + Duration.toMillis(d)))
-        }).returning()
+        const rows = yield* db
+          .insert(credentials)
+          .values({
+            tokenId: `tok_${yield* random.uuidV4()}`,
+            name: input.name,
+            agent: input.agent,
+            hash: input.minted.hash,
+            prefix: input.minted.prefix,
+            lastFour: input.minted.lastFour,
+            scopes: input.scopes,
+            createdAt: now,
+            expiresAt: Option.getOrNull(Option.map(input.expiresIn, (d) => now + Duration.toMillis(d)))
+          })
+          .returning()
         const row = rows[0]
         return row === undefined ? yield* Effect.die("Inserting a credential returned no row") : toView(row)
       })
 
-      const authenticate = Effect.fn("CredentialsRepo.authenticate")(function*(token: string) {
+      const authenticate = Effect.fn("CredentialsRepo.authenticate")(function* (token: string) {
         const hash = yield* digest.digestHex(Digest.sha256, utf8.encode(token))
-        const rows = yield* db.select().from(credentials)
+        const rows = yield* db
+          .select()
+          .from(credentials)
           .where(and(eq(credentials.hash, hash), isNull(credentials.revokedAt)))
           .limit(1)
         const row = rows[0]
@@ -100,13 +108,19 @@ export class CredentialsRepo extends Context.Service<CredentialsRepo, {
         return Option.some(toView(row))
       })
 
-      const list = db.select().from(credentials)
+      const list = db
+        .select()
+        .from(credentials)
         .where(isNull(credentials.revokedAt))
         .orderBy(desc(credentials.createdAt), desc(credentials.tokenId))
-        .pipe(Effect.map((rows) => rows.map(toView)), Effect.withSpan("CredentialsRepo.list"))
+        .pipe(
+          Effect.map((rows) => rows.map(toView)),
+          Effect.withSpan("CredentialsRepo.list")
+        )
 
-      const revoke = Effect.fn("CredentialsRepo.revoke")(function*(tokenId: TokenId) {
-        const rows = yield* db.update(credentials)
+      const revoke = Effect.fn("CredentialsRepo.revoke")(function* (tokenId: TokenId) {
+        const rows = yield* db
+          .update(credentials)
           .set({ revokedAt: yield* nowMs })
           .where(and(eq(credentials.tokenId, tokenId), isNull(credentials.revokedAt)))
           .returning({ tokenId: credentials.tokenId })

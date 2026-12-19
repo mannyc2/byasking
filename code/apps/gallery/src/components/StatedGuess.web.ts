@@ -65,14 +65,15 @@ export const StatedGuessWebNoDeps = Html.component(StatedGuessLogic).make({
             .attr("data-part", "undo")
             .children("Undo"),
         model.mode === "why"
-          ? row(h.div, { gap: 2, wrap: true }).attr("data-part", "why").children(
-              Span(h, { role: "small", tone: "quiet" }).children(props.guess.why),
-              Pressable(h, { size: "small", emphasis: "bare", onPress: M.DismissedWhy() }).children("Close")
-            )
+          ? row(h.div, { gap: 2, wrap: true })
+              .attr("data-part", "why")
+              .children(
+                Span(h, { role: "small", tone: "quiet" }).children(props.guess.why),
+                Pressable(h, { size: "small", emphasis: "bare", onPress: M.DismissedWhy() }).children("Close")
+              )
           : model.mode === "stated" &&
               Pressable(h, { size: "small", emphasis: "bare", onPress: M.RequestedWhy() }).children("Why"),
-        model.error !== null &&
-          Span(h, { role: "small" }).attr("role", "alert").children(model.error)
+        model.error !== null && Span(h, { role: "small" }).attr("role", "alert").children(model.error)
       )
   }
 })

@@ -23,7 +23,12 @@ import { ErrorReporterLive, FailureCounter } from "./errorReporter.ts"
 import { Mailer } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
-import { McpEventWebhook, notificationRouter, NotificationsConsumer, NotificationStore } from "./queues/notifications.ts"
+import {
+  McpEventWebhook,
+  notificationRouter,
+  NotificationsConsumer,
+  NotificationStore
+} from "./queues/notifications.ts"
 import { OutboxQueues } from "./queues/outbox.ts"
 import {
   AnalyticsBucket,
@@ -52,7 +57,7 @@ export default Api.make(
     // The learner's object reads this one itself, by name, to sign the pseudonym its facts go out under.
     env: { ANALYTICS_KEY: analyticsKey.text }
   })),
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     // The one input is TUTOR_DOMAIN, a zone on the account. The site's address and the mail sender come from it and
     // the stage (see site.ts); the stack gives the web Worker that hostname and onboards it for Email Sending.
     const domain = yield* Config.String("TUTOR_DOMAIN")
@@ -68,7 +73,10 @@ export default Api.make(
 
     // Secrets Alchemy owns and keeps in its state. Yielding a resource's attribute binds it to the Worker and gives back
     // an accessor, which has a value only in the running Worker.
-    const turnstile = yield* Cloudflare.Turnstile.Widget("SignInCheck", { domains: [siteHost(domain, stage)], mode: "managed" })
+    const turnstile = yield* Cloudflare.Turnstile.Widget("SignInCheck", {
+      domains: [siteHost(domain, stage)],
+      mode: "managed"
+    })
     const secrets = {
       consentSecret: yield* (yield* Alchemy.Random("ConsentSecret")).text,
       tokenEdgeKey: yield* (yield* Alchemy.Random("TokenEdgeKey")).text,
@@ -151,31 +159,46 @@ export default Api.make(
 
     yield* Cloudflare.Queues.consumeQueueMessages<unknown>(
       yield* AnalyticsQueue,
-      { batchSize: 100, maxWaitTime: "30 seconds", maxRetries: 5, retryDelay: "30 seconds", deadLetterQueue: yield* AnalyticsDeadLetters },
+      {
+        batchSize: 100,
+        maxWaitTime: "30 seconds",
+        maxRetries: 5,
+        retryDelay: "30 seconds",
+        deadLetterQueue: yield* AnalyticsDeadLetters
+      },
       (messages) => running(AnalyticsConsumer(messages))
     )
     yield* Cloudflare.Queues.consumeQueueMessages<unknown>(
       yield* NotificationsQueue,
-      { batchSize: 10, maxWaitTime: "5 seconds", maxRetries: 5, retryDelay: "1 minute", deadLetterQueue: yield* NotificationsDeadLetters },
+      {
+        batchSize: 10,
+        maxWaitTime: "5 seconds",
+        maxRetries: 5,
+        retryDelay: "1 minute",
+        deadLetterQueue: yield* NotificationsDeadLetters
+      },
       (messages) => running(NotificationsConsumer(messages))
     )
 
-    const app = services === undefined
-      ? Effect.die(new Error("Only the running Worker handles requests"))
-      : running(yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provide(services)))
+    const app =
+      services === undefined
+        ? Effect.die(new Error("Only the running Worker handles requests"))
+        : running(yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provide(services)))
     return { fetch: app }
   }).pipe(
     // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the Worker's entry point
-    Effect.provide(Layer.mergeAll(
-      LearnerLive.pipe(Layer.provide(OutboxQueues)),
-      OAuthStoreLive,
-      CloudflareD1(GlobalDb),
-      Cloudflare.D1.QueryDatabaseBinding,
-      Cloudflare.AnalyticsEngine.WriteDatasetBinding,
-      Cloudflare.Email.SendBinding,
-      Cloudflare.R2.WriteBucketBinding,
-      Cloudflare.Queues.EventSourceLive,
-      Cloudflare.RateLimitBinding
-    ))
+    Effect.provide(
+      Layer.mergeAll(
+        LearnerLive.pipe(Layer.provide(OutboxQueues)),
+        OAuthStoreLive,
+        CloudflareD1(GlobalDb),
+        Cloudflare.D1.QueryDatabaseBinding,
+        Cloudflare.AnalyticsEngine.WriteDatasetBinding,
+        Cloudflare.Email.SendBinding,
+        Cloudflare.R2.WriteBucketBinding,
+        Cloudflare.Queues.EventSourceLive,
+        Cloudflare.RateLimitBinding
+      )
+    )
   )
 )

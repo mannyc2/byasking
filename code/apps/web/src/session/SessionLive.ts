@@ -15,7 +15,7 @@ const isFinal = ({ status }: ApiFailed) => status === 401 || status === 403 || s
 /** Keeps the last course showing, marked waiting, and tries again from 1 second up to 30. */
 const reconnect = <A>(stream: Stream.Stream<A, ApiFailed>) =>
   stream.pipe(
-    Stream.tapError((error) => isFinal(error) ? Effect.void : Query.reconnecting),
+    Stream.tapError((error) => (isFinal(error) ? Effect.void : Query.reconnecting)),
     Stream.retry(
       Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")]).pipe(
         Schedule.setInputType<ApiFailed>(),
@@ -50,6 +50,11 @@ export class SessionLive extends Query.StreamService<SessionLive>()("tutor/web/S
   error: ApiFailed
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(SessionFeed, (feed) => ({ courseId }) => follow(feed, courseId))
+    Effect.map(
+      SessionFeed,
+      (feed) =>
+        ({ courseId }) =>
+          follow(feed, courseId)
+    )
   )
 }

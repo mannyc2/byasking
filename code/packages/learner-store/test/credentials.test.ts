@@ -22,31 +22,34 @@ const mint = (token: string, expiresInDays: number | null = 90) =>
       scopes: ["tutor:read", "tutor:write"],
       expiresInDays,
       minted: { hash, prefix: token.slice(0, 13), lastFour: token.slice(-4) }
-    }))
+    })
+  )
 
 describe("credentials in the learner's object", () => {
   it.effect("authenticate the token they were minted for, and nothing else", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const credential = yield* mint(TOKEN)
       expect(credential).toMatchObject({ name: "laptop", lastFour: "BBBB", scopes: ["tutor:read", "tutor:write"] })
       expect(Option.isSome(credential.expiresAt)).toBe(true)
       const found = yield* client.authenticate({ token: TOKEN })
       expect(Option.map(found, (c) => c.tokenId)).toEqual(Option.some(credential.tokenId))
       expect(yield* client.authenticate({ token: `${TOKEN.slice(0, -1)}C` })).toEqual(Option.none())
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("stop authenticating the moment they are revoked", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const credential = yield* mint(TOKEN)
       yield* mint(`${TOKEN.slice(0, -4)}DDDD`)
       expect(yield* client.revokeCredential({ tokenId: credential.tokenId })).toBe(true)
       expect(yield* client.authenticate({ token: TOKEN })).toEqual(Option.none())
       expect(yield* client.revokeCredential({ tokenId: credential.tokenId })).toBe(false)
       expect((yield* client.listCredentials({})).map((c) => c.lastFour)).toEqual(["DDDD"])
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("expire, unless minted without an expiry", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* mint(TOKEN, 1)
       const forever = `${TOKEN.slice(0, -4)}EEEE`
       const kept = yield* mint(forever, null)
@@ -54,10 +57,11 @@ describe("credentials in the learner's object", () => {
       yield* TestClock.adjust(Duration.days(1))
       expect(yield* client.authenticate({ token: TOKEN })).toEqual(Option.none())
       expect(Option.isSome(yield* client.authenticate({ token: forever }))).toBe(true)
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("note when they were last used, at most hourly", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* mint(TOKEN)
       const lastUsed = Effect.map(client.authenticate({ token: TOKEN }), (c) => Option.flatMap(c, (v) => v.lastUsedAt))
       const first = yield* lastUsed
@@ -66,5 +70,6 @@ describe("credentials in the learner's object", () => {
       expect(yield* lastUsed).toEqual(first)
       yield* TestClock.adjust(Duration.minutes(31))
       expect(yield* lastUsed).not.toEqual(first)
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 })

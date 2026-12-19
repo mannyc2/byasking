@@ -26,5 +26,5 @@ export const decideVoidCheck = (
 ): Result.Result<ReadonlyArray<TutorEvent>, UnknownCheck> =>
   Result.map(
     Result.fromOption(history.check, () => new UnknownCheck({ checkId })),
-    ({ courseId, skillId }) => history.voided ? [] : [{ _tag: "CheckVoided", checkId, courseId, skillId }]
+    ({ courseId, skillId }) => (history.voided ? [] : [{ _tag: "CheckVoided", checkId, courseId, skillId }])
   )

@@ -4,14 +4,20 @@ import { McpSchema } from "effect/ai"
 import { defineContract, EndpointScope, modelText, NoInput, toHttpApi, toToolkit } from "../src/index.ts"
 
 /** Who is calling: provided per request, like a principal. */
-export class Caller extends Context.Service<Caller, { readonly name: string }>()("@tutor/capability/test/fixtures/Caller") {}
+export class Caller extends Context.Service<Caller, { readonly name: string }>()(
+  "@tutor/capability/test/fixtures/Caller"
+) {}
 
-export class Missing extends Schema.TaggedError<Missing, { readonly brand: unique symbol }>()("Missing", { id: Schema.String }) {
+export class Missing extends Schema.TaggedError<Missing, { readonly brand: unique symbol }>()("Missing", {
+  id: Schema.String
+}) {
   override get message() {
     return `No note ${this.id}. Fix: list the notes first.`
   }
 }
-export class Malformed extends Schema.TaggedError<Malformed, { readonly brand: unique symbol }>()("Malformed", { part: Schema.String }) {}
+export class Malformed extends Schema.TaggedError<Malformed, { readonly brand: unique symbol }>()("Malformed", {
+  part: Schema.String
+}) {}
 
 export interface Screen {
   readonly forms: boolean
@@ -95,23 +101,25 @@ export const question = new McpSchema.InputRequired({
 export class DecodeErrors extends HttpApiMiddleware.Service<DecodeErrors>()("test/DecodeErrors", {
   error: Malformed.pipe(HttpApiSchema.status(422))
 }) {
-  static readonly layer = HttpApiMiddleware.layerSchemaErrorTransform(
-    DecodeErrors,
-    (error) => Effect.fail(new Malformed({ part: error.kind }))
+  static readonly layer = HttpApiMiddleware.layerSchemaErrorTransform(DecodeErrors, (error) =>
+    Effect.fail(new Malformed({ part: error.kind }))
   )
 }
 
-export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", { needed: Schema.String }) {}
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {
+  needed: Schema.String
+}) {}
 /** Turns everyone away from what needs the manage scope, unless their name is ann. */
 export class Authorize extends HttpApiMiddleware.Service<Authorize, { requires: Caller }>()("test/Authorize", {
   error: Refused.pipe(HttpApiSchema.status(403))
 }) {
   static readonly layer = Layer.succeed(Authorize, (answer, { endpoint }) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const needed = Context.get(endpoint.annotations, EndpointScope)
       const { name } = yield* Caller
-      return yield* (needed === "tutor:manage" && name !== "ann" ? Effect.fail(new Refused({ needed })) : answer)
-    }))
+      return yield* needed === "tutor:manage" && name !== "ann" ? Effect.fail(new Refused({ needed })) : answer
+    })
+  )
 }
 
 export const groups = {
@@ -125,15 +133,19 @@ export const Api = toHttpApi(groups, { decodeErrors: DecodeErrors, authorize: Au
 export const Tools = toToolkit([readNote, dropNote, countJobs])
 
 export const ReadNote = readNote.layer(({ id }) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const caller = yield* Caller
     if (id === "gone") return yield* new Missing({ id })
     if (id === "bug") return yield* Effect.die(new Error("secret detail"))
     return { id, owner: caller.name, at: yield* DateTime.now }
   })
 )
-export const SearchNotes = searchNotes.layer(({ limit, word }) => Effect.succeed({ words: Array.from({ length: limit ?? 1 }, () => word) }))
-export const DropNote = dropNote.layer(({ id }) => id === "ask" ? Effect.fail(question) : Effect.succeed({ dropped: true }))
+export const SearchNotes = searchNotes.layer(({ limit, word }) =>
+  Effect.succeed({ words: Array.from({ length: limit ?? 1 }, () => word) })
+)
+export const DropNote = dropNote.layer(({ id }) =>
+  id === "ask" ? Effect.fail(question) : Effect.succeed({ dropped: true })
+)
 const nothing = () => Effect.succeed({})
 export const Notes = Layer.mergeAll(
   ReadNote,

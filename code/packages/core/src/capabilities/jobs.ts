@@ -40,7 +40,8 @@ export const cancelJob = defineContract("cancel_job", {
 })
 
 export const importSession = defineContract("import_session", {
-  description: "Record the checks from a past conversation whose transcript this server already has, such as one a " +
+  description:
+    "Record the checks from a past conversation whose transcript this server already has, such as one a " +
     "hook sent. externalSessionId is that conversation's id in its own client. Returns a job at once.",
   scope: "tutor:write",
   input: Schema.Struct({ eventId: EventId, courseId: CourseId, externalSessionId: ExternalSessionId }),
@@ -71,7 +72,7 @@ export const Jobs = Layer.mergeAll(
   cancelJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.cancel(jobId))),
   importSession.layer((input) => startImport(input).pipe(Effect.unwrapReason("WriteRefused"))),
   submitImport.layer((input) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { courseId, eventId, externalSessionId } = input
       const transcripts = yield* TranscriptStore
       yield* transcripts.appendTurns(storedTurns(input))

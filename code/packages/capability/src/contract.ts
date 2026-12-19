@@ -76,7 +76,10 @@ export const defineContract = <
   const Exposed extends boolean = false,
   const Elicits extends boolean = false,
   Surface = unknown
->(name: Name, spec: ContractSpec<I, O, E, D, Http, Exposed, Elicits, Surface>) => {
+>(
+  name: Name,
+  spec: ContractSpec<I, O, E, D, Http, Exposed, Elicits, Surface>
+) => {
   type Run = (
     input: I["Type"]
   ) => Effect.Effect<O["Type"], FailureOf<E, Elicits>["Type"], Context.Service.Identifier<D[number]>>

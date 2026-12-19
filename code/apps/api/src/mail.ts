@@ -11,7 +11,9 @@ export interface MailMessage {
 }
 
 /** Carries the binding's error code and never the address, because this error is logged. */
-export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand: unique symbol }>()("MailFailed", { code: Schema.String }) {
+export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand: unique symbol }>()("MailFailed", {
+  code: Schema.String
+}) {
   get [ErrorReporter.attributes]() {
     return { code: this.code }
   }
@@ -25,12 +27,15 @@ export const errorCode = (error: unknown): string =>
   Predicate.hasProperty(error, "code") && Predicate.isString(error.code)
     ? error.code
     : error instanceof TypeError
-    ? "E_TYPE_ERROR"
-    : "E_UNKNOWN"
+      ? "E_TYPE_ERROR"
+      : "E_UNKNOWN"
 
-export class Mailer extends Context.Service<Mailer, {
-  readonly send: (message: MailMessage) => Effect.Effect<void, MailFailed>
-}>()("@tutor/api/mail/Mailer") {
+export class Mailer extends Context.Service<
+  Mailer,
+  {
+    readonly send: (message: MailMessage) => Effect.Effect<void, MailFailed>
+  }
+>()("@tutor/api/mail/Mailer") {
   /** Sends from one address through a client whose failures carry the binding's own error as their cause. */
   static readonly make = <E extends { readonly cause?: unknown }>(
     from: string,
@@ -55,6 +60,7 @@ export const magicLinkMail = (to: string, url: string): MailMessage => ({
 export const reviewsDueMail = (to: string, dueCount: number, siteUrl: string): MailMessage => ({
   to,
   subject: dueCount === 1 ? "One skill is due for review" : `${dueCount} skills are due for review`,
-  text: `${dueCount === 1 ? "One skill is" : `${dueCount} skills are`} ready for a short review.\n\n` +
+  text:
+    `${dueCount === 1 ? "One skill is" : `${dueCount} skills are`} ready for a short review.\n\n` +
     `Open your agent and ask it to start a review, or see what's due here:\n\n${siteUrl}`
 })

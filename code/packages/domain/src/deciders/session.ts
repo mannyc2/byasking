@@ -30,7 +30,7 @@ export const decideEndSession = (
   state: LearnerProjection,
   { focusNext, nextStep, session }: EndSession
 ): Result.Result<ReadonlyArray<TutorEvent>, SessionClosed | UnknownSkill> =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     const open = yield* openSession(state, session)
     if (focusNext !== null) yield* skillInSession(state, open, focusNext)
     return [{ _tag: "SessionEnded", session, courseId: open.courseId, focusNext, nextStep }]

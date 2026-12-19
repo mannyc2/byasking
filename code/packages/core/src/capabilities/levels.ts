@@ -22,7 +22,8 @@ export const LevelView = Schema.Struct({
 export type LevelView = typeof LevelView.Type
 
 export const requestLevelChange = defineContract("request_level_change", {
-  description: "Move a skill up one level once it's earned, or down any amount. expectedLevel is the level you last " +
+  description:
+    "Move a skill up one level once it's earned, or down any amount. expectedLevel is the level you last " +
     "saw; if it changed since, nothing happens and you get the current one. A raise that isn't earned yet says " +
     "what's missing.",
   scope: "tutor:write",

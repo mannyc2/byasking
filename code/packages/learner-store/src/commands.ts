@@ -95,11 +95,13 @@ export const CommandFailure = Schema.Union([
 ])
 export type CommandFailure = typeof CommandFailure.Type
 
-const outcome = (otherAgent: Agent | null = null) => (after: { readonly seq: number }, appended: ReadonlyArray<{ readonly event: TutorEvent }>): CommandOutcome => ({
-  seq: after.seq,
-  events: appended.map((r) => r.event),
-  otherAgent
-})
+const outcome =
+  (otherAgent: Agent | null = null) =>
+  (after: { readonly seq: number }, appended: ReadonlyArray<{ readonly event: TutorEvent }>): CommandOutcome => ({
+    seq: after.seq,
+    events: appended.map((r) => r.event),
+    otherAgent
+  })
 
 const decided = <E>(result: Result.Result<ReadonlyArray<TutorEvent>, E>, otherAgent: Agent | null = null) =>
   Effect.map(Effect.fromResult(result), (events) => ({ events, respond: outcome(otherAgent) }))
@@ -107,67 +109,97 @@ const decided = <E>(result: Result.Result<ReadonlyArray<TutorEvent>, E>, otherAg
 const encodeCommand = (command: TutorCommand) => Effect.orDie(Schema.encodeEffect(TutorCommand)(command))
 
 /** Runs one command for the caller, idempotently by `key`. */
-export class LearnerCommands extends Context.Service<LearnerCommands, {
-  readonly execute: (principal: Principal, key: EventId, command: TutorCommand) => Effect.Effect<CommandOutcome, CommandFailure>
-}>()("@tutor/learner-store/commands/LearnerCommands") {
+export class LearnerCommands extends Context.Service<
+  LearnerCommands,
+  {
+    readonly execute: (
+      principal: Principal,
+      key: EventId,
+      command: TutorCommand
+    ) => Effect.Effect<CommandOutcome, CommandFailure>
+  }
+>()("@tutor/learner-store/commands/LearnerCommands") {
   static readonly layer = Layer.effect(
     LearnerCommands,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const tx = yield* LearnerTx
       const sessions = yield* SessionRepo
 
-      const execute = Effect.fn("LearnerCommands.execute")(function*(principal: Principal, key: EventId, command: TutorCommand) {
-        const request = { principal, key, tool: command._tag, args: yield* encodeCommand(command), output: CommandOutcome }
-        const run = <E>(decide: (ctx: WriteContext) => Effect.Effect<Decision<CommandOutcome>, E>) => tx.write(request, decide)
+      const execute = Effect.fn("LearnerCommands.execute")(function* (
+        principal: Principal,
+        key: EventId,
+        command: TutorCommand
+      ) {
+        const request = {
+          principal,
+          key,
+          tool: command._tag,
+          args: yield* encodeCommand(command),
+          output: CommandOutcome
+        }
+        const run = <E>(decide: (ctx: WriteContext) => Effect.Effect<Decision<CommandOutcome>, E>) =>
+          tx.write(request, decide)
 
-        const result = yield* dieOnDbError(Match.valueTags(command, {
-          Enroll: (c) =>
-            run(({ projection }) => {
-              const placed = new Map(c.placements.map((p) => [p.skillId, p.level]))
-              const skills = c.skills.map((s) => ({ ...s, placement: placed.get(s.id) }))
-              return decided(decideEnroll(projection, { courseId: c.courseId, title: c.title, skills }))
-            }),
-          StartSession: (c) =>
-            run(({ projection }) =>
-              Effect.gen(function*() {
-                if (!HashMap.has(projection.courses, c.courseId)) return yield* new UnknownCourse({ courseId: c.courseId })
-                const opened = yield* sessions.open({ courseId: c.courseId, tokenId: principal.tokenId, agent: principal.agent })
-                return yield* decided(
-                  decideStartSession(projection, { courseId: c.courseId, session: opened.session }),
-                  Option.getOrNull(opened.otherAgent)
+        const result = yield* dieOnDbError(
+          Match.valueTags(command, {
+            Enroll: (c) =>
+              run(({ projection }) => {
+                const placed = new Map(c.placements.map((p) => [p.skillId, p.level]))
+                const skills = c.skills.map((s) => ({ ...s, placement: placed.get(s.id) }))
+                return decided(decideEnroll(projection, { courseId: c.courseId, title: c.title, skills }))
+              }),
+            StartSession: (c) =>
+              run(({ projection }) =>
+                Effect.gen(function* () {
+                  if (!HashMap.has(projection.courses, c.courseId))
+                    return yield* new UnknownCourse({ courseId: c.courseId })
+                  const opened = yield* sessions.open({
+                    courseId: c.courseId,
+                    tokenId: principal.tokenId,
+                    agent: principal.agent
+                  })
+                  return yield* decided(
+                    decideStartSession(projection, { courseId: c.courseId, session: opened.session }),
+                    Option.getOrNull(opened.otherAgent)
+                  )
+                })
+              ),
+            RecordCheck: ({ _tag, session, ...check }) =>
+              run(({ projection }) =>
+                Effect.flatMap(sessions.touch(session), () =>
+                  decided(decideCheck(projection, { checkId: key, session, ...check }))
                 )
-              })
-            ),
-          RecordCheck: ({ _tag, session, ...check }) =>
-            run(({ projection }) =>
-              Effect.flatMap(sessions.touch(session), () =>
-                decided(decideCheck(projection, { checkId: key, session, ...check }))
-              )
-            ),
-          ChangeLevel: (c) =>
-            run(({ now, projection, timeZone }) =>
-              Effect.flatMap(sessions.touch(c.session), () =>
-                decided(decideLevelChange(projection, {
-                  session: c.session,
-                  skillId: c.skillId,
-                  expectedLevel: c.expectedLevel,
-                  to: c.to,
-                  today: localDay(now, timeZone)
-                }))
-              )
-            ),
-          EndSession: (c) =>
-            run(({ projection }) =>
-              Effect.flatMap(sessions.end(c), () =>
-                decided(decideEndSession(projection, {
-                  session: c.session,
-                  focusNext: c.focusNext,
-                  nextStep: c.nextStep
-                }))
-              )
-            ),
-          VoidCheck: (c) => run(({ records }) => decided(decideVoidCheck(checkHistory(records, c.checkId), { checkId: c.checkId })))
-        }))
+              ),
+            ChangeLevel: (c) =>
+              run(({ now, projection, timeZone }) =>
+                Effect.flatMap(sessions.touch(c.session), () =>
+                  decided(
+                    decideLevelChange(projection, {
+                      session: c.session,
+                      skillId: c.skillId,
+                      expectedLevel: c.expectedLevel,
+                      to: c.to,
+                      today: localDay(now, timeZone)
+                    })
+                  )
+                )
+              ),
+            EndSession: (c) =>
+              run(({ projection }) =>
+                Effect.flatMap(sessions.end(c), () =>
+                  decided(
+                    decideEndSession(projection, {
+                      session: c.session,
+                      focusNext: c.focusNext,
+                      nextStep: c.nextStep
+                    })
+                  )
+                )
+              ),
+            VoidCheck: (c) =>
+              run(({ records }) => decided(decideVoidCheck(checkHistory(records, c.checkId), { checkId: c.checkId })))
+          })
+        )
         return result.output
       })
 

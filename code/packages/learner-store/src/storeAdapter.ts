@@ -29,7 +29,7 @@ const wrapRefusal = <E>(error: E | IdempotencyConflict | RateLimited | QuotaExce
  * Serves `@tutor/core`'s `LearnerStore` and `JobRunner` methods inside the Learner object, sharing the object's
  * atomic `LearnerTx` boundary and live notifications.
  */
-export const makeStoreMethods = Effect.fnUntraced(function*(
+export const makeStoreMethods = Effect.fnUntraced(function* (
   onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>,
   afterJob: (job: JobView) => Effect.Effect<JobView>
 ) {
@@ -45,34 +45,35 @@ export const makeStoreMethods = Effect.fnUntraced(function*(
     const coreTx = CoreLearnerTx.of({
       read: dieOnDbError(tx.read(principal)),
       write: <A, E>(write: LearnerWrite<A, E>): Effect.Effect<A, E | WriteRefused> =>
-        tx.write(
-          { principal, key: write.eventId, tool: write.operation, args: write.input, output: write.output },
-          (before) =>
-            Effect.map(Effect.fromResult(write.decide(before.snapshot)), (decision) => ({
-              change: decision.change,
-              respond: (after) => decision.reply(after.snapshot)
-            }))
-        ).pipe(
-          dieOnDbError,
-          Effect.mapError((error) => wrapRefusal<E>(error)),
-          Effect.tap((result) => {
-            if (result.replayed) return Effect.void
-            const courses = [
-              ...new Set([
-                ...result.appended.map((r) => r.event.courseId),
-                ...Option.toArray(result.forgotCourse)
-              ])
-            ]
-            return courses.length === 0
-              ? Effect.void
-              : onChanged(courses.map((courseId) => ({ _tag: "ProjectionChanged", courseId, seq: result.seq })))
-          }),
-          Effect.map((result) => result.output)
-        )
+        tx
+          .write(
+            { principal, key: write.eventId, tool: write.operation, args: write.input, output: write.output },
+            (before) =>
+              Effect.map(Effect.fromResult(write.decide(before.snapshot)), (decision) => ({
+                change: decision.change,
+                respond: (after) => decision.reply(after.snapshot)
+              }))
+          )
+          .pipe(
+            dieOnDbError,
+            Effect.mapError((error) => wrapRefusal<E>(error)),
+            Effect.tap((result) => {
+              if (result.replayed) return Effect.void
+              const courses = [
+                ...new Set([...result.appended.map((r) => r.event.courseId), ...Option.toArray(result.forgotCourse)])
+              ]
+              return courses.length === 0
+                ? Effect.void
+                : onChanged(courses.map((courseId) => ({ _tag: "ProjectionChanged", courseId, seq: result.seq })))
+            }),
+            Effect.map((result) => result.output)
+          )
     })
-    return Effect.scoped(Effect.map(Layer.build(Layer.provide(LearnerStoreLive, Layer.succeed(CoreLearnerTx, coreTx))), (ctx) =>
-      Context.get(ctx, LearnerStore)
-    ))
+    return Effect.scoped(
+      Effect.map(Layer.build(Layer.provide(LearnerStoreLive, Layer.succeed(CoreLearnerTx, coreTx))), (ctx) =>
+        Context.get(ctx, LearnerStore)
+      )
+    )
   }
 
   const runStore = <A, E>(principal: Principal, f: (store: LearnerStore["Service"]) => Effect.Effect<A, E>) =>
@@ -82,32 +83,36 @@ export const makeStoreMethods = Effect.fnUntraced(function*(
   const decodeJobView = Schema.decodeUnknownEffect(Schema.toCodecJson(JobView))
   const encodeJobView = Schema.encodeEffect(Schema.toCodecJson(JobView))
 
-  const startImportJob = Effect.fn("LearnerObject.startImportJob")(function*(
+  const startImportJob = Effect.fn("LearnerObject.startImportJob")(function* (
     principal: Principal,
     request: StartJobRequest
   ) {
     const args = yield* Effect.orDie(encodeJob(request))
-    const job = yield* db.transaction(Effect.gen(function*() {
-      const argsHash = yield* idempotency.argsHash("start_import_job", args)
-      const seen = yield* idempotency.lookup({ key: request.eventId, tool: "start_import_job", argsHash })
-      if (Option.isSome(seen)) return yield* Effect.orDie(decodeJobView(seen.value))
-      if (yield* journal.hasEvent(request.eventId)) return yield* new IdempotencyConflict({ key: request.eventId })
-      const limits = yield* LearnerLimits
-      yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
-      yield* gate.take("learner", limits.writesPerLearner)
-      const snapshot = yield* tx.read(principal)
-      if (!HashMap.has(snapshot.projection.courses, request.courseId)) {
-        return yield* new UnknownCourse({ courseId: request.courseId })
-      }
-      const created = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
-      yield* idempotency.save({
-        key: request.eventId,
-        tool: "start_import_job",
-        argsHash,
-        result: yield* Effect.orDie(encodeJobView(created))
-      })
-      return created
-    })).pipe(dieOnDbError, Effect.mapError(wrapRefusal))
+    const job = yield* db
+      .transaction(
+        Effect.gen(function* () {
+          const argsHash = yield* idempotency.argsHash("start_import_job", args)
+          const seen = yield* idempotency.lookup({ key: request.eventId, tool: "start_import_job", argsHash })
+          if (Option.isSome(seen)) return yield* Effect.orDie(decodeJobView(seen.value))
+          if (yield* journal.hasEvent(request.eventId)) return yield* new IdempotencyConflict({ key: request.eventId })
+          const limits = yield* LearnerLimits
+          yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
+          yield* gate.take("learner", limits.writesPerLearner)
+          const snapshot = yield* tx.read(principal)
+          if (!HashMap.has(snapshot.projection.courses, request.courseId)) {
+            return yield* new UnknownCourse({ courseId: request.courseId })
+          }
+          const created = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
+          yield* idempotency.save({
+            key: request.eventId,
+            tool: "start_import_job",
+            argsHash,
+            result: yield* Effect.orDie(encodeJobView(created))
+          })
+          return created
+        })
+      )
+      .pipe(dieOnDbError, Effect.mapError(wrapRefusal))
     return yield* afterJob(job)
   })
 
@@ -116,19 +121,25 @@ export const makeStoreMethods = Effect.fnUntraced(function*(
     listCourses: serve(M.listCourses, ({ principal }) => runStore(principal, (s) => s.listCourses)),
     getCourse: serve(M.getCourse, ({ input, principal }) => runStore(principal, (s) => s.getCourse(input))),
     getDueReviews: serve(M.getDueReviews, ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input))),
-    getSkillHistory: serve(M.getSkillHistory, ({ input, principal }) => runStore(principal, (s) => s.getSkillHistory(input))),
+    getSkillHistory: serve(M.getSkillHistory, ({ input, principal }) =>
+      runStore(principal, (s) => s.getSkillHistory(input))
+    ),
     exportMyData: serve(M.exportMyData, ({ input, principal }) => runStore(principal, (s) => s.exportMyData(input))),
     createCourse: serve(M.createCourse, ({ input, principal }) => runStore(principal, (s) => s.createCourse(input))),
     deleteCourse: serve(M.deleteCourse, ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input))),
     startSession: serve(M.startSession, ({ input, principal }) => runStore(principal, (s) => s.startSession(input))),
     endSession: serve(M.endSession, ({ input, principal }) => runStore(principal, (s) => s.endSession(input))),
-    recordCheck: serve(M.recordCheck, ({ grade, input, principal }) => runStore(principal, (s) => s.recordCheck(input, grade))),
+    recordCheck: serve(M.recordCheck, ({ grade, input, principal }) =>
+      runStore(principal, (s) => s.recordCheck(input, grade))
+    ),
     voidCheck: serve(M.voidCheck, ({ input, principal }) => runStore(principal, (s) => s.voidCheck(input))),
     requestLevelChange: serve(M.requestLevelChange, ({ input, principal }) =>
-      runStore(principal, (s) => s.requestLevelChange(input))),
+      runStore(principal, (s) => s.requestLevelChange(input))
+    ),
     startImportJob: serve(M.startImportJob, ({ principal, request }) => startImportJob(principal, request)),
     submitJobInput: serve(M.submitJobInput, ({ input, jobId }) =>
-      dieOnDbError(jobs.submitInput(jobId, input)).pipe(Effect.flatMap(afterJob)))
+      dieOnDbError(jobs.submitInput(jobId, input)).pipe(Effect.flatMap(afterJob))
+    )
   }
   return handlers
 })

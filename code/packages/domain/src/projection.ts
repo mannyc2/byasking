@@ -102,70 +102,87 @@ const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord
 
 type Step = (state: LearnerProjection, record: EventRecord) => LearnerProjection
 
-const onSkill = (
-  { courseId, skillId }: { readonly courseId: CourseId; readonly skillId: SkillId },
-  f: (skill: SkillState, record: EventRecord) => SkillState
-): Step =>
-(state, record) => ({
-  ...state,
-  skills: HashMap.modify(state.skills, new SkillKey({ courseId, skillId }), (skill) => f(skill, record))
-})
+const onSkill =
+  (
+    { courseId, skillId }: { readonly courseId: CourseId; readonly skillId: SkillId },
+    f: (skill: SkillState, record: EventRecord) => SkillState
+  ): Step =>
+  (state, record) => ({
+    ...state,
+    skills: HashMap.modify(state.skills, new SkillKey({ courseId, skillId }), (skill) => f(skill, record))
+  })
 
-const touchSession = (session: SessionHandle): Step => (state, record) => ({
-  ...state,
-  sessions: HashMap.modify(state.sessions, session, (s) => ({ ...s, lastSeenAt: record.occurredAt }))
-})
+const touchSession =
+  (session: SessionHandle): Step =>
+  (state, record) => ({
+    ...state,
+    sessions: HashMap.modify(state.sessions, session, (s) => ({ ...s, lastSeenAt: record.occurredAt }))
+  })
 
-const both = (first: Step, second: Step): Step => (state, record) => second(first(state, record), record)
+const both =
+  (first: Step, second: Step): Step =>
+  (state, record) =>
+    second(first(state, record), record)
 
 /** One step of the fold per kind of event. Adding an event without a step here is a type error. */
 const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
-  Match.type<TutorEvent>().pipe(Match.tagsExhaustive({
-    Enrolled: (e): Step => (state, record) => ({
-      ...state,
-      courses: HashMap.set(state.courses, e.courseId, {
-        courseId: e.courseId,
-        title: e.title,
-        version: e.version,
-        skillOrder: inPrerequisiteOrder(e.skills),
-        lastNextStep: null,
-        lastFocusNext: null
-      }),
-      skills: e.skills.reduce((skills, seed) => {
-        const key = new SkillKey({ courseId: e.courseId, skillId: seed.id })
-        return HashMap.has(skills, key) ? skills : HashMap.set(skills, key, seedSkill(e.courseId, seed, record.seq))
-      }, state.skills)
-    }),
-    SessionStarted: (e): Step => (state, record) => ({
-      ...state,
-      sessions: HashMap.set(state.sessions, e.session, {
-        session: e.session,
-        courseId: e.courseId,
-        actor: record.actor,
-        startedAt: record.occurredAt,
-        lastSeenAt: record.occurredAt
-      })
-    }),
-    SessionEnded: (e): Step => (state) => ({
-      ...state,
-      sessions: HashMap.remove(state.sessions, e.session),
-      courses: HashMap.modify(state.courses, e.courseId, (course) => ({
-        ...course,
-        lastNextStep: e.nextStep,
-        lastFocusNext: e.focusNext
-      }))
-    }),
-    CheckRecorded: (e): Step =>
-      voided.has(e.checkId)
-        ? touchSession(e.session)
-        : both(touchSession(e.session), onSkill(e, (skill, record) => applyCheck(skill, e, record, rules))),
-    CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: record.seq })),
-    LevelChanged: (e): Step =>
-      onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: record.seq })),
-    DiagramShown: (e): Step => touchSession(e.session),
-    DiagramPatched: (e): Step => touchSession(e.session),
-    BoardActionRecorded: (e): Step => touchSession(e.session)
-  }))
+  Match.type<TutorEvent>().pipe(
+    Match.tagsExhaustive({
+      Enrolled:
+        (e): Step =>
+        (state, record) => ({
+          ...state,
+          courses: HashMap.set(state.courses, e.courseId, {
+            courseId: e.courseId,
+            title: e.title,
+            version: e.version,
+            skillOrder: inPrerequisiteOrder(e.skills),
+            lastNextStep: null,
+            lastFocusNext: null
+          }),
+          skills: e.skills.reduce((skills, seed) => {
+            const key = new SkillKey({ courseId: e.courseId, skillId: seed.id })
+            return HashMap.has(skills, key) ? skills : HashMap.set(skills, key, seedSkill(e.courseId, seed, record.seq))
+          }, state.skills)
+        }),
+      SessionStarted:
+        (e): Step =>
+        (state, record) => ({
+          ...state,
+          sessions: HashMap.set(state.sessions, e.session, {
+            session: e.session,
+            courseId: e.courseId,
+            actor: record.actor,
+            startedAt: record.occurredAt,
+            lastSeenAt: record.occurredAt
+          })
+        }),
+      SessionEnded:
+        (e): Step =>
+        (state) => ({
+          ...state,
+          sessions: HashMap.remove(state.sessions, e.session),
+          courses: HashMap.modify(state.courses, e.courseId, (course) => ({
+            ...course,
+            lastNextStep: e.nextStep,
+            lastFocusNext: e.focusNext
+          }))
+        }),
+      CheckRecorded: (e): Step =>
+        voided.has(e.checkId)
+          ? touchSession(e.session)
+          : both(
+              touchSession(e.session),
+              onSkill(e, (skill, record) => applyCheck(skill, e, record, rules))
+            ),
+      CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: record.seq })),
+      LevelChanged: (e): Step =>
+        onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: record.seq })),
+      DiagramShown: (e): Step => touchSession(e.session),
+      DiagramPatched: (e): Step => touchSession(e.session),
+      BoardActionRecorded: (e): Step => touchSession(e.session)
+    })
+  )
 
 /** Fold order: when it happened, then seq. Any arrival order gives the same state. */
 const byOccurrence = Order.combine(
@@ -178,7 +195,7 @@ const byOccurrence = Order.combine(
  * A late check with an earlier occurredAt lands in its place, so the skill re-projects as if it came in order.
  */
 export const project = (records: ReadonlyArray<EventRecord>, rules: RuleSet): LearnerProjection => {
-  const voided = new Set(records.flatMap((r) => r.event._tag === "CheckVoided" ? [r.event.checkId] : []))
+  const voided = new Set(records.flatMap((r) => (r.event._tag === "CheckVoided" ? [r.event.checkId] : [])))
   const step = stepFor(rules, voided)
   return Arr.sort(records, byOccurrence).reduce((state, record) => step(record.event)(state, record), emptyProjection)
 }

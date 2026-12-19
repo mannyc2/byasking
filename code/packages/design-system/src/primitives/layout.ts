@@ -40,13 +40,16 @@ export const decoratorWith = <O>(f: (el: El, o: O) => El): DecoratorWith<O> => f
 export type Align = "start" | "center" | "end" | "stretch" | "baseline"
 export type Justify = "start" | "center" | "end" | "between"
 
-
 const gapAttr = (gap: Space | undefined) => (gap === undefined ? undefined : String(gap))
 
 /** Children in a column, `gap` apart. */
-export interface StackOptions { readonly gap?: Space; readonly align?: Align }
+export interface StackOptions {
+  readonly gap?: Space
+  readonly align?: Align
+}
 export const stack = decorator<StackOptions>((el, o = {}) =>
-  el.class("p-stack").attr("data-gap", gapAttr(o.gap)).attr("data-align", o.align))
+  el.class("p-stack").attr("data-gap", gapAttr(o.gap)).attr("data-align", o.align)
+)
 
 /** Children in a line, `gap` apart, vertically centred unless `align` says otherwise. */
 export interface RowOptions {
@@ -61,7 +64,8 @@ export const row = decorator<RowOptions>((el, o = {}) =>
     .attr("data-gap", gapAttr(o.gap))
     .attr("data-align", o.align)
     .attr("data-justify", o.justify)
-    .attr("data-wrap", o.wrap === true ? "" : undefined))
+    .attr("data-wrap", o.wrap === true ? "" : undefined)
+)
 
 /**
  * A grid. With `cols`, a fixed number of equal columns; otherwise as many
@@ -71,13 +75,18 @@ export const row = decorator<RowOptions>((el, o = {}) =>
 export const gridMins = [160, 200, 240, 280, 320, 360] as const
 export type GridMin = (typeof gridMins)[number]
 
-export interface GridOptions { readonly gap?: Space; readonly min?: GridMin; readonly cols?: 2 | 3 | 4 }
+export interface GridOptions {
+  readonly gap?: Space
+  readonly min?: GridMin
+  readonly cols?: 2 | 3 | 4
+}
 export const grid = decorator<GridOptions>((el, o = {}) =>
   el
     .class("p-grid")
     .attr("data-gap", gapAttr(o.gap))
     .attr("data-cols", o.cols === undefined ? undefined : String(o.cols))
-    .attr("data-min", o.min === undefined ? undefined : String(o.min)))
+    .attr("data-min", o.min === undefined ? undefined : String(o.min))
+)
 
 /** Padding, an optional surface, an optional hairline. The only container. */
 export interface BoxOptions {
@@ -95,7 +104,8 @@ export const box = decorator<BoxOptions>((el, o = {}) =>
     .attr("data-surface", o.surface)
     .attr("data-line", o.line === true ? "" : undefined)
     .attr("data-radius", o.radius === undefined ? undefined : String(o.radius))
-    .attr("data-measure", o.measure === true ? "" : undefined))
+    .attr("data-measure", o.measure === true ? "" : undefined)
+)
 
 /** Takes the free space in a row or stack. */
 export const grow = decorator<void>((el) => el.class("p-grow"))
@@ -107,6 +117,7 @@ export const Box = <M>(h: Html.H<M>, o: BoxOptions = {}) => box(h.div, o)
 export const Spacer = <M>(h: Html.H<M>) => grow(h.div).attr("aria-hidden", "true")
 
 /** A hairline. `space` is the margin either side. */
-export const Divider = <M>(h: Html.H<M>, o: { readonly space?: Space; readonly axis?: "horizontal" | "vertical" } = {}) =>
-  h.hr.class("p-divider").attr("data-space", gapAttr(o.space)).attr("data-axis", o.axis)
-
+export const Divider = <M>(
+  h: Html.H<M>,
+  o: { readonly space?: Space; readonly axis?: "horizontal" | "vertical" } = {}
+) => h.hr.class("p-divider").attr("data-space", gapAttr(o.space)).attr("data-axis", o.axis)

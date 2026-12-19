@@ -108,8 +108,7 @@ export const VIEWPORTS: ReadonlyArray<ViewportPreset> = [
   { id: "fluid", label: "Fluid", width: null, height: 740, note: "Full container width" }
 ]
 
-export const viewportById = (id: ViewportId): ViewportPreset =>
-  VIEWPORTS.find((v) => v.id === id) ?? DEFAULT_VIEWPORT
+export const viewportById = (id: ViewportId): ViewportPreset => VIEWPORTS.find((v) => v.id === id) ?? DEFAULT_VIEWPORT
 
 export const MULTI_VIEWPORTS: ReadonlyArray<ViewportId> = ["phone", "mcp", "desktop"]
 

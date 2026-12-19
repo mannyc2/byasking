@@ -8,10 +8,13 @@ export interface QueueMessage {
   readonly retry: () => void
 }
 
-export class UnreadableMessage extends Schema.TaggedError<UnreadableMessage, { readonly brand: unique symbol }>()("UnreadableMessage", {
-  messageId: Schema.String,
-  cause: Schema.Defect()
-}) {
+export class UnreadableMessage extends Schema.TaggedError<UnreadableMessage, { readonly brand: unique symbol }>()(
+  "UnreadableMessage",
+  {
+    messageId: Schema.String,
+    cause: Schema.Defect()
+  }
+) {
   override get message() {
     return `Queue message ${this.messageId} doesn't match its schema`
   }
@@ -21,7 +24,7 @@ export class UnreadableMessage extends Schema.TaggedError<UnreadableMessage, { r
  * Reads a batch. A message that doesn't decode is reported and sent back on its own, so it ends in the dead-letter
  * queue without holding up the messages beside it.
  */
-export const decodeBatch = Effect.fn("decodeBatch")(function*<A, I>(
+export const decodeBatch = Effect.fn("decodeBatch")(function* <A, I>(
   schema: Schema.Codec<A, I>,
   messages: Stream.Stream<QueueMessage>
 ) {

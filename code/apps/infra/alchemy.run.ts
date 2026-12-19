@@ -23,7 +23,7 @@ export default Alchemy.Stack(
     // releases (state store v7), and this release needs v9, so upgrading the shared one would break theirs.
     state: Cloudflare.state({ workerName: "socratic-tutor-state" })
   },
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const api = yield* Api
     const failures = yield* Failures
     const alertEmail = yield* Config.String("ALERT_EMAIL")

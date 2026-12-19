@@ -90,22 +90,25 @@ export const fakeSocket = (attachment: unknown, broken = false): FakeSocket => {
  * to it until they have (or gives up after a while, and the test sees what came).
  */
 export const receivedBy = (socket: FakeSocket, count: number) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     for (let i = 0; i < 100 && socket.received.length < count; i++) yield* Effect.yieldNow
     return socket.received.map((m): unknown => JSON.parse(m))
   })
 
 /** What the object did outside its database: the alarm it set, what it sent, and the sockets it sees. */
-export class Recorded extends Context.Service<Recorded, {
-  readonly alarm: Ref.Ref<Option.Option<DateTime.Utc>>
-  readonly sent: Ref.Ref<ReadonlyArray<OutboxMessage>>
-  readonly refuseSends: Ref.Ref<boolean>
-  readonly sockets: Ref.Ref<ReadonlyArray<LiveSocket>>
-}>()("@tutor/learner-store/test/support/Recorded") {}
+export class Recorded extends Context.Service<
+  Recorded,
+  {
+    readonly alarm: Ref.Ref<Option.Option<DateTime.Utc>>
+    readonly sent: Ref.Ref<ReadonlyArray<OutboxMessage>>
+    readonly refuseSends: Ref.Ref<boolean>
+    readonly sockets: Ref.Ref<ReadonlyArray<LiveSocket>>
+  }
+>()("@tutor/learner-store/test/support/Recorded") {}
 
 const RecordedLive = Layer.effect(
   Recorded,
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     return Recorded.of({
       alarm: yield* Ref.make(Option.none<DateTime.Utc>()),
       sent: yield* Ref.make<ReadonlyArray<OutboxMessage>>([]),
@@ -116,17 +119,23 @@ const RecordedLive = Layer.effect(
 )
 
 const Fakes = Layer.mergeAll(
-  Layer.effect(AlarmClock, Recorded.use((r) => Effect.succeed(AlarmClock.of({ set: (at) => Ref.set(r.alarm, at) })))),
+  Layer.effect(
+    AlarmClock,
+    Recorded.use((r) => Effect.succeed(AlarmClock.of({ set: (at) => Ref.set(r.alarm, at) })))
+  ),
   Layer.effect(
     OutboxDispatcher,
     Recorded.use((r) =>
-      Effect.succeed(OutboxDispatcher.of({
-        send: (messages) =>
-          Effect.flatMap(Ref.get(r.refuseSends), (refuse) =>
-            refuse
-              ? Effect.fail(new OutboxDispatchFailed({ channel: "analytics", reason: "queue unavailable" }))
-              : Ref.update(r.sent, (s) => [...s, ...messages]))
-      }))
+      Effect.succeed(
+        OutboxDispatcher.of({
+          send: (messages) =>
+            Effect.flatMap(Ref.get(r.refuseSends), (refuse) =>
+              refuse
+                ? Effect.fail(new OutboxDispatchFailed({ channel: "analytics", reason: "queue unavailable" }))
+                : Ref.update(r.sent, (s) => [...s, ...messages])
+            )
+        })
+      )
     )
   ),
   Layer.unwrap(Recorded.use((r) => Effect.succeed(LiveHub.layer(Ref.get(r.sockets)))))
@@ -163,7 +172,7 @@ export const execute = (n: number, command: TutorCommand, who: Principal = princ
 
 /** Opens a session on the course and returns its handle. */
 export const openSession = (n: number, courseId = ALGEBRA) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const outcome = yield* execute(n, startSession(courseId))
     const started = outcome.events.find((e) => e._tag === "SessionStarted")
     if (started?._tag !== "SessionStarted") return yield* Effect.die("StartSession appended no SessionStarted")

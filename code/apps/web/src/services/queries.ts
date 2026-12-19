@@ -10,9 +10,7 @@ export class ListCourses extends Query.Service<ListCourses>()("tutor/web/ListCou
   error: ApiFailed,
   staleTime: "10 seconds"
 }) {
-  static readonly layer = this.toLayer(
-    Effect.map(ApiClient, (client) => () => asApiFailed(client.read.list_courses()))
-  )
+  static readonly layer = this.toLayer(Effect.map(ApiClient, (client) => () => asApiFailed(client.read.list_courses())))
 }
 
 export class GetDueReviews extends Query.Service<GetDueReviews>()("tutor/web/GetDueReviews", {
@@ -32,7 +30,12 @@ export class GetCourse extends Query.Service<GetCourse>()("tutor/web/GetCourse",
   staleTime: "10 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(ApiClient, (client) => ({ courseId }) => asApiFailed(client.read.get_course({ params: { courseId } })))
+    Effect.map(
+      ApiClient,
+      (client) =>
+        ({ courseId }) =>
+          asApiFailed(client.read.get_course({ params: { courseId } }))
+    )
   )
 }
 

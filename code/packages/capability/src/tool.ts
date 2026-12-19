@@ -31,11 +31,13 @@ interface ToolSpec<
   readonly errors: E
   readonly annotations: Annotations
   readonly dependencies: D
-  readonly mcp?: {
-    readonly meta?: Readonly<Record<string, unknown>> | undefined
-    readonly usesElicitation?: Elicits | undefined
-    readonly toModelOutput?: ((output: O["Type"]) => ReadonlyArray<Prompt.ToolModelOutputPart>) | undefined
-  } | undefined
+  readonly mcp?:
+    | {
+        readonly meta?: Readonly<Record<string, unknown>> | undefined
+        readonly usesElicitation?: Elicits | undefined
+        readonly toModelOutput?: ((output: O["Type"]) => ReadonlyArray<Prompt.ToolModelOutputPart>) | undefined
+      }
+    | undefined
 }
 
 /**
@@ -48,7 +50,10 @@ export const toolOf = <
   E extends ReadonlyArray<Schema.Top>,
   D extends ReadonlyArray<AnyKey>,
   Elicits extends boolean
->(name: Name, spec: ToolSpec<I, O, E, D, Elicits>) =>
+>(
+  name: Name,
+  spec: ToolSpec<I, O, E, D, Elicits>
+) =>
   Tool.make(name, {
     description: spec.description,
     parameters: spec.input,

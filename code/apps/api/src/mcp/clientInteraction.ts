@@ -13,12 +13,14 @@ const ANSWER_WITHIN = Duration.minutes(15)
  * What the client hands back with the learner's answer. The server keeps nothing between the two rounds, so this says
  * who was asked what, until when, and about which thing.
  */
-const RequestState = Schema.fromJsonString(Schema.Struct({
-  key: Schema.String,
-  learnerId: LearnerId,
-  exp: Schema.Finite,
-  state: Schema.NullOr(Schema.String)
-}))
+const RequestState = Schema.fromJsonString(
+  Schema.Struct({
+    key: Schema.String,
+    learnerId: LearnerId,
+    exp: Schema.Finite,
+    state: Schema.NullOr(Schema.String)
+  })
+)
 const encodeState = Schema.encodeSync(RequestState)
 const decodeState = Schema.decodeUnknownOption(RequestState)
 const decodeResult = Schema.decodeUnknownOption(McpSchema.ElicitResult)
@@ -38,7 +40,7 @@ const formSchema = (schema: Schema.Constraint) => Schema.toJsonSchemaDocument(sc
  */
 export const mcpStateless = Layer.effect(
   ClientInteraction,
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const mac = yield* Mac.Mac
     const random = yield* SecureRandom.SecureRandom
     const { consentSecret } = yield* WorkerConfig
@@ -47,19 +49,21 @@ export const mcpStateless = Layer.effect(
     const { elicitation } = parseSurface(request)
     const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
 
-    const sign = Effect.fnUntraced(function*(question: Question) {
+    const sign = Effect.fnUntraced(function* (question: Question) {
       const now = yield* Clock.currentTimeMillis
-      const payload = Base64Url.encode(encodeState({
-        key: question.key,
-        learnerId,
-        exp: now + Duration.toMillis(ANSWER_WITHIN),
-        state: question.state ?? null
-      }))
+      const payload = Base64Url.encode(
+        encodeState({
+          key: question.key,
+          learnerId,
+          exp: now + Duration.toMillis(ANSWER_WITHIN),
+          state: question.state ?? null
+        })
+      )
       return `${payload}.${Base64Url.encode(yield* Effect.orDie(mac.sign(key, signedPart(payload))))}`
     })
 
     /** True only for a state this server signed for this learner, this question and the same subject, still in time. */
-    const isAnswerTo = Effect.fnUntraced(function*(question: Question, requestState: string) {
+    const isAnswerTo = Effect.fnUntraced(function* (question: Question, requestState: string) {
       const [payload = "", tag = ""] = requestState.split(".")
       const given = Base64Url.decode(tag)
       const text = Base64Url.decodeString(payload)
@@ -67,18 +71,27 @@ export const mcpStateless = Layer.effect(
       const expected = yield* Effect.orDie(mac.sign(key, signedPart(payload)))
       if (!Mac.timingSafeEqual(expected, given.success)) return false
       const now = yield* Clock.currentTimeMillis
-      return Option.exists(decodeState(text.success), (asked) =>
-        asked.key === question.key && asked.learnerId === learnerId && asked.exp > now &&
-        asked.state === (question.state ?? null))
+      return Option.exists(
+        decodeState(text.success),
+        (asked) =>
+          asked.key === question.key &&
+          asked.learnerId === learnerId &&
+          asked.exp > now &&
+          asked.state === (question.state ?? null)
+      )
     })
 
-    const ask = Effect.fn("ClientInteraction.ask")(function*<A>(
+    const ask = Effect.fn("ClientInteraction.ask")(function* <A>(
       question: Question,
       params: Readonly<Record<string, unknown>>,
       accept: (content: unknown) => Option.Option<A>
     ) {
       const response = request.inputResponses?.[question.key]
-      if (response !== undefined && request.requestState !== undefined && (yield* isAnswerTo(question, request.requestState))) {
+      if (
+        response !== undefined &&
+        request.requestState !== undefined &&
+        (yield* isAnswerTo(question, request.requestState))
+      ) {
         const result = decodeResult(response)
         if (Option.isSome(result)) {
           if (result.value.action === "cancel") return ElicitOutcome.Cancelled<A>()
@@ -87,10 +100,14 @@ export const mcpStateless = Layer.effect(
           if (Option.isSome(value)) return ElicitOutcome.Accepted<A>({ value: value.value })
         }
       }
-      return yield* Effect.fail(new McpSchema.InputRequired({
-        inputRequests: { [question.key]: { method: "elicitation/create", params: { message: question.message, ...params } } },
-        requestState: yield* sign(question)
-      }))
+      return yield* Effect.fail(
+        new McpSchema.InputRequired({
+          inputRequests: {
+            [question.key]: { method: "elicitation/create", params: { message: question.message, ...params } }
+          },
+          requestState: yield* sign(question)
+        })
+      )
     })
 
     return {
@@ -101,7 +118,8 @@ export const mcpStateless = Layer.effect(
       askUrl: ({ url, ...question }) =>
         elicitation.url
           ? Effect.flatMap(random.uuidV4(), (elicitationId) =>
-            ask(question, { mode: "url", url, elicitationId }, () => Option.some<void>(undefined)))
+              ask(question, { mode: "url", url, elicitationId }, () => Option.some<void>(undefined))
+            )
           : Effect.fail(new ElicitationUnsupported({ mode: "url" }))
     }
   })
@@ -109,7 +127,7 @@ export const mcpStateless = Layer.effect(
 
 /** Gives every tool call a ClientInteraction bound to its caller. */
 export const InteractionMiddleware = McpServer.middleware<{ provides: ClientInteraction }>()(
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const services = yield* Effect.context<Mac.Mac | SecureRandom.SecureRandom | WorkerConfig>()
     const perCall = Layer.provide(mcpStateless, Layer.succeedContext(services))
     // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each call, from its request

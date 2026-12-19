@@ -17,10 +17,10 @@ export const GuessData = Schema.Struct({
 })
 export type GuessData = typeof GuessData.Type
 
-export class GuessCorrectionError extends Schema.TaggedError<
-  GuessCorrectionError,
-  { readonly brand: unique symbol }
->()("GuessCorrectionError", { reason: Schema.String }) {}
+export class GuessCorrectionError extends Schema.TaggedError<GuessCorrectionError, { readonly brand: unique symbol }>()(
+  "GuessCorrectionError",
+  { reason: Schema.String }
+) {}
 
 export class Guesses extends Context.Service<
   Guesses,
@@ -65,7 +65,7 @@ export class SaveCorrection extends Command.Service<SaveCorrection>()(
   }
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const guesses = yield* Guesses
       return ({ guessId, readingId }) =>
         guesses.correct({ guessId, readingId }).pipe(
@@ -145,9 +145,7 @@ export const StatedGuessLogic = StatedGuessDef.logic({
             error: null
           }).run(SaveCorrection.make({ guessId: $.props.guess.id, readingId: $.model.previous })),
     SucceededCorrection: ($, { readingId }) =>
-      $.evolve({ saving: false }).emit(
-        StatedGuessEvents.Corrected({ guessId: $.props.guess.id, readingId })
-      ),
+      $.evolve({ saving: false }).emit(StatedGuessEvents.Corrected({ guessId: $.props.guess.id, readingId })),
     FailedCorrection: ($, { reason }) =>
       $.evolve({
         shown: $.model.previous ?? $.props.guess.picked,

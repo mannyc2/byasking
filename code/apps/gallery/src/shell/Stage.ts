@@ -99,9 +99,11 @@ const REPLY = 230
 /** Every surface at one height, as the images of a post. */
 const Tiles = (h: H, model: GalleryModel, exhibit: Exhibit, surfaces: ReadonlyArray<SurfaceSpec>) =>
   Row(h, { gap: 5, wrap: true, align: "start" }).children(
-    Row(h, { gap: 5, wrap: true, align: "start" }).class("s-tiles").children(
-      surfaces.filter(({ slot }) => slot === "tile").map((surface) => SurfaceFigure(h, model, exhibit, surface, TILE))
-    ),
+    Row(h, { gap: 5, wrap: true, align: "start" })
+      .class("s-tiles")
+      .children(
+        surfaces.filter(({ slot }) => slot === "tile").map((surface) => SurfaceFigure(h, model, exhibit, surface, TILE))
+      ),
     surfaces.filter(({ slot }) => slot === "tall").map((surface) => SurfaceFigure(h, model, exhibit, surface, TALL))
   )
 
@@ -113,31 +115,34 @@ const Reply = (
   surfaces: ReadonlyArray<SurfaceSpec>,
   { description, id, label }: Exhibit["states"][number]
 ) =>
-  stack(h.li.class("s-post"), { gap: 3 }).key(id).attr("aria-label", label).children(
-    Row(h, { gap: 3, justify: "between" }).children(
-      Stack(h, { gap: 0 }).children(
-        Span(h, { role: "label" }).children(label),
-        Span(h, { role: "small", tone: "muted" }).children(description)
+  stack(h.li.class("s-post"), { gap: 3 })
+    .key(id)
+    .attr("aria-label", label)
+    .children(
+      Row(h, { gap: 3, justify: "between" }).children(
+        Stack(h, { gap: 0 }).children(
+          Span(h, { role: "label" }).children(label),
+          Span(h, { role: "small", tone: "muted" }).children(description)
+        ),
+        Pressable(h, { size: "small", pressed: id === model.state, onPress: Msg.PickedState({ state: id }) })
+          .attr("aria-label", `Try ${label}`)
+          .children("Try it")
       ),
-      Pressable(h, { size: "small", pressed: id === model.state, onPress: Msg.PickedState({ state: id }) })
-        .attr("aria-label", `Try ${label}`)
-        .children("Try it")
-    ),
-    Row(h, { gap: 4, wrap: true, align: "start" }).children(
-      surfaces.map((surface) =>
-        h.div.key(surface.id).children(
-          ExhibitFrame(h, {
-            title: `${label}, ${surface.name} on ${surface.host}`,
-            config: frameConfig(model, exhibit, surface.id, { state: id }),
-            width: surface.width,
-            height: surface.height,
-            scale: REPLY / surface.height,
-            pinned: true
-          })
+      Row(h, { gap: 4, wrap: true, align: "start" }).children(
+        surfaces.map((surface) =>
+          h.div.key(surface.id).children(
+            ExhibitFrame(h, {
+              title: `${label}, ${surface.name} on ${surface.host}`,
+              config: frameConfig(model, exhibit, surface.id, { state: id }),
+              width: surface.width,
+              height: surface.height,
+              scale: REPLY / surface.height,
+              pinned: true
+            })
+          )
         )
       )
     )
-  )
 
 /** The exhibit on every surface it has, all following one another, then a thread with a post for each state. */
 const Surfaces = (h: H, model: GalleryModel, exhibit: Exhibit) => {

@@ -38,20 +38,25 @@ export const Pressable = <M>(h: Html.H<M>, o: PressableOptions<M> = {}) =>
  * A labelled text input. `key` must be stable and unique among siblings,
  * because the kit Field keeps focus and touched state per instance.
  */
-export const TextField = <M>(h: Html.H<M>, o: {
-  readonly key: string
-  readonly label: string
-  readonly value: string
-  readonly placeholder?: string
-  readonly hideLabel?: boolean
-  readonly onUpdate: (value: string) => M
-}) =>
+export const TextField = <M>(
+  h: Html.H<M>,
+  o: {
+    readonly key: string
+    readonly label: string
+    readonly value: string
+    readonly placeholder?: string
+    readonly hideLabel?: boolean
+    readonly onUpdate: (value: string) => M
+  }
+) =>
   Field(h, {
     key: o.key,
     props: { invalid: false },
     view: (field) =>
       field.root(h.div.class("p-stack").attr("data-gap", "2")).children(
-        field.label(h.label.class(o.hideLabel === true ? "p-sr" : "p-text").attr("data-role", "label")).children(o.label),
+        field
+          .label(h.label.class(o.hideLabel === true ? "p-sr" : "p-text").attr("data-role", "label"))
+          .children(o.label),
         Input(h, {
           element: field.control(h.input.class("p-input").attr("placeholder", o.placeholder)),
           props: { value: o.value },

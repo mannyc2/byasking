@@ -32,7 +32,9 @@ export const TEST_ENV = {
 }
 
 export const ConfigTest = (env: Partial<typeof TEST_ENV> = {}) =>
-  WorkerConfig.layerConfig.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...TEST_ENV, ...env }))))
+  WorkerConfig.layerConfig.pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...TEST_ENV, ...env })))
+  )
 
 export const CryptoTest = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
   Layer.provideMerge(SecureRandom.layerWebCrypto)
@@ -59,7 +61,8 @@ export const fakeHttp = (answer: (request: Request) => Response) => {
 export const directoryD1 = () => {
   const fake = fakeD1()
   for (const name of readdirSync(AUTH_MIGRATIONS_DIR, { withFileTypes: true })) {
-    if (name.isDirectory()) void fake.d1.exec(readFileSync(join(AUTH_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
+    if (name.isDirectory())
+      void fake.d1.exec(readFileSync(join(AUTH_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
   }
   return fake
 }
@@ -68,11 +71,13 @@ export const directoryD1 = () => {
  * The whole app over fakes: each learner's real object in memory, D1 and the OAuth store on node:sqlite, and sign-in by
  * test cookie.
  */
-export const makeTestApp = (options: {
-  readonly env?: Partial<typeof TEST_ENV>
-  readonly allow?: (key: string) => boolean
-  readonly turnstile?: boolean
-} = {}) => {
+export const makeTestApp = (
+  options: {
+    readonly env?: Partial<typeof TEST_ENV>
+    readonly allow?: (key: string) => boolean
+    readonly turnstile?: boolean
+  } = {}
+) => {
   const users: Record<string, User> = {
     ada: { id: "user_ada", email: "ada@example.com" },
     bob: { id: "user_bob", email: "bob@example.com" }
@@ -110,7 +115,8 @@ export const makeTestApp = (options: {
     }),
     Layer.succeed(WebAccounts, {
       currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ headers }) =>
-        Option.fromNullishOr(users[/test_session=(\w+)/.exec(headers.cookie ?? "")?.[1] ?? ""])),
+        Option.fromNullishOr(users[/test_session=(\w+)/.exec(headers.cookie ?? "")?.[1] ?? ""])
+      ),
       sendMagicLink: (link) => Effect.sync(() => void seen.links.push(link)),
       routes: Effect.succeed(HttpServerResponse.text("auth"))
     })
@@ -124,10 +130,14 @@ export const makeTestApp = (options: {
   ).pipe(Layer.provideMerge(Bindings), Layer.provideMerge(ConfigTest(options.env)), Layer.provideMerge(CryptoTest))
 
   const runtime = ManagedRuntime.make(Services)
-  const app = runtime.runPromise(Effect.gen(function*() {
-    const scope = yield* Effect.scope
-    return yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provideService(Effect.scope as never, scope as never))
-  }).pipe(Effect.scoped))
+  const app = runtime.runPromise(
+    Effect.gen(function* () {
+      const scope = yield* Effect.scope
+      return yield* HttpRouter.toHttpEffect(AppRoutes).pipe(
+        Effect.provideService(Effect.scope as never, scope as never)
+      )
+    }).pipe(Effect.scoped)
+  )
   const call = async (path: string, init?: RequestInit): Promise<Response> => {
     const handler = await app
     const request = HttpServerRequest.fromWeb(new Request(new URL(path, ORIGIN), init))

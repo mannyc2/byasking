@@ -1,5 +1,13 @@
 import { Context, type Effect, Schema } from "effect"
-import { CourseId, EventId, type InvalidJobState, JobId, type UnknownCourse, type UnknownJob, type WriteRefused } from "@tutor/domain"
+import {
+  CourseId,
+  EventId,
+  type InvalidJobState,
+  JobId,
+  type UnknownCourse,
+  type UnknownJob,
+  type WriteRefused
+} from "@tutor/domain"
 import { Instant } from "../views.ts"
 
 /** The same states as an MCP task. */
@@ -35,12 +43,15 @@ export const StartJobRequest = Schema.TaggedUnion({
 export type StartJobRequest = typeof StartJobRequest.Type
 
 /** One learner's jobs. */
-export class JobRunner extends Context.Service<JobRunner, {
-  readonly start: (request: StartJobRequest) => Effect.Effect<JobView, UnknownCourse | WriteRefused>
-  readonly get: (jobId: JobId) => Effect.Effect<JobView, UnknownJob>
-  /** Newest first. */
-  readonly list: Effect.Effect<ReadonlyArray<JobView>>
-  readonly cancel: (jobId: JobId) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
-  /** Answers a job that stopped at `input_required`. */
-  readonly submitInput: (jobId: JobId, input: Schema.Json) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
-}>()("@tutor/core/ports/JobRunner") {}
+export class JobRunner extends Context.Service<
+  JobRunner,
+  {
+    readonly start: (request: StartJobRequest) => Effect.Effect<JobView, UnknownCourse | WriteRefused>
+    readonly get: (jobId: JobId) => Effect.Effect<JobView, UnknownJob>
+    /** Newest first. */
+    readonly list: Effect.Effect<ReadonlyArray<JobView>>
+    readonly cancel: (jobId: JobId) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
+    /** Answers a job that stopped at `input_required`. */
+    readonly submitInput: (jobId: JobId, input: Schema.Json) => Effect.Effect<JobView, UnknownJob | InvalidJobState>
+  }
+>()("@tutor/core/ports/JobRunner") {}

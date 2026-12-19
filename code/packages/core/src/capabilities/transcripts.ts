@@ -10,8 +10,10 @@ const { externalSessionId, occurredAt, role, source, text, turnId } = Transcript
 export const sentTurnFields = {
   externalSessionId,
   source,
-  turns: Schema.Array(Schema.Struct({ turnId, role, text, occurredAt }))
-    .check(Schema.isMinLength(1), Schema.isMaxLength(500))
+  turns: Schema.Array(Schema.Struct({ turnId, role, text, occurredAt })).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(500)
+  )
 }
 
 const IngestTurns = Schema.Struct({

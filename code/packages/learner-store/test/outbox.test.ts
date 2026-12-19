@@ -1,7 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Duration, Effect, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
-import { AnalyticsKey, DRAIN_RETRY, LearnerObject, OutboxDispatcher, type OutboxMessage, OutboxRepo } from "../src/index.ts"
+import {
+  AnalyticsKey,
+  DRAIN_RETRY,
+  LearnerObject,
+  OutboxDispatcher,
+  type OutboxMessage,
+  OutboxRepo
+} from "../src/index.ts"
 import { check, client, enroll, execute, LEARNER, openSession, query, Recorded, TestLearner } from "./support.ts"
 
 const sent = Recorded.use((r) => Ref.get(r.sent))
@@ -10,10 +17,11 @@ const runAlarm = LearnerObject.use((o) => o.alarm)
 const reminders = query<{ available_at: number; payload: string; dispatched_at: number | null }>(
   "SELECT available_at, payload, dispatched_at FROM outbox WHERE channel = 'notification' ORDER BY id"
 )
-const facts = (messages: ReadonlyArray<OutboxMessage>) => messages.flatMap((m) => (m.channel === "analytics" ? [m.fact] : []))
+const facts = (messages: ReadonlyArray<OutboxMessage>) =>
+  messages.flatMap((m) => (m.channel === "analytics" ? [m.fact] : []))
 
 /** Enrols, opens a session and records one correct check: three facts, and a review due tomorrow. */
-const learnSomething = Effect.gen(function*() {
+const learnSomething = Effect.gen(function* () {
   yield* execute(1, enroll())
   const session = yield* openSession(2)
   yield* execute(3, check(session, { misconceptions: ["sign_error"] }))
@@ -22,7 +30,7 @@ const learnSomething = Effect.gen(function*() {
 
 describe("outbox", () => {
   it.effect("carries one pseudonymous fact per event: a keyed cohort id, codes, no learner and no text", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       const ready = yield* OutboxRepo.use((o) => o.pending(100))
       const cohortId = yield* AnalyticsKey.use((k) => k.cohortOf(LEARNER))
@@ -38,10 +46,11 @@ describe("outbox", () => {
       expect(wire).not.toContain("Algebra")
       expect(wire).not.toContain("Variables")
       expect(new Set(ready.map((m) => m.dedupeKey)).size).toBe(ready.length)
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("schedules one review reminder per course, at its earliest due, replacing the last", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       const first = yield* reminders
       expect(first).toHaveLength(1)
@@ -59,20 +68,22 @@ describe("outbox", () => {
       const second = yield* reminders
       expect(second).toHaveLength(1)
       expect(second[0]?.available_at).toBeGreaterThan(first[0]?.available_at ?? 0)
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("schedules no reminders while nudges are off", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* client.setNudges({ enabled: false })
       expect(yield* client.settings({})).toEqual({ timeZone: "UTC", nudgesEnabled: false })
       yield* learnSomething
       expect(yield* reminders).toEqual([])
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 })
 
 describe("the learner's alarm", () => {
   it.effect("is armed after a write for the earliest of the next outbox row and the next review", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       // Facts are ready now.
       expect(yield* alarm).toEqual(Option.some(DateTime.makeUnsafe(0)))
@@ -82,10 +93,11 @@ describe("the learner's alarm", () => {
       expect(Option.map(yield* alarm, DateTime.toEpochMillis)).toEqual(
         Option.some(due === null ? -1 : DateTime.toEpochMillis(due))
       )
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("sends ready rows once, and the reminder when it falls due", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       yield* runAlarm
       expect((yield* sent).map((m) => m.channel)).toEqual(["analytics", "analytics", "analytics"])
@@ -103,10 +115,11 @@ describe("the learner's alarm", () => {
       expect((yield* reminders)[0]?.dispatched_at).not.toBeNull()
       // Nothing is pending and nothing is due: the alarm is cleared.
       expect(yield* alarm).toEqual(Option.none())
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("keeps rows a queue refused, and tries again a minute later", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       yield* Recorded.use((r) => Ref.set(r.refuseSends, true))
       yield* runAlarm
@@ -115,31 +128,34 @@ describe("the learner's alarm", () => {
       yield* Recorded.use((r) => Ref.set(r.refuseSends, false))
       yield* runAlarm
       expect(yield* sent).toHaveLength(3)
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("drops reminders that fall due while nudges are off", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       yield* client.setNudges({ enabled: false })
       yield* TestClock.adjust(Duration.days(1))
       yield* runAlarm
       expect((yield* sent).map((m) => m.channel)).toEqual(["analytics", "analytics", "analytics"])
       expect((yield* reminders)[0]?.dispatched_at).not.toBeNull()
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("prunes rows sent more than a day ago", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       yield* runAlarm
       yield* TestClock.adjust(Duration.days(3))
       yield* runAlarm
       expect(yield* query("SELECT id FROM outbox WHERE channel = 'analytics'")).toEqual([])
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 })
 
 describe("OutboxDispatcher.fromQueues", () => {
   it.effect("splits a batch by channel and sends each part encoded, with its dedupe key", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* learnSomething
       yield* TestClock.adjust(Duration.days(1))
       const ready = yield* OutboxRepo.use((o) => o.pending(100))
@@ -160,5 +176,6 @@ describe("OutboxDispatcher.fromQueues", () => {
           dueCount: 1
         })
       ])
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 })

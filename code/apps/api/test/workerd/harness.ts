@@ -60,14 +60,19 @@ export const startWorkerd = async (): Promise<Running> => {
   const dataDir = mkdtempSync(join(dir, "objects-"))
   const port = await freePort()
   writeFileSync(join(dir, "config.capnp"), config(port, dataDir))
-  const child: ChildProcess = spawn(workerdBinary(), ["serve", join(dir, "config.capnp")], { stdio: ["ignore", "pipe", "pipe"] })
+  const child: ChildProcess = spawn(workerdBinary(), ["serve", join(dir, "config.capnp")], {
+    stdio: ["ignore", "pipe", "pipe"]
+  })
   let log = ""
   child.stdout!.on("data", (d) => (log += d))
   child.stderr!.on("data", (d) => (log += d))
   const http = `http://127.0.0.1:${port}`
   for (let i = 0; ; i++) {
     if (child.exitCode !== null) throw new Error(`workerd exited: ${log}`)
-    const up = await fetch(`${http}/api/live`).then(() => true, () => false)
+    const up = await fetch(`${http}/api/live`).then(
+      () => true,
+      () => false
+    )
     if (up) break
     if (i > 100) throw new Error(`workerd didn't start: ${log}`)
     await new Promise((r) => setTimeout(r, 100))

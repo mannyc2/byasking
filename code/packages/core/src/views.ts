@@ -1,6 +1,16 @@
 import { Schema } from "effect"
 import {
-  Agent, CheckKind, CourseId, CourseVersion, EventId, HintCount, Level, LevelChangeReason, MisconceptionCode, Outcome, SkillId
+  Agent,
+  CheckKind,
+  CourseId,
+  CourseVersion,
+  EventId,
+  HintCount,
+  Level,
+  LevelChangeReason,
+  MisconceptionCode,
+  Outcome,
+  SkillId
 } from "@tutor/domain"
 
 // What capabilities answer with. Fields are camelCase, and null marks a value that isn't there.

@@ -42,71 +42,91 @@ const toRecord = (row: typeof events.$inferSelect): EventRecord =>
  * The learner's append-only event log. Appends run inside the caller's transaction (LearnerTx), so the log, the
  * projection, the outbox and the idempotency record commit together or not at all.
  */
-export class EventJournal extends Context.Service<EventJournal, {
-  readonly append: (input: AppendInput) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
-  readonly readAll: Effect.Effect<ReadonlyArray<EventRecord>, DbError>
-  readonly readBySkill: (courseId: CourseId, skillId: SkillId) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
-  readonly hasEvent: (eventId: EventId) => Effect.Effect<boolean, DbError>
-  readonly lastSeq: Effect.Effect<number, DbError>
-  /** Erases every event for a course, returning how many rows were removed. */
-  readonly forgetCourse: (courseId: CourseId) => Effect.Effect<number, DbError>
-  /** Folds the whole log into the projection. */
-  readonly replay: (rules: RuleSet) => Effect.Effect<LearnerProjection, DbError>
-}>()("@tutor/learner-store/repos/events/EventJournal") {
+export class EventJournal extends Context.Service<
+  EventJournal,
+  {
+    readonly append: (input: AppendInput) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
+    readonly readAll: Effect.Effect<ReadonlyArray<EventRecord>, DbError>
+    readonly readBySkill: (courseId: CourseId, skillId: SkillId) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
+    readonly hasEvent: (eventId: EventId) => Effect.Effect<boolean, DbError>
+    readonly lastSeq: Effect.Effect<number, DbError>
+    /** Erases every event for a course, returning how many rows were removed. */
+    readonly forgetCourse: (courseId: CourseId) => Effect.Effect<number, DbError>
+    /** Folds the whole log into the projection. */
+    readonly replay: (rules: RuleSet) => Effect.Effect<LearnerProjection, DbError>
+  }
+>()("@tutor/learner-store/repos/events/EventJournal") {
   static readonly layer = Layer.effect(
     EventJournal,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { db } = yield* LearnerDb
 
-      const append = Effect.fn("EventJournal.append")(function*(input: AppendInput) {
+      const append = Effect.fn("EventJournal.append")(function* (input: AppendInput) {
         if (input.events.length === 0) return []
         const at = DateTime.toEpochMillis(input.occurredAt)
         const actor = encodeActor(input.actor)
-        const rows = yield* db.insert(events).values(input.events.map((event, part) => ({
-          eventId: input.eventId,
-          part,
-          schemaVersion: EVENT_SCHEMA_VERSION,
-          occurredAt: at,
-          recordedAt: at,
-          actor,
-          type: event._tag,
-          data: encodeEvent(event)
-        }))).returning()
+        const rows = yield* db
+          .insert(events)
+          .values(
+            input.events.map((event, part) => ({
+              eventId: input.eventId,
+              part,
+              schemaVersion: EVENT_SCHEMA_VERSION,
+              occurredAt: at,
+              recordedAt: at,
+              actor,
+              type: event._tag,
+              data: encodeEvent(event)
+            }))
+          )
+          .returning()
         return rows.map(toRecord).sort((a, b) => a.seq - b.seq)
       })
 
-      const readAll = db.select().from(events).orderBy(asc(events.seq)).pipe(
-        Effect.map((rows) => rows.map(toRecord)),
-        Effect.withSpan("EventJournal.readAll")
-      )
+      const readAll = db
+        .select()
+        .from(events)
+        .orderBy(asc(events.seq))
+        .pipe(
+          Effect.map((rows) => rows.map(toRecord)),
+          Effect.withSpan("EventJournal.readAll")
+        )
 
-      const readBySkill = Effect.fn("EventJournal.readBySkill")(function*(courseId: CourseId, skillId: SkillId) {
-        const rows = yield* db.select().from(events)
-          .where(and(
-            sql`json_extract(${events.data}, '$.courseId') = ${courseId}`,
-            sql`json_extract(${events.data}, '$.skillId') = ${skillId}`
-          ))
+      const readBySkill = Effect.fn("EventJournal.readBySkill")(function* (courseId: CourseId, skillId: SkillId) {
+        const rows = yield* db
+          .select()
+          .from(events)
+          .where(
+            and(
+              sql`json_extract(${events.data}, '$.courseId') = ${courseId}`,
+              sql`json_extract(${events.data}, '$.skillId') = ${skillId}`
+            )
+          )
           .orderBy(asc(events.seq))
         return rows.map(toRecord)
       })
 
-      const hasEvent = Effect.fn("EventJournal.hasEvent")(function*(eventId: EventId) {
+      const hasEvent = Effect.fn("EventJournal.hasEvent")(function* (eventId: EventId) {
         const rows = yield* db.select({ seq: events.seq }).from(events).where(eq(events.eventId, eventId)).limit(1)
         return rows.length > 0
       })
 
-      const lastSeq = db.select({ seq: events.seq }).from(events).orderBy(desc(events.seq)).limit(1).pipe(
-        Effect.map((rows) => rows[0]?.seq ?? 0)
-      )
+      const lastSeq = db
+        .select({ seq: events.seq })
+        .from(events)
+        .orderBy(desc(events.seq))
+        .limit(1)
+        .pipe(Effect.map((rows) => rows[0]?.seq ?? 0))
 
-      const forgetCourse = Effect.fn("EventJournal.forgetCourse")(function*(courseId: CourseId) {
-        const gone = yield* db.delete(events)
+      const forgetCourse = Effect.fn("EventJournal.forgetCourse")(function* (courseId: CourseId) {
+        const gone = yield* db
+          .delete(events)
           .where(sql`json_extract(${events.data}, '$.courseId') = ${courseId}`)
           .returning({ seq: events.seq })
         return gone.length
       })
 
-      const replay = Effect.fn("EventJournal.replay")(function*(rules: RuleSet) {
+      const replay = Effect.fn("EventJournal.replay")(function* (rules: RuleSet) {
         return project(yield* readAll, rules)
       })
 

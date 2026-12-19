@@ -34,7 +34,9 @@ export const signalMeaning: Record<Link | State, string> = {
 }
 
 /** Puts a signal on any element. A scene with any signal set dims the rest (see `Scene`). */
-export const signal = decorator<Signal | undefined>((el, s) => el.attr("data-link", s?.link).attr("data-state", s?.state))
+export const signal = decorator<Signal | undefined>((el, s) =>
+  el.attr("data-link", s?.link).attr("data-state", s?.state)
+)
 
 /** True when anything in a scene carries a signal: the scene then dims what doesn't. */
 export const hasSignal = (items: ReadonlyArray<{ readonly signal?: Signal | undefined }>): boolean =>
@@ -50,4 +52,7 @@ export const describeSignal = (s: Signal | undefined): string | undefined => {
 export const Mark = <M>(h: Html.H<M>, s: Signal, onPress?: M) =>
   onPress === undefined
     ? signal(h.mark.class("p-mark"), s).attr("aria-description", describeSignal(s))
-    : signal(h.button.class("p-mark").attr("type", "button").on("click", onPress), s).attr("aria-description", describeSignal(s))
+    : signal(h.button.class("p-mark").attr("type", "button").on("click", onPress), s).attr(
+        "aria-description",
+        describeSignal(s)
+      )

@@ -1,8 +1,24 @@
 import { Option, Result } from "effect"
 import {
-  type Agent, assessRaise, checkHistory, type CourseId, courseSkills, decideCheck, decideEndSession, decideEnroll,
-  decideLevelChange, decideStartSession, decideVoidCheck, findSkill, FIRST_VERSION, type MasteryRules, SessionHandle,
-  sessionSkill, type SkillState, type TutorEvent, UnknownCheck
+  type Agent,
+  assessRaise,
+  checkHistory,
+  type CourseId,
+  courseSkills,
+  decideCheck,
+  decideEndSession,
+  decideEnroll,
+  decideLevelChange,
+  decideStartSession,
+  decideVoidCheck,
+  findSkill,
+  FIRST_VERSION,
+  type MasteryRules,
+  SessionHandle,
+  sessionSkill,
+  type SkillState,
+  type TutorEvent,
+  UnknownCheck
 } from "@tutor/domain"
 import type { CheckRecordedView, RecordCheck, VoidCheck } from "../capabilities/checks.ts"
 import type { CourseCreated, CreateCourse, DeleteCourse } from "../capabilities/courses.ts"
@@ -11,7 +27,17 @@ import type { EndSession, SessionEndedView, SessionStartedView, StartSession } f
 import type { Grade } from "../ports/Grader.ts"
 import { LearnerChange, type LearnerDecision, type LearnerSnapshot } from "../ports/LearnerStore.ts"
 import type { SkillStanding } from "../views.ts"
-import { activeSessions, courseOf, focusOf, isPast, latest, nextToTeach, plannedReviews, standing, today } from "./read.ts"
+import {
+  activeSessions,
+  courseOf,
+  focusOf,
+  isPast,
+  latest,
+  nextToTeach,
+  plannedReviews,
+  standing,
+  today
+} from "./read.ts"
 
 // What each write decides, and how it answers once its change is in. The domain's deciders make the rules; these put
 // a tool's input in front of them and a tool's answer behind them.
@@ -30,9 +56,9 @@ const recorded = (skill: SkillState, after: LearnerSnapshot, rules: MasteryRules
   ...(skill.level >= rules.raises.length
     ? { raiseEligible: false, missing: [] }
     : Result.match(assessRaise(skill, today(after), rules), {
-      onFailure: (missing) => ({ raiseEligible: false, missing }),
-      onSuccess: () => ({ raiseEligible: true, missing: [] })
-    }))
+        onFailure: (missing) => ({ raiseEligible: false, missing }),
+        onSuccess: () => ({ raiseEligible: true, missing: [] })
+      }))
 })
 
 export const createCourse = (input: CreateCourse, rules: MasteryRules) => (before: LearnerSnapshot) =>
@@ -41,53 +67,60 @@ export const createCourse = (input: CreateCourse, rules: MasteryRules) => (befor
       courseId: input.courseId,
       version: FIRST_VERSION,
       nextSkill: nextToTeach(after, input.courseId, rules)
-    })))
-
-export const deleteCourse = ({ courseId }: DeleteCourse) => (before: LearnerSnapshot) =>
-  Result.map(courseOf(before, courseId), (): LearnerDecision<void> => ({
-    change: LearnerChange.ForgetCourse({ courseId }),
-    reply: () => undefined
-  }))
-
-export const startSession = ({ courseId, eventId }: StartSession, rules: MasteryRules) => (before: LearnerSnapshot) =>
-  Result.gen(function*() {
-    // Named after its eventId, so a retry names the same session.
-    const session = SessionHandle.make(`s_${eventId}`)
-    const events = yield* decideStartSession(before.projection, { session, courseId })
-    const course = yield* courseOf(before, courseId)
-    const otherAgent = otherAgentOn(before, courseId)
-    return append(events, (after): SessionStartedView => ({
-      sessionId: session,
-      dueReviews: plannedReviews(after, courseId).filter((review) => isPast(after, review)),
-      focus: focusOf(after, course, rules),
-      nextStep: course.lastNextStep,
-      openMisconceptions: courseSkills(after.projection, course).flatMap(({ misconceptions, skillId }) =>
-        misconceptions.map((code) => ({ skillId, code }))
-      ),
-      otherAgent
     }))
-  })
-
-export const endSession = ({ focusNext, nextStep, sessionId }: EndSession) => (before: LearnerSnapshot) =>
-  Result.map(
-    decideEndSession(before.projection, {
-      session: sessionId,
-      focusNext: focusNext ?? null,
-      // Trimmed to nothing is the same as not given.
-      nextStep: nextStep === undefined || nextStep === "" ? null : nextStep
-    }),
-    (events) =>
-      append(events, (after): SessionEndedView => {
-        const planned = plannedReviews(after)
-        return {
-          dueReviews: planned.filter((review) => isPast(after, review)).length,
-          nextDueAt: planned.find((review) => !isPast(after, review))?.dueAt ?? null
-        }
-      })
   )
 
+export const deleteCourse =
+  ({ courseId }: DeleteCourse) =>
+  (before: LearnerSnapshot) =>
+    Result.map(courseOf(before, courseId), (): LearnerDecision<void> => ({
+      change: LearnerChange.ForgetCourse({ courseId }),
+      reply: () => undefined
+    }))
+
+export const startSession =
+  ({ courseId, eventId }: StartSession, rules: MasteryRules) =>
+  (before: LearnerSnapshot) =>
+    Result.gen(function* () {
+      // Named after its eventId, so a retry names the same session.
+      const session = SessionHandle.make(`s_${eventId}`)
+      const events = yield* decideStartSession(before.projection, { session, courseId })
+      const course = yield* courseOf(before, courseId)
+      const otherAgent = otherAgentOn(before, courseId)
+      return append(events, (after): SessionStartedView => ({
+        sessionId: session,
+        dueReviews: plannedReviews(after, courseId).filter((review) => isPast(after, review)),
+        focus: focusOf(after, course, rules),
+        nextStep: course.lastNextStep,
+        openMisconceptions: courseSkills(after.projection, course).flatMap(({ misconceptions, skillId }) =>
+          misconceptions.map((code) => ({ skillId, code }))
+        ),
+        otherAgent
+      }))
+    })
+
+export const endSession =
+  ({ focusNext, nextStep, sessionId }: EndSession) =>
+  (before: LearnerSnapshot) =>
+    Result.map(
+      decideEndSession(before.projection, {
+        session: sessionId,
+        focusNext: focusNext ?? null,
+        // Trimmed to nothing is the same as not given.
+        nextStep: nextStep === undefined || nextStep === "" ? null : nextStep
+      }),
+      (events) =>
+        append(events, (after): SessionEndedView => {
+          const planned = plannedReviews(after)
+          return {
+            dueReviews: planned.filter((review) => isPast(after, review)).length,
+            nextDueAt: planned.find((review) => !isPast(after, review))?.dueAt ?? null
+          }
+        })
+    )
+
 export const recordCheck = (input: RecordCheck, grade: Grade, rules: MasteryRules) => (before: LearnerSnapshot) =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     const events = yield* decideCheck(before.projection, {
       checkId: input.eventId,
       session: input.sessionId,
@@ -108,19 +141,21 @@ export const recordCheck = (input: RecordCheck, grade: Grade, rules: MasteryRule
     return append(events, (after) => recorded(latest(after, skill), after, rules))
   })
 
-export const voidCheck = ({ checkId }: VoidCheck) => (before: LearnerSnapshot) =>
-  Result.gen(function*() {
-    const history = checkHistory(before.records, checkId)
-    const events = yield* decideVoidCheck(history, { checkId })
-    const skill = yield* Result.fromOption(
-      Option.flatMap(history.check, ({ courseId, skillId }) => findSkill(before.projection, courseId, skillId)),
-      () => new UnknownCheck({ checkId })
-    )
-    return append(events, (after): SkillStanding => standing(latest(after, skill)))
-  })
+export const voidCheck =
+  ({ checkId }: VoidCheck) =>
+  (before: LearnerSnapshot) =>
+    Result.gen(function* () {
+      const history = checkHistory(before.records, checkId)
+      const events = yield* decideVoidCheck(history, { checkId })
+      const skill = yield* Result.fromOption(
+        Option.flatMap(history.check, ({ courseId, skillId }) => findSkill(before.projection, courseId, skillId)),
+        () => new UnknownCheck({ checkId })
+      )
+      return append(events, (after): SkillStanding => standing(latest(after, skill)))
+    })
 
 export const requestLevelChange = (input: RequestLevelChange, rules: MasteryRules) => (before: LearnerSnapshot) =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     const { expectedLevel, sessionId: session, skillId, to } = input
     const command = { session, skillId, expectedLevel, to, today: today(before) }
     const events = yield* decideLevelChange(before.projection, command, rules)

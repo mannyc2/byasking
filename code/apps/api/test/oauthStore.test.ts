@@ -6,9 +6,12 @@ import { nodeSql } from "./support/nodeSql.ts"
 const setup = () => {
   let now = 1_000_000
   const run = <A>(effect: Effect.Effect<A>) =>
-    Effect.runPromise(Effect.flatMap(Clock.Clock, (clock) =>
-      // oxlint-disable-next-line typescript/no-misused-spread -- only the two readings below are asked for
-      Effect.provideService(effect, Clock.Clock, { ...clock, currentTimeMillis: Effect.sync(() => now * 1000) })))
+    Effect.runPromise(
+      Effect.flatMap(Clock.Clock, (clock) =>
+        // oxlint-disable-next-line typescript/no-misused-spread -- only the two readings below are asked for
+        Effect.provideService(effect, Clock.Clock, { ...clock, currentTimeMillis: Effect.sync(() => now * 1000) })
+      )
+    )
   return { kv: kvNamespace(tableBackend(new KvTable(nodeSql())), run), advance: (s: number) => void (now += s) }
 }
 
@@ -39,7 +42,9 @@ describe("OAuth store in a Durable Object", () => {
     const { kv } = setup()
     await kv.put("grant:u:g1", "{}", { metadata: { clientId: "c", scope: ["tutor:read"] }, expirationTtl: 3600 })
     const listed = await kv.list({ prefix: "grant:u:" })
-    expect(listed.keys).toEqual([{ name: "grant:u:g1", expiration: 1_003_600, metadata: { clientId: "c", scope: ["tutor:read"] } }])
+    expect(listed.keys).toEqual([
+      { name: "grant:u:g1", expiration: 1_003_600, metadata: { clientId: "c", scope: ["tutor:read"] } }
+    ])
     expect((await kv.getWithMetadata("grant:u:g1", "json")).metadata).toEqual({ clientId: "c", scope: ["tutor:read"] })
   })
 

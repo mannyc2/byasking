@@ -73,16 +73,19 @@ const earliestDue = (skills: Iterable<SkillState>): Option.Option<DateTime.Utc> 
  * buckets, decide on the current projection, check quotas, apply the change, re-project touched courses, enqueue
  * analytics facts and review reminders, and record the answer for retries. Any failure rolls all of it back.
  */
-export class LearnerTx extends Context.Service<LearnerTx, {
-  readonly read: (principal: Principal) => Effect.Effect<LearnerSnapshot, DbError>
-  readonly write: <A, I, E, R>(
-    request: WriteRequest<A, I>,
-    decide: (context: WriteContext) => Effect.Effect<Decision<A>, E, R>
-  ) => Effect.Effect<WriteResult<A>, E | WriteError, R>
-}>()("@tutor/learner-store/tx/LearnerTx") {
+export class LearnerTx extends Context.Service<
+  LearnerTx,
+  {
+    readonly read: (principal: Principal) => Effect.Effect<LearnerSnapshot, DbError>
+    readonly write: <A, I, E, R>(
+      request: WriteRequest<A, I>,
+      decide: (context: WriteContext) => Effect.Effect<Decision<A>, E, R>
+    ) => Effect.Effect<WriteResult<A>, E | WriteError, R>
+  }
+>()("@tutor/learner-store/tx/LearnerTx") {
   static readonly layer = Layer.effect(
     LearnerTx,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { transaction } = yield* LearnerDb
       const scheduler = yield* ReviewScheduler
       const idempotency = yield* IdempotencyRepo
@@ -111,11 +114,13 @@ export class LearnerTx extends Context.Service<LearnerTx, {
         return { projection, records, seq, now, timeZone: settings.timeZone, snapshot }
       }
 
-      const remind = Effect.fnUntraced(function*(learnerId: Principal["learnerId"], after: LearnerProjection) {
+      const remind = Effect.fnUntraced(function* (learnerId: Principal["learnerId"], after: LearnerProjection) {
         const skills = Array.from(HashMap.values(after.skills))
         const due = earliestDue(skills)
         if (Option.isNone(due)) return yield* outbox.cancelReminders
-        const dueCount = skills.filter((s) => s.card.due !== null && !DateTime.isGreaterThan(s.card.due, due.value)).length
+        const dueCount = skills.filter(
+          (s) => s.card.due !== null && !DateTime.isGreaterThan(s.card.due, due.value)
+        ).length
         yield* outbox.scheduleReminder({
           _tag: "ReviewDue",
           dedupeKey: `review:${learnerId}:${DateTime.toEpochMillis(due.value)}`,
@@ -125,7 +130,7 @@ export class LearnerTx extends Context.Service<LearnerTx, {
         })
       })
 
-      const read = Effect.fn("LearnerTx.read")(function*(principal: Principal) {
+      const read = Effect.fn("LearnerTx.read")(function* (principal: Principal) {
         const settings = yield* settingsRepo.getSettings
         const records = yield* journal.readAll
         const now = yield* DateTime.now
@@ -136,76 +141,85 @@ export class LearnerTx extends Context.Service<LearnerTx, {
         request: WriteRequest<A, I>,
         decide: (context: WriteContext) => Effect.Effect<Decision<A>, E, R>
       ): Effect.Effect<WriteResult<A>, E | WriteError, R> =>
-        transaction(Effect.gen(function*() {
-          const { key, principal, tool } = request
-          const argsHash = yield* idempotency.argsHash(tool, request.args)
-          const seen = yield* idempotency.lookup({ key, tool, argsHash })
-          if (Option.isSome(seen)) {
-            const output = yield* Schema.decodeUnknownEffect(request.output)(seen.value).pipe(Effect.orDie)
-            return { output, replayed: true, appended: [], forgotCourse: Option.none(), seq: yield* journal.lastSeq }
-          }
-          // An event id older than the idempotency window still can't be appended twice.
-          if (yield* journal.hasEvent(key)) return yield* new IdempotencyConflict({ key })
-          yield* idempotency.prune
+        transaction(
+          Effect.gen(function* () {
+            const { key, principal, tool } = request
+            const argsHash = yield* idempotency.argsHash(tool, request.args)
+            const seen = yield* idempotency.lookup({ key, tool, argsHash })
+            if (Option.isSome(seen)) {
+              const output = yield* Schema.decodeUnknownEffect(request.output)(seen.value).pipe(Effect.orDie)
+              return { output, replayed: true, appended: [], forgotCourse: Option.none(), seq: yield* journal.lastSeq }
+            }
+            // An event id older than the idempotency window still can't be appended twice.
+            if (yield* journal.hasEvent(key)) return yield* new IdempotencyConflict({ key })
+            yield* idempotency.prune
 
-          const limits = yield* LearnerLimits
-          yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
-          yield* gate.take("learner", limits.writesPerLearner)
+            const limits = yield* LearnerLimits
+            yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
+            yield* gate.take("learner", limits.writesPerLearner)
 
-          const settings = yield* settingsRepo.getSettings
-          const beforeRecords = yield* journal.readAll
-          const now = yield* DateTime.now
-          const before = buildContext(principal, beforeRecords, settings, now)
-          const decision = yield* decide(before)
-          const change = decision.change ?? LearnerChange.Append({ events: decision.events ?? [] })
+            const settings = yield* settingsRepo.getSettings
+            const beforeRecords = yield* journal.readAll
+            const now = yield* DateTime.now
+            const before = buildContext(principal, beforeRecords, settings, now)
+            const decision = yield* decide(before)
+            const change = decision.change ?? LearnerChange.Append({ events: decision.events ?? [] })
 
-          let appended: ReadonlyArray<EventRecord> = []
-          let forgotCourse: Option.Option<CourseId> = Option.none()
-          let after = before
+            let appended: ReadonlyArray<EventRecord> = []
+            let forgotCourse: Option.Option<CourseId> = Option.none()
+            let after = before
 
-          if (change._tag === "Append") {
-            const enrolled = change.events.flatMap((e) => (e._tag === "Enrolled" ? [e] : []))
-            const counters = yield* settingsRepo.counters
-            const quota = checkQuota("events", counters.events, change.events.length, limits.maxEvents) ??
-              checkQuota("enrolments", counters.enrolments, enrolled.length, limits.maxEnrolments) ??
-              checkQuota("skills", counters.skills, enrolled.reduce((n, e) => n + e.skills.length, 0), limits.maxSkills)
-            if (quota !== null) return yield* quota
+            if (change._tag === "Append") {
+              const enrolled = change.events.flatMap((e) => (e._tag === "Enrolled" ? [e] : []))
+              const counters = yield* settingsRepo.counters
+              const quota =
+                checkQuota("events", counters.events, change.events.length, limits.maxEvents) ??
+                checkQuota("enrolments", counters.enrolments, enrolled.length, limits.maxEnrolments) ??
+                checkQuota(
+                  "skills",
+                  counters.skills,
+                  enrolled.reduce((n, e) => n + e.skills.length, 0),
+                  limits.maxSkills
+                )
+              if (quota !== null) return yield* quota
 
-            appended = yield* journal.append({
-              eventId: key,
-              actor: { client: principal.client, tokenId: principal.tokenId, agent: principal.agent },
-              occurredAt: now,
-              events: change.events
-            })
-            after = appended.length === 0 ? before : buildContext(principal, [...beforeRecords, ...appended], settings, now)
-            const courses = new Set(appended.map((r) => r.event.courseId))
-            yield* projections.persist(after.projection, courses)
-            yield* outbox.enqueueFacts(settings.learnerId, appended)
-            if (settings.nudgesEnabled && courses.size > 0) yield* remind(settings.learnerId, after.projection)
-            yield* settingsRepo.addCounts({
-              events: appended.length,
-              enrolments: enrolled.length,
-              skills: enrolled.reduce((n, e) => n + e.skills.length, 0)
-            })
-          } else {
-            forgotCourse = Option.some(change.courseId)
-            yield* journal.forgetCourse(change.courseId)
-            yield* projections.forgetCourse(change.courseId)
-            const remaining = yield* journal.readAll
-            after = buildContext(principal, remaining, settings, now)
-            yield* settingsRepo.setCounts({
-              events: remaining.length,
-              enrolments: HashMap.size(after.projection.courses),
-              skills: HashMap.size(after.projection.skills)
-            })
-            if (settings.nudgesEnabled) yield* remind(settings.learnerId, after.projection)
-          }
+              appended = yield* journal.append({
+                eventId: key,
+                actor: { client: principal.client, tokenId: principal.tokenId, agent: principal.agent },
+                occurredAt: now,
+                events: change.events
+              })
+              after =
+                appended.length === 0 ? before : buildContext(principal, [...beforeRecords, ...appended], settings, now)
+              const courses = new Set(appended.map((r) => r.event.courseId))
+              yield* projections.persist(after.projection, courses)
+              yield* outbox.enqueueFacts(settings.learnerId, appended)
+              if (settings.nudgesEnabled && courses.size > 0) yield* remind(settings.learnerId, after.projection)
+              yield* settingsRepo.addCounts({
+                events: appended.length,
+                enrolments: enrolled.length,
+                skills: enrolled.reduce((n, e) => n + e.skills.length, 0)
+              })
+            } else {
+              forgotCourse = Option.some(change.courseId)
+              yield* journal.forgetCourse(change.courseId)
+              yield* projections.forgetCourse(change.courseId)
+              const remaining = yield* journal.readAll
+              after = buildContext(principal, remaining, settings, now)
+              yield* settingsRepo.setCounts({
+                events: remaining.length,
+                enrolments: HashMap.size(after.projection.courses),
+                skills: HashMap.size(after.projection.skills)
+              })
+              if (settings.nudgesEnabled) yield* remind(settings.learnerId, after.projection)
+            }
 
-          const output = decision.respond(after, appended)
-          const result = yield* Schema.encodeEffect(request.output)(output).pipe(Effect.orDie)
-          yield* idempotency.save({ key, tool, argsHash, result })
-          return { output, replayed: false, appended, forgotCourse, seq: after.seq }
-        })).pipe(Effect.withSpan("LearnerTx.write", { attributes: { tool: request.tool } }))
+            const output = decision.respond(after, appended)
+            const result = yield* Schema.encodeEffect(request.output)(output).pipe(Effect.orDie)
+            yield* idempotency.save({ key, tool, argsHash, result })
+            return { output, replayed: false, appended, forgotCourse, seq: after.seq }
+          })
+        ).pipe(Effect.withSpan("LearnerTx.write", { attributes: { tool: request.tool } }))
 
       return LearnerTx.of({ read, write })
     })

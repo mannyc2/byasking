@@ -22,16 +22,20 @@ const importOf = (n: number, externalSessionId = "conv-1") =>
 
 describe("the store's writes, through the object", () => {
   it.effect("answer a retry with the first answer, and refuse the key for anything else", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const created = yield* client.createCourse({ principal, input: newCourse })
       expect(created).toMatchObject({ courseId: ALGEBRA, nextSkill: { skillId: VARS } })
       expect(yield* client.createCourse({ principal, input: newCourse })).toEqual(created)
       const reused = client.createCourse({ principal, input: { ...newCourse, title: "Geometry" } })
-      expect(yield* Effect.flip(reused)).toMatchObject({ _tag: "WriteRefused", reason: { _tag: "IdempotencyConflict" } })
-    }).pipe(Effect.provide(TestLearner)))
+      expect(yield* Effect.flip(reused)).toMatchObject({
+        _tag: "WriteRefused",
+        reason: { _tag: "IdempotencyConflict" }
+      })
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("delete a course, and a retry of the delete is still a success", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* client.createCourse({ principal, input: newCourse })
       const remove = client.deleteCourse({ principal, input: { eventId: key(2), courseId: ALGEBRA } })
       yield* remove
@@ -39,21 +43,24 @@ describe("the store's writes, through the object", () => {
       yield* remove
       const again = client.deleteCourse({ principal, input: { eventId: key(3), courseId: ALGEBRA } })
       expect(yield* Effect.flip(again)).toMatchObject({ _tag: "UnknownCourse" })
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("tell one agent that another is teaching", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* client.createCourse({ principal, input: newCourse })
       yield* client.startSession({ principal, input: { eventId: key(2), courseId: ALGEBRA } })
       const other: Principal = { ...principal, tokenId: TokenId.make("tok_b"), agent: "cursor" }
-      expect(yield* client.getCourse({ principal: other, input: { courseId: ALGEBRA } }))
-        .toMatchObject({ activeAgent: "claude_code" })
-    }).pipe(Effect.provide(TestLearner)))
+      expect(yield* client.getCourse({ principal: other, input: { courseId: ALGEBRA } })).toMatchObject({
+        activeAgent: "claude_code"
+      })
+    }).pipe(Effect.provide(TestLearner))
+  )
 })
 
 describe("an import job", () => {
   it.effect("starts once per eventId", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* execute(1, enroll())
       const job = yield* importOf(2)
       expect(job).toMatchObject({ kind: "ImportSession", status: "working" })
@@ -61,16 +68,18 @@ describe("an import job", () => {
       expect(yield* client.listJobs({ limit: 10 })).toHaveLength(1)
       expect(yield* Effect.flip(importOf(2, "conv-2"))).toMatchObject({ _tag: "WriteRefused" })
       expect(yield* Effect.flip(importOf(1))).toMatchObject({ _tag: "WriteRefused" })
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("needs a course the learner has", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       expect(yield* Effect.flip(importOf(1))).toMatchObject({ _tag: "UnknownCourse", courseId: ALGEBRA })
       expect(yield* client.listJobs({ limit: 10 })).toEqual([])
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 
   it.effect("takes input only while it's waiting for some", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* execute(1, enroll())
       const { jobId } = yield* importOf(2)
       const answer = client.submitJobInput({ jobId, input: { courseId: "algebra" } })
@@ -79,5 +88,6 @@ describe("an import job", () => {
       expect(yield* answer).toMatchObject({ status: "working", result: { courseId: "algebra" } })
       const unknown = client.submitJobInput({ jobId: JobId.make("job_nope"), input: null })
       expect(yield* Effect.flip(unknown)).toMatchObject({ _tag: "UnknownJob" })
-    }).pipe(Effect.provide(TestLearner)))
+    }).pipe(Effect.provide(TestLearner))
+  )
 })

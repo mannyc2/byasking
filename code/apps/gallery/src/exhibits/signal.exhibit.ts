@@ -22,8 +22,8 @@ const toSignal = (kind: string): Signal =>
   kind === "link1" || kind === "link2" || kind === "link3"
     ? { link: kind }
     : kind === "agree" || kind === "conflict" || kind === "attention" || kind === "own"
-    ? { state: kind }
-    : { link: "link1" }
+      ? { state: kind }
+      : { link: "link1" }
 
 const tuiBadge: Record<Link | State, { readonly cls: string; readonly prefix: string }> = {
   link1: { cls: "g-tui-link1", prefix: "1" },
@@ -79,68 +79,76 @@ export const signalExhibit = defineExhibit({
         Mark(h, sig).children("the first premise"),
         " while the rest of the stage stays quiet."
       ),
-      Scene(h, { label: "Signal stage", focusing }).class("g-compact-scene").children(
-        SceneBody(h).children(
-          grid(h.div, { gap: 3, min: 160 }).children(
-            Node(h, {
-              signal: sig,
-              selected,
-              onPress: ctx.onSync({ state: selected ? "default" : "selected" })
-            }).children("You either know what you seek or you do not."),
-            Node(h).children("If you know it, you need not inquire.")
+      Scene(h, { label: "Signal stage", focusing })
+        .class("g-compact-scene")
+        .children(
+          SceneBody(h).children(
+            grid(h.div, { gap: 3, min: 160 }).children(
+              Node(h, {
+                signal: sig,
+                selected,
+                onPress: ctx.onSync({ state: selected ? "default" : "selected" })
+              }).children("You either know what you seek or you do not."),
+              Node(h).children("If you know it, you need not inquire.")
+            )
           )
         )
-      )
     )
   },
   renderMatrix: (h, ctx) =>
     grid(h.div, { gap: 3, min: 240 }).children(
       allKinds.map((kind) => {
         const sig = toSignal(kind)
-        return Box(h, { pad: 4, surface: "surface", line: true, radius: 2 }).key(kind).children(
-          Stack(h, { gap: 3 }).children(
-            Row(h, { justify: "between" }).children(
-              Span(h, { role: "label" }).children(kind),
-              Span(h, { role: "small", tone: "muted" }).children(signalMeaning[kind])
-            ),
-            Text(h, { role: "reading" }).children("See ", Mark(h, sig).children("marked phrase")),
-            Node(h, {
-              signal: sig,
-              onPress: ctx.onSync({ variants: { ...ctx.variants, kind } })
-            }).children("A premise on the stage")
+        return Box(h, { pad: 4, surface: "surface", line: true, radius: 2 })
+          .key(kind)
+          .children(
+            Stack(h, { gap: 3 }).children(
+              Row(h, { justify: "between" }).children(
+                Span(h, { role: "label" }).children(kind),
+                Span(h, { role: "small", tone: "muted" }).children(signalMeaning[kind])
+              ),
+              Text(h, { role: "reading" }).children("See ", Mark(h, sig).children("marked phrase")),
+              Node(h, {
+                signal: sig,
+                onPress: ctx.onSync({ variants: { ...ctx.variants, kind } })
+              }).children("A premise on the stage")
+            )
           )
-        )
       })
     ),
   renderTerminal: (h, ctx) => {
     const kind = variantValue(ctx.variants, "kind", "link1") as Link | State
     const meta = tuiBadge[kind] ?? tuiBadge.link1
-    return h.div.class("g-tui-body").children(
-      h.div.class("g-tui-line").children(
-        "The tutor points at ",
-        h.span.class(meta.cls).children("the first premise"),
-        "."
-      ),
-      h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────"),
-      h.div.class(`g-tui-line ${meta.cls}`).children(
-        ctx.state === "selected"
-          ? `[${meta.prefix}] [You either know what you seek or you do not.]`
-          : `[${meta.prefix}] You either know what you seek or you do not.`
-      ),
-      h.div.class("g-tui-line g-tui-muted").children("    If you know it, you need not inquire.")
-    )
+    return h.div
+      .class("g-tui-body")
+      .children(
+        h.div
+          .class("g-tui-line")
+          .children("The tutor points at ", h.span.class(meta.cls).children("the first premise"), "."),
+        h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────"),
+        h.div
+          .class(`g-tui-line ${meta.cls}`)
+          .children(
+            ctx.state === "selected"
+              ? `[${meta.prefix}] [You either know what you seek or you do not.]`
+              : `[${meta.prefix}] You either know what you seek or you do not.`
+          ),
+        h.div.class("g-tui-line g-tui-muted").children("    If you know it, you need not inquire.")
+      )
   },
   renderIos: (h, ctx) => {
     const kind = variantValue(ctx.variants, "kind", "link1")
     const sig = toSignal(kind)
-    return Stack(h, { gap: 3 }).class("g-ios-content").children(
-      Text(h, { role: "reading" }).children("Pointing at ", Mark(h, sig).children("the first premise"), "."),
-      Node(h, {
-        signal: sig,
-        selected: ctx.state === "selected",
-        onPress: ctx.onSync({ state: ctx.state === "selected" ? "default" : "selected" })
-      }).children("You either know what you seek or you do not."),
-      Node(h).children("If you know it, you need not inquire.")
-    )
+    return Stack(h, { gap: 3 })
+      .class("g-ios-content")
+      .children(
+        Text(h, { role: "reading" }).children("Pointing at ", Mark(h, sig).children("the first premise"), "."),
+        Node(h, {
+          signal: sig,
+          selected: ctx.state === "selected",
+          onPress: ctx.onSync({ state: ctx.state === "selected" ? "default" : "selected" })
+        }).children("You either know what you seek or you do not."),
+        Node(h).children("If you know it, you need not inquire.")
+      )
   }
 })

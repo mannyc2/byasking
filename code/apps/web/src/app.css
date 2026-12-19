@@ -1,12 +1,46 @@
 /* The pages' layout. Colours, type and the primitives' own looks come from tutor.css. */
-.t-app { max-width: 760px; margin: 0 auto; padding: var(--sp-4) var(--sp-5) var(--sp-8); }
-.t-top { min-height: 56px; margin-bottom: var(--sp-6); }
-.t-list { list-style: none; margin: 0; padding: 0; }
-.t-app a { color: inherit; }
+.t-app {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--sp-4) var(--sp-5) var(--sp-8);
+}
+.t-top {
+  min-height: 56px;
+  margin-bottom: var(--sp-6);
+}
+.t-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.t-app a {
+  color: inherit;
+}
 
 /* Decision 22: the live dot. A 6 px ink dot with a 1.2 s pulse; it stays
    still under reduced motion, and goes hollow while connecting. */
-.t-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--n-action); animation: t-live-pulse 1.2s ease-in-out infinite; }
-.t-live[data-connecting] .t-live-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--n-text-muted); }
-@keyframes t-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .t-live-dot { animation: none; } }
+.t-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--n-action);
+  animation: t-live-pulse 1.2s ease-in-out infinite;
+}
+.t-live[data-connecting] .t-live-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--n-text-muted);
+}
+@keyframes t-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-live-dot {
+    animation: none;
+  }
+}

@@ -19,7 +19,9 @@ const secretConfig = Config.all({
 export type SiteSettings = Config.Success<typeof siteConfig>
 export type SecretSettings = Config.Success<typeof secretConfig>
 
-export class WorkerConfig extends Context.Service<WorkerConfig, SiteSettings & SecretSettings>()("@tutor/api/config/WorkerConfig") {
+export class WorkerConfig extends Context.Service<WorkerConfig, SiteSettings & SecretSettings>()(
+  "@tutor/api/config/WorkerConfig"
+) {
   /** Everything from the environment: a local run, or a test with its own ConfigProvider. */
   static readonly layerConfig = Layer.effect(
     this,
@@ -30,7 +32,11 @@ export class WorkerConfig extends Context.Service<WorkerConfig, SiteSettings & S
   static readonly layerBindings = <R>(
     site: SiteSettings,
     secrets: { readonly [K in keyof SecretSettings]: Effect.Effect<SecretSettings[K], never, R> }
-  ) => Layer.effect(this, Effect.map(Effect.all(secrets), (values) => Struct.assign(site, values)))
+  ) =>
+    Layer.effect(
+      this,
+      Effect.map(Effect.all(secrets), (values) => Struct.assign(site, values))
+    )
 }
 
 /** Where a tool sends the learner for what only a signed-in page should take. */

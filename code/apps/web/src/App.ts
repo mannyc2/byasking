@@ -28,9 +28,7 @@ export const App = Html.component({
     h.div.class("t-app").children(
       row(h.header.class("t-top"), { justify: "between" }).children(
         h.a.attr("href", AppRoute.Today.href()).children("Socratic tutor"),
-        Row(h, { gap: 4 }).children(
-          h.a.attr("href", AppRoute.Settings.href()).children("Settings")
-        )
+        Row(h, { gap: 4 }).children(h.a.attr("href", AppRoute.Settings.href()).children("Settings"))
       ),
       h.main(
         AppRoute.match(route, {
@@ -39,9 +37,10 @@ export const App = Html.component({
           Session: (route) => SessionPage(h, { key: AppRoute.printPath(route), props: route.params }),
           Settings: (route) => Settings(h, { key: AppRoute.printPath(route) }),
           NotFound: () =>
-            Page(h, "Page not found")(
-              Text(h).children(h.a.attr("href", AppRoute.Today.href()).children("Go to today's reviews"))
-            )
+            Page(
+              h,
+              "Page not found"
+            )(Text(h).children(h.a.attr("href", AppRoute.Today.href()).children("Go to today's reviews")))
         })
       )
     )

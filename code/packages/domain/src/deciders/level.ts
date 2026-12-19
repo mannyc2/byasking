@@ -23,7 +23,7 @@ export const decideLevelChange = (
   command: ChangeLevel,
   rules: MasteryRules = defaultMasteryRules
 ): Result.Result<ReadonlyArray<TutorEvent>, SessionClosed | UnknownSkill | StaleLevel | LevelChangeNotEarned> =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     const { skillId, to } = command
     const open = yield* openSession(state, command.session)
     const skill = yield* skillInSession(state, open, skillId)

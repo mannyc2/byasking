@@ -1,15 +1,38 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, Effect, Result, Schema } from "effect"
-import { canRaise, CheckKind, defaultMasteryRules, type Evidence, isTimeZone, Level, localDay, MasteryPolicy, Outcome, rating } from "../src/index.ts"
+import {
+  canRaise,
+  CheckKind,
+  defaultMasteryRules,
+  type Evidence,
+  isTimeZone,
+  Level,
+  localDay,
+  MasteryPolicy,
+  Outcome,
+  rating
+} from "../src/index.ts"
 import { day, level } from "./fixtures.ts"
 
 const today = "2026-12-16"
 const ev = (over: Partial<Evidence> = {}): Evidence => ({
-  kind: "practice", outcome: "correct", prompted: false, day: "2026-12-14", ...over
+  kind: "practice",
+  outcome: "correct",
+  prompted: false,
+  day: "2026-12-14",
+  ...over
 })
-const Evidences = Arbitrary.array(Arbitrary.schema(Schema.Struct({
-  kind: CheckKind, outcome: Outcome, prompted: Schema.Boolean, day: Schema.Literals([today, "2026-12-14"])
-})), { maxLength: 8 })
+const Evidences = Arbitrary.array(
+  Arbitrary.schema(
+    Schema.Struct({
+      kind: CheckKind,
+      outcome: Outcome,
+      prompted: Schema.Boolean,
+      day: Schema.Literals([today, "2026-12-14"])
+    })
+  ),
+  { maxLength: 8 }
+)
 
 describe("canRaise", () => {
   it("needs two correct checks, one unprompted, and says what is left", () => {
@@ -35,25 +58,35 @@ describe("canRaise", () => {
     Result.match(canRaise(from, evidence, today), {
       onFailure: (missing) => missing.length > 0,
       onSuccess: (to) => to === from + 1 && to <= 5
-    }))
-  it.prop("more evidence never takes an earned raise away", [Level, Evidences, Evidences], ([from, some, more]) =>
-    Result.isFailure(canRaise(from, some, today)) || Result.isSuccess(canRaise(from, [...some, ...more], today)))
+    })
+  )
+  it.prop(
+    "more evidence never takes an earned raise away",
+    [Level, Evidences, Evidences],
+    ([from, some, more]) =>
+      Result.isFailure(canRaise(from, some, today)) || Result.isSuccess(canRaise(from, [...some, ...more], today))
+  )
   it.prop("wrong and partial checks count for nothing", [Level, Evidences], ([from, evidence]) => {
     expect(canRaise(from, evidence, today)).toEqual(
-      canRaise(from, evidence.filter((e) => e.outcome === "correct"), today)
+      canRaise(
+        from,
+        evidence.filter((e) => e.outcome === "correct"),
+        today
+      )
     )
   })
 })
 
 describe("MasteryPolicy", () => {
   it.effect("has default rules, and an experiment can swap them", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       expect(yield* MasteryPolicy).toBe(defaultMasteryRules)
       const lenient = { ...defaultMasteryRules, raises: [{ correct: 1, unprompted: 0, otherDay: false, kinds: [] }] }
       const rules = yield* MasteryPolicy.pipe(Effect.provideService(MasteryPolicy, lenient))
       expect(canRaise(level(0), [ev({ prompted: true })], today, rules)).toEqual(Result.succeed(1))
       expect(canRaise(level(1), [], today, rules)).toEqual(Result.fail(["nothing: level 1 is the top"]))
-    }))
+    })
+  )
 })
 
 describe("rating", () => {

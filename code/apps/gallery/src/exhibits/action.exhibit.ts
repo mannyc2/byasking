@@ -18,7 +18,8 @@ export const pressableExhibit = defineExhibit({
   title: "Pressable",
   group: "Primitives",
   kind: "primitive",
-  summary: "One ink primary per view, outlined plain beside it, bare in toolbars, and danger only on irreversible confirms.",
+  summary:
+    "One ink primary per view, outlined plain beside it, bare in toolbars, and danger only on irreversible confirms.",
   code: [
     'Pressable(h, { emphasis: "primary", onPress: Msg.Started() }).children("Start review")',
     'Pressable(h, { emphasis: "danger", onPress: Msg.Confirmed() }).children("Delete account")'
@@ -67,9 +68,11 @@ export const pressableExhibit = defineExhibit({
           onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
         }).children(labelForEmphasis[emphasis]),
         emphasis !== "plain" &&
-          Pressable(h, { emphasis: "plain", size, onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis: "plain" } }) }).children(
-            "Cancel"
-          )
+          Pressable(h, {
+            emphasis: "plain",
+            size,
+            onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis: "plain" } })
+          }).children("Cancel")
       ),
       Text(h, { role: "small", tone: "muted" }).children(
         emphasis === "danger"
@@ -81,26 +84,30 @@ export const pressableExhibit = defineExhibit({
   renderMatrix: (h, ctx) =>
     Stack(h, { gap: 4 }).children(
       (["regular", "small"] as const).map((size) =>
-        Box(h, { pad: 4, surface: "surface", line: true, radius: 2 }).key(size).children(
-          Stack(h, { gap: 3 }).children(
-            Span(h, { role: "label" }).children(size === "regular" ? "Regular (44 px target)" : "Small (36 px target)"),
-            Row(h, { gap: 3, wrap: true }).children(
-              emphases.map((emphasis) =>
-                Pressable(h, {
-                  emphasis,
-                  size,
-                  onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis, size } })
-                })
-                  .key(`${size}-${emphasis}`)
-                  .children(labelForEmphasis[emphasis])
+        Box(h, { pad: 4, surface: "surface", line: true, radius: 2 })
+          .key(size)
+          .children(
+            Stack(h, { gap: 3 }).children(
+              Span(h, { role: "label" }).children(
+                size === "regular" ? "Regular (44 px target)" : "Small (36 px target)"
+              ),
+              Row(h, { gap: 3, wrap: true }).children(
+                emphases.map((emphasis) =>
+                  Pressable(h, {
+                    emphasis,
+                    size,
+                    onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis, size } })
+                  })
+                    .key(`${size}-${emphasis}`)
+                    .children(labelForEmphasis[emphasis])
+                )
+              ),
+              Row(h, { gap: 3, wrap: true }).children(
+                Pressable(h, { emphasis: "plain", size, pressed: true }).children("Pressed"),
+                Pressable(h, { emphasis: "plain", size, disabled: true }).children("Disabled")
               )
-            ),
-            Row(h, { gap: 3, wrap: true }).children(
-              Pressable(h, { emphasis: "plain", size, pressed: true }).children("Pressed"),
-              Pressable(h, { emphasis: "plain", size, disabled: true }).children("Disabled")
             )
           )
-        )
       )
     ),
   renderTerminal: (h, ctx) => {
@@ -124,18 +131,22 @@ export const pressableExhibit = defineExhibit({
     const emphasis = toEmphasis(variantValue(ctx.variants, "emphasis", "primary"))
     const pressed = ctx.state === "pressed"
     const disabled = ctx.state === "disabled"
-    return Stack(h, { gap: 4 }).class("g-ios-content").children(
-      Text(h, { role: "small", tone: "quiet" }).children("Primary sits full width at 52 pt height above the home indicator."),
-      Pressable(h, {
-        emphasis,
-        pressed,
-        disabled,
-        onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
-      })
-        .class("g-ios-primary")
-        .children(labelForEmphasis[emphasis]),
-      Pressable(h, { emphasis: "bare" }).children("Skip for now")
-    )
+    return Stack(h, { gap: 4 })
+      .class("g-ios-content")
+      .children(
+        Text(h, { role: "small", tone: "quiet" }).children(
+          "Primary sits full width at 52 pt height above the home indicator."
+        ),
+        Pressable(h, {
+          emphasis,
+          pressed,
+          disabled,
+          onPress: ctx.onSync({ state: pressed ? "idle" : "pressed" })
+        })
+          .class("g-ios-primary")
+          .children(labelForEmphasis[emphasis]),
+        Pressable(h, { emphasis: "bare" }).children("Skip for now")
+      )
   }
 })
 
@@ -150,7 +161,8 @@ export const textFieldExhibit = defineExhibit({
   title: "TextField and AskBar",
   group: "Primitives",
   kind: "primitive",
-  summary: "Labelled inputs on the kit Field, and an AskBar whose Send button turns primary only once the learner types.",
+  summary:
+    "Labelled inputs on the kit Field, and an AskBar whose Send button turns primary only once the learner types.",
   code: [
     'TextField(h, { key: "reason", label: "Your reason", value, onUpdate })',
     'AskBar(h, { label: "Your answer", value, placeholder, onUpdate, onSubmit })'
@@ -193,39 +205,51 @@ export const textFieldExhibit = defineExhibit({
         onSubmit: ctx.onSync({ state: "submitted" })
       }),
       ctx.state === "submitted" &&
-        Box(h, { pad: 3, surface: "surface", radius: 2 }).attr("data-state", "own").class("p-node").children(
-          "He would defend the third premise because recognition needs a mark."
-        )
+        Box(h, { pad: 3, surface: "surface", radius: 2 })
+          .attr("data-state", "own")
+          .class("p-node")
+          .children("He would defend the third premise because recognition needs a mark.")
     )
   },
   renderTerminal: (h, ctx) => {
     const draft = draftByState[ctx.state] ?? ""
-    return h.div.class("g-tui-body").children(
-      ctx.state === "submitted" &&
-        h.div.class("g-tui-line g-tui-own").children("own  He would defend the third premise because recognition needs a mark."),
-      h.div.class("g-tui-line g-tui-muted").children("Your answer"),
-      h.div.class("g-tui-prompt").children(
-        h.span.class("g-tui-bold").children("> "),
-        h.span.children(draft === "" ? "Press a premise, or type your answer" : draft),
-        h.span.class("g-tui-cursor").children(" ")
-      ),
-      h.div.class("g-tui-footer").children(draft === "" ? "type to answer   :harder   esc back" : "enter send   esc clear")
-    )
+    return h.div
+      .class("g-tui-body")
+      .children(
+        ctx.state === "submitted" &&
+          h.div
+            .class("g-tui-line g-tui-own")
+            .children("own  He would defend the third premise because recognition needs a mark."),
+        h.div.class("g-tui-line g-tui-muted").children("Your answer"),
+        h.div
+          .class("g-tui-prompt")
+          .children(
+            h.span.class("g-tui-bold").children("> "),
+            h.span.children(draft === "" ? "Press a premise, or type your answer" : draft),
+            h.span.class("g-tui-cursor").children(" ")
+          ),
+        h.div
+          .class("g-tui-footer")
+          .children(draft === "" ? "type to answer   :harder   esc back" : "enter send   esc clear")
+      )
   },
   renderIos: (h, ctx) => {
     const draft = draftByState[ctx.state] ?? ""
-    return Stack(h, { gap: 4 }).class("g-ios-content").children(
-      ctx.state === "submitted" &&
-        Box(h, { pad: 3, surface: "surface", radius: 2 }).attr("data-state", "own").class("p-node").children(
-          "He would defend the third premise because recognition needs a mark."
-        ),
-      AskBar(h, {
-        label: "Your answer",
-        value: draft,
-        placeholder: "Type your answer",
-        onUpdate: (value) => ctx.onSync({ state: value.trim() === "" ? "empty" : "typing" }),
-        onSubmit: ctx.onSync({ state: "submitted" })
-      })
-    )
+    return Stack(h, { gap: 4 })
+      .class("g-ios-content")
+      .children(
+        ctx.state === "submitted" &&
+          Box(h, { pad: 3, surface: "surface", radius: 2 })
+            .attr("data-state", "own")
+            .class("p-node")
+            .children("He would defend the third premise because recognition needs a mark."),
+        AskBar(h, {
+          label: "Your answer",
+          value: draft,
+          placeholder: "Type your answer",
+          onUpdate: (value) => ctx.onSync({ state: value.trim() === "" ? "empty" : "typing" }),
+          onSubmit: ctx.onSync({ state: "submitted" })
+        })
+      )
   }
 })

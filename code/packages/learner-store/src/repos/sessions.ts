@@ -38,43 +38,50 @@ const toRow = (r: typeof sessions.$inferSelect): SessionRow => ({
 })
 
 /** Tutoring sessions: who opened them, whether they are still live, and the plan each one ended with. */
-export class SessionRepo extends Context.Service<SessionRepo, {
-  /** Opens a session, and says which other agent, if any, holds a live session on the same course. */
-  readonly open: (input: {
-    readonly courseId: CourseId
-    readonly tokenId: TokenId
-    readonly agent: Agent
-  }) => Effect.Effect<{ readonly session: SessionHandle; readonly otherAgent: Option.Option<Agent> }, DbError>
-  /** Renews a live session's lease; refuses an ended or stale one. */
-  readonly touch: (session: SessionHandle) => Effect.Effect<SessionRow, DbError | SessionClosed>
-  readonly end: (input: {
-    readonly session: SessionHandle
-    readonly focusNext: SkillId | null
-    readonly nextStep: string | null
-  }) => Effect.Effect<SessionRow, DbError | SessionClosed>
-  /** Closes every session idle past {@link SESSION_STALE_AFTER}; returns how many. */
-  readonly closeStale: Effect.Effect<number, DbError>
-  readonly latest: (courseId: CourseId) => Effect.Effect<Option.Option<SessionRow>, DbError>
-}>()("@tutor/learner-store/repos/sessions/SessionRepo") {
+export class SessionRepo extends Context.Service<
+  SessionRepo,
+  {
+    /** Opens a session, and says which other agent, if any, holds a live session on the same course. */
+    readonly open: (input: {
+      readonly courseId: CourseId
+      readonly tokenId: TokenId
+      readonly agent: Agent
+    }) => Effect.Effect<{ readonly session: SessionHandle; readonly otherAgent: Option.Option<Agent> }, DbError>
+    /** Renews a live session's lease; refuses an ended or stale one. */
+    readonly touch: (session: SessionHandle) => Effect.Effect<SessionRow, DbError | SessionClosed>
+    readonly end: (input: {
+      readonly session: SessionHandle
+      readonly focusNext: SkillId | null
+      readonly nextStep: string | null
+    }) => Effect.Effect<SessionRow, DbError | SessionClosed>
+    /** Closes every session idle past {@link SESSION_STALE_AFTER}; returns how many. */
+    readonly closeStale: Effect.Effect<number, DbError>
+    readonly latest: (courseId: CourseId) => Effect.Effect<Option.Option<SessionRow>, DbError>
+  }
+>()("@tutor/learner-store/repos/sessions/SessionRepo") {
   static readonly layer = Layer.effect(
     SessionRepo,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { db } = yield* LearnerDb
       const random = yield* SecureRandom.SecureRandom
 
-      const open = Effect.fn("SessionRepo.open")(function*(input: {
+      const open = Effect.fn("SessionRepo.open")(function* (input: {
         readonly courseId: CourseId
         readonly tokenId: TokenId
         readonly agent: Agent
       }) {
         const now = yield* nowMs
-        const others = yield* db.select({ agent: sessions.agent }).from(sessions)
-          .where(and(
-            eq(sessions.courseId, input.courseId),
-            isNull(sessions.endedAt),
-            ne(sessions.tokenId, input.tokenId),
-            gt(sessions.lastSeenAt, now - Duration.toMillis(SESSION_LEASE))
-          ))
+        const others = yield* db
+          .select({ agent: sessions.agent })
+          .from(sessions)
+          .where(
+            and(
+              eq(sessions.courseId, input.courseId),
+              isNull(sessions.endedAt),
+              ne(sessions.tokenId, input.tokenId),
+              gt(sessions.lastSeenAt, now - Duration.toMillis(SESSION_LEASE))
+            )
+          )
           .orderBy(desc(sessions.lastSeenAt))
           .limit(1)
         const session = SessionHandle.make(`s_${yield* random.uuidV4()}`)
@@ -90,12 +97,15 @@ export class SessionRepo extends Context.Service<SessionRepo, {
       })
 
       const find = (session: SessionHandle) =>
-        db.select().from(sessions).where(eq(sessions.sessionId, session)).limit(1).pipe(
-          Effect.map((rows) => Option.fromNullishOr(rows[0]))
-        )
+        db
+          .select()
+          .from(sessions)
+          .where(eq(sessions.sessionId, session))
+          .limit(1)
+          .pipe(Effect.map((rows) => Option.fromNullishOr(rows[0])))
 
       /** The open row, renewed; a stale one is closed at its last activity and refused. */
-      const live = Effect.fnUntraced(function*(session: SessionHandle, now: number) {
+      const live = Effect.fnUntraced(function* (session: SessionHandle, now: number) {
         const found = yield* find(session)
         if (Option.isNone(found) || found.value.endedAt !== null) return yield* new SessionClosed({ session })
         const row = found.value
@@ -106,14 +116,14 @@ export class SessionRepo extends Context.Service<SessionRepo, {
         return row
       })
 
-      const touch = Effect.fn("SessionRepo.touch")(function*(session: SessionHandle) {
+      const touch = Effect.fn("SessionRepo.touch")(function* (session: SessionHandle) {
         const now = yield* nowMs
         const row = yield* live(session, now)
         yield* db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.sessionId, session))
         return toRow({ ...row, lastSeenAt: now })
       })
 
-      const end = Effect.fn("SessionRepo.end")(function*(input: {
+      const end = Effect.fn("SessionRepo.end")(function* (input: {
         readonly session: SessionHandle
         readonly focusNext: SkillId | null
         readonly nextStep: string | null
@@ -125,17 +135,20 @@ export class SessionRepo extends Context.Service<SessionRepo, {
         return toRow({ ...row, ...ended })
       })
 
-      const closeStale = Effect.gen(function*() {
+      const closeStale = Effect.gen(function* () {
         const cutoff = (yield* nowMs) - Duration.toMillis(SESSION_STALE_AFTER)
-        const closed = yield* db.update(sessions)
+        const closed = yield* db
+          .update(sessions)
           .set({ endedAt: sessions.lastSeenAt })
           .where(and(isNull(sessions.endedAt), lt(sessions.lastSeenAt, cutoff)))
           .returning({ sessionId: sessions.sessionId })
         return closed.length
       }).pipe(Effect.withSpan("SessionRepo.closeStale"))
 
-      const latest = Effect.fn("SessionRepo.latest")(function*(courseId: CourseId) {
-        const rows = yield* db.select().from(sessions)
+      const latest = Effect.fn("SessionRepo.latest")(function* (courseId: CourseId) {
+        const rows = yield* db
+          .select()
+          .from(sessions)
           .where(eq(sessions.courseId, courseId))
           .orderBy(desc(sessions.startedAt), desc(sessions.sessionId))
           .limit(1)

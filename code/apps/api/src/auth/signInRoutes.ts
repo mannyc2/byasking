@@ -8,11 +8,14 @@ import { TurnstileVerifier } from "./turnstile.ts"
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Only a path on this site, so a sign-in link can't be aimed at another one. */
-const safeReturn = (value: string) => /^\/(?![/\\])/.test(value) ? value : "/"
+const safeReturn = (value: string) => (/^\/(?![/\\])/.test(value) ? value : "/")
 
-const pageUrl = Effect.map(HttpServerRequest.HttpServerRequest, ({ originalUrl }) => new URL(originalUrl, "https://tutor"))
+const pageUrl = Effect.map(
+  HttpServerRequest.HttpServerRequest,
+  ({ originalUrl }) => new URL(originalUrl, "https://tutor")
+)
 
-const signInForm = Effect.fnUntraced(function*(returnTo: string, error?: string) {
+const signInForm = Effect.fnUntraced(function* (returnTo: string, error?: string) {
   const { siteKey } = yield* TurnstileVerifier
   // A local `alchemy dev` page can't pass the check, so it has none.
   const shown = isLocalHost((yield* pageUrl).hostname) ? Option.none() : Option.some(siteKey)
@@ -21,7 +24,7 @@ const signInForm = Effect.fnUntraced(function*(returnTo: string, error?: string)
 
 const showSignIn = Effect.flatMap(pageUrl, (url) => signInForm(safeReturn(url.searchParams.get("return_to") ?? "/")))
 
-const sendLink = Effect.gen(function*() {
+const sendLink = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const form = yield* Effect.orElseSucceed(request.urlParamsBody, () => UrlParams.empty)
   const field = (name: string) => Option.getOrElse(UrlParams.getFirst(form, name), () => "").trim()
@@ -41,5 +44,9 @@ const sendLink = Effect.gen(function*() {
 export const SignInRoutes = Layer.mergeAll(
   HttpRouter.add("GET", "/sign-in", showSignIn),
   HttpRouter.add("POST", "/sign-in", sendLink),
-  HttpRouter.add("*", "/auth/*", Effect.flatMap(WebAccounts, (accounts) => accounts.routes))
+  HttpRouter.add(
+    "*",
+    "/auth/*",
+    Effect.flatMap(WebAccounts, (accounts) => accounts.routes)
+  )
 )

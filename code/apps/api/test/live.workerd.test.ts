@@ -14,8 +14,12 @@ import { type Running, startWorkerd } from "./workerd/harness.ts"
 
 const LEARNER = LearnerId.make("lrn_live")
 const agent: Principal = {
-  learnerId: LEARNER, tokenId: TokenId.make("tok_cc"), client: "personal", agent: "claude_code",
-  scopes: ["tutor:read", "tutor:write"], jurisdiction: "g"
+  learnerId: LEARNER,
+  tokenId: TokenId.make("tok_cc"),
+  client: "personal",
+  agent: "claude_code",
+  scopes: ["tutor:read", "tutor:write"],
+  jurisdiction: "g"
 }
 const meno = CourseId.make("meno")
 const skillId = SkillId.make("meno")
@@ -28,7 +32,10 @@ let sessionId: SessionHandle
 const { store } = learnerPorts(
   learnerClient((method, wire) =>
     Effect.promise(async () => {
-      const res = await fetch(`${w.http}/test/call`, { method: "POST", body: JSON.stringify({ learnerId: LEARNER, method, wire }) })
+      const res = await fetch(`${w.http}/test/call`, {
+        method: "POST",
+        body: JSON.stringify({ learnerId: LEARNER, method, wire })
+      })
       if (!res.ok) throw new Error(`${method} failed: ${await res.text()}`)
       return res.json<WireResult>()
     })
@@ -38,10 +45,19 @@ const { store } = learnerPorts(
 
 /** A change the page shows: the agent records a check in the open session. */
 const recordCheck = Effect.suspend(() =>
-  store.recordCheck({
-    eventId: eventId(), sessionId, skillId, kind: "practice", outcome: "correct", prompted: false,
-    hintCount: HintCount.make(0), targetLevel: Level.make(1)
-  }, { outcome: "correct", grader: { _tag: "Agent" } })
+  store.recordCheck(
+    {
+      eventId: eventId(),
+      sessionId,
+      skillId,
+      kind: "practice",
+      outcome: "correct",
+      prompted: false,
+      hintCount: HintCount.make(0),
+      targetLevel: Level.make(1)
+    },
+    { outcome: "correct", grader: { _tag: "Agent" } }
+  )
 )
 
 /** A page's socket, with the messages it got so far and a way to wait for the next one. */
@@ -65,17 +81,18 @@ const openPage = async (path: string) => {
       got.length > 0
         ? Promise.resolve(got.shift())
         : new Promise((resolve, reject) => {
-          waiting.push(resolve)
-          setTimeout(() => reject(new Error("no message within 3 s")), 3000)
-        }),
+            waiting.push(resolve)
+            setTimeout(() => reject(new Error("no message within 3 s")), 3000)
+          }),
     quiet: async (ms = 300) => {
       await new Promise((r) => setTimeout(r, ms))
       return got.length === 0
     },
-    close: () => new Promise<void>((resolve) => {
-      socket.addEventListener("close", () => resolve(), { once: true })
-      socket.close(1000, "page closed")
-    })
+    close: () =>
+      new Promise<void>((resolve) => {
+        socket.addEventListener("close", () => resolve(), { once: true })
+        socket.close(1000, "page closed")
+      })
   }
 }
 
@@ -83,13 +100,17 @@ const socketsOpen = async () => (await fetch(`${w.http}/test/sockets?learner=${L
 
 beforeAll(async () => {
   w = await startWorkerd()
-  sessionId = await Effect.runPromise(Effect.gen(function*() {
-    yield* store.createCourse({
-      eventId: eventId(), courseId: meno, title: "Meno's paradox",
-      skills: [{ id: skillId, name: "Meno's paradox", prerequisites: [] }]
+  sessionId = await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* store.createCourse({
+        eventId: eventId(),
+        courseId: meno,
+        title: "Meno's paradox",
+        skills: [{ id: skillId, name: "Meno's paradox", prerequisites: [] }]
+      })
+      return (yield* store.startSession({ eventId: eventId(), courseId: meno })).sessionId
     })
-    return (yield* store.startSession({ eventId: eventId(), courseId: meno })).sessionId
-  }))
+  )
 }, 120_000)
 
 afterAll(async () => {
@@ -120,17 +141,19 @@ describe("the live socket in workerd", () => {
   })
 
   it("feeds the page's own socket code: once as it opens, then at each change", async () => {
-    const heard = await Effect.runPromise(Effect.gen(function*() {
-      const open = yield* Deferred.make<void>()
-      yield* Effect.forkChild(Effect.andThen(Deferred.await(open), recordCheck))
-      const socket = yield* Socket.makeWebSocket(`${w.ws}/api/live?course=meno&user=${LEARNER}`)
-      return yield* liveChanges(socket).pipe(
-        Stream.tap(() => Deferred.succeed(open, undefined)),
-        Stream.take(2),
-        Stream.runCollect,
-        Effect.timeout("5 seconds")
-      )
-    }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal)))
+    const heard = await Effect.runPromise(
+      Effect.gen(function* () {
+        const open = yield* Deferred.make<void>()
+        yield* Effect.forkChild(Effect.andThen(Deferred.await(open), recordCheck))
+        const socket = yield* Socket.makeWebSocket(`${w.ws}/api/live?course=meno&user=${LEARNER}`)
+        return yield* liveChanges(socket).pipe(
+          Stream.tap(() => Deferred.succeed(open, undefined)),
+          Stream.take(2),
+          Stream.runCollect,
+          Effect.timeout("5 seconds")
+        )
+      }).pipe(Effect.provide(Socket.layerWebSocketConstructorGlobal))
+    )
     expect(heard).toHaveLength(2)
   })
 

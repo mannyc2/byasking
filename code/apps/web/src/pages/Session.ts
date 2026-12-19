@@ -27,10 +27,12 @@ const standing = (agent: Agent | null) =>
 
 /** Decision 22: a 6 px ink dot that pulses while the page is following the session. */
 const LiveDot = (h: Html.H<never>, connecting: boolean) =>
-  row(h.span.class("t-live"), { gap: 2 }).attr("data-connecting", connecting ? "" : undefined).children(
-    h.span.class("t-live-dot").attr("aria-hidden", "true"),
-    Span(h, { role: "small", tone: "muted" }).children(connecting ? "Connecting" : "Live")
-  )
+  row(h.span.class("t-live"), { gap: 2 })
+    .attr("data-connecting", connecting ? "" : undefined)
+    .children(
+      h.span.class("t-live-dot").attr("aria-hidden", "true"),
+      Span(h, { role: "small", tone: "muted" }).children(connecting ? "Connecting" : "Live")
+    )
 
 /** One course while its session goes on. The skills move as the tutor records each check. */
 export const SessionPageNoDeps = Html.component({
@@ -42,7 +44,9 @@ export const SessionPageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: {},
-  head: ({ queries }) => [Head.title(AsyncResult.isSuccess(queries.live) ? queries.live.value.course.title : "Session")],
+  head: ({ queries }) => [
+    Head.title(AsyncResult.isSuccess(queries.live) ? queries.live.value.course.title : "Session")
+  ],
   view: (h) =>
     AsyncResult.match(h.queries.live, {
       onInitial: () => Page(h, "Session")(LiveDot(h, true), Loading(h, "Loading your session.")),

@@ -24,4 +24,6 @@ export const Principal = Schema.Struct({
 })
 export type Principal = typeof Principal.Type
 
-export class CurrentPrincipal extends Context.Service<CurrentPrincipal, Principal>()("@tutor/core/principal/CurrentPrincipal") {}
+export class CurrentPrincipal extends Context.Service<CurrentPrincipal, Principal>()(
+  "@tutor/core/principal/CurrentPrincipal"
+) {}

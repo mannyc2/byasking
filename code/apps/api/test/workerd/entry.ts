@@ -5,7 +5,10 @@
  * behind the app's real /api/live route. Sign-in is faked: `?user=` names the learner.
  */
 import { DurableObject } from "cloudflare:workers"
-import { DurableObjectState as ObjectState, fromDurableObjectState } from "@alchemy.run/cloudflare/Workers/DurableObjectState"
+import {
+  DurableObjectState as ObjectState,
+  fromDurableObjectState
+} from "@alchemy.run/cloudflare/Workers/DurableObjectState"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Effect, Layer, ManagedRuntime, Option, Redacted, Result, Schema } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
@@ -33,7 +36,9 @@ interface Env {
 }
 
 const files = import.meta.glob<string>("../../../../packages/learner-store/drizzle/*/migration.sql", {
-  query: "?raw", import: "default", eager: true
+  query: "?raw",
+  import: "default",
+  eager: true
 })
 /** The generated migrations, by folder name, as drizzle-kit's own bundle for Durable Objects lists them. */
 const migrations = Object.fromEntries(Object.entries(files).map(([path, sql]) => [path.split("/").at(-2)!, sql]))
@@ -101,10 +106,11 @@ const services = (env: Env) =>
     Layer.succeed(GlobalDatabase, directory()),
     Layer.succeed(WebAccounts, {
       currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ originalUrl }) =>
-        Option.map(
-          Option.fromNullishOr(new URL(originalUrl, "https://tutor").searchParams.get("user")),
-          (id) => ({ id, email: `${id}@tutor.test` })
-        )),
+        Option.map(Option.fromNullishOr(new URL(originalUrl, "https://tutor").searchParams.get("user")), (id) => ({
+          id,
+          email: `${id}@tutor.test`
+        }))
+      ),
       sendMagicLink: () => Effect.void,
       routes: Effect.succeed(HttpServerResponse.empty({ status: 404 }))
     }),
@@ -117,7 +123,7 @@ const services = (env: Env) =>
         learnerClient((method, wire) => Effect.promise(() => env.LEARNER.getByName(learnerId).call(method, wire))),
       // Alchemy's stub hands a 101 back the same way: the Response itself, with its socket.
       live: ({ learnerId }, request) =>
-        Effect.gen(function*() {
+        Effect.gen(function* () {
           const upgrade = yield* HttpServerRequest.toWeb(request)
           const response = yield* Effect.promise(() => env.LEARNER.getByName(learnerId).fetch(upgrade))
           return HttpServerResponse.raw(response, { status: response.status })
@@ -127,9 +133,13 @@ const services = (env: Env) =>
   )
 
 const serve = (request: Request, env: Env) =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const app = yield* HttpRouter.toHttpEffect(WebRoutes.pipe(Layer.provide(HttpServer.layerServices)))
-    const response = yield* Effect.provideService(app, HttpServerRequest.HttpServerRequest, HttpServerRequest.fromWeb(request))
+    const response = yield* Effect.provideService(
+      app,
+      HttpServerRequest.HttpServerRequest,
+      HttpServerRequest.fromWeb(request)
+    )
     return response.body._tag === "Raw" && response.body.body instanceof Response
       ? response.body.body
       : HttpServerResponse.toWeb(response)

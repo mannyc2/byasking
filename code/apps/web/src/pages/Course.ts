@@ -15,21 +15,23 @@ export const CoursePage = Html.component({
   model: Schema.Struct({}),
   message: UiSchema.TaggedEnum({}),
   queries: { course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) } }
-}).make({
-  init: () => ({}),
-  update: {},
-  head: ({ queries }) => [Head.title(AsyncResult.isSuccess(queries.course) ? queries.course.value.title : "Course")],
-  view: (h) => {
-    const params = { courseId: h.props.courseId }
-    return AsyncResult.match(h.queries.course, {
-      onInitial: () => Page(h, "Course")(Loading(h, "Loading this course.")),
-      onFailure: ({ cause }) => Page(h, "Course")(Failure(h, cause, AppRoute.Course.href({ params }))),
-      onSuccess: ({ value: course }) =>
-        Page(h, course.title)(
-          course.nextSkill !== null && Text(h).children(`Next: ${course.nextSkill.name}`),
-          h.a.attr("href", AppRoute.Session.href({ params })).children("Follow the session"),
-          SkillList(h, course.skills)
-        )
-    })
-  }
-}).pipe(Component.provide(ReadsLive))
+})
+  .make({
+    init: () => ({}),
+    update: {},
+    head: ({ queries }) => [Head.title(AsyncResult.isSuccess(queries.course) ? queries.course.value.title : "Course")],
+    view: (h) => {
+      const params = { courseId: h.props.courseId }
+      return AsyncResult.match(h.queries.course, {
+        onInitial: () => Page(h, "Course")(Loading(h, "Loading this course.")),
+        onFailure: ({ cause }) => Page(h, "Course")(Failure(h, cause, AppRoute.Course.href({ params }))),
+        onSuccess: ({ value: course }) =>
+          Page(h, course.title)(
+            course.nextSkill !== null && Text(h).children(`Next: ${course.nextSkill.name}`),
+            h.a.attr("href", AppRoute.Session.href({ params })).children("Follow the session"),
+            SkillList(h, course.skills)
+          )
+      })
+    }
+  })
+  .pipe(Component.provide(ReadsLive))

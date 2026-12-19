@@ -12,7 +12,7 @@ export const decideCheck = (
   state: LearnerProjection,
   command: RecordCheck
 ): Result.Result<ReadonlyArray<TutorEvent>, SessionClosed | UnknownSkill | TextRejected> =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     const open = yield* openSession(state, command.session)
     yield* skillInSession(state, open, command.skillId)
     if (command.timeZone !== null && !isTimeZone(command.timeZone)) {

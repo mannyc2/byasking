@@ -24,7 +24,9 @@ export const SurfaceCapabilities = Schema.Struct({
 })
 export type SurfaceCapabilities = typeof SurfaceCapabilities.Type
 
-export class CurrentSurface extends Context.Service<CurrentSurface, SurfaceCapabilities>()("@tutor/core/surface/CurrentSurface") {}
+export class CurrentSurface extends Context.Service<CurrentSurface, SurfaceCapabilities>()(
+  "@tutor/core/surface/CurrentSurface"
+) {}
 
 /** The parts of the MCP Apps capability read here. A client that fills them in wrongly still supports apps. */
 const AppsCapability = Schema.Struct({
@@ -80,19 +82,21 @@ const describeSurface = (surface: SurfaceCapabilities) => ({
 const PROBE_TOOL = "whoami"
 
 /** Gives a request its `CurrentSurface`, and records what the client supports. */
-export const SurfaceMiddleware = McpServer.middleware<{ provides: CurrentSurface }>()(
-  (effect, { method, requestContext, target }) => {
-    const surface = parseSurface(requestContext)
-    const attributes = describeSurface(surface)
-    const probe = method === "tools/list" && target === PROBE_TOOL
+export const SurfaceMiddleware = McpServer.middleware<{ provides: CurrentSurface }>()((
+  effect,
+  { method, requestContext, target }
+) => {
+  const surface = parseSurface(requestContext)
+  const attributes = describeSurface(surface)
+  const probe =
+    method === "tools/list" && target === PROBE_TOOL
       ? Effect.annotateLogs(Effect.logInfo("mcp.surface.probe"), attributes)
       : Effect.void
-    return probe.pipe(
-      Effect.andThen(Effect.annotateCurrentSpan(attributes)),
-      Effect.andThen(Effect.provideService(effect, CurrentSurface, surface))
-    )
-  }
-)
+  return probe.pipe(
+    Effect.andThen(Effect.annotateCurrentSpan(attributes)),
+    Effect.andThen(Effect.provideService(effect, CurrentSurface, surface))
+  )
+})
 
 /** What the gate reads from a contract. */
 export interface GatedContract {
@@ -110,7 +114,7 @@ export interface GatedContract {
 export const gateVisibility = (contracts: ReadonlyArray<GatedContract>) => {
   const specs = new Map(contracts.map((contract) => [contract.contractName, contract.spec]))
   return McpServer.visibility(({ target }) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const spec = specs.get(target)
       if (spec === undefined) return false
       const { scopes } = yield* CurrentPrincipal

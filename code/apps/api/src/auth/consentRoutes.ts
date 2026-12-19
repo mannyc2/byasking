@@ -22,12 +22,15 @@ const refused = ({ reason, redirectTo }: ConsentRefused) =>
     onNone: () => pageResponse(errorPage(reason), { status: 400 })
   })
 
-const redirectWith = (headers: globalThis.Headers) => HttpServerResponse.fromWeb(new Response(null, { status: 302, headers }))
+const redirectWith = (headers: globalThis.Headers) =>
+  HttpServerResponse.fromWeb(new Response(null, { status: 302, headers }))
 
-const webRequest = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => Effect.orDie(HttpServerRequest.toWeb(request)))
+const webRequest = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+  Effect.orDie(HttpServerRequest.toWeb(request))
+)
 
 /** The consent page, or the sign-in page first. */
-const showConsent = Effect.gen(function*() {
+const showConsent = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const user = yield* (yield* WebAccounts).currentUser
   if (Option.isNone(user)) {
@@ -43,7 +46,7 @@ const showConsent = Effect.gen(function*() {
 }).pipe(Effect.catchTag("ConsentRefused", (error) => Effect.succeed(refused(error))))
 
 /** The learner's answer on that page. */
-const answerConsent = Effect.gen(function*() {
+const answerConsent = Effect.gen(function* () {
   const request = yield* webRequest
   const form = yield* HttpServerRequest.HttpServerRequest.pipe(
     Effect.flatMap((body) => body.urlParamsBody),
@@ -64,11 +67,13 @@ const answerConsent = Effect.gen(function*() {
   // The grant carries the learner's id, so no later MCP call has to look the account up.
   const { jurisdiction, learnerId } = yield* learnerOf(user.value)
   const chosen = UrlParams.getAll(form, "scope").filter(isGrantable)
-  return redirectWith(yield* oauth.approveConsent(request, handle, {
-    userId: user.value.id,
-    scopes: chosen.length > 0 ? chosen : ["tutor:read"],
-    props: (client) => ({ learnerId, jurisdiction, agent: agentOf(client) })
-  }))
+  return redirectWith(
+    yield* oauth.approveConsent(request, handle, {
+      userId: user.value.id,
+      scopes: chosen.length > 0 ? chosen : ["tutor:read"],
+      props: (client) => ({ learnerId, jurisdiction, agent: agentOf(client) })
+    })
+  )
 }).pipe(Effect.catchTag("ConsentRefused", (error) => Effect.succeed(refused(error))))
 
 export const ConsentRoutes = Layer.mergeAll(

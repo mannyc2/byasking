@@ -175,7 +175,10 @@ export const type = {
   title: [34, 1.12, 600, "reading"],
   heading: [26, 1.2, 600, "reading"],
   subheading: [20, 1.3, 600, "reading"]
-} as const satisfies Record<string, readonly [number, number, 400 | 500 | 600 | 700, Exclude<keyof typeof font, "googleCss">]>
+} as const satisfies Record<
+  string,
+  readonly [number, number, 400 | 500 | 600 | 700, Exclude<keyof typeof font, "googleCss">]
+>
 
 export type TypeRole = keyof typeof type
 

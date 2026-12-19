@@ -15,9 +15,16 @@ const surfaceOf = (capabilities: Capabilities) =>
 describe("parseSurface", () => {
   it("counts what a client leaves out as no", () => {
     expect(surfaceOf({})).toEqual({
-      protocolVersion: "2026-07-28", transport: "mcp-http", clientName: "unknown", clientVersion: "unknown",
-      elicitation: { form: false, url: false }, mcpApps: { supported: false, displayModes: [], appTools: false },
-      tasks: false, events: false, skills: false, files: false
+      protocolVersion: "2026-07-28",
+      transport: "mcp-http",
+      clientName: "unknown",
+      clientVersion: "unknown",
+      elicitation: { form: false, url: false },
+      mcpApps: { supported: false, displayModes: [], appTools: false },
+      tasks: false,
+      events: false,
+      skills: false,
+      files: false
     })
   })
   it("reads the extensions a client declares", () => {
@@ -32,31 +39,40 @@ describe("parseSurface", () => {
     expect(surface).toMatchObject({
       elicitation: { form: false, url: true },
       mcpApps: { supported: true, displayModes: ["inline", "fullscreen"], appTools: true },
-      tasks: true, skills: true, events: false
+      tasks: true,
+      skills: true,
+      events: false
     })
   })
   it("keeps apps on for a client that describes them oddly", () => {
     expect(surfaceOf({ extensions: { "io.modelcontextprotocol/ui": { displayModes: "inline" } } }).mcpApps).toEqual({
-      supported: true, displayModes: [], appTools: false
+      supported: true,
+      displayModes: [],
+      appTools: false
     })
   })
 })
 
 describe("the surface probe", () => {
   it.effect("is logged once per listing, and never on a call", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const probes: Array<unknown> = []
       const logger = Logger.make(({ fiber, message }) => {
         if (String(message) === "mcp.surface.probe") probes.push(fiber.getRef(References.CurrentLogAnnotations))
       })
-      yield* Effect.gen(function*() {
+      yield* Effect.gen(function* () {
         const { call, client } = yield* connect({ caller: everything, capabilities: bothModes })
         yield* call("whoami")
         expect(probes).toEqual([])
         yield* client.listTools()
       }).pipe(Effect.provide(Logger.layer([logger])))
-      expect(probes).toEqual([expect.objectContaining({
-        "mcp.client.name": "test-client", "mcp.client.version": "1.2.3", "mcp.surface.elicitation.url": true
-      })])
-    }).pipe(Effect.scoped))
+      expect(probes).toEqual([
+        expect.objectContaining({
+          "mcp.client.name": "test-client",
+          "mcp.client.version": "1.2.3",
+          "mcp.surface.elicitation.url": true
+        })
+      ])
+    }).pipe(Effect.scoped)
+  )
 })

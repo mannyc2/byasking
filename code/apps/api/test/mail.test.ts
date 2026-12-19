@@ -7,22 +7,25 @@ const mail = magicLinkMail("learner@example.org", "https://t.example/auth/x")
 
 describe("mail through the send_email binding", () => {
   it.effect("sends one plain-text message from the sender to the learner with the link", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const sent: Array<unknown> = []
       const mailer = Mailer.make("tutor@mail.example.com", (message) => Effect.sync(() => sent.push(message)))
       yield* mailer.send(mail)
       expect(sent).toEqual([{ from: "tutor@mail.example.com", ...mail }])
       expect(mail.text).toContain("https://t.example/auth/x")
-    }))
+    })
+  )
 
   it.effect("fails with the binding's error code, not the address", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const mailer = Mailer.make("tutor@mail.example.com", () =>
-        Effect.fail({ cause: codedError("E_RECIPIENT_PLAN_RESTRICTED") }))
+        Effect.fail({ cause: codedError("E_RECIPIENT_PLAN_RESTRICTED") })
+      )
       const error = yield* Effect.flip(mailer.send(mail))
       expect(error.code).toBe("E_RECIPIENT_PLAN_RESTRICTED")
       expect(JSON.stringify(error) + error.message).not.toContain("learner@example.org")
-    }))
+    })
+  )
 
   it("names errors without a code", () => {
     expect(errorCode(new TypeError("no recipient"))).toBe("E_TYPE_ERROR")

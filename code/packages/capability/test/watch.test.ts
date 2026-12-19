@@ -10,26 +10,32 @@ const counted = (outcome: string) =>
 
 describe("every capability call", () => {
   it.effect("is counted by how it ended", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       yield* Effect.forEach(["n1", "n2", "gone", "bug"], read)
       expect(yield* counted("success")).toMatchObject({ count: 2 })
       expect(yield* counted("Missing")).toMatchObject({ count: 1 })
       expect(yield* counted("defect")).toMatchObject({ count: 1 })
-    }).pipe(Effect.provide(Notes), Effect.provideService(Metric.MetricRegistry, new Map())))
+    }).pipe(Effect.provide(Notes), Effect.provideService(Metric.MetricRegistry, new Map()))
+  )
 
   it.effect("runs inside its own span and through CallWatch, which never sees the input", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const seen: Array<unknown> = []
-      yield* read("n1").pipe(Effect.provideService(CallWatch, {
-        around: (contract, run) =>
-          Effect.currentSpan.pipe(
-            Effect.orDie,
-            Effect.tap((span) => Effect.sync(() => seen.push([contract.contractName, span.name, [...span.attributes]]))),
-            Effect.andThen(run)
-          )
-      }))
+      yield* read("n1").pipe(
+        Effect.provideService(CallWatch, {
+          around: (contract, run) =>
+            Effect.currentSpan.pipe(
+              Effect.orDie,
+              Effect.tap((span) =>
+                Effect.sync(() => seen.push([contract.contractName, span.name, [...span.attributes]]))
+              ),
+              Effect.andThen(run)
+            )
+        })
+      )
       expect(seen).toEqual([["read_note", "capability.read_note", [["tutor.scope", "tutor:read"]]]])
-    }).pipe(Effect.provide(Layer.fresh(Notes))))
+    }).pipe(Effect.provide(Layer.fresh(Notes)))
+  )
 })
 
 describe("covers", () => {

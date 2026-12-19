@@ -27,13 +27,9 @@ const isInputRequired = Schema.is(McpSchema.InputRequired)
 // Over HTTP the learner is signed in to our own pages, so there is no client to pause and ask.
 const pausedOverHttp = (name: string) => new Error(`${name} paused for input, which HTTP has no way to answer`)
 
-const serveGroup = (
-  api: HttpApi.HttpApi<string, any>,
-  group: string,
-  contracts: ReadonlyArray<ServedContract>
-) =>
+const serveGroup = (api: HttpApi.HttpApi<string, any>, group: string, contracts: ReadonlyArray<ServedContract>) =>
   HttpApiBuilder.group(api, group, (handlers: Unanswered) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const answers = new Map<string, Answer>()
       for (const contract of contracts) {
         const run = yield* contract.service
@@ -41,11 +37,13 @@ const serveGroup = (
         answers.set(contract.contractName, (request) =>
           run(request[part] ?? {}).pipe(
             Effect.catchIf(isInputRequired, () => Effect.die(pausedOverHttp(contract.contractName)))
-          ))
+          )
+        )
       }
       const answered: Answered = handlers.handleAll(Object.fromEntries(answers))
       return answered
-    }))
+    })
+  )
 
 /** The server side of `toHttpApi`: every endpoint answered by its capability. Give it the same groups. */
 export const serveHttpApi = <Groups extends HttpApiGroup.Constraint, const G extends Served>(

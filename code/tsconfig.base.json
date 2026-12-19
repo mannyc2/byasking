@@ -81,7 +81,12 @@
         },
         "overrides": [
           {
-            "include": ["scripts/**/*.ts", "**/*.config.ts", "apps/infra/alchemy.run.ts", "packages/design-system/src/build-css.ts"],
+            "include": [
+              "scripts/**/*.ts",
+              "**/*.config.ts",
+              "apps/infra/alchemy.run.ts",
+              "packages/design-system/src/build-css.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "globalConsole": "off",

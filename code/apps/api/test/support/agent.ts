@@ -21,7 +21,12 @@ export const COURSE = {
 /** An agent talking to the app the way Claude does: registers, gets a token, and calls tools at /mcp. */
 export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<typeof makeTestApp>) => {
   let id = 0
-  const rpc = async (token: string, method: string, params: Record<string, unknown> = {}, headers: Record<string, string> = {}) => {
+  const rpc = async (
+    token: string,
+    method: string,
+    params: Record<string, unknown> = {},
+    headers: Record<string, string> = {}
+  ) => {
     const res = await call("/mcp", {
       method: "POST",
       headers: {
@@ -36,7 +41,11 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
       body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params: { ...params, _meta: META } })
     })
     const text = await res.text()
-    const data = text.split("\n").find((line) => line.startsWith("data:"))?.slice(5) ?? text
+    const data =
+      text
+        .split("\n")
+        .find((line) => line.startsWith("data:"))
+        ?.slice(5) ?? text
     return { status: res.status, headers: res.headers, json: data === "" ? undefined : JSON.parse(data) }
   }
   const tool = async (token: string, name: string, args: Record<string, unknown> = {}) => {
@@ -86,7 +95,10 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
       html,
       handle: field("handle"),
       csrf: field("csrf"),
-      cookie: page.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ")
+      cookie: page.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ")
     }
   }
   /** Runs the whole connector flow: register, sign in, consent, code for tokens. */
@@ -131,23 +143,36 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
     }
   }
   const refresh = async (clientId: string, refreshToken: string) =>
-    (await call("/oauth/token", {
-      method: "POST",
-      headers: form,
-      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId })
-    })).json<{ access_token: string; refresh_token: string }>()
+    (
+      await call("/oauth/token", {
+        method: "POST",
+        headers: form,
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: clientId })
+      })
+    ).json<{ access_token: string; refresh_token: string }>()
 
   /** A personal token for Claude Code: signed with the app's own key, and known to the learner's object. */
   const personalToken = async (user: "ada" | "bob") => {
     const learner = await learnerFor(user)
     const object = objectOf(learner.learnerId)
-    return runtime.runPromise(Effect.gen(function*() {
-      const { token, ...minted } = yield* (yield* TokenEdgeVerifier).mint(learner)
-      const { tokenId } = yield* object.mintCredential({
-        name: "Laptop", agent: "claude_code", scopes: ["tutor:read", "tutor:write"], expiresInDays: 90, minted
+    return runtime.runPromise(
+      Effect.gen(function* () {
+        const { token, ...minted } = yield* (yield* TokenEdgeVerifier).mint(learner)
+        const { tokenId } = yield* object.mintCredential({
+          name: "Laptop",
+          agent: "claude_code",
+          scopes: ["tutor:read", "tutor:write"],
+          expiresInDays: 90,
+          minted
+        })
+        return {
+          token,
+          tokenId,
+          learnerId: learner.learnerId,
+          revoke: () => runtime.runPromise(object.revokeCredential({ tokenId }))
+        }
       })
-      return { token, tokenId, learnerId: learner.learnerId, revoke: () => runtime.runPromise(object.revokeCredential({ tokenId })) }
-    }))
+    )
   }
 
   return { authorizeUrl, connect, consentPage, personalToken, pkce, refresh, register, rpc, tool }

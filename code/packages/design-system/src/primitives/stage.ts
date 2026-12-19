@@ -14,7 +14,10 @@ import { describeSignal, type Signal, signal } from "./signal.ts"
  * goes to what the tutor is pointing at.
  */
 export const Scene = <M>(h: Html.H<M>, o: { readonly label: string; readonly focusing?: boolean }) =>
-  h.section.class("p-scene").attr("aria-label", o.label).attr("data-focusing", o.focusing === true ? "" : undefined)
+  h.section
+    .class("p-scene")
+    .attr("aria-label", o.label)
+    .attr("data-focusing", o.focusing === true ? "" : undefined)
 
 /** The scene's top line: where you are, the step, controls. */
 export const SceneBar = <M>(h: Html.H<M>) => h.div.class("p-scene-bar")
@@ -25,25 +28,34 @@ export const SceneBody = <M>(h: Html.H<M>) => h.div.class("p-scene-body")
  * One thing on the stage: a premise, a claim, a step, an option. Pressable
  * when given `onPress`, and then a real button.
  */
-export const Node = <M>(h: Html.H<M>, o: {
-  readonly signal?: Signal | undefined
-  readonly onPress?: M | undefined
-  /** Set in the reading face, for quoted text. */
-  readonly reading?: boolean
-  /** Picked by the learner as (part of) an answer: a 2 px ink ring. */
-  readonly selected?: boolean
-} = {}) => {
+export const Node = <M>(
+  h: Html.H<M>,
+  o: {
+    readonly signal?: Signal | undefined
+    readonly onPress?: M | undefined
+    /** Set in the reading face, for quoted text. */
+    readonly reading?: boolean
+    /** Picked by the learner as (part of) an answer: a 2 px ink ring. */
+    readonly selected?: boolean
+  } = {}
+) => {
   const base = o.onPress === undefined ? h.div : h.button.attr("type", "button").on("click", o.onPress)
   return signal(base.class("p-node"), o.signal)
     .attr("data-role", o.reading === true ? "reading" : undefined)
     .attr("data-selected", o.selected === true ? "" : undefined)
-    .attr("aria-pressed", o.onPress === undefined || o.selected === undefined ? undefined : o.selected ? "true" : "false")
+    .attr(
+      "aria-pressed",
+      o.onPress === undefined || o.selected === undefined ? undefined : o.selected ? "true" : "false"
+    )
     .attr("aria-description", describeSignal(o.signal))
 }
 
 /** A bracket joining `count` equal columns above to one thing below. */
 export const Join = <M>(h: Html.H<M>, count: number) =>
-  h.div.class("p-join").attr("aria-hidden", "true").style({ "--count": String(count) })
+  h.div
+    .class("p-join")
+    .attr("aria-hidden", "true")
+    .style({ "--count": String(count) })
 
 /** Ordered points on a line: a timeline, the steps of a proof. */
 export const Track = <M>(h: Html.H<M>, o: { readonly axis?: "horizontal" | "vertical"; readonly label: string }) =>

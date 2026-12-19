@@ -34,11 +34,12 @@ export class RequireScope extends HttpApiMiddleware.Service<RequireScope, { requ
   { error: Declared.ScopeMissing }
 ) {
   static readonly layer = Layer.succeed(RequireScope, (answer, { endpoint }) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const needed = Context.get(endpoint.annotations, EndpointScope)
       const { scopes } = yield* CurrentPrincipal
-      return yield* (covers(scopes, needed) ? answer : Effect.fail(new ScopeMissing({ needed })))
-    }))
+      return yield* covers(scopes, needed) ? answer : Effect.fail(new ScopeMissing({ needed }))
+    })
+  )
 }
 
 export const TutorApi = toHttpApi(apiContracts, { decodeErrors: DecodeErrors, authorize: RequireScope })

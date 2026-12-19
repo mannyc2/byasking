@@ -16,13 +16,20 @@ const logic = CourseId.make("logic")
 /** A browser tab signed in as one user, or as nobody. */
 const tab = (user: string | null) => {
   const sent: Array<string | undefined> = []
-  const http = Layer.succeed(HttpClient.HttpClient, HttpClient.make((request) =>
-    Effect.promise(async () => {
-      sent.push(request.headers[BOOKMARK_HEADER])
-      const headers = { ...request.headers, ...(user === null ? {} : { cookie: `test_session=${user}` }) }
-      const body = request.body._tag === "Uint8Array" ? { body: new Uint8Array(request.body.body) } : {}
-      return HttpClientResponse.fromWeb(request, await app.call(request.url, { method: request.method, headers, ...body }))
-    })))
+  const http = Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) =>
+      Effect.promise(async () => {
+        sent.push(request.headers[BOOKMARK_HEADER])
+        const headers = { ...request.headers, ...(user === null ? {} : { cookie: `test_session=${user}` }) }
+        const body = request.body._tag === "Uint8Array" ? { body: new Uint8Array(request.body.body) } : {}
+        return HttpClientResponse.fromWeb(
+          request,
+          await app.call(request.url, { method: request.method, headers, ...body })
+        )
+      })
+    )
+  )
   const layer = ApiClient.layer.pipe(
     Layer.provide(layerBookmarkedHttp),
     Layer.provide([http, Bookmark.layer(() => ({ getItem: () => null, setItem: () => {} }))])
@@ -39,16 +46,20 @@ describe("the web app's client against the API", () => {
     const created = await ada.run((client) =>
       client.write.create_course({
         payload: {
-          eventId: EventId.make(ev(1)), courseId: logic, title: "Logic",
+          eventId: EventId.make(ev(1)),
+          courseId: logic,
+          title: "Logic",
           skills: [{ id: SkillId.make("truth-tables"), name: "Truth tables", prerequisites: [] }]
         }
       })
     )
     expect(created).toMatchObject(Exit.succeed({ courseId: "logic", version: 1 }))
-    expect(await ada.run((client) => client.read.list_courses()))
-      .toMatchObject(Exit.succeed({ courses: [{ courseId: "logic", title: "Logic", skills: 1 }] }))
-    expect(await ada.run((client) => client.read.get_course({ params: { courseId: logic } })))
-      .toMatchObject(Exit.succeed({ title: "Logic", skills: [{ skillId: "truth-tables", level: 0 }], activeAgent: null }))
+    expect(await ada.run((client) => client.read.list_courses())).toMatchObject(
+      Exit.succeed({ courses: [{ courseId: "logic", title: "Logic", skills: 1 }] })
+    )
+    expect(await ada.run((client) => client.read.get_course({ params: { courseId: logic } }))).toMatchObject(
+      Exit.succeed({ title: "Logic", skills: [{ skillId: "truth-tables", level: 0 }], activeAgent: null })
+    )
     expect(await ada.run((client) => client.read.get_due_reviews({ query: {} }))).toMatchObject({ _tag: "Success" })
     const { learnerId } = await app.learnerFor("ada")
     expect(await ada.run((client) => client.read.whoami())).toMatchObject(Exit.succeed({ learnerId, client: "web" }))
@@ -62,7 +73,8 @@ describe("the web app's client against the API", () => {
   })
 
   it("gets 404 for a course that isn't the learner's, and 401 when signed out", async () => {
-    const ethics = (client: ApiClient["Service"]) => client.read.get_course({ params: { courseId: CourseId.make("ethics") } })
+    const ethics = (client: ApiClient["Service"]) =>
+      client.read.get_course({ params: { courseId: CourseId.make("ethics") } })
     expect(await tab("bob").run(ethics)).toEqual(Exit.fail(expect.objectContaining({ _tag: "ApiFailed", status: 404 })))
     expect(await tab(null).run(ethics)).toEqual(Exit.fail(expect.objectContaining({ _tag: "ApiFailed", status: 401 })))
   })

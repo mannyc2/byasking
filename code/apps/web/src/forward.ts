@@ -13,10 +13,19 @@ interface Env {
  * `run_worker_first` globs, and the stack passes this same list, so a page load of these paths reaches this
  * Worker instead of getting the single-page app's shell.
  */
-export const API_ROUTES = ["/api/*", "/auth/*", "/oauth/*", "/mcp", "/mcp/*", "/.well-known/*", "/authorize", "/sign-in"]
+export const API_ROUTES = [
+  "/api/*",
+  "/auth/*",
+  "/oauth/*",
+  "/mcp",
+  "/mcp/*",
+  "/.well-known/*",
+  "/authorize",
+  "/sign-in"
+]
 
 export const isApiPath = (pathname: string) =>
-  API_ROUTES.some((route) => route.endsWith("/*") ? pathname.startsWith(route.slice(0, -1)) : pathname === route)
+  API_ROUTES.some((route) => (route.endsWith("/*") ? pathname.startsWith(route.slice(0, -1)) : pathname === route))
 
 export default {
   fetch: (request: Request, env: Env) =>

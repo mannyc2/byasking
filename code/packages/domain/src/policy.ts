@@ -79,10 +79,13 @@ export interface RatedCheck {
 
 /** wrong is again; partial or prompted is hard; high confidence at or above the current level is easy; otherwise good. */
 export const rating = (check: RatedCheck, current: Level): Rating =>
-  check.outcome === "wrong" ? "again"
-  : check.outcome === "partial" || check.prompted ? "hard"
-  : check.confidence === "high" && check.targetLevel >= current ? "easy"
-  : "good"
+  check.outcome === "wrong"
+    ? "again"
+    : check.outcome === "partial" || check.prompted
+      ? "hard"
+      : check.confidence === "high" && check.targetLevel >= current
+        ? "easy"
+        : "good"
 
 export const isTimeZone = (zone: string): boolean => Option.isSome(DateTime.zoneMakeNamed(zone))
 

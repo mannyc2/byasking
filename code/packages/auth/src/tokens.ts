@@ -42,26 +42,32 @@ export interface MintedToken {
 }
 
 /** The SHA-256 of a token, as lowercase hex: the only form of a token anything stores. */
-export const hashToken = Effect.fn("hashToken")(function*(token: string) {
+export const hashToken = Effect.fn("hashToken")(function* (token: string) {
   const digest = yield* Digest.Digest
   return yield* digest.digestHex(Digest.sha256, utf8.encode(token))
 })
 
-export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid, { readonly brand: unique symbol }>()("TokenKeyRingInvalid", {
-  reason: Schema.String
-}) {
+export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid, { readonly brand: unique symbol }>()(
+  "TokenKeyRingInvalid",
+  {
+    reason: Schema.String
+  }
+) {
   override get message() {
     return `The token key ring can't be built. ${this.reason}. Fix: set TOKEN_EDGE_KEY_V<n> for the active version.`
   }
 }
 
 /** The HMAC keys for personal tokens, by version. New tokens use `active`; older versions still verify until removed. */
-export class TokenKeyRing extends Context.Service<TokenKeyRing, {
-  readonly active: number
-  readonly keys: ReadonlyMap<number, Mac.Key>
-}>()("@tutor/auth/tokens/TokenKeyRing") {
+export class TokenKeyRing extends Context.Service<
+  TokenKeyRing,
+  {
+    readonly active: number
+    readonly keys: ReadonlyMap<number, Mac.Key>
+  }
+>()("@tutor/auth/tokens/TokenKeyRing") {
   /** Builds a ring from secrets. Each secret's UTF-8 bytes are its key. */
-  static readonly make = Effect.fn("TokenKeyRing.make")(function*(
+  static readonly make = Effect.fn("TokenKeyRing.make")(function* (
     active: number,
     secrets: Iterable<readonly [number, Redacted.Redacted<string>]>
   ) {
@@ -72,7 +78,8 @@ export class TokenKeyRing extends Context.Service<TokenKeyRing, {
       }
       keys.set(version, yield* Mac.key(Mac.hmacSha256, utf8.encode(Redacted.value(secret))))
     }
-    if (!keys.has(active)) return yield* new TokenKeyRingInvalid({ reason: `There is no key for active version ${active}` })
+    if (!keys.has(active))
+      return yield* new TokenKeyRingInvalid({ reason: `There is no key for active version ${active}` })
     return TokenKeyRing.of({ active, keys })
   })
 
@@ -86,12 +93,14 @@ export class TokenKeyRing extends Context.Service<TokenKeyRing, {
    */
   static readonly layerConfig = Layer.effect(
     TokenKeyRing,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const active = yield* Config.Int("TOKEN_EDGE_KEY_VERSION").pipe(Config.withDefault(1))
       const secrets: Array<readonly [number, Redacted.Redacted<string>]> = []
       for (let version = 1; version <= active; version++) {
         const named = Config.Redacted(`TOKEN_EDGE_KEY_V${version}`)
-        const secret = yield* Config.option(version === 1 ? Config.orElse(named, () => Config.Redacted("TOKEN_EDGE_KEY")) : named)
+        const secret = yield* Config.option(
+          version === 1 ? Config.orElse(named, () => Config.Redacted("TOKEN_EDGE_KEY")) : named
+        )
         if (Option.isSome(secret)) secrets.push([version, secret.value])
       }
       return yield* TokenKeyRing.make(active, secrets)
@@ -100,14 +109,20 @@ export class TokenKeyRing extends Context.Service<TokenKeyRing, {
 }
 
 /** Mints personal tokens and checks them at the edge: pure CPU, no I/O, no Durable Object. */
-export class TokenEdgeVerifier extends Context.Service<TokenEdgeVerifier, {
-  readonly mint: (input: { readonly learnerId: LearnerId; readonly jurisdiction: Jurisdiction }) => Effect.Effect<MintedToken>
-  /** The token's route when its shape and tag are right under a key the ring still has; none otherwise. */
-  readonly verifyEdge: (token: string) => Effect.Effect<Option.Option<ParsedEdgeToken>>
-}>()("@tutor/auth/tokens/TokenEdgeVerifier") {
+export class TokenEdgeVerifier extends Context.Service<
+  TokenEdgeVerifier,
+  {
+    readonly mint: (input: {
+      readonly learnerId: LearnerId
+      readonly jurisdiction: Jurisdiction
+    }) => Effect.Effect<MintedToken>
+    /** The token's route when its shape and tag are right under a key the ring still has; none otherwise. */
+    readonly verifyEdge: (token: string) => Effect.Effect<Option.Option<ParsedEdgeToken>>
+  }
+>()("@tutor/auth/tokens/TokenEdgeVerifier") {
   static readonly layer = Layer.effect(
     TokenEdgeVerifier,
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const ring = yield* TokenKeyRing
       const mac = yield* Mac.Mac
       const random = yield* SecureRandom.SecureRandom
@@ -115,13 +130,17 @@ export class TokenEdgeVerifier extends Context.Service<TokenEdgeVerifier, {
 
       /** The base64url of the truncated tag. Signing can only fail on a bad key, which the ring already refused. */
       const tagOf = (key: Mac.Key, data: Uint8Array) =>
-        mac.sign(key, data).pipe(Effect.map((tag) => Base64Url.encode(tag.subarray(0, TAG_BYTES))), Effect.orDie)
+        mac.sign(key, data).pipe(
+          Effect.map((tag) => Base64Url.encode(tag.subarray(0, TAG_BYTES))),
+          Effect.orDie
+        )
 
-      const mint = Effect.fn("TokenEdgeVerifier.mint")(function*(input: {
+      const mint = Effect.fn("TokenEdgeVerifier.mint")(function* (input: {
         readonly learnerId: LearnerId
         readonly jurisdiction: Jurisdiction
       }) {
-        if (!LEARNER.test(input.learnerId)) return yield* Effect.die(`Learner id ${input.learnerId} can't go in a token`)
+        if (!LEARNER.test(input.learnerId))
+          return yield* Effect.die(`Learner id ${input.learnerId} can't go in a token`)
         const key = ring.keys.get(ring.active)
         if (key === undefined) return yield* Effect.die("The key ring has no active key")
         const body = Base64Url.encode(yield* random.randomBytes(RANDOM_BYTES))
@@ -132,7 +151,7 @@ export class TokenEdgeVerifier extends Context.Service<TokenEdgeVerifier, {
         return { token, hash, prefix: `${head}_${body.slice(0, 4)}`, lastFour: token.slice(-4) }
       })
 
-      const verifyEdge = Effect.fn("TokenEdgeVerifier.verifyEdge")(function*(token: string) {
+      const verifyEdge = Effect.fn("TokenEdgeVerifier.verifyEdge")(function* (token: string) {
         const match = SHAPE.exec(token)
         if (match === null) return Option.none<ParsedEdgeToken>()
         const [, v = "", j = "", learnerId = "", body = "", tag = ""] = match

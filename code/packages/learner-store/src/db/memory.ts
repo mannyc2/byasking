@@ -14,7 +14,7 @@ export const LEARNER_MIGRATIONS_DIR = fileURLToPath(new URL("../../drizzle", imp
  */
 export const LearnerDbMemory = Layer.effect(
   LearnerDb,
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const db = yield* NodeDrizzle.makeWithDefaults()
     yield* migrate(db, { migrationsFolder: LEARNER_MIGRATIONS_DIR }).pipe(Effect.orDie)
     return LearnerDb.fromDatabase(db)

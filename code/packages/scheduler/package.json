@@ -2,7 +2,16 @@
   "name": "@tutor/scheduler",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./*": "./src/*.ts" },
-  "scripts": { "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests" },
-  "dependencies": { "effect": "4.2.1", "@tutor/domain": "workspace:*" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "@tutor/domain": "workspace:*"
+  }
 }

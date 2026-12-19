@@ -1,27 +1,58 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, Option, Result, Schema, Struct } from "effect"
 import {
-  checkHistory, decideCheck, decideEndSession, decideEnroll, decideLevelChange, decideStartSession, decideVoidCheck,
-  emptyProjection, findSkill, Level, project, type RecordCheck, SessionHandle, SkillId, TutorEvent
+  checkHistory,
+  decideCheck,
+  decideEndSession,
+  decideEnroll,
+  decideLevelChange,
+  decideStartSession,
+  decideVoidCheck,
+  emptyProjection,
+  findSkill,
+  Level,
+  project,
+  type RecordCheck,
+  SessionHandle,
+  SkillId,
+  TutorEvent
 } from "../src/index.ts"
-import { a, b, check, course, enrolled, failureOf, level, log, rules, seeds, session, started, stateOf, uuid } from "./fixtures.ts"
+import {
+  a,
+  b,
+  check,
+  course,
+  enrolled,
+  failureOf,
+  level,
+  log,
+  rules,
+  seeds,
+  session,
+  started,
+  stateOf,
+  uuid
+} from "./fixtures.ts"
 
 const ready = stateOf([enrolled, started])
 const { _tag: _, courseId: __, ...recordCheck } = check()
 const command = (over: Partial<RecordCheck> = {}): RecordCheck => ({ ...recordCheck, ...over })
-const CheckInput = Arbitrary.map(
-  Arbitrary.schema(TutorEvent.cases.CheckRecorded),
-  (event): RecordCheck => ({ ...Struct.omit(event, ["_tag", "courseId"]), session, timeZone: null })
-)
+const CheckInput = Arbitrary.map(Arbitrary.schema(TutorEvent.cases.CheckRecorded), (event): RecordCheck => ({
+  ...Struct.omit(event, ["_tag", "courseId"]),
+  session,
+  timeZone: null
+}))
 
 describe("decideEnroll", () => {
   const enroll = { courseId: course, title: "Logic", skills: seeds }
   it("enrols at version 1 and places the skills a diagnostic placed", () => {
-    const placed = seeds.map((s) => s.id === a ? { ...s, placement: level(2) } : { ...s, placement: level(0) })
-    expect(decideEnroll(emptyProjection, { ...enroll, skills: placed })).toEqual(Result.succeed([
-      enrolled,
-      { _tag: "LevelChanged", courseId: course, skillId: a, from: 0, to: 2, reason: "placement" }
-    ]))
+    const placed = seeds.map((s) => (s.id === a ? { ...s, placement: level(2) } : { ...s, placement: level(0) }))
+    expect(decideEnroll(emptyProjection, { ...enroll, skills: placed })).toEqual(
+      Result.succeed([
+        enrolled,
+        { _tag: "LevelChanged", courseId: course, skillId: a, from: 0, to: 2, reason: "placement" }
+      ])
+    )
   })
   it("refuses a course that exists, and a map with problems", () => {
     expect(failureOf(decideEnroll(ready, enroll))).toMatchObject({ _tag: "CoursePinned", pinned: 1 })
@@ -40,7 +71,9 @@ describe("sessions", () => {
     const ended = Result.getOrThrow(decideEndSession(ready, end))
     expect(ended).toEqual([{ _tag: "SessionEnded", courseId: course, ...end }])
     expect(failureOf(decideEndSession(stateOf([enrolled, started, ...ended]), end))._tag).toBe("SessionClosed")
-    expect(failureOf(decideEndSession(ready, { ...end, focusNext: SkillId.make("elsewhere") }))._tag).toBe("UnknownSkill")
+    expect(failureOf(decideEndSession(ready, { ...end, focusNext: SkillId.make("elsewhere") }))._tag).toBe(
+      "UnknownSkill"
+    )
   })
 })
 
@@ -65,21 +98,25 @@ describe("decideLevelChange", () => {
 
   it("moves up one earned level at a time", () => {
     expect(failureOf(decideLevelChange(ready, change))).toMatchObject({ _tag: "LevelChangeNotEarned" })
-    expect(decideLevelChange(earned, change)).toEqual(Result.succeed([
-      { _tag: "LevelChanged", courseId: course, skillId: a, from: 0, to: 1, reason: "requested" }
-    ]))
+    expect(decideLevelChange(earned, change)).toEqual(
+      Result.succeed([{ _tag: "LevelChanged", courseId: course, skillId: a, from: 0, to: 1, reason: "requested" }])
+    )
     expect(failureOf(decideLevelChange(earned, { ...change, to: level(3) }))).toMatchObject({
-      _tag: "LevelChangeNotEarned", missing: ["one level at a time: ask for 1"]
+      _tag: "LevelChangeNotEarned",
+      missing: ["one level at a time: ask for 1"]
     })
   })
   it("refuses a level the caller read too long ago", () => {
     expect(failureOf(decideLevelChange(ready, { ...change, expectedLevel: level(2) }))).toMatchObject({
-      _tag: "StaleLevel", current: 0
+      _tag: "StaleLevel",
+      current: 0
     })
   })
   it.prop("always allows a move down, and changes nothing for no move", [Level, Level], ([at, to]) => {
     const placed = stateOf([
-      enrolled, started, { _tag: "LevelChanged", courseId: course, skillId: a, from: level(0), to: at, reason: "placement" }
+      enrolled,
+      started,
+      { _tag: "LevelChanged", courseId: course, skillId: a, from: level(0), to: at, reason: "placement" }
     ])
     const events = decideLevelChange(placed, { ...change, expectedLevel: at, to })
     return to > at ? Result.isFailure(events) : Result.getOrThrow(events).length === (to === at ? 0 : 1)

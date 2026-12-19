@@ -30,7 +30,7 @@ const setup = (bookmarks: Array<string | undefined>, store: () => BookmarkStorag
 describe("the D1 bookmark in the API client", () => {
   it.effect("sends back the newest one it was given, on the next call", () => {
     const { layer, sent } = setup(["0002", "0003", undefined])
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const client = yield* ApiClient
       for (let i = 0; i < 4; i++) yield* client.read.list_courses()
       expect(sent()).toEqual([undefined, "0002", "0003", "0003"])
@@ -39,7 +39,7 @@ describe("the D1 bookmark in the API client", () => {
 
   it.effect("never goes back to an older one when answers arrive out of order", () => {
     const { layer, sent } = setup(["0005", "0004"])
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const client = yield* ApiClient
       for (let i = 0; i < 3; i++) yield* client.read.list_courses()
       expect(sent()).toEqual([undefined, "0005", "0005"])
@@ -48,7 +48,7 @@ describe("the D1 bookmark in the API client", () => {
 
   it.effect("goes only to this origin's /api, and is taken only from there", () => {
     const { layer, sent } = setup(["0001", "0009", "0009", "0009"])
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
       for (const url of ["/api/me", "/sign-in", "/apiary", "https://evil.test/api/me", "/api/me"]) yield* http.get(url)
       expect(sent()).toEqual([undefined, undefined, undefined, undefined, "0001"])
@@ -59,7 +59,7 @@ describe("the D1 bookmark in the API client", () => {
     const tab = storage()
     const before = setup(["0007"], () => tab)
     const after = setup([], () => tab)
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       yield* Effect.flatMap(ApiClient, (client) => client.read.list_courses()).pipe(Effect.provide(before.layer))
       expect(tab.kept).toEqual({ [BOOKMARK_HEADER]: "0007" })
       yield* Effect.flatMap(ApiClient, (client) => client.read.list_courses()).pipe(Effect.provide(after.layer))
@@ -71,7 +71,7 @@ describe("the D1 bookmark in the API client", () => {
     const { layer, sent } = setup(["0001"], () => {
       throw new Error("SecurityError")
     })
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const client = yield* ApiClient
       yield* client.read.list_courses()
       yield* client.read.list_courses()

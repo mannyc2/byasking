@@ -12,7 +12,9 @@ const FIRST = "first-unconstrained"
 const BOOKMARK = /^[0-9a-f]+(-[0-9a-f]+){1,7}$/i
 
 /** The global D1 binding. */
-export class GlobalDatabase extends Context.Service<GlobalDatabase, D1Database>()("@tutor/api/auth/d1Session/GlobalDatabase") {}
+export class GlobalDatabase extends Context.Service<GlobalDatabase, D1Database>()(
+  "@tutor/api/auth/d1Session/GlobalDatabase"
+) {}
 
 /** This request's D1 session: every query on it sees the ones before it. */
 export class D1Session extends Context.Service<D1Session, D1Database>()("@tutor/api/auth/d1Session") {}
@@ -33,37 +35,43 @@ const isApiPath = (url: string) => new URL(url, "https://tutor").pathname.starts
  * header and not a cookie, so only the web app's own calls carry it and pages stay cacheable.
  */
 export const D1SessionMiddleware = HttpRouter.middleware<{ provides: D1Session }>()(
-  Effect.map(GlobalDatabase, (database) => (effect) =>
-    Effect.gen(function*() {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const sent = request.headers[BOOKMARK_HEADER]
-      const session = database.withSession(sent !== undefined && BOOKMARK.test(sent) ? sent : FIRST)
-      const response = yield* Effect.provideService(effect, D1Session, sessionDatabase(database, session))
-      const bookmark = session.getBookmark()
-      // A 101 holds a live socket and has to go back untouched.
-      return bookmark !== null && response.status !== 101 && isApiPath(request.url)
-        ? HttpServerResponse.setHeader(response, BOOKMARK_HEADER, bookmark)
-        : response
-    }))
+  Effect.map(
+    GlobalDatabase,
+    (database) => (effect) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const sent = request.headers[BOOKMARK_HEADER]
+        const session = database.withSession(sent !== undefined && BOOKMARK.test(sent) ? sent : FIRST)
+        const response = yield* Effect.provideService(effect, D1Session, sessionDatabase(database, session))
+        const bookmark = session.getBookmark()
+        // A 101 holds a live socket and has to go back untouched.
+        return bookmark !== null && response.status !== 101 && isApiPath(request.url)
+          ? HttpServerResponse.setHeader(response, BOOKMARK_HEADER, bookmark)
+          : response
+      })
+  )
 )
 
 /** The account directory, read and written through this request's D1 session. */
 export const DirectoryMiddleware = HttpRouter.middleware<{ provides: AccountDirectory }>()(
-  Effect.map(SecureRandom.SecureRandom, (random) => (effect) =>
-    Effect.gen(function*() {
-      const directory = AccountDirectory.layer.pipe(
-        Layer.provide(AuthDb.layer),
-        Layer.provide(D1Client.layer({ db: yield* D1Session })),
-        Layer.provide(Layer.succeed(SecureRandom.SecureRandom, random)),
-        Layer.orDie
-      )
-      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each request, over its D1 session
-      return yield* Effect.provide(effect, directory)
-    }))
+  Effect.map(
+    SecureRandom.SecureRandom,
+    (random) => (effect) =>
+      Effect.gen(function* () {
+        const directory = AccountDirectory.layer.pipe(
+          Layer.provide(AuthDb.layer),
+          Layer.provide(D1Client.layer({ db: yield* D1Session })),
+          Layer.provide(Layer.succeed(SecureRandom.SecureRandom, random)),
+          Layer.orDie
+        )
+        // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each request, over its D1 session
+        return yield* Effect.provide(effect, directory)
+      })
+  )
 ).combine(D1SessionMiddleware)
 
 /** The signed-in user's learner, made on first use. Nobody is asked yet where their data should live, so it's global. */
-export const learnerOf = Effect.fn("learnerOf")(function*({ id: userId }: User) {
+export const learnerOf = Effect.fn("learnerOf")(function* ({ id: userId }: User) {
   const directory = yield* AccountDirectory
   const known = yield* directory.findByUserId(userId)
   return Option.isSome(known) ? known.value : yield* directory.ensureLearner({ userId, jurisdiction: "g" })

@@ -20,8 +20,8 @@ const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): string =>
     onSuccess: () => "success",
     onFailure: (cause) =>
       Option.match(Cause.findErrorOption(cause), {
-        onNone: () => Cause.hasInterruptsOnly(cause) ? "interrupted" : "defect",
-        onSome: (error) => Predicate.hasProperty(error, "_tag") ? String(error._tag) : "failure"
+        onNone: () => (Cause.hasInterruptsOnly(cause) ? "interrupted" : "defect"),
+        onSome: (error) => (Predicate.hasProperty(error, "_tag") ? String(error._tag) : "failure")
       })
   })
 

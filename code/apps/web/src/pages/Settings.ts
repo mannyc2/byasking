@@ -14,26 +14,28 @@ export const Settings = Html.component({
   model: Schema.Struct({}),
   message: UiSchema.TaggedEnum({}),
   queries: { me: { query: GetMe, args: () => ({}) } }
-}).make({
-  init: () => ({}),
-  update: {},
-  head: () => [Head.title("Settings")],
-  view: (h) =>
-    Page(h, "Settings")(
-      stack(h.section, { gap: 2 }).children(
-        Heading(h, 2).children("Account"),
-        AsyncResult.match(h.queries.me, {
-          onInitial: () => Loading(h, "Checking your sign-in."),
-          onFailure: ({ cause }) => Failure(h, cause, AppRoute.Settings.href()),
-          onSuccess: ({ value: { email } }) =>
-            email === null
-              ? Text(h).children(SignInLink(h, AppRoute.Settings.href()), " to use your courses here.")
-              : [Text(h, { tone: "muted" }).children("Signed in as"), Text(h).children(email)]
-        })
-      ),
-      stack(h.section, { gap: 2 }).children(
-        Heading(h, 2).children("Connect your agent"),
-        Text(h).children("Add this site's address, followed by ", h.code("/mcp"), ", as an MCP server in your agent.")
+})
+  .make({
+    init: () => ({}),
+    update: {},
+    head: () => [Head.title("Settings")],
+    view: (h) =>
+      Page(h, "Settings")(
+        stack(h.section, { gap: 2 }).children(
+          Heading(h, 2).children("Account"),
+          AsyncResult.match(h.queries.me, {
+            onInitial: () => Loading(h, "Checking your sign-in."),
+            onFailure: ({ cause }) => Failure(h, cause, AppRoute.Settings.href()),
+            onSuccess: ({ value: { email } }) =>
+              email === null
+                ? Text(h).children(SignInLink(h, AppRoute.Settings.href()), " to use your courses here.")
+                : [Text(h, { tone: "muted" }).children("Signed in as"), Text(h).children(email)]
+          })
+        ),
+        stack(h.section, { gap: 2 }).children(
+          Heading(h, 2).children("Connect your agent"),
+          Text(h).children("Add this site's address, followed by ", h.code("/mcp"), ", as an MCP server in your agent.")
+        )
       )
-    )
-}).pipe(Component.provide(GetMe.layer.pipe(Layer.provide(Account.layerHttp))))
+  })
+  .pipe(Component.provide(GetMe.layer.pipe(Layer.provide(Account.layerHttp))))

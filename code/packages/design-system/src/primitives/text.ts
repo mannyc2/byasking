@@ -24,7 +24,8 @@ export const text = decorator<TextOptions>((el, o = {}) =>
     .attr("data-role", o.role)
     .attr("data-tone", o.tone === "default" ? undefined : o.tone)
     .attr("data-nowrap", o.nowrap === true ? "" : undefined)
-    .attr("data-numeric", o.numeric === true ? "" : undefined))
+    .attr("data-numeric", o.numeric === true ? "" : undefined)
+)
 
 /** A paragraph. */
 export const Text = <M>(h: Html.H<M>, o: TextOptions = {}) => text(h.p, o)

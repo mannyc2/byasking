@@ -26,7 +26,8 @@ export const GetCourse = Schema.Struct({ courseId: CourseId })
 export type GetCourse = typeof GetCourse.Type
 
 export const getCourse = defineContract("get_course", {
-  description: `One course's skill map: every skill with its level (0 to 5), due date and open misconceptions, ` +
+  description:
+    `One course's skill map: every skill with its level (0 to 5), due date and open misconceptions, ` +
     `in prerequisite order, and the next skill to teach. ${DATA_NOTE}`,
   scope: "tutor:read",
   input: GetCourse,
@@ -61,7 +62,8 @@ export const CourseCreated = Schema.Struct({
 export type CourseCreated = typeof CourseCreated.Type
 
 export const createCourse = defineContract("create_course", {
-  description: "Create a private course from a skill map and enrol the learner in it. Skills list their prerequisites " +
+  description:
+    "Create a private course from a skill map and enrol the learner in it. Skills list their prerequisites " +
     "by id and must not form a cycle. placement sets a starting level from a diagnostic. Send a new eventId; " +
     "reuse it only when retrying.",
   scope: "tutor:write",
@@ -78,7 +80,8 @@ export const DeleteCourse = Schema.Struct({ eventId: EventId, courseId: CourseId
 export type DeleteCourse = typeof DeleteCourse.Type
 
 export const deleteCourse = defineContract("delete_course", {
-  description: "Delete a course and everything recorded in it, for good. The learner is asked to confirm first; " +
+  description:
+    "Delete a course and everything recorded in it, for good. The learner is asked to confirm first; " +
     "outcome says what they chose.",
   scope: "tutor:manage",
   input: DeleteCourse,
@@ -105,7 +108,7 @@ export const Courses = Layer.mergeAll(
     LearnerStore.use((store) => store.createCourse(input)).pipe(Effect.unwrapReason("WriteRefused"))
   ),
   deleteCourse.layer((input) =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const store = yield* LearnerStore
       const interaction = yield* ClientInteraction
       const { title } = yield* store.getCourse(input)

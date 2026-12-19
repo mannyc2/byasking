@@ -5,7 +5,10 @@
 
 /** A stage name as a DNS label: `dev_ada` (alchemy dev) becomes `dev-ada`. */
 export const stageLabel = (stage: string) =>
-  stage.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "stage"
+  stage
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "stage"
 
 /** The site's hostname: `tutor.<domain>` for prod, `tutor-<stage>.<domain>` for every other stage. */
 export const siteHost = (domain: string, stage: string) =>

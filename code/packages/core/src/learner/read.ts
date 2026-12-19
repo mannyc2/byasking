@@ -1,7 +1,19 @@
 import { Array as Arr, DateTime, HashMap, Option, Order, Result } from "effect"
 import {
-  type CourseId, type CourseState, courseSkills, type EventRecord, findSkill, isDue, localDay, type MasteryRules,
-  nextSkill, type OpenSession, type SkillId, type SkillState, UnknownCourse, UnknownSkill
+  type CourseId,
+  type CourseState,
+  courseSkills,
+  type EventRecord,
+  findSkill,
+  isDue,
+  localDay,
+  type MasteryRules,
+  nextSkill,
+  type OpenSession,
+  type SkillId,
+  type SkillState,
+  UnknownCourse,
+  UnknownSkill
 } from "@tutor/domain"
 import type { CourseList } from "../capabilities/courses.ts"
 import type { DataPage, ExportMyData } from "../capabilities/data.ts"
@@ -64,7 +76,7 @@ export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): Cou
       due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
       nextSkill: nextToTeach(snapshot, course.courseId, rules)
     }
-  }).sort((a, b) => a.courseId < b.courseId ? -1 : 1)
+  }).sort((a, b) => (a.courseId < b.courseId ? -1 : 1))
 })
 
 /** An agent counts as still tutoring a course this long after its last call. */
@@ -75,8 +87,8 @@ const lastSeen = Order.mapInput(Order.Number, (session: OpenSession) => DateTime
 /** The sessions going on in a course now, the one seen last first. */
 export const activeSessions = ({ now, projection }: LearnerSnapshot, courseId: CourseId): ReadonlyArray<OpenSession> =>
   Arr.sort(
-    Array.from(HashMap.values(projection.sessions)).filter((session) =>
-      session.courseId === courseId && DateTime.isGreaterThan(DateTime.add(session.lastSeenAt, LEASE), now)
+    Array.from(HashMap.values(projection.sessions)).filter(
+      (session) => session.courseId === courseId && DateTime.isGreaterThan(DateTime.add(session.lastSeenAt, LEASE), now)
     ),
     Order.flip(lastSeen)
   )
@@ -124,18 +136,20 @@ export const dueReviews = (
   return courseId === undefined ? Result.succeed(read()) : Result.map(courseOf(snapshot, courseId), read)
 }
 
-const aboutSkill = (courseId: CourseId, skillId: SkillId) => ({ event }: EventRecord) =>
-  "skillId" in event && event.courseId === courseId && event.skillId === skillId
+const aboutSkill =
+  (courseId: CourseId, skillId: SkillId) =>
+  ({ event }: EventRecord) =>
+    "skillId" in event && event.courseId === courseId && event.skillId === skillId
 
 export const skillHistory = (
   snapshot: LearnerSnapshot,
   { before = Number.MAX_SAFE_INTEGER, courseId, limit = PAGE, skillId }: GetSkillHistory
 ): Result.Result<SkillHistory, UnknownCourse | UnknownSkill> =>
-  Result.gen(function*() {
+  Result.gen(function* () {
     yield* courseOf(snapshot, courseId)
     yield* Result.fromOption(findSkill(snapshot.projection, courseId, skillId), () => new UnknownSkill({ skillId }))
     const newestFirst = snapshot.records.filter(aboutSkill(courseId, skillId)).reverse()
-    const voided = new Set(newestFirst.flatMap(({ event }) => event._tag === "CheckVoided" ? [event.checkId] : []))
+    const voided = new Set(newestFirst.flatMap(({ event }) => (event._tag === "CheckVoided" ? [event.checkId] : [])))
     const checks = newestFirst.flatMap(({ event, occurredAt: at, seq }) =>
       event._tag === "CheckRecorded" && seq < before ? [{ at, event, seq }] : []
     )
@@ -156,7 +170,7 @@ export const skillHistory = (
       levelChanges: newestFirst.flatMap(({ event, occurredAt: at }) =>
         event._tag === "LevelChanged" ? [{ at, from: event.from, to: event.to, reason: event.reason }] : []
       ),
-      nextBefore: checks.length > limit ? page.at(-1)?.seq ?? null : null
+      nextBefore: checks.length > limit ? (page.at(-1)?.seq ?? null) : null
     }
   })
 
@@ -166,5 +180,5 @@ export const dataPage = (
 ): DataPage => {
   const rest = records.filter((record) => record.seq > afterSeq)
   const events = rest.slice(0, limit)
-  return { events, nextAfterSeq: rest.length > limit ? events.at(-1)?.seq ?? null : null }
+  return { events, nextAfterSeq: rest.length > limit ? (events.at(-1)?.seq ?? null) : null }
 }

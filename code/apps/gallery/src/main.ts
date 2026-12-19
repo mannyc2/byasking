@@ -8,7 +8,12 @@ import { GalleryRoute } from "./core/routes.ts"
 import { Gallery } from "./shell/Gallery.ts"
 
 const DevToolsLive = import.meta.env.DEV
-  ? Layer.unwrap(Effect.map(Effect.promise(() => import("./devtools.ts")), (dev) => dev.DevToolsLive))
+  ? Layer.unwrap(
+      Effect.map(
+        Effect.promise(() => import("./devtools.ts")),
+        (dev) => dev.DevToolsLive
+      )
+    )
   : Layer.empty
 
 Layer.suspend(() => {

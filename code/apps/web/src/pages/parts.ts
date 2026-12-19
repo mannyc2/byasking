@@ -6,12 +6,17 @@ import type { Html } from "effect/ui/html"
 import { ApiFailed } from "../services/apiClient.ts"
 
 /** A page's column: its heading, then what it shows. */
-export const Page = <M>(h: Html.H<M>, title: string) => (...children: View.Children<M, never>) =>
-  stack(h.section.class("t-page"), { gap: 6 }).children(Heading(h, 1).children(title), ...children)
+export const Page =
+  <M>(h: Html.H<M>, title: string) =>
+  (...children: View.Children<M, never>) =>
+    stack(h.section.class("t-page"), { gap: 6 }).children(Heading(h, 1).children(title), ...children)
 
 /** Sign-in is a page of the API Worker, so the link leaves the app. */
 export const SignInLink = <M>(h: Html.H<M>, returnTo: string) =>
-  h.a.attr("href", `/sign-in?return_to=${encodeURIComponent(returnTo)}`).attr("rel", "external").children("Sign in")
+  h.a
+    .attr("href", `/sign-in?return_to=${encodeURIComponent(returnTo)}`)
+    .attr("rel", "external")
+    .children("Sign in")
 
 const statusOf = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause)
@@ -41,7 +46,9 @@ export const SkillList = <M>(h: Html.H<M>, skills: CourseView["skills"]) =>
         Row(h, { gap: 3, justify: "between" }).children(
           Stack(h, { gap: 0 }).children(
             Text(h).children(skill.name),
-            skill.misconceptions.map((code) => Text(h, { role: "small", tone: "quiet" }).key(code).children(inWords(code)))
+            skill.misconceptions.map((code) =>
+              Text(h, { role: "small", tone: "quiet" }).key(code).children(inWords(code))
+            )
           ),
           Span(h, { role: "small", tone: "muted", nowrap: true, numeric: true }).children(`Level ${skill.level} of 5`)
         )

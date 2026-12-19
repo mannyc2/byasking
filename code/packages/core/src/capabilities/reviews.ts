@@ -34,7 +34,8 @@ export const GetSkillHistory = Schema.Struct({
 export type GetSkillHistory = typeof GetSkillHistory.Type
 
 export const getSkillHistory = defineContract("get_skill_history", {
-  description: "A skill's checks and level changes, newest first, a page at a time. Send nextBefore as before for the " +
+  description:
+    "A skill's checks and level changes, newest first, a page at a time. Send nextBefore as before for the " +
     "next page of checks.",
   scope: "tutor:read",
   input: GetSkillHistory,

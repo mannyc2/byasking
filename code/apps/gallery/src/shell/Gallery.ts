@@ -14,13 +14,19 @@ export const Gallery = Html.component(GalleryLogic).make({
   ],
   view: (h, model) => {
     const { exhibit, mode } = placeOf(model.route)
-    return h.div.class("s-app").attr("data-theme", model.theme).children(
-      Sidebar(h, model, mode, exhibit),
-      stack(h.main.class("s-main"), { gap: 6 }).children(
-        exhibit === undefined
-          ? Text(h).children("There is no such exhibit. ", h.a.attr("href", GalleryRoute.Home.href()).children("Open the first one"))
-          : [Controls(h, model, mode, exhibit), Stage(h, model, mode, exhibit)]
+    return h.div
+      .class("s-app")
+      .attr("data-theme", model.theme)
+      .children(
+        Sidebar(h, model, mode, exhibit),
+        stack(h.main.class("s-main"), { gap: 6 }).children(
+          exhibit === undefined
+            ? Text(h).children(
+                "There is no such exhibit. ",
+                h.a.attr("href", GalleryRoute.Home.href()).children("Open the first one")
+              )
+            : [Controls(h, model, mode, exhibit), Stage(h, model, mode, exhibit)]
+        )
       )
-    )
   }
 })

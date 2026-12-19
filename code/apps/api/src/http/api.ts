@@ -16,5 +16,6 @@ export const ApiRoutes = routeHttpApi(TutorApi).pipe(
 /** An API reference at /api/docs, on a developer's own stage only. */
 export const ApiDocs = Layer.unwrap(
   Effect.map(WorkerConfig, ({ stage }) =>
-    isLocalStage(stage) ? HttpApiScalar.layer(TutorApi, { path: "/api/docs" }) : Layer.empty)
+    isLocalStage(stage) ? HttpApiScalar.layer(TutorApi, { path: "/api/docs" }) : Layer.empty
+  )
 )

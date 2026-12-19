@@ -18,7 +18,7 @@ describe("LearnerContacts", () => {
       Layer.provide(D1Client.layer({ db: d1 })),
       Layer.provide(CryptoTest)
     )
-    return Effect.gen(function*() {
+    return Effect.gen(function* () {
       const { learnerId } = yield* (yield* AccountDirectory).ensureLearner({ userId: "user_1", jurisdiction: "g" })
       const { emailOf } = yield* LearnerContacts
       expect(yield* emailOf(learnerId)).toEqual(Option.some("ada@tutor.test"))

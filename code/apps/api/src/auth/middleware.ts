@@ -50,7 +50,7 @@ const callerServices = (learners: Learners["Service"], principal: Principal): Co
 
 /** Guards /mcp: who is calling, whether they're within the edge limit, and whether the token covers the tool. */
 export const McpAuthMiddleware = HttpRouter.middleware<{ provides: Caller }>()(
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const oauth = yield* OAuthServer
     const verifier = yield* TokenEdgeVerifier
     const limiter = yield* EdgeLimiter
@@ -60,23 +60,29 @@ export const McpAuthMiddleware = HttpRouter.middleware<{ provides: Caller }>()(
      * A personal token's caller. The signature is checked first with no I/O, so a forged token costs nothing; then the
      * learner's own object says whether the token still stands. Neither answer is kept between requests.
      */
-    const personalPrincipal = Effect.fn("McpAuth.personalPrincipal")(function*(token: string) {
+    const personalPrincipal = Effect.fn("McpAuth.personalPrincipal")(function* (token: string) {
       const parsed = yield* verifier.verifyEdge(token)
       if (Option.isNone(parsed)) return Option.none<Principal>()
       const { jurisdiction, learnerId } = parsed.value
       const credential = yield* learners.object(parsed.value).authenticate({ token })
       return Option.map(credential, ({ agent, scopes, tokenId }): Principal => ({
-        learnerId, tokenId, client: "personal", agent, scopes, jurisdiction
+        learnerId,
+        tokenId,
+        client: "personal",
+        agent,
+        scopes,
+        jurisdiction
       }))
     })
 
     return (effect) =>
-      Effect.gen(function*() {
+      Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
         const token = bearerToken(request.headers.authorization)
-        const personal = Option.isSome(token) && isPersonalToken(token.value)
-          ? yield* personalPrincipal(token.value)
-          : Option.none<Principal>()
+        const personal =
+          Option.isSome(token) && isPersonalToken(token.value)
+            ? yield* personalPrincipal(token.value)
+            : Option.none<Principal>()
 
         const access = yield* oauth.authenticate(yield* Effect.orDie(HttpServerRequest.toWeb(request)), personal)
         if (access._tag === "Refused") return access.response
@@ -100,7 +106,7 @@ export const isCrossSite = ({ headers, originalUrl }: HttpServerRequest.HttpServ
   (headers.origin !== undefined && headers.origin !== new URL(originalUrl, "https://tutor").origin)
 
 /** The signed-in learner's principal when they act through the web app. On their own site they may do everything. */
-export const webPrincipal = Effect.fn("WebAuth.webPrincipal")(function*(user: User) {
+export const webPrincipal = Effect.fn("WebAuth.webPrincipal")(function* (user: User) {
   const { jurisdiction, learnerId } = yield* learnerOf(user)
   const principal: Principal = {
     learnerId,
@@ -115,13 +121,14 @@ export const webPrincipal = Effect.fn("WebAuth.webPrincipal")(function*(user: Us
 
 /** Guards the web app's calls: the signed-in learner, from the cookie. What they click counts as their answer. */
 export const WebAuthMiddleware = HttpRouter.middleware<{ provides: Caller | ClientInteraction }>()(
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const accounts = yield* WebAccounts
     const learners = yield* Learners
     return (effect) =>
-      Effect.gen(function*() {
+      Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
-        if (isCrossSite(request)) return problem(403, "cross_origin", "This call didn't come from the tutor's own pages.")
+        if (isCrossSite(request))
+          return problem(403, "cross_origin", "This call didn't come from the tutor's own pages.")
         const user = yield* accounts.currentUser
         if (Option.isNone(user)) return problem(401, "signed_out", "Sign in to see your courses.")
         const principal = yield* webPrincipal(user.value)

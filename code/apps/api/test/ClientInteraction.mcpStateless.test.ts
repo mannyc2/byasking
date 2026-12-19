@@ -25,15 +25,21 @@ const tools = Toolkit.make(
   })
 )
 const handlers = tools.toLayer({
-  delete_course: Effect.fnUntraced(function*({ courseId }) {
+  delete_course: Effect.fnUntraced(function* ({ courseId }) {
     const answer = yield* (yield* ClientInteraction).askForm({
-      key: "delete_course", message: `Delete ${courseId}?`, state: courseId, schema: Confirm, firstParty: { confirm: true }
+      key: "delete_course",
+      message: `Delete ${courseId}?`,
+      state: courseId,
+      schema: Confirm,
+      firstParty: { confirm: true }
     })
     return { outcome: answer._tag === "Accepted" ? `confirm=${answer.value.confirm}` : answer._tag }
   }),
-  add_key: Effect.fnUntraced(function*() {
+  add_key: Effect.fnUntraced(function* () {
     const answer = yield* (yield* ClientInteraction).askUrl({
-      key: "add_key", message: "Add your key on the Settings page.", url: "https://tutor.test/settings"
+      key: "add_key",
+      message: "Add your key on the Settings page.",
+      url: "https://tutor.test/settings"
     })
     return { outcome: answer._tag }
   })
@@ -45,11 +51,16 @@ const clientFor = (
   capabilities: Parameters<typeof McpSchema.ClientCapabilities.make>[0] = { elicitation: { form: {}, url: {} } }
 ) => {
   const principal: Principal = {
-    learnerId: LearnerId.make(learnerId), tokenId: TokenId.make("tok_1"), client: "personal", agent: "claude_code",
-    scopes: ["tutor:read", "tutor:write"], jurisdiction: "g"
+    learnerId: LearnerId.make(learnerId),
+    tokenId: TokenId.make("tok_1"),
+    client: "personal",
+    agent: "claude_code",
+    scopes: ["tutor:read", "tutor:write"],
+    jurisdiction: "g"
   }
   const caller = McpServer.middleware<{ provides: CurrentPrincipal }>()((effect) =>
-    Effect.provideService(effect, CurrentPrincipal, principal))
+    Effect.provideService(effect, CurrentPrincipal, principal)
+  )
   const registrations = McpServer.toolkit(tools).pipe(
     Layer.provide(handlers),
     Layer.provide(InteractionMiddleware.combine(caller).layer)
@@ -67,7 +78,7 @@ const outcomeOf = (result: McpSchema.CallToolResult) => (result.structuredConten
 
 type TestClient = Effect.Success<ReturnType<typeof clientFor>>
 /** A call that comes back with a question instead of a result. */
-const asked = Effect.fnUntraced(function*(client: TestClient, call: Parameters<TestClient["callTool"]>[0] = course) {
+const asked = Effect.fnUntraced(function* (client: TestClient, call: Parameters<TestClient["callTool"]>[0] = course) {
   const paused = yield* Effect.flip(client.callTool(call))
   if (!(paused instanceof McpSchema.InputRequired)) return yield* Effect.die(paused)
   return { inputRequests: paused.inputRequests!, requestState: paused.requestState! }
@@ -80,7 +91,7 @@ const tamper = (text: string) => {
 
 describe("ClientInteraction.mcpStateless", () => {
   it.effect("round 1 asks with the form and a signed state, and the tool does nothing else", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const { inputRequests, requestState } = yield* asked(yield* clientFor("lrn_ada"))
       expect(inputRequests.delete_course).toMatchObject({
         method: "elicitation/create",
@@ -91,10 +102,11 @@ describe("ClientInteraction.mcpStateless", () => {
         }
       })
       expect(requestState).toMatch(/^[\w-]+\.[\w-]+$/)
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("round 2 takes the learner's answer: yes, no, or closed", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const answered = (response: Record<string, unknown>) =>
@@ -103,10 +115,11 @@ describe("ClientInteraction.mcpStateless", () => {
       expect(yield* answered({ action: "accept", content: { confirm: false } })).toBe("confirm=false")
       expect(yield* answered({ action: "decline" })).toBe("Declined")
       expect(yield* answered({ action: "cancel" })).toBe("Cancelled")
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("asks again for an answer with a tampered, foreign or missing state", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const [payload, tag] = requestState.split(".") as [string, string]
@@ -125,10 +138,11 @@ describe("ClientInteraction.mcpStateless", () => {
         const again = yield* asked(client, { ...course, inputResponses: accept, ...state })
         expect(Object.keys(again.inputRequests), why).toEqual(["delete_course"])
       }
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("asks again once the question is 15 minutes old", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const answer = { ...course, inputResponses: accept, requestState }
@@ -136,37 +150,48 @@ describe("ClientInteraction.mcpStateless", () => {
       expect(outcomeOf(yield* client.callTool(answer))).toBe("confirm=true")
       yield* TestClock.adjust("1 minute")
       expect((yield* asked(client, answer)).requestState).not.toBe(requestState)
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("asks again when the answer doesn't fit the form", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* clientFor("lrn_ada")
       const { requestState } = yield* asked(client)
       const again = yield* asked(client, {
-        ...course, requestState, inputResponses: { delete_course: { action: "accept", content: { confirm: "maybe" } } }
+        ...course,
+        requestState,
+        inputResponses: { delete_course: { action: "accept", content: { confirm: "maybe" } } }
       })
       expect(Object.keys(again.inputRequests)).toEqual(["delete_course"])
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("sends the learner to a page when the client can open links", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const client = yield* clientFor("lrn_ada", { elicitation: { url: {} } })
       const { inputRequests, requestState } = yield* asked(client, { name: "add_key", arguments: {} })
       expect(inputRequests.add_key!.params).toMatchObject({ mode: "url", url: "https://tutor.test/settings" })
       const done = yield* client.callTool({
-        name: "add_key", arguments: {}, requestState,
+        name: "add_key",
+        arguments: {},
+        requestState,
         inputResponses: { add_key: { action: "accept" } }
       })
       expect(outcomeOf(done)).toBe("Accepted")
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 
   it.effect("fails with ElicitationUnsupported and a way forward when the client can't ask", () =>
-    Effect.gen(function*() {
+    Effect.gen(function* () {
       const none = yield* (yield* clientFor("lrn_ada", {})).callTool(course)
       expect(none.isError).toBe(true)
       expect(JSON.stringify(none.content)).toContain("It didn't declare form elicitation.")
-      const formsOnly = yield* (yield* clientFor("lrn_ada", { elicitation: {} })).callTool({ name: "add_key", arguments: {} })
+      const formsOnly = yield* (yield* clientFor("lrn_ada", { elicitation: {} })).callTool({
+        name: "add_key",
+        arguments: {}
+      })
       expect(formsOnly.isError).toBe(true)
       expect(JSON.stringify(formsOnly.content)).toContain("It didn't declare url elicitation.")
-    }).pipe(Effect.provide(TestServices)))
+    }).pipe(Effect.provide(TestServices))
+  )
 })

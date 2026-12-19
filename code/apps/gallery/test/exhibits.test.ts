@@ -13,8 +13,15 @@ const TestLive = GalleryBridge.layerTest.pipe(Layer.provideMerge(TestHost.layer(
 
 const configs = (exhibit: Exhibit): ReadonlyArray<FrameConfig> => {
   const base: FrameConfig = {
-    exhibit: exhibit.id, surface: "web-desktop", theme: "light", cvd: "none", reducedMotion: false, showParts: false,
-    matrix: false, state: defaultState(exhibit), variants: defaultVariants(exhibit)
+    exhibit: exhibit.id,
+    surface: "web-desktop",
+    theme: "light",
+    cvd: "none",
+    reducedMotion: false,
+    showParts: false,
+    matrix: false,
+    state: defaultState(exhibit),
+    variants: defaultVariants(exhibit)
   }
   return [
     { ...base, matrix: true },
@@ -44,11 +51,15 @@ describe("the gallery's standard", () => {
   it.effect.each(EXHIBITS.map((exhibit) => [exhibit.id, exhibit] as const))(
     "%s draws in every state and variant, on every surface it names",
     ([, exhibit]) =>
-      Effect.forEach(configs(exhibit), (config) =>
-        Effect.gen(function*() {
-          const play = yield* HtmlPlay.make(FramePage, { hash: encodeFrameHash(config) })
-          expect(play.root.text()).not.toContain("There is no exhibit")
-        }).pipe(Effect.scoped, Effect.provide(TestLive)), { discard: true })
+      Effect.forEach(
+        configs(exhibit),
+        (config) =>
+          Effect.gen(function* () {
+            const play = yield* HtmlPlay.make(FramePage, { hash: encodeFrameHash(config) })
+            expect(play.root.text()).not.toContain("There is no exhibit")
+          }).pipe(Effect.scoped, Effect.provide(TestLive)),
+        { discard: true }
+      )
   )
 
   it("has a style for each class the exhibits and frames use", () => {

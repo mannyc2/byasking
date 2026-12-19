@@ -6,7 +6,8 @@ import { WebApp } from "../ports/WebApp.ts"
 import type { SurfaceCapabilities } from "../surface.ts"
 
 export const configureByoKey = defineContract("configure_byo_key", {
-  description: "Let the learner add or replace their own model key. They enter it on our website, never in the chat: " +
+  description:
+    "Let the learner add or replace their own model key. They enter it on our website, never in the chat: " +
     "don't ask for a key or repeat one.",
   scope: "tutor:manage",
   input: NoInput,
@@ -24,15 +25,24 @@ export const configureByoKey = defineContract("configure_byo_key", {
   }
 })
 
-export const ByoKey = configureByoKey.layer(Effect.map(WebApp, (web) => () =>
-  ClientInteraction.use((interaction) =>
-    interaction.askUrl({
-      key: "open",
-      message: "Add your model key on the settings page. It goes straight to our server, not through this chat.",
-      url: web.url("/settings")
-    })
-  ).pipe(Effect.map(ElicitOutcome.$match({
-    Accepted: () => ({ outcome: "opened" } as const),
-    Declined: () => ({ outcome: "declined" } as const),
-    Cancelled: () => ({ outcome: "cancelled" } as const)
-  })))))
+export const ByoKey = configureByoKey.layer(
+  Effect.map(
+    WebApp,
+    (web) => () =>
+      ClientInteraction.use((interaction) =>
+        interaction.askUrl({
+          key: "open",
+          message: "Add your model key on the settings page. It goes straight to our server, not through this chat.",
+          url: web.url("/settings")
+        })
+      ).pipe(
+        Effect.map(
+          ElicitOutcome.$match({
+            Accepted: () => ({ outcome: "opened" }) as const,
+            Declined: () => ({ outcome: "declined" }) as const,
+            Cancelled: () => ({ outcome: "cancelled" }) as const
+          })
+        )
+      )
+  )
+)
