@@ -1,12 +1,7 @@
 import { Schema } from "effect"
-import { CheckKind, Confidence, HintCount, Level, Outcome } from "./check.ts"
-import { Actor, CourseId, CourseVersion, EventId, SessionHandle, SkillId } from "./ids.ts"
-import { MisconceptionCode } from "./text.ts"
-import { BeatId } from "./beat.ts"
-
-/** A reference into the forgettable payloads table. */
-export const PayloadRef = Schema.Int.pipe(Schema.brand("PayloadRef"))
-export type PayloadRef = typeof PayloadRef.Type
+import { CheckKind, Confidence, Grader, HintCount, Level, Outcome } from "./check.ts"
+import { Actor, CourseId, CourseVersion, DiagramId, EventId, SessionHandle, SkillId } from "./ids.ts"
+import { MisconceptionCode, ShortPlan } from "./text.ts"
 
 export const SkillSeed = Schema.Struct({
   id: SkillId,
@@ -15,14 +10,22 @@ export const SkillSeed = Schema.Struct({
 })
 export type SkillSeed = typeof SkillSeed.Type
 
-/**
- * Every domain event is a TaggedStruct case of one TaggedUnion (settled 2026-12-16): no classes,
- * so events fold inside transactionSync, cross the object's stub and the live socket, and replay without `new`.
- */
+export const LevelChangeReason = Schema.Literals(["placement", "requested", "learner"])
+export type LevelChangeReason = typeof LevelChangeReason.Type
+
+/** Counts a diagram's revisions: 1 when it is first shown, then one more per patch. */
+export const DiagramRevision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+
+/** Everything that can happen to a learner. Plain tagged structs, so events fold, cross the wire and replay as data. */
 export const TutorEvent = Schema.TaggedUnion({
   Enrolled: { courseId: CourseId, title: Schema.String, version: CourseVersion, skills: Schema.Array(SkillSeed) },
   SessionStarted: { session: SessionHandle, courseId: CourseId },
-  SessionEnded: { session: SessionHandle, courseId: CourseId, summary: PayloadRef },
+  SessionEnded: {
+    session: SessionHandle,
+    courseId: CourseId,
+    focusNext: Schema.NullOr(SkillId),
+    nextStep: Schema.NullOr(ShortPlan)
+  },
   CheckRecorded: {
     checkId: EventId,
     session: SessionHandle,
@@ -35,29 +38,35 @@ export const TutorEvent = Schema.TaggedUnion({
     confidence: Schema.NullOr(Confidence),
     targetLevel: Level,
     timeZone: Schema.NullOr(Schema.String),
-    question: PayloadRef,
-    answer: PayloadRef
+    misconceptions: Schema.Array(MisconceptionCode),
+    resolvedMisconceptions: Schema.Array(MisconceptionCode),
+    /** The board action that carried the learner's answer, when there was one. */
+    answerRef: Schema.NullOr(EventId),
+    grader: Grader
   },
   CheckVoided: { checkId: EventId, courseId: CourseId, skillId: SkillId },
-  LevelChanged: {
+  LevelChanged: { courseId: CourseId, skillId: SkillId, from: Level, to: Level, reason: LevelChangeReason },
+  DiagramShown: {
+    diagramId: DiagramId,
+    revision: DiagramRevision,
+    session: SessionHandle,
     courseId: CourseId,
-    skillId: SkillId,
-    from: Level,
-    to: Level,
-    reason: Schema.Literals(["placement", "requested", "learner"])
+    skillId: SkillId
   },
-  MisconceptionNoted: { courseId: CourseId, skillId: SkillId, code: MisconceptionCode, text: PayloadRef },
-  BeatShown: { beatId: BeatId, session: SessionHandle, courseId: CourseId, skillId: SkillId },
-  AnswerGiven: {
-    beatId: BeatId,
+  DiagramPatched: { diagramId: DiagramId, revision: DiagramRevision, session: SessionHandle, courseId: CourseId },
+  BoardActionRecorded: {
+    diagramId: DiagramId,
+    revision: DiagramRevision,
     session: SessionHandle,
     courseId: CourseId,
     skillId: SkillId,
-    text: Schema.NullOr(PayloadRef),
     picked: Schema.Array(Schema.String)
   }
 })
 export type TutorEvent = typeof TutorEvent.Type
+export type CheckRecorded = Extract<TutorEvent, { readonly _tag: "CheckRecorded" }>
+
+export const EVENT_SCHEMA_VERSION = 1
 
 /** One row of the events table, as the fold sees it. */
 export const EventRecord = Schema.Struct({
@@ -70,5 +79,3 @@ export const EventRecord = Schema.Struct({
   event: TutorEvent
 })
 export type EventRecord = typeof EventRecord.Type
-
-export const EVENT_SCHEMA_VERSION = 1

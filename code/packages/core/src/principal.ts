@@ -1,17 +1,25 @@
 import { Context, Schema } from "effect"
-import { Scope as ScopeLiteral } from "./scope.ts"
-import { LearnerId, TokenId } from "@tutor/domain"
+import { SCOPES } from "@tutor/capability"
+import { Agent, LearnerId, TokenId } from "@tutor/domain"
 
-/** Who is calling. The learner only ever comes from the token; no tool takes a learner id. */
+export const Scope = Schema.Literals(SCOPES)
+
+/** Where a learner's data lives: `g` for global, `e` for kept in the EU. */
+export const Jurisdiction = Schema.Literals(["g", "e"])
+export type Jurisdiction = typeof Jurisdiction.Type
+
+/**
+ * Who is calling. The learner only ever comes from the token; no tool takes a learner id. Settings such as the time
+ * zone are the learner's data, so they live in the learner's store and not here.
+ */
 export const Principal = Schema.Struct({
   learnerId: LearnerId,
   tokenId: TokenId,
   /** OAuth client id, or "personal" for an stp_ token. */
   client: Schema.String,
-  agent: Schema.Literals(["claude_code", "claude_ai", "cursor", "chatgpt", "web", "hosted", "other"]),
-  scopes: Schema.Array(ScopeLiteral),
-  /** The learner's own time zone setting; checks without one fall back to it. */
-  timeZone: Schema.String
+  agent: Agent,
+  scopes: Schema.Array(Scope),
+  jurisdiction: Jurisdiction
 })
 export type Principal = typeof Principal.Type
 

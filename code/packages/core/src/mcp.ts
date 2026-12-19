@@ -1,27 +1,30 @@
 import { Effect, Layer } from "effect"
-import { McpServer } from "effect/ai"
-import { covers } from "@tutor/capability"
-import { contractByName } from "./contracts.ts"
-import { CurrentPrincipal } from "./principal.ts"
+import * as McpServer from "effect/ai/McpServer"
+import { toToolkit } from "@tutor/capability"
+import { Capabilities, toolContracts } from "./capabilities/index.ts"
 import { SKILL_MD, SKILL_URI } from "./skill.ts"
-import { TutorTools } from "./surfaces.ts"
+import { gateVisibility, SurfaceMiddleware } from "./surface.ts"
 
-/**
- * Hides tools the caller's scopes don't cover, on tools/list and on calls. The router has already refused a call
- * whose Mcp-Name needs a scope the token lacks; this keeps tools/list honest and backs that check up.
- */
-export const ScopeVisibility = McpServer.visibility(({ target }) =>
-  Effect.map(CurrentPrincipal, (p) => {
-    const contract = contractByName.get(target)
-    return contract === undefined || covers(p.scopes, contract.scope)
-  })
-)
+export const TutorTools = toToolkit(toolContracts)
+
+/** Hides the tools a caller's scopes don't cover or their client can't use. */
+export const GateVisibility = gateVisibility(toolContracts)
+
+/** Every tool call passes here: the surface is read first, then the gate decides. */
+export const McpGate = GateVisibility.combine(SurfaceMiddleware)
 
 const skillBody = SKILL_MD.replace(/^---[\s\S]*?---\n/, "")
 
-/** Every MCP registration: tools, the skill, and the prompt fallback. Request services come from the router. */
+/**
+ * Everything the MCP server registers: the tools, the skill, and the same words as a prompt for clients without
+ * skills. The services each request brings (the caller, their store, jobs and transcripts) come from the router.
+ */
 export const TutorRegistrations = Layer.mergeAll(
-  McpServer.toolkit(TutorTools.toolkit).pipe(Layer.provide(ScopeVisibility.layer), Layer.provide(TutorTools.layer)),
+  McpServer.toolkit(TutorTools.toolkit).pipe(
+    Layer.provide(McpGate.layer),
+    Layer.provide(TutorTools.layer),
+    Layer.provide(Capabilities)
+  ),
   McpServer.skill({ uri: SKILL_URI, files: { "SKILL.md": SKILL_MD } }),
   McpServer.prompt({
     name: "tutor",
@@ -33,6 +36,6 @@ export const TutorRegistrations = Layer.mergeAll(
 
 export const SERVER_INFO = {
   name: "socratic-tutor",
-  version: "0.0.1",
+  version: "0.3.0",
   instructions: "Tutoring tools for one learner. Load the socratic-tutor skill (or the tutor prompt) before teaching."
 } as const

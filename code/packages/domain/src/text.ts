@@ -1,53 +1,52 @@
-import { Result, Schema } from "effect"
+import { Schema, SchemaTransformation } from "effect"
 
-// Caps count code points (settled 2026-12-16, question 6), the unit JSON Schema maxLength gives agents.
-export const Summary = Schema.String.check(Schema.isMaxCodePoints(200)).annotate({
-  description: "One line, at most 200 characters, no links"
-})
-export const MisconceptionText = Schema.String.check(Schema.isMaxCodePoints(280)).annotate({
-  description: "At most 280 characters, no links"
-})
-export const SessionSummary = Schema.String.check(Schema.isMaxCodePoints(1500)).annotate({
-  description: "At most 1,500 characters, no links"
-})
-export const Name = Schema.String.check(Schema.isMinLength(1), Schema.isMaxCodePoints(120)).annotate({
-  description: "A short name, at most 120 characters"
-})
-export const MisconceptionCode = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,39}$/)).annotate({
-  description: "A short snake_case code, such as confuses_area_with_side"
-})
+// Zero-width characters, bidirectional controls and Unicode tag characters: text a reader can't see.
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu
+const HTML = /<\/?[a-z][\s\S]*?>/i
+const IMAGE = /!\[[^\]]*\]\(/
+const URL = /\b(?:https?|ftp|data|javascript):|\bwww\.[a-z0-9-]+\.[a-z]/i
+const AGENT_PHRASING =
+  /\b(?:ignore|disregard|forget)\b.{0,30}\b(?:previous|prior|above|earlier|all)\b.{0,30}\b(?:instructions?|prompts?|rules?)\b|\bsystem prompt\b|\byou are now\b/i
 
-export interface TextRule {
-  readonly field: string
-  readonly max: number
-}
+const lacks = (pattern: RegExp, what: string) =>
+  Schema.makeFilter((text: string) => !pattern.test(text) || `it contains ${what}`)
 
-export type TextProblem =
-  | { readonly _tag: "TooLong"; readonly max: number }
-  | { readonly _tag: "Markup"; readonly what: "html" | "image" | "url" }
-
-// Zero-width, bidirectional controls, and Unicode tag characters.
-const invisible = /[​-‏‪-‮⁠-⁤⁦-⁩﻿]|[\u{E0000}-\u{E007F}]/gu
-const html = /<\/?[a-z][\s\S]*?>/i
-const image = /!\[[^\]]*\]\(/
-const url = /\b(?:https?|ftp|data|javascript):|\bwww\.[a-z0-9-]+\.[a-z]/i
-const agentPhrasing = /\b(?:ignore|disregard|forget)\b.{0,30}\b(?:previous|prior|above|earlier|all)\b.{0,30}\b(?:instructions?|prompts?|rules?)\b|\bsystem prompt\b|\byou are now\b/i
-
-export interface Normalized {
-  readonly text: string
-  /** Agent-directed phrasing: shown to the learner, not a boundary. */
-  readonly flagged: boolean
-}
+const toPlain = SchemaTransformation.transform({
+  decode: (raw: string) => raw.normalize("NFKC").replace(INVISIBLE, "").trim(),
+  encode: (text: string) => text
+})
 
 /**
- * Normalize stored free text: NFKC, strip invisible characters, refuse markup and links.
- * Refuses rather than truncates, and re-checks the cap after NFKC, which can lengthen text.
+ * Stored free text. Decoding applies NFKC, strips invisible characters and trims; then it refuses markup, links and
+ * anything over `max` code points, rather than cutting it. The cap holds for the normalized text, since NFKC can
+ * lengthen it.
  */
-export const normalize = (input: string, rule: TextRule): Result.Result<Normalized, TextProblem> => {
-  const text = input.normalize("NFKC").replace(invisible, "").trim()
-  if ([...text].length > rule.max) return Result.fail({ _tag: "TooLong", max: rule.max })
-  if (html.test(text)) return Result.fail({ _tag: "Markup", what: "html" })
-  if (image.test(text)) return Result.fail({ _tag: "Markup", what: "image" })
-  if (url.test(text)) return Result.fail({ _tag: "Markup", what: "url" })
-  return Result.succeed({ text, flagged: agentPhrasing.test(text) })
-}
+export const PlainText = (max: number) =>
+  Schema.String
+    .annotate({ description: `Plain text, at most ${max} characters, no links or markup` })
+    .pipe(Schema.decodeTo(
+      Schema.String.check(
+        Schema.isMaxCodePoints(max, { message: `it is longer than ${max} characters` }),
+        lacks(HTML, "markup"),
+        lacks(IMAGE, "an image"),
+        lacks(URL, "a link")
+      ),
+      toPlain
+    ))
+
+/** A course's title or a skill's name. */
+export const Name = PlainText(120).check(Schema.isMinLength(1, { message: "it is empty" }))
+export type Name = typeof Name.Type
+
+/** What the next session should open with, in a few words. */
+export const ShortPlan = PlainText(120)
+export type ShortPlan = typeof ShortPlan.Type
+
+// Patterns carry the `u` flag throughout: without it Effect leaves them out of the JSON Schema that agents read.
+export const MisconceptionCode = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,39}$/u)).annotate({
+  description: "A short snake_case code, such as confuses_area_with_side"
+})
+export type MisconceptionCode = typeof MisconceptionCode.Type
+
+/** Agent-directed phrasing: worth showing to the learner, not a boundary. */
+export const hasAgentPhrasing = (text: string): boolean => AGENT_PHRASING.test(text)

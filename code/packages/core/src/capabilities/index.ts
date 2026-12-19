@@ -1,0 +1,66 @@
+import { Layer } from "effect"
+import { configureByoKey, ByoKey } from "./byoKey.ts"
+import { Checks, recordCheck, voidCheck } from "./checks.ts"
+import { Courses, createCourse, deleteCourse, getCourse, listCourses } from "./courses.ts"
+import { exportMyData, MyData } from "./data.ts"
+import { cancelJob, getJob, importSession, Jobs, submitImport } from "./jobs.ts"
+import { Levels, requestLevelChange } from "./levels.ts"
+import { getDueReviews, getSkillHistory, Reviews } from "./reviews.ts"
+import { endSession, Sessions, startSession } from "./sessions.ts"
+import { ingestTurns, Transcripts } from "./transcripts.ts"
+import { whoami, WhoAmI } from "./whoami.ts"
+
+export * from "./byoKey.ts"
+export * from "./checks.ts"
+export * from "./courses.ts"
+export * from "./data.ts"
+export * from "./jobs.ts"
+export * from "./levels.ts"
+export * from "./reviews.ts"
+export * from "./sessions.ts"
+export * from "./transcripts.ts"
+export * from "./whoami.ts"
+
+/** The MCP tools, in the order tools/list shows them. */
+export const toolContracts = [
+  whoami,
+  listCourses,
+  getCourse,
+  getDueReviews,
+  getSkillHistory,
+  getJob,
+  createCourse,
+  startSession,
+  recordCheck,
+  requestLevelChange,
+  endSession,
+  importSession,
+  cancelJob,
+  deleteCourse,
+  voidCheck,
+  exportMyData,
+  configureByoKey
+] as const
+
+/** The HTTP API's groups. */
+export const apiContracts = {
+  read: [whoami, listCourses, getCourse, getDueReviews, getSkillHistory],
+  write: [createCourse, startSession, recordCheck, requestLevelChange, endSession],
+  manage: [deleteCourse, voidCheck, exportMyData],
+  jobs: [getJob, cancelJob, submitImport],
+  transcripts: [ingestTurns]
+} as const
+
+/** Every capability, implemented over the ports. Each surface brings its own request services. */
+export const Capabilities = Layer.mergeAll(
+  WhoAmI,
+  Courses,
+  Reviews,
+  Sessions,
+  Checks,
+  Levels,
+  Jobs,
+  Transcripts,
+  MyData,
+  ByoKey
+)

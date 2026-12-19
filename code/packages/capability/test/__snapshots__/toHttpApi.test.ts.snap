@@ -1,0 +1,496 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`toHttpApi > describes the same contracts as OpenAPI 1`] = `
+{
+  "components": {
+    "schemas": {
+      "MalformedEncoded": {
+        "additionalProperties": false,
+        "properties": {
+          "_tag": {
+            "enum": [
+              "Malformed",
+            ],
+            "type": "string",
+          },
+          "part": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "_tag",
+          "part",
+        ],
+        "type": "object",
+      },
+      "MissingEncoded": {
+        "additionalProperties": false,
+        "properties": {
+          "_tag": {
+            "enum": [
+              "Missing",
+            ],
+            "type": "string",
+          },
+          "id": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "_tag",
+          "id",
+        ],
+        "type": "object",
+      },
+      "RefusedEncoded": {
+        "additionalProperties": false,
+        "properties": {
+          "_tag": {
+            "enum": [
+              "Refused",
+            ],
+            "type": "string",
+          },
+          "needed": {
+            "type": "string",
+          },
+        },
+        "required": [
+          "_tag",
+          "needed",
+        ],
+        "type": "object",
+      },
+    },
+    "securitySchemes": {},
+  },
+  "info": {
+    "title": "Api",
+    "version": "0.0.1",
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/jobs": {
+      "get": {
+        "operationId": "jobs.count_jobs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jobs": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "jobs",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "jobs",
+        ],
+      },
+    },
+    "/notes": {
+      "get": {
+        "operationId": "read.search_notes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "word",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "words": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "words",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "read",
+        ],
+      },
+    },
+    "/notes/drop": {
+      "post": {
+        "operationId": "manage.drop_note",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                  "id": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "id",
+                  "at",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "dropped": {
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "dropped",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingEncoded",
+                },
+              },
+            },
+            "description": "Missing",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "manage",
+        ],
+      },
+    },
+    "/notes/{id}": {
+      "get": {
+        "operationId": "read.read_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "id": {
+                      "type": "string",
+                    },
+                    "owner": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "owner",
+                    "at",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingEncoded",
+                },
+              },
+            },
+            "description": "Missing",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "read",
+        ],
+      },
+    },
+    "/transcripts": {
+      "post": {
+        "operationId": "transcripts.transcripts",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "not": {
+                  "type": "null",
+                },
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {
+                    "type": "null",
+                  },
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "transcripts",
+        ],
+      },
+    },
+    "/write": {
+      "post": {
+        "operationId": "write.write",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "not": {
+                  "type": "null",
+                },
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "not": {
+                    "type": "null",
+                  },
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "write",
+        ],
+      },
+    },
+  },
+  "security": [],
+  "tags": [
+    {
+      "name": "read",
+    },
+    {
+      "name": "write",
+    },
+    {
+      "name": "manage",
+    },
+    {
+      "name": "jobs",
+    },
+    {
+      "name": "transcripts",
+    },
+  ],
+}
+`;
