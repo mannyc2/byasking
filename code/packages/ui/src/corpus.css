@@ -1,0 +1,317 @@
+/* Courses, their sources, and reading them. Most of it is primitives, so there's little here. */
+
+/* A unit to a row: its reference in the margin, then its words. */
+.c-passage {
+  --margin: 44px;
+  max-width: calc(var(--margin) + var(--measure) * 1.25);
+}
+/* Padding stands in for each edge that isn't drawn, so selecting moves nothing. Units touch, so a ring can run round several. */
+.c-passage-unit {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--margin) minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  align-items: baseline;
+  padding: calc(var(--sp-2) + 2px) var(--sp-3) calc(var(--sp-2) + 2px) 0;
+  border: solid transparent;
+  border-width: 0 2px;
+}
+.c-passage-unit[data-selected] {
+  border-inline-color: var(--n-text);
+}
+.c-passage-unit[data-first] {
+  padding-top: var(--sp-2);
+  border-top: 2px solid var(--n-text);
+  border-top-left-radius: var(--r-2);
+  border-top-right-radius: var(--r-2);
+}
+.c-passage-unit[data-last] {
+  padding-bottom: var(--sp-2);
+  border-bottom: 2px solid var(--n-text);
+  border-bottom-left-radius: var(--r-2);
+  border-bottom-right-radius: var(--r-2);
+}
+.c-passage-ref {
+  padding: 0;
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text-muted);
+  text-align: right;
+  background: none;
+  border: 0;
+}
+button.c-passage-ref {
+  cursor: pointer;
+}
+button.c-passage-ref:hover,
+.c-passage-unit[data-current] .c-passage-ref,
+.c-passage-unit[data-selected] .c-passage-ref {
+  color: var(--n-text);
+}
+.c-passage-unit[data-current] .c-passage-ref {
+  font-weight: 600;
+}
+/* Room for a finger around a short word. */
+button.c-passage-ref::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--margin);
+  min-height: 36px;
+}
+/* While a passage is being picked, all of a unit can be pressed. */
+.c-passage[data-picking] button.c-passage-ref::after {
+  width: auto;
+  right: 0;
+}
+.c-passage[data-picking] .c-passage-unit:not([data-selected]):hover {
+  border-radius: var(--r-2);
+  background: var(--n-sunken);
+}
+.c-passage-words {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.c-passage-heading,
+.c-passage-under {
+  margin-left: calc(var(--margin) + var(--sp-3) + 2px);
+}
+.c-passage-heading {
+  margin-top: var(--sp-8);
+  margin-bottom: var(--sp-2);
+}
+.c-passage-heading:first-child {
+  margin-top: 0;
+}
+.c-passage-under {
+  padding: var(--sp-2) 0 var(--sp-3);
+}
+
+/* The learner's own: a dashed line and no fill. */
+.c-passage-note {
+  padding: var(--sp-2) calc(var(--sp-3) + 40px) var(--sp-2) var(--sp-3);
+  border: 2px dashed var(--sig-own-line);
+  border-radius: var(--r-2);
+}
+
+/* The reader answers to its own width, since beside the stage it's narrow in a wide window. */
+.c-reader {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-6);
+  min-height: 0;
+}
+.c-reader[data-layout="beside"] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  max-height: 100dvh;
+}
+.c-reader-contents > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-reader-contents > ul > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+}
+.c-reader[data-layout="full"] .c-reader-contents {
+  max-height: 200px;
+  overflow: auto;
+}
+@media (min-width: 900px) {
+  .c-reader[data-layout="full"] {
+    grid-template-columns: 240px minmax(0, 1fr);
+    column-gap: var(--sp-12);
+  }
+  .c-reader[data-layout="full"] .c-reader-head {
+    grid-column: 1 / -1;
+  }
+  .c-reader[data-layout="full"] .c-reader-side {
+    position: sticky;
+    top: var(--sp-6);
+    align-self: start;
+  }
+  .c-reader[data-layout="full"] .c-reader-contents {
+    max-height: calc(100dvh - 200px);
+  }
+  .c-reader[data-layout="full"] .c-reader-text {
+    grid-column: 2;
+  }
+}
+
+/* The facts have the same widths in each row, so they can be compared down the list. */
+.c-source-list .p-facts {
+  display: grid;
+  grid-template-columns: 11em 9em 8em;
+  gap: var(--sp-3) var(--sp-4);
+  white-space: normal;
+}
+.c-source-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 10em;
+  min-height: 44px;
+}
+.c-source-end[data-menu] {
+  padding-right: 48px;
+}
+
+.c-add-source {
+  width: 100%;
+  max-width: 560px;
+}
+.c-add-source-next {
+  margin-top: var(--sp-3);
+}
+
+.c-saved-beats {
+  display: grid;
+  gap: var(--sp-8) var(--sp-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-saved-beats[data-layout="grid"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
+.c-saved-beat {
+  display: grid;
+  gap: var(--sp-4);
+}
+.c-saved-beats[data-layout="list"] .c-saved-beat {
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--sp-6);
+}
+.c-saved-beat-scene {
+  height: 200px;
+  overflow: hidden;
+}
+.c-saved-beat-title {
+  overflow-wrap: anywhere;
+}
+/* The menu sits in the top corner, over the scene or past the end of the title. */
+.c-saved-beats[data-layout="list"] .c-saved-beat-words {
+  padding-right: 48px;
+}
+
+.c-share {
+  max-width: 560px;
+}
+.c-share-words:empty {
+  display: none;
+}
+
+.c-version-changes {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.c-course-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+}
+.c-course-card[data-layout="tile"] {
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  padding: var(--sp-5);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-2);
+}
+.c-course-card-words {
+  min-width: 0;
+}
+.c-course-list[data-layout="row"] .p-fact:first-child {
+  min-width: 10em;
+}
+.c-course-card-title {
+  overflow-wrap: anywhere;
+}
+
+.c-course-search {
+  width: 100%;
+  max-width: 560px;
+}
+.c-course-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-course-list[data-layout="tile"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+.c-course-list[data-layout="row"] {
+  border-bottom: 1px solid var(--n-line);
+}
+.c-course-list[data-layout="row"] > li {
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--n-line);
+}
+.c-start {
+  width: 100%;
+  max-width: 560px;
+}
+
+/* Too narrow for the facts beside the title, so a source's parts go under each other, with its menu in the corner. */
+@media (max-width: 860px) {
+  .c-source-list .c-list[data-ends],
+  .c-source-list .c-list[data-ends] > li {
+    display: block;
+  }
+  .c-source-list .c-list[data-ends] > li {
+    padding: var(--sp-4) 0;
+  }
+  .c-source-list .c-list-words {
+    padding-right: 48px;
+  }
+  .c-source-list .c-list-end {
+    justify-self: auto;
+  }
+  .c-source-list .p-facts {
+    display: flex;
+    gap: var(--sp-3) var(--sp-6);
+    margin-top: var(--sp-3);
+  }
+  .c-source-list .c-item {
+    position: static;
+  }
+  .c-source-list .c-item-menu {
+    top: var(--sp-3);
+    right: 0;
+  }
+  .c-source-end {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+  .c-source-end:not(:empty) {
+    margin-top: var(--sp-3);
+  }
+}
+
+@media (max-width: 640px) {
+  .c-passage {
+    --margin: 40px;
+  }
+  .c-saved-beats[data-layout="list"] .c-saved-beat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .c-course-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
