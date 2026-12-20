@@ -31,13 +31,18 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler"],
   "@tutor/learner-store": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler"],
   "@tutor/auth": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
+  "@tutor/course": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
+  "@tutor/agent": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler"],
   "@tutor/api": [
     "@tutor/domain",
     "@tutor/capability",
     "@tutor/core",
     "@tutor/scheduler",
     "@tutor/learner-store",
-    "@tutor/auth"
+    "@tutor/auth",
+    "@tutor/course",
+    "@tutor/agent",
+    "@tutor/ui"
   ],
   "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system", "@tutor/ui"],
   "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/ui"],

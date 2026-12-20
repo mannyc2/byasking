@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "effect": "4.2.1",
-    "@tutor/domain": "workspace:*"
+    "@tutor/domain": "workspace:*",
+    "ts-fsrs": "5.4.2"
   }
 }

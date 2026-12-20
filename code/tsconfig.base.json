@@ -34,6 +34,7 @@
           "effect/Graph",
           "effect/LayerMap",
           "@effect/vitest",
+          "@effect/ai-anthropic",
           "@effect/sql-d1",
           "@effect/sql-sqlite-node",
           "effect/ByteSize"

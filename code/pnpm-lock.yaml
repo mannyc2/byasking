@@ -86,6 +86,9 @@ importers:
       '@effect/sql-d1':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
+      '@tutor/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
       '@tutor/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -95,6 +98,9 @@ importers:
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@tutor/course':
+        specifier: workspace:*
+        version: link:../../packages/course
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -104,6 +110,9 @@ importers:
       '@tutor/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@types/node@26.6.12)(effect@4.2.1)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)(react-devtools-core@6.1.5)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.3)
@@ -206,6 +215,27 @@ importers:
         specifier: 4.2.1
         version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)
 
+  packages/agent:
+    dependencies:
+      '@effect/ai-anthropic':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@tutor/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
   packages/auth:
     dependencies:
       '@alchemy.run/better-auth':
@@ -270,6 +300,34 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
 
+  packages/course:
+    dependencies:
+      '@effect/sql-d1':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      drizzle-orm:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      drizzle-kit:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))
+
   packages/design-system:
     dependencies:
       '@effect/ui-native':
@@ -333,6 +391,9 @@ importers:
       effect:
         specifier: 4.2.1
         version: 4.2.1
+      ts-fsrs:
+        specifier: 5.4.2
+        version: 5.4.2
 
   packages/ui:
     dependencies:
@@ -878,6 +939,11 @@ packages:
     resolution: {directory: vendor/effect-diagram/types, type: directory}
     peerDependencies:
       effect: ~4.2.0
+
+  '@effect/ai-anthropic@4.2.1':
+    resolution: {integrity: sha512-HWES05v3WnIRfg9I7a1+g+uUs5phBK3KFv7ND00IGUV9MJMjZ9107jxL2xCs1ml0B0SIxmYaFCD8mHdvJYvfAQ==}
+    peerDependencies:
+      effect: ^4.2.1
 
   '@effect/language-service@0.87.5':
     resolution: {integrity: sha512-np/zJgk71/PyHxtoqyUKLYcpQhoRBI+L6+1Z0ILk35JSQ/lvXzwlwOwddYZLDkeC4bdF2ukKekqKlla/F88R5w==}
@@ -3098,6 +3164,10 @@ packages:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
 
+  ts-fsrs@5.4.2:
+    resolution: {integrity: sha512-z4qop4pzTcyTzuJ566d9EaX/4bZZzhYfeaPImfVr+xcYT65c5oBgFDijUhCE/D+C78eaolHIhKRZ04/RwF+v2g==}
+    engines: {node: '>=20.0.0'}
+
   ts-interface-checker@0.1.13:
     resolution: {integrity: sha512-Y/arvbn+rrz3JCKl9C4kVNfTfSm2/mEp5FSz5EsZSANGPSlQrpRI5M4PKF+mJnE52jOO90PnPSc3Ur3bTQw0gA==}
 
@@ -3797,6 +3867,10 @@ snapshots:
       effect: 4.2.1
     transitivePeerDependencies:
       - elkjs
+
+  '@effect/ai-anthropic@4.2.1(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
 
   '@effect/language-service@0.87.5': {}
 
@@ -5574,6 +5648,8 @@ snapshots:
   tinypool@2.2.0: {}
 
   toidentifier@1.0.1: {}
+
+  ts-fsrs@5.4.2: {}
 
   ts-interface-checker@0.1.13: {}
 

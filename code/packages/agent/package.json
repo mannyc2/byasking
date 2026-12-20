@@ -1,0 +1,21 @@
+{
+  "name": "@tutor/agent",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@effect/ai-anthropic": "4.2.1",
+    "@tutor/capability": "workspace:*",
+    "@tutor/core": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "@tutor/scheduler": "workspace:*",
+    "effect": "4.2.1"
+  }
+}
