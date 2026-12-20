@@ -1,6 +1,6 @@
 /* The dashboard's own styles: the shell, a course's map, a skill's page and the history. Most of each is primitives. */
 
-/* ---- lists drawn as rows, ruled between ---- */
+/* ---- lists drawn as rows: a sheet of paper, ruled between, each row answering the pointer ---- */
 .c-nav-list,
 .c-skill-rows,
 .c-checks,
@@ -16,14 +16,30 @@
 .c-checks,
 .c-misconceptions,
 .c-history-entries {
-  border-bottom: 1px solid var(--n-line);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-xs);
 }
 .c-skill-rows > li,
 .c-check,
 .c-misconceptions > li,
 .c-history-session {
-  padding: var(--sp-3) 0;
+  padding: var(--sp-3) var(--sp-4);
   border-top: 1px solid var(--n-line);
+  transition: background-color var(--d-quick) var(--ease);
+}
+:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:first-child {
+  border-top: 0;
+  border-top-left-radius: calc(var(--r-3) - 1px);
+  border-top-right-radius: calc(var(--r-3) - 1px);
+}
+:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:last-child {
+  border-bottom-left-radius: calc(var(--r-3) - 1px);
+  border-bottom-right-radius: calc(var(--r-3) - 1px);
+}
+:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:hover {
+  background: var(--wash);
 }
 .c-filters,
 .c-skill-map,
@@ -56,21 +72,30 @@
   padding: var(--sp-2) var(--sp-3);
   background: var(--n-surface);
   border-radius: var(--r-2);
+  box-shadow: var(--sh-md);
   transform: translateY(-200%);
 }
 .c-shell-skip:focus-visible {
   transform: none;
 }
+/* The nav is a panel of its own, a shade brighter than the page, casting a soft shadow onto it. */
 .c-shell-side {
   position: sticky;
   top: 0;
+  z-index: 1;
   min-height: 100vh;
   padding: var(--sp-6) var(--sp-4);
+  background: var(--n-surface);
   border-right: 1px solid var(--n-line);
+  box-shadow:
+    var(--sh-edge),
+    8px 0 24px -20px color-mix(in srgb, var(--n-text) 45%, transparent);
 }
 .c-shell-top {
   padding: var(--sp-3) var(--sp-4);
+  background: var(--n-surface);
   border-bottom: 1px solid var(--n-line);
+  box-shadow: var(--sh-xs);
 }
 .c-shell-main {
   flex: 1 1 auto;
@@ -87,9 +112,10 @@
 .c-shell-bar {
   position: sticky;
   bottom: 0;
-  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom, 0px));
   background: var(--n-surface);
   border-top: 1px solid var(--n-line);
+  box-shadow: 0 -8px 24px -18px color-mix(in srgb, var(--n-text) 45%, transparent);
 }
 
 /* ---- nav ---- */
@@ -126,14 +152,32 @@
   border: 0;
   border-radius: var(--r-2);
   cursor: pointer;
+  transition:
+    color var(--d-quick) var(--ease),
+    background-color var(--d-quick) var(--ease);
 }
-.c-nav-link:hover,
-.c-nav-link[aria-current="page"] {
+.c-nav-link:hover {
   color: var(--n-text);
-  background: var(--n-sunken);
+  background: var(--wash);
 }
+/* Where you are: a cobalt bar at the start, the row washed in the same ink, and its icon in it. */
 .c-nav-link[aria-current="page"] {
   font-weight: 600;
+  color: var(--n-text);
+  background: var(--wash-strong);
+}
+.c-nav-link[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--n-action);
+}
+.c-nav-link[aria-current="page"] > .p-icon {
+  color: var(--n-action);
 }
 .c-nav-label {
   flex: 1 1 auto;
@@ -146,15 +190,18 @@
 .c-nav-count {
   flex: none;
   min-width: 22px;
-  padding: 0 var(--sp-1);
+  height: 22px;
+  padding: 0 7px;
   font: var(--t-small);
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
   font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--n-text);
-  background: var(--n-surface);
-  border: 1px solid var(--n-line-strong);
-  border-radius: var(--r-3);
+  color: var(--n-on-action);
+  background: var(--n-action);
+  border-radius: 11px;
+  box-shadow: var(--sh-shine), var(--sh-xs);
 }
 .c-nav[data-orientation="tabBar"] .c-nav-link {
   flex-direction: column;
@@ -164,6 +211,13 @@
   font: var(--t-small);
   text-align: center;
   background: none;
+}
+/* In a tab bar or a row of links there's no bar: the wash says which is current, and in a tab bar its ink too. */
+.c-nav:is([data-orientation="tabBar"], [data-orientation="horizontal"]) .c-nav-link[aria-current="page"]::before {
+  content: none;
+}
+.c-nav[data-orientation="tabBar"] .c-nav-link[aria-current="page"] {
+  color: var(--n-action);
 }
 .c-nav[data-orientation="tabBar"] .c-nav-label {
   flex: none;
@@ -180,30 +234,67 @@
 }
 
 /* ---- the skill map ---- */
+/* Each skill is a card at the centre of its place in the graph, so the lines between them meet it. */
+.c-skill-map .p-graph-cell {
+  justify-content: center;
+}
+.c-skill-map .p-graph-cell > :is(.c-skill, .c-item) {
+  flex: 0 1 320px;
+}
+/* A card that opens its skill rises under the pointer, and all of it is the link. */
 .c-skill {
+  --rise: var(--sh-sm);
+  position: relative;
   min-width: 0;
   padding: var(--sp-3) var(--sp-4);
   background: var(--n-surface);
   border: 1px solid var(--n-line-strong);
-  border-radius: var(--r-2);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--rise);
+  transition:
+    box-shadow var(--d-base) var(--ease),
+    transform var(--d-base) var(--ease),
+    border-color var(--d-quick) var(--ease);
+}
+.c-skill > .p-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.c-skill:has(> .p-link):hover {
+  --rise: var(--sh-md);
+  transform: translateY(var(--lift));
+}
+.c-skill:not([data-state]):has(> .p-link):hover {
+  border-color: var(--n-text-quiet);
 }
 .c-skill[data-state="attention"] {
   background: var(--sig-attention-fill);
+  border-color: color-mix(in srgb, var(--sig-attention-line) 55%, var(--n-line-strong));
 }
 .c-skill[data-state="agree"],
 .c-skill[data-state="own"] {
   padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px);
   border: 2px solid var(--sig-agree-line);
 }
-/* The learner's own: dashed, and never filled. */
+.c-skill[data-state="agree"] {
+  box-shadow:
+    0 0 0 3px var(--sig-agree-fill),
+    var(--rise);
+}
+/* The learner's own: dashed, and never filled. It's pencil on the page, so it casts no shadow. */
 .c-skill[data-state="own"] {
+  --rise: 0 0 #0000;
   background: var(--n-surface);
   border: 2px dashed var(--sig-own-line);
 }
-/* Locked is muted text, never dashed. */
+/* Locked is muted text, never dashed, and pressed into the page rather than standing on it. */
 .c-skill[data-locked] {
   color: var(--n-text-muted);
+  background: color-mix(in srgb, var(--n-sunken) 55%, var(--n-ground));
   border-color: var(--n-line);
+  box-shadow: none;
 }
 .c-skill-row {
   display: flex;

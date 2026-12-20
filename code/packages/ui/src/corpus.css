@@ -66,7 +66,7 @@ button.c-passage-ref::after {
 }
 .c-passage[data-picking] .c-passage-unit:not([data-selected]):hover {
   border-radius: var(--r-2);
-  background: var(--n-sunken);
+  background: var(--wash-strong);
 }
 .c-passage-words {
   white-space: pre-line;
@@ -119,6 +119,7 @@ button.c-passage-ref::after {
   justify-content: space-between;
   gap: var(--sp-3);
   padding: var(--sp-1) 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--n-line) 60%, transparent);
 }
 .c-reader[data-layout="full"] .c-reader-contents {
   max-height: 200px;
@@ -143,6 +144,14 @@ button.c-passage-ref::after {
   .c-reader[data-layout="full"] .c-reader-text {
     grid-column: 2;
   }
+}
+/* Read in full, the text is a folio on the page, as the stage is. */
+.c-reader[data-layout="full"] .c-reader-text {
+  padding: var(--sp-8) var(--sp-6);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-sm);
 }
 
 /* The facts have the same widths in each row, so they can be compared down the list. */
@@ -193,6 +202,8 @@ button.c-passage-ref::after {
 .c-saved-beat-scene {
   height: 200px;
   overflow: hidden;
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-sm);
 }
 .c-saved-beat-title {
   overflow-wrap: anywhere;
@@ -222,14 +233,41 @@ button.c-passage-ref::after {
   justify-content: space-between;
   gap: var(--sp-4) var(--sp-6);
 }
+/* A tile is a card: all of it opens the course, and it rises under the pointer. */
 .c-course-card[data-layout="tile"] {
+  --rise: var(--sh-sm);
+  position: relative;
   flex-direction: column;
   align-items: flex-start;
   height: 100%;
-  padding: var(--sp-5);
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
   background: var(--n-surface);
   border: 1px solid var(--n-line);
-  border-radius: var(--r-2);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--rise);
+  transition:
+    box-shadow var(--d-base) var(--ease),
+    transform var(--d-base) var(--ease),
+    border-color var(--d-quick) var(--ease);
+}
+.c-course-card[data-layout="tile"]:hover {
+  --rise: var(--sh-md);
+  border-color: var(--n-line-strong);
+  transform: translateY(var(--lift));
+}
+.c-course-card[data-layout="tile"] > .p-press::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+/* The button keeps still, or the area it opens would move with it. */
+.c-course-list .c-course-card[data-layout="tile"] > .p-press:hover:not([data-disabled]),
+.c-course-list .c-course-card[data-layout="tile"] > .p-press:active:not([data-disabled]) {
+  transform: none;
+}
+.c-course-card[data-layout="tile"] > .p-press {
+  align-self: stretch;
 }
 .c-course-card-words {
   min-width: 0;
@@ -256,11 +294,17 @@ button.c-passage-ref::after {
   gap: var(--sp-4);
 }
 .c-course-list[data-layout="row"] {
-  border-bottom: 1px solid var(--n-line);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-xs);
 }
 .c-course-list[data-layout="row"] > li {
-  padding: var(--sp-5) 0;
+  padding: var(--sp-5);
   border-top: 1px solid var(--n-line);
+}
+.c-course-list[data-layout="row"] > li:first-child {
+  border-top: 0;
 }
 .c-start {
   width: 100%;
@@ -274,7 +318,7 @@ button.c-passage-ref::after {
     display: block;
   }
   .c-source-list .c-list[data-ends] > li {
-    padding: var(--sp-4) 0;
+    padding: var(--sp-4);
   }
   .c-source-list .c-list-words {
     padding-right: 48px;
@@ -292,7 +336,7 @@ button.c-passage-ref::after {
   }
   .c-source-list .c-item-menu {
     top: var(--sp-3);
-    right: 0;
+    right: var(--sp-2);
   }
   .c-source-end {
     justify-content: flex-start;

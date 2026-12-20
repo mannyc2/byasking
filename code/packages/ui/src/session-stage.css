@@ -87,6 +87,7 @@
 }
 .c-arg-conclusion .p-node {
   text-align: center;
+  font-weight: 500;
 }
 
 /* ---- timeline ---- */
@@ -129,6 +130,7 @@
   cursor: pointer;
 }
 .c-codewalk-pick:hover {
+  background: var(--wash);
   box-shadow: inset 0 0 0 1px var(--n-line-strong);
 }
 .c-codewalk-pick[aria-pressed="true"],
@@ -170,6 +172,13 @@
 .c-choice-nodes[data-form="onStage"] {
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--sp-4);
+}
+/* A choice on the stage is a card to press: its words sit in the middle of it. */
+.c-choice-nodes[data-form="onStage"] .p-node {
+  height: 100%;
+  min-height: 64px;
+  display: grid;
+  align-items: center;
 }
 
 /* ---- keys ---- */

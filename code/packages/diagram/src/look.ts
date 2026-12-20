@@ -1,6 +1,7 @@
 /**
  * The tutor's look for every diagram: its palettes, faces and corners from the design tokens, and a form for each
- * signal. Hue is kept for signals, so the chrome, the selection and the first drag handles are ink.
+ * signal. The bright hues are kept for signals, so the chrome, the selection and the first drag handles are the
+ * action's cobalt ink, as every control in the app is (decision 34).
  *
  * Each signal has a form as well as a hue (decision 3), so it survives greyscale: a link outlines, agreement rings,
  * conflict strikes, attention is a highlighter's fill, and the learner's own is dashed and never filled. Dashed means
@@ -38,6 +39,18 @@ const RAMP = 7
 const line = (signal: Exclude<SignalName, "own">): string => `categorical.${SERIES.indexOf(signal)}`
 const fill = (signal: SignalName): string => `sequential.${RAMP + SIGNAL_NAMES.indexOf(signal)}`
 
+const channels = (hex: string): ReadonlyArray<number> => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+
+/** `over` laid on `under` at `strength`, as `#RRGGBB`. The engine takes a flat colour, not one that lets through. */
+const wash = (over: string, under: string, strength: number): string => {
+  const base = channels(under)
+  return `#${channels(over)
+    .map((value, i) => Math.round((base[i] ?? 0) + (value - (base[i] ?? 0)) * strength))
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("")
+    .toUpperCase()}`
+}
+
 const paletteOf = ({ neutral, signal }: Theme): Partial<Look.Palette> => ({
   canvas: neutral.ground,
   surface: neutral.surface,
@@ -52,8 +65,9 @@ const paletteOf = ({ neutral, signal }: Theme): Partial<Look.Palette> => ({
   text2: neutral.textQuiet,
   textOnAccent: neutral.onAction,
   accent: neutral.action,
-  accentTint: neutral.sunken,
-  accentLine: neutral.textQuiet,
+  // The app's wash of the action's ink: what's current, a selected row.
+  accentTint: wash(neutral.action, neutral.surface, 0.1),
+  accentLine: neutral.action,
   accentText: neutral.text,
   danger: signal.conflict.text,
   dangerTint: signal.conflict.fill,

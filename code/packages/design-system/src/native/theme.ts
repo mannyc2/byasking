@@ -18,6 +18,7 @@ import {
   light,
   type Neutrals,
   type Signals,
+  tracking,
   type TypeRole,
   type
 } from "../tokens.ts"
@@ -39,14 +40,18 @@ export const hue: { readonly [K in keyof Signals]: NativeHue } = Record.map(ligh
   Record.map(parts, (value, part) => PlatformColor.dynamic({ light: value, dark: dark.signal[kind][part] }))
 )
 
+/** How much tighter a role is set, in ems, if it is: the serif headings. */
+const tracked: Partial<Record<TypeRole, number>> = tracking
+
 const textRole = (role: TypeRole): Native.TextStyle => {
   const [size, lineHeight, weight, face] = type[role]
+  const em = tracked[role]
   return {
     fontFamily: family[face],
     fontSize: size,
     lineHeight: Math.round(size * lineHeight),
     fontWeight: `${weight}`,
-    ...(role === "title" || role === "heading" ? { letterSpacing: -0.01 * size } : {})
+    ...(em === undefined ? {} : { letterSpacing: em * size })
   }
 }
 

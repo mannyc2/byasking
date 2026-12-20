@@ -1,6 +1,14 @@
 /* Signing in, connecting agents, the settings tabs and the mails. Most of each is primitives, so there's little here. */
 
-/* Sign-in pages are one narrow column, centred by the page around them. */
+/* Sign-in pages are one narrow column, centred by the page around them, on a card that stands off it. */
+.c-auth-form,
+.c-consent {
+  padding: var(--sp-8);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-md);
+}
 .c-auth-form {
   width: 100%;
   max-width: 440px;
@@ -32,9 +40,14 @@
   padding-left: 1.2em;
 }
 
+/* A settings tab reads as one panel: its parts sit on the page, and a list in it is its own sheet. */
 .c-settings {
   width: 100%;
   max-width: 720px;
+}
+.c-settings-time .p-input,
+.c-settings-field .p-input {
+  background: var(--n-surface);
 }
 .c-settings-field {
   width: 100%;
@@ -66,7 +79,12 @@
 .c-email {
   width: 100%;
   max-width: 560px;
+  padding: var(--sp-6);
   color: var(--n-text);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-sm);
 }
 .c-email-address {
   font: var(--t-code);
@@ -78,5 +96,9 @@
 @media (max-width: 640px) {
   .c-auth-submit {
     align-self: stretch;
+  }
+  .c-auth-form,
+  .c-consent {
+    padding: var(--sp-5);
   }
 }

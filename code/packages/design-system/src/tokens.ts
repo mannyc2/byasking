@@ -5,9 +5,10 @@
  *
  * Three rules shape the values (sources in DECISIONS.md):
  *
- * 1. The ground and the chrome are nearly colourless. Colour is kept for
- *    signals, because a cue helps learning when it is rare and marks what
- *    matters (signaling meta-analysis, Schneider et al. 2018).
+ * 1. The ground is warm stone paper and the chrome is cobalt ink: one quiet
+ *    hue for what can be pressed, and none for the page. The bright hues are
+ *    kept for signals, because a cue helps learning when it is rare and marks
+ *    what matters (signaling meta-analysis, Schneider et al. 2018).
  * 2. Reading surfaces are light by default, the stage included. Dark text on
  *    a light ground reads faster for most people (Piepenbrock et al. 2013).
  *    Dark is a theme the learner can pick.
@@ -35,7 +36,7 @@ export interface Neutrals {
   readonly textMuted: string
   /** Words the text clock hasn't reached yet. Not text to read, so no AA. */
   readonly textWaiting: string
-  /** Primary actions are ink, so colour never means "press me". */
+  /** Primary actions are cobalt ink (decision 34): dark enough to read as ink, and never a signal's hue. */
   readonly action: string
   readonly onAction: string
   /**
@@ -44,7 +45,7 @@ export interface Neutrals {
    */
   readonly danger: string
   readonly onDanger: string
-  /** Toasts: an ink surface with ground-coloured text (decision 17). */
+  /** Toasts: a deep ink surface with paper-coloured text (decision 17). */
   readonly inverse: string
   readonly onInverse: string
   readonly focus: string
@@ -75,7 +76,7 @@ export interface Signals {
   readonly conflict: Hue // vermillion
   /** "Look here": drawn as a highlighter fill. */
   readonly attention: Hue // yellow
-  /** The learner's own selection or answer: drawn dashed, in ink. */
+  /** The learner's own selection or answer: drawn dashed, in the action's cobalt ink. */
   readonly own: Hue
 }
 
@@ -85,67 +86,75 @@ export interface Theme {
   readonly signal: Signals
 }
 
+/**
+ * Warm stone paper, a brighter folio for what stands on it, and a recessed
+ * linen for wells, so the three read as layers before any shadow is drawn.
+ * Ink is a deep slate-indigo, and what can be pressed is cobalt ink.
+ */
 export const light: Theme = {
   name: "light",
   neutral: {
-    ground: "#F4F5F7",
-    surface: "#FBFBFC",
-    sunken: "#ECEEF1",
-    line: "#DCE0E5",
-    lineStrong: "#808994",
-    text: "#161B22",
-    textQuiet: "#3F4955",
-    textMuted: "#5E6875",
-    textWaiting: "#B3BAC3",
-    action: "#161B22",
-    onAction: "#FBFBFC",
-    danger: "#993F00",
-    onDanger: "#FBFBFC",
-    inverse: "#161B22",
-    onInverse: "#F4F5F7",
-    focus: "#0072B2",
-    scrim: "#161B2266"
+    ground: "#F0EFE9",
+    surface: "#FDFCFA",
+    sunken: "#E7E5DE",
+    line: "#D9D6CC",
+    lineStrong: "#77756D",
+    text: "#121826",
+    textQuiet: "#3A4356",
+    textMuted: "#555D6E",
+    textWaiting: "#B3B3B0",
+    action: "#1B3B6F",
+    onAction: "#FCFBF8",
+    danger: "#A6320C",
+    onDanger: "#FCFBF8",
+    inverse: "#141B2D",
+    onInverse: "#F5F4EF",
+    focus: "#0D63C9",
+    scrim: "#12182666"
   },
+  // Each hue keeps its Okabe–Ito family. The warm three differ in lightness as well as hue, so ochre, vermilion and
+  // gold stay apart for a reader who can't tell red from green (Machado 2009 simulation, in the test of the palette).
   signal: {
-    link1: { fill: "#D5E5F3", line: "#0072B2", text: "#005A8C" },
-    link2: { fill: "#FBE6C2", line: "#A87200", text: "#7F5500" },
-    link3: { fill: "#F3DEEA", line: "#B0588A", text: "#8A3D69" },
-    agree: { fill: "#CFEDE3", line: "#00875F", text: "#00664A" },
-    conflict: { fill: "#F9DCCB", line: "#C85700", text: "#993F00" },
-    attention: { fill: "#F6EFA6", line: "#928500", text: "#6B6200" },
-    own: { fill: "#E4E7EB", line: "#161B22", text: "#161B22" }
+    link1: { fill: "#D3E5FA", line: "#0F6AD2", text: "#0A4D9E" },
+    link2: { fill: "#FCE5B6", line: "#AB6C00", text: "#7A4D00" },
+    link3: { fill: "#F3DAEE", line: "#8F3A80", text: "#742A68" },
+    agree: { fill: "#C8EFE0", line: "#00805E", text: "#005F46" },
+    conflict: { fill: "#FDD8C9", line: "#B8360B", text: "#942A07" },
+    attention: { fill: "#FBEF8A", line: "#8F8200", text: "#645A00" },
+    own: { fill: "#E0E6F0", line: "#1B3B6F", text: "#1B3B6F" }
   }
 }
 
+/** A midnight studio: blue-black ground, a lifted slate surface, and mist-blue ink for what can be pressed. */
 export const dark: Theme = {
   name: "dark",
   neutral: {
-    ground: "#15181D",
-    surface: "#1C2026",
-    sunken: "#111418",
-    line: "#2E343D",
-    lineStrong: "#68727F",
-    text: "#E6E9ED",
-    textQuiet: "#B4BCC6",
-    textMuted: "#8F99A5",
-    textWaiting: "#4A525E",
-    action: "#E6E9ED",
-    onAction: "#15181D",
-    danger: "#F5A577",
-    onDanger: "#15181D",
-    inverse: "#E6E9ED",
-    onInverse: "#15181D",
-    focus: "#56B4E9",
-    scrim: "#080A0DA6"
+    ground: "#0F141F",
+    surface: "#171F2E",
+    sunken: "#0B0F18",
+    line: "#273247",
+    lineStrong: "#6D7D99",
+    text: "#EEF2F8",
+    textQuiet: "#BBC6D8",
+    textMuted: "#93A1B8",
+    textWaiting: "#4A5670",
+    action: "#DCE7F9",
+    onAction: "#0F141F",
+    danger: "#F7A07A",
+    onDanger: "#0F141F",
+    inverse: "#EAEFF7",
+    onInverse: "#0F141F",
+    focus: "#6CB8FF",
+    scrim: "#05080FB3"
   },
   signal: {
-    link1: { fill: "#17324A", line: "#56B4E9", text: "#8CCBF0" },
-    link2: { fill: "#3D2E10", line: "#E6A532", text: "#F0C46E" },
-    link3: { fill: "#3A2132", line: "#D88AB6", text: "#E8B2D1" },
-    agree: { fill: "#123A2F", line: "#3CC79A", text: "#7FDCBB" },
-    conflict: { fill: "#3E2213", line: "#F07A3A", text: "#F5A577" },
-    attention: { fill: "#3D3A12", line: "#E0D35A", text: "#EDE38C" },
-    own: { fill: "#2A3038", line: "#E6E9ED", text: "#E6E9ED" }
+    link1: { fill: "#12325A", line: "#4DAEF8", text: "#97CDFA" },
+    link2: { fill: "#402D0B", line: "#F5AE1E", text: "#F8CB74" },
+    link3: { fill: "#3B1F3B", line: "#CF85C1", text: "#E9B4DF" },
+    agree: { fill: "#0E3D33", line: "#3FDCB0", text: "#86E9CB" },
+    conflict: { fill: "#452012", line: "#EC7046", text: "#FBAA86" },
+    attention: { fill: "#403B0D", line: "#F2DE5C", text: "#F6EB92" },
+    own: { fill: "#25304A", line: "#DCE7F9", text: "#DCE7F9" }
   }
 }
 
@@ -189,12 +198,17 @@ export const type = {
 
 export type TypeRole = keyof typeof type
 
+/** Letter spacing for the serif headings, in ems: a large size set at the default spacing looks loose. */
+export const tracking = { title: -0.025, heading: -0.018, subheading: -0.01 } as const satisfies Partial<
+  Record<TypeRole, number>
+>
+
 /** 4 px steps. `space[3]` is 12 px. Primitives take these keys for gap and padding. */
 export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const
 export type Space = keyof typeof space
 
-/** Small radii: things look cut, not pillowy. */
-export const radius = { 0: 0, 1: 3, 2: 6, 3: 10 } as const
+/** Small radii: things look cut, not pillowy. A panel's corner is wider than a control's, so a control sits inside it. */
+export const radius = { 0: 0, 1: 4, 2: 8, 3: 14 } as const
 export type Radius = keyof typeof radius
 
 /** How far a part steps back: one the tutor isn't pointing at, or a control that can't be used. */
@@ -215,6 +229,36 @@ export const inkAt = (theme: Theme, strength: InkStrength): string =>
     .toString(16)
     .toUpperCase()
     .padStart(2, "0")
+
+/**
+ * How far a thing stands off the page, as CSS shadows, per theme (decision 34). Paper casts a soft shadow tinted with
+ * the ink, never a glow. `edge` is light catching a raised panel's top edge, `shine` the same on a filled button, and
+ * `inset` a recessed well. Dark has no light to cast, so its shadows are deeper and its edges catch less. iOS draws
+ * its own.
+ */
+export const elevation = {
+  light: {
+    xs: "0 1px 2px #12182612",
+    sm: "0 1px 2px #1218260F, 0 2px 6px -1px #1218261F",
+    md: "0 1px 2px #12182612, 0 8px 18px -6px #1218262E",
+    lg: "0 2px 6px #12182614, 0 20px 48px -12px #1218264D",
+    stage: "0 1px 2px #1218260F, 0 6px 16px -8px #12182624, 0 24px 56px -24px #12182642",
+    inset: "inset 0 1px 2px #1218261A",
+    edge: "inset 0 1px 0 #FFFFFFA6",
+    shine: "inset 0 1px 0 #FFFFFF33"
+  },
+  dark: {
+    xs: "0 1px 2px #00000066",
+    sm: "0 1px 2px #00000059, 0 3px 8px -2px #00000073",
+    md: "0 1px 2px #00000066, 0 10px 22px -8px #0000008C",
+    lg: "0 2px 8px #00000073, 0 24px 56px -12px #000000A6",
+    stage: "0 1px 2px #00000066, 0 10px 24px -10px #00000080, 0 30px 60px -30px #00000099",
+    inset: "inset 0 1px 3px #00000073",
+    edge: "inset 0 1px 0 #FFFFFF0D",
+    shine: "inset 0 1px 0 #FFFFFF73"
+  }
+} as const satisfies Record<Theme["name"], Record<string, string>>
+export type Elevation = keyof (typeof elevation)["light"]
 
 /**
  * Motion. No overshoot. `quick` is a word arriving on the text
