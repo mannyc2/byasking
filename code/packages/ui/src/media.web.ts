@@ -1,2 +1,4 @@
-/** Wave 4 scaffold: Code Morph and Narration web views. */
-export const UI_MEDIA_WEB = "@tutor/ui/media/web" as const
+export * from "./media.logic.ts"
+export { CodeMorph, CodeMorphComponent } from "./code-morph/code-morph.web.ts"
+export { NarratedMorph, NarratedMorphComponent } from "./narration/narrated-morph.web.ts"
+export { NarratedCaption, NarrationBar, NarrationBarComponent, NarrationBarNoDeps } from "./narration/narration.web.ts"
