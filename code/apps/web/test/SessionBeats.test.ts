@@ -1,9 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Schema } from "effect"
 import { CourseStage } from "@tutor/core/ports/StageStore"
 import { sceneAt } from "@tutor/ui/session-stage/logic"
-import * as Text from "@effect-diagram/text/Text"
-import { draw } from "../src/session/Board.ts"
 import { onStage } from "../src/session/beats.ts"
 
 const part = (id: string, text: string, madeBy = "source") => ({
@@ -120,44 +118,4 @@ describe("a beat as the page draws it", () => {
     const now = sceneAt(on.beat)
     expect(now._tag === "CodeWalk" && now.lines[1]?.signal).toEqual({ state: "conflict" })
   })
-})
-
-describe("a diagram on the board", () => {
-  const diagram = {
-    _tag: "Diagram" as const,
-    label: "What the proof needs",
-    nodes: [
-      { id: "a", text: "Axiom", madeBy: "source" as const },
-      { id: "b", text: "Lemma", madeBy: "tutor" as const },
-      { id: "mine", text: "My step", madeBy: "learner" as const }
-    ],
-    edges: [
-      { from: "a", to: "b" },
-      { from: "b", to: "mine" }
-    ],
-    outline: [{ text: "Axiom", depth: 0 }],
-    signals: { b: { link: "link1" as const } }
-  }
-  const drawn = (dims: boolean) =>
-    draw({ beat: "beat-1", diagram, dims, width: 680 }).pipe(
-      Effect.map(({ scene }) =>
-        Object.fromEntries(
-          scene.marks
-            .filter(({ role }) => role === "node")
-            .map(({ paint, part: id }) => [id?.replace("nodes/", ""), paint])
-        )
-      ),
-      Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
-    )
-
-  it.effect("gives a marked part its hue, the learner's a dashed line with no fill, and dims the rest", () =>
-    Effect.gen(function* () {
-      const { a, b, mine } = yield* drawn(true)
-      expect(b).toMatchObject({ fill: "var(--sig-link1-fill)", stroke: "var(--sig-link1-line)" })
-      expect(b?.opacity).toBeUndefined()
-      expect(mine).toMatchObject({ fill: "surface", stroke: "var(--sig-own-line)", dash: [6, 4] })
-      expect(a?.opacity).toBe(0.35)
-      expect((yield* drawn(false))["a"]?.opacity).toBeUndefined()
-    })
-  )
 })

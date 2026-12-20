@@ -11,6 +11,7 @@ import { CourseId, SessionHandle, SkillId } from "@tutor/domain"
 import { sessionLayer, SessionPageNoDeps } from "../src/pages/Session.ts"
 import { AppRoute } from "../src/routes.ts"
 import { ApiFailed } from "../src/services/apiClient.ts"
+import { HostedTurns } from "../src/session/agentStream.ts"
 import { SessionFeed } from "../src/session/SessionFeed.ts"
 import { courses, dueReviews, geometry } from "./support/api.ts"
 import { button, goTo, heading, morning, open, openApp } from "./support/app.ts"
@@ -86,6 +87,9 @@ const shows = (n: number, title: string) =>
     citations: [{ label: "82e", title: "Meno 82e", passage: "And how much is four times four?" }]
   })
 
+/** Our own tutor, for a lesson it has no part in. */
+const noTurns = Layer.succeed(HostedTurns, { turn: () => Stream.never })
+
 /** The page over a stage that really keeps its beats, with the test as the tutor. */
 const lesson = Effect.gen(function* () {
   const store = yield* StageStore
@@ -104,7 +108,7 @@ const lesson = Effect.gen(function* () {
   })
   yield* store.showBeat(shows(1, "The square"))
   // Built in the test's own scope, so the page stays live after it opens.
-  const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, SecureRandom.layerWebCrypto])))
+  const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, noTurns, SecureRandom.layerWebCrypto])))
   const play = yield* HtmlPlay.make(SessionPageNoDeps, { courseId }).pipe(Effect.provide(services))
   // Seven words at 250 a minute.
   yield* TestClock.adjust("2 seconds")

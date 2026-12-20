@@ -4,15 +4,16 @@ import { Option } from "effect"
 import { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { StageBeat, StageScene } from "@tutor/domain/beat"
-import { Stack } from "@tutor/design-system/web"
+import { Row, Stack, Text } from "@tutor/design-system/web"
 import { Passage } from "@tutor/ui/corpus/web"
 import type { PassagePhrase } from "@tutor/ui/corpus/logic"
 import type { DiagramModel, StageContext } from "@tutor/ui/session-stage/logic"
 import { ArgumentMap, ArtifactScene, CodeWalk, DiagramScene, Timeline } from "@tutor/ui/session-stage/web"
-import { StatedGuess } from "@tutor/ui/web"
+import { ItemMenu, StatedGuess } from "@tutor/ui/web"
 import { Loading } from "../pages/parts.ts"
-import { type Board, BoardView } from "./Board.ts"
-import { Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
+import type { Board } from "./Board.ts"
+import { BoardView, type LiveOptions } from "./boardView.ts"
+import { GUESS, Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
 import { type Showing, stageOf } from "./showing.ts"
 
 type M = Message
@@ -25,7 +26,7 @@ const pressed = (part: string | null) => Message.PressedPart({ part })
 const stageContext = (model: SessionModel, { on, standing }: Showing): StageContext<M> => {
   const { panel } = model
   // Where the question has choices, they are the answer, so a part of the stage isn't.
-  const takesParts = standing === "AwaitingAnswer" && on.source.ask?._tag !== "Choice"
+  const takesParts = standing === "AwaitingAnswer" && on.beat.ask?._tag !== "Choice"
   return {
     state: stageOf(standing),
     ...(takesParts ? { onPress: pressed } : {}),
@@ -47,24 +48,41 @@ const phrasesIn = ({ marks }: StageBeat, { phrases = [], units }: PassageScene):
   })
 ]
 
-const passage = (h: H, model: SessionModel, { on, standing }: Showing, scene: PassageScene): Content => {
+const passage = (
+  h: H,
+  model: SessionModel,
+  { on, standing }: Showing,
+  beat: StageBeat,
+  scene: PassageScene
+): Content => {
   const { span } = model.draft
   const picking = standing === "AwaitingAnswer"
   return Passage(h, {
     key: on.beat.id,
     source: scene.source,
     units: scene.units,
-    phrases: phrasesIn(on.source, scene),
+    phrases: phrasesIn(beat, scene),
     ...(picking ? { onPress: (ref: string) => Message.PressedUnit({ ref }) } : {}),
     state: !picking ? { _tag: "Reading" } : span === null ? { _tag: "Selecting" } : { _tag: "Selected", ...span }
   })
 }
+
+/** The diagram can be zoomed and moved while nobody is talking over it. Our own tutor hears what was moved. */
+const liveOptions = (model: SessionModel, { standing }: Showing): LiveOptions<M> | undefined =>
+  standing !== "AwaitingAnswer"
+    ? undefined
+    : {
+        open: model.exploring,
+        onToggle: (open) => Message.ToggledBoard({ open }),
+        ...(model.teacher === "here" ? { onMove: (words: string) => Message.MovedPart({ words }) } : {})
+      }
 
 const diagram = (
   h: H,
   model: SessionModel,
   scene: DiagramModel,
   stage: StageContext<M> & { readonly key: string },
+  live: LiveOptions<M> | undefined,
   drawn: AsyncResult.AsyncResult<Board, unknown>
 ): Content => {
   const { key } = stage
@@ -79,13 +97,13 @@ const diagram = (
     onToggleOutline: (open) => Message.ToggledOutline({ open }),
     renderBoard: Option.isNone(board)
       ? undefined
-      : (shown) => BoardView(h, { ...stage, board: board.value, diagram: shown })
+      : (shown) => BoardView(h, { ...stage, board: board.value, diagram: shown, live })
   })
 }
 
 /** The tutor's reading of what the learner said, under the part it's about or under the scene. */
 const guessOf = (model: SessionModel, { on, standing }: Showing) => {
-  const { guess } = on.source
+  const guess = on.source?.guess
   if (guess === undefined || standing === "Replaying") return undefined
   const { lead, readings, under, value } = guess
   return {
@@ -98,10 +116,30 @@ const guessOf = (model: SessionModel, { on, standing }: Showing) => {
   }
 }
 
+/** The guess with its own menu, so the learner can ask why the tutor read it that way, or take it back (decision 13). */
+const guessMenu = (
+  h: H,
+  { panel }: SessionModel,
+  { key, lead, readings, value }: NonNullable<ReturnType<typeof guessOf>>,
+  content: Content
+): Content =>
+  ItemMenu(
+    h,
+    {
+      key: `${key}:menu`,
+      name: `${lead} ${readings.find((reading) => reading.value === value)?.words ?? value}`,
+      made: "tutor",
+      open: panel?._tag === "Menu" && panel.part === GUESS,
+      onToggle: (open) => Message.Toggled({ panel: Panel.Menu({ part: GUESS }), open }),
+      onPick: (action) => Message.PickedAction({ part: GUESS, action })
+    },
+    content
+  )
+
 const drawn = (h: H, model: SessionModel, shown: Showing, board: AsyncResult.AsyncResult<Board, unknown>): Content => {
   const { live, on, scene, standing } = shown
   const stage = { key: on.beat.id, ...stageContext(model, shown) }
-  const { scene: source } = on.source
+  const { source } = on
   switch (scene._tag) {
     case "ArgumentMap":
       return ArgumentMap(h, { ...stage, scene, guess: guessOf(model, shown) })
@@ -112,10 +150,10 @@ const drawn = (h: H, model: SessionModel, shown: Showing, board: AsyncResult.Asy
     case "CodeWalk":
       return CodeWalk(h, { ...stage, scene, mode: "read" })
     case "Diagram":
-      return diagram(h, model, scene, stage, board)
+      return diagram(h, model, scene, stage, liveOptions(model, shown), board)
     case "ArtifactBlocks": {
       const { pendingAnswer } = live.stage
-      const sent = standing === "AwaitingTutor" ? pendingAnswer : null
+      const sent = standing === "AwaitingTutor" && source !== undefined ? pendingAnswer : null
       const [block, value] =
         sent === null ? [model.draft.picked, model.draft.choice] : [sent.pickedNodeId, sent.pickedChoice]
       return ArtifactScene(h, {
@@ -128,7 +166,7 @@ const drawn = (h: H, model: SessionModel, shown: Showing, board: AsyncResult.Asy
       })
     }
     case "Passage":
-      return source._tag === "Passage" ? passage(h, model, shown, source) : View.text("")
+      return source?.scene._tag === "Passage" ? passage(h, model, shown, source, source.scene) : View.text("")
   }
 }
 
@@ -139,7 +177,12 @@ export const SceneView = (
   board: AsyncResult.AsyncResult<Board, unknown>
 ): Content => {
   const scene = drawn(h, model, shown, board)
+  const guess = guessOf(model, shown)
+  if (guess === undefined) return scene
   // An argument map has the place for it. Anywhere else it goes under the whole.
-  const guess = shown.scene._tag === "ArgumentMap" ? undefined : guessOf(model, shown)
-  return guess === undefined ? scene : Stack(h, { gap: 4 }).children(scene, StatedGuess(h, guess))
+  const inPlace = shown.scene._tag === "ArgumentMap"
+  const words = inPlace
+    ? Text(h, { role: "small", tone: "quiet" }).children("What the tutor made of your words")
+    : StatedGuess(h, guess)
+  return Stack(h, { gap: 4 }).children(scene, Row(h).children(guessMenu(h, model, guess, words)))
 }

@@ -6,12 +6,20 @@ import type { Beat, BeatPhrase, Cue, Scene, ScenePart } from "@tutor/ui/session-
 
 /** What's on the stage: the beat, and the nodes the learner has put on it themselves. */
 export interface OnStage {
-  readonly source: StageBeat
+  /** The beat as the server keeps it. None for what only this page has, from a turn of our own tutor's. */
+  readonly source: StageBeat | undefined
+  readonly title: string
   readonly beat: Beat
+  /** When the tutor put it there. */
+  readonly at: DateTime.DateTime | null
   /** The learner's own nodes that this scene shows. */
   readonly ownNodes: ReadonlyArray<OwnNode>
   /** How many words it takes to say, question and all. */
   readonly words: number
+}
+/** One that the server keeps. */
+export interface StoredOnStage extends OnStage {
+  readonly source: StageBeat
 }
 
 type Says = Beat["says"]
@@ -40,7 +48,7 @@ const askOf = (ask: typeof StageAsk.Type): NonNullable<Beat["ask"]> => {
   return first === undefined ? { _tag: "Words", says } : { _tag: "Choice", says, choices: [first, ...rest] }
 }
 
-const wordsIn = (text: string) => text.match(/\S+/gu)?.length ?? 0
+export const wordsIn = (text: string) => text.match(/\S+/gu)?.length ?? 0
 
 const ownPart = ({ nodeId, text }: OwnNode): ScenePart => ({ id: nodeId, text, madeBy: "learner" })
 
@@ -102,10 +110,10 @@ const hasSignal = (scene: StageScene, id: string): boolean => {
 }
 
 /** The beat at this place in the session, as it was before the next one came. */
-export const onStage = ({ beats, ownNodes }: CourseStage, index: number): OnStage | undefined => {
+export const onStage = ({ beats, ownNodes }: CourseStage, index: number): StoredOnStage | undefined => {
   const source = beats[index]
   if (source === undefined) return undefined
-  const { ask, beatId, captions, cues = [], scene, skillId } = source
+  const { ask, beatId, captions, createdAt, cues = [], scene, skillId, title } = source
   const next = beats[index + 1]
   const places = placesIn(scene)
   const own = ownNodes.filter(
@@ -118,6 +126,8 @@ export const onStage = ({ beats, ownNodes }: CourseStage, index: number): OnStag
   const said = captions.reduce((sum, { text }) => sum + wordsIn(text), 0)
   return {
     source,
+    title,
+    at: createdAt,
     ownNodes: own,
     words: said + (ask === null ? 0 : wordsIn(ask.says.text)),
     beat: {
@@ -131,16 +141,14 @@ export const onStage = ({ beats, ownNodes }: CourseStage, index: number): OnStag
 }
 
 /** What a part is called in the answer bar and in a menu: its short name, or its words. */
-export const nameOf = ({ ownNodes, source: { scene } }: OnStage, id: string): string => {
-  const own = ownNodes.find(({ nodeId }) => nodeId === id)
-  if (own !== undefined) return own.text
+export const nameOf = ({ beat: { scene } }: OnStage, id: string): string => {
   const part = partsOf(scene).find((each) => each.id === id)
   if (part !== undefined) return part.name ?? part.text
   return scene._tag === "CodeWalk" ? `Line ${id}` : id
 }
 
 /** Everything in the scene that someone put there in words, so it has a maker and maybe a reason. */
-export const partsOf = (scene: StageScene): ReadonlyArray<ScenePart> => {
+export const partsOf = (scene: StageScene | Scene): ReadonlyArray<ScenePart> => {
   switch (scene._tag) {
     case "ArgumentMap":
       return [...scene.premises, scene.conclusion, ...(scene.additions ?? []).map(({ part }) => part)]

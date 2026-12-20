@@ -11,9 +11,11 @@ import { AsyncResult } from "effect/reactivity"
 import { Component, Head, Subscription } from "effect/ui"
 import { type Html, HtmlSubscription } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
+import { HostedTurns, RunTurn } from "../session/agentStream.ts"
 import { DrawBoard } from "../session/Board.ts"
 import { RemoveOwnNode, SendAnswer, SendSteer } from "../session/commands.ts"
 import { freshModel, SessionDefinition, SessionMessage } from "../session/definition.ts"
+import { HostedView, TeacherTabs } from "../session/hostedView.ts"
 import { SessionFeed } from "../session/SessionFeed.ts"
 import { type LiveCourse, SessionLive } from "../session/SessionLive.ts"
 import { showing } from "../session/showing.ts"
@@ -59,20 +61,23 @@ const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule
 const WIDE = "(min-width: 720px)"
 
 /**
- * One course while its session goes on. While the tutor has something on the stage, that's the page: the learner
- * answers on it and looks back through it. Otherwise it's the course's skills, which move as the tutor records checks.
+ * One course while its session goes on, taught by an agent the learner connected or by our own tutor right here. While
+ * the tutor has something on the stage, that's the page: the learner answers on it and looks back through it.
+ * Otherwise it's the course's skills, which move as the tutor records checks.
  */
 export const SessionPageNoDeps = SessionDefinition.make({
   init: () => freshModel,
   update,
   subscriptions: ({ model, queries: { live } }) => {
     const shown = AsyncResult.isSuccess(live) ? showing(model, live.value) : undefined
-    if (shown === undefined) return []
+    const clock = Subscription.make("now", eachMinute)
+    // A turn keeps the time it began, so the clock is on before the first one.
+    if (shown === undefined) return model.teacher === "here" ? [clock] : []
     return [
       HtmlSubscription.onMediaQuery(WIDE, (wide) => SessionMessage.Resized({ wide })),
-      Subscription.make("now", eachMinute),
+      clock,
       shown.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", words),
-      shown.standing === "AwaitingTutor" && !model.slow && Subscription.make("slow", tookLong),
+      shown.standing === "AwaitingTutor" && shown.wait === "waiting" && Subscription.make("slow", tookLong),
       shortcuts(keysFor(model, shown))
     ]
   },
@@ -95,20 +100,32 @@ export const SessionPageNoDeps = SessionDefinition.make({
         ),
       onSuccess: ({ value, waiting }) => {
         const shown = showing(model, value)
-        return shown === undefined ? overview(h, value, waiting) : LessonView(h, model, shown, h.queries.board)
+        const { board } = h.queries
+        return TeacherTabs(
+          h,
+          model,
+          model.teacher === "here"
+            ? HostedView(h, model, value, shown, board)
+            : shown === undefined
+              ? overview(h, value, waiting)
+              : LessonView(h, model, shown, board)
+        )
       }
     })
 })
 
-/** What the page runs on, over a feed and a source of ids. */
+/** What the page runs on, over a feed, our own tutor's turns and a source of ids. */
 export const sessionLayer = Layer.mergeAll(
   SessionLive.layer,
   SendAnswer.layer,
   SendSteer.layer,
   RemoveOwnNode.layer,
-  DrawBoard.layer
+  DrawBoard.layer,
+  RunTurn.layer
 )
 
 export const SessionPage = SessionPageNoDeps.pipe(
-  Component.provide(sessionLayer.pipe(Layer.provide([SessionFeed.layerHttp, SecureRandom.layerWebCrypto])))
+  Component.provide(
+    sessionLayer.pipe(Layer.provide([SessionFeed.layerHttp, HostedTurns.layerHttp, SecureRandom.layerWebCrypto]))
+  )
 )
