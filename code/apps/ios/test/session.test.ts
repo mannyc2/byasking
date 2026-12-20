@@ -1,0 +1,304 @@
+import { TestDevice } from "@effect/ui-native/testing"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, Ref } from "effect"
+import { TestClock } from "effect/testing"
+import { Locator } from "effect/ui/testing"
+import { waitAfter } from "../src/services/live.ts"
+import { HapticLog } from "../src/services/haptics.ts"
+import { Outbox } from "../src/services/outbox.ts"
+import {
+  choices,
+  geometry,
+  guess,
+  moved,
+  named,
+  onPhone,
+  openSession,
+  saying,
+  sessionId,
+  shows,
+  sse,
+  stageStore,
+  tutorApi
+} from "./support/session.ts"
+
+const press = (name: string) => ({ locator: named(name), event: "press", payload: { x: 0, y: 0 } }) as const
+const bar = named("Your answer")
+
+type Setup = Effect.Success<typeof tutorApi>
+
+/** The session screen over a fake API and a stage the test writes to, the socket already open. */
+const lesson = <A, E, R>(
+  test: (
+    api: Setup & {
+      readonly sockets: ReturnType<typeof onPhone>["sockets"]
+      readonly play: Effect.Success<typeof openSession>
+      /** Writes to the stage, then tells the socket so. */
+      readonly tell: <B, F>(write: Effect.Effect<B, F>) => Effect.Effect<B, F>
+    }
+  ) => Effect.Effect<A, E, R>,
+  setup: (api: Setup) => Effect.Effect<void> = () => Effect.void
+) =>
+  Effect.gen(function* () {
+    const api = yield* tutorApi
+    yield* setup(api)
+    const { layer, sockets } = onPhone(api.layer)
+    return yield* Effect.gen(function* () {
+      const play = yield* openSession
+      yield* TestClock.adjust("1 millis")
+      const tell = <B, F>(write: Effect.Effect<B, F>) =>
+        Effect.tap(write, () =>
+          Effect.andThen(
+            Effect.sync(() => sockets.at(-1)?.says(moved)),
+            TestClock.adjust("1 millis")
+          )
+        )
+      return yield* test({ ...api, sockets, play, tell })
+    }).pipe(Effect.provide(layer))
+  }).pipe(Effect.provide(stageStore))
+
+/** Lets what's waiting on the simulated phone happen: messages, renders, the queries they start. */
+const settle = (play: { readonly expect: Effect.Success<typeof openSession>["expect"] }) =>
+  play.expect(named("Close")).toExist()
+
+/** Lets the words of a short beat out at the reading pace, a second at a time. */
+const said = (play: Parameters<typeof settle>[0]) =>
+  Effect.forEach(Array.from({ length: 5 }), () => Effect.andThen(TestClock.adjust("1 second"), settle(play)), {
+    discard: true
+  })
+
+describe("a lesson on the phone", () => {
+  it.effect("shows the tutor's beat as the socket says it came, a word at a time", () =>
+    lesson(({ play, tell, store }) =>
+      Effect.gen(function* () {
+        yield* play.expect(saying("Cursor is teaching this course")).toExist()
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* play.expect(Locator.text("The square")).toExist()
+        yield* play.expect(saying("What breaks?")).toBeAbsent()
+        yield* said(play)
+        yield* play.expect(saying("What breaks?")).toExist()
+        yield* play.expect(Locator.text("Live")).toExist()
+      })
+    )
+  )
+
+  it.effect("takes an answer on the stage with how sure the learner is, then moves on and looks back", () =>
+    lesson(({ play, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* said(play)
+        const part = press("Twice the side")
+        yield* play.fire(part.locator, part.event, part.payload)
+        yield* play.fire(bar, "input", { value: "The area grows faster" })
+        // Low, Medium, High: the third segment.
+        yield* play.fire(named("How sure are you?"), "change", { index: 2 })
+        yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+        yield* play.expect(saying("Cursor is thinking")).toExist()
+        expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({
+          pickedNodeId: "p1",
+          text: "The area grows faster",
+          confidence: "high"
+        })
+        expect(yield* Effect.flatMap(HapticLog, Ref.get)).toContain("success")
+
+        yield* tell(store.showBeat(shows(2, "The diagonal")))
+        yield* play.expect(Locator.text("The diagonal")).toExist()
+        yield* play.expect(saying("Cursor is thinking")).toBeAbsent()
+        yield* play.fire(named("Step 1 of 2"), "press", { x: 0, y: 0 })
+        yield* play.expect(Locator.text("The square")).toExist()
+        yield* play.fire(named("Return to now"), "press", { x: 0, y: 0 })
+        yield* play.expect(Locator.text("The diagonal")).toExist()
+      })
+    )
+  )
+
+  it.effect("takes a choice as the answer, with no answer bar beside it", () =>
+    lesson(({ play, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "How he knew", { ask: choices })))
+        yield* said(play)
+        yield* play.expect(bar).toBeAbsent()
+        yield* play.fire(named("He recalled it"), "press", { x: 0, y: 0 })
+        yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+        expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({ pickedChoice: "recalled" })
+      })
+    )
+  )
+
+  it.effect("sends the learner's correction of the tutor's stated guess", () =>
+    lesson(({ play, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square", { guess })))
+        yield* said(play)
+        yield* play.expect(saying("I read your answer as")).toExist()
+        yield* play.fire(named("Change"), "press", { x: 0, y: 0 })
+        yield* play.fire(named("A guess"), "press", { x: 0, y: 0 })
+        expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({
+          pickedNodeId: "p1",
+          pickedChoice: "guessing"
+        })
+      })
+    )
+  )
+
+  it.effect("steers the tutor from its menu", () =>
+    lesson(({ play, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* said(play)
+        yield* play.fire(named("Steer the tutor"), "press", { x: 0, y: 0 })
+        yield* play.fire(named("Just tell me"), "press", { x: 0, y: 0 })
+        // The stage moved, and the socket says so.
+        yield* tell(Effect.void)
+        yield* play.expect(Locator.text("You asked to just be told.")).toExist()
+        expect((yield* store.readAnswer({ sessionId })).steer?.signal).toBe("just_tell_me")
+      })
+    )
+  )
+})
+
+describe("the live socket on the phone", () => {
+  it("waits twice as long after each failure, up to 30 seconds", () => {
+    expect([0, 1, 2, 5, 9].map((n) => waitAfter(n))).toMatchObject(
+      [1, 2, 4, 30, 30].map((seconds) => ({ value: { _tag: "Millis", millis: seconds * 1000 } }))
+    )
+  })
+
+  it.effect("says it's offline when the socket drops, and connects again after a second", () =>
+    lesson(({ play, sockets, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* said(play)
+        sockets[0]?.drops()
+        yield* TestClock.adjust("1 millis")
+        yield* play.expect(saying("You're offline")).toExist()
+        yield* TestClock.adjust("1 second")
+        expect(sockets.length).toBe(2)
+        yield* play.expect(saying("You're offline")).toBeAbsent()
+        yield* play.expect(Locator.text("Live")).toExist()
+      })
+    )
+  )
+
+  it.effect("closes behind another app, and opens again in front with what was missed", () =>
+    lesson(({ play, sockets, store }) =>
+      Effect.gen(function* () {
+        const device = yield* TestDevice.TestDevice
+        device.setAppState("background")
+        yield* TestClock.adjust("1 millis")
+        yield* play.expect(Locator.text("Geometry")).toExist()
+        expect(sockets[0]?.readyState).toBe(3)
+        yield* store.showBeat(shows(1, "The square"))
+        device.setAppState("active")
+        yield* TestClock.adjust("1 millis")
+        yield* play.expect(Locator.text("The square")).toExist()
+        expect(sockets.length).toBe(2)
+        yield* play.expect(Locator.text("The square")).toExist()
+      })
+    )
+  )
+
+  it.effect("holds an answer made with no network, says so, and sends it once the network is back", () =>
+    lesson(({ play, state, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* said(play)
+        state.offline = true
+        yield* play.fire(bar, "input", { value: "It doubles twice" })
+        yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+        yield* play.expect(saying("Your answer will send when you're back")).toExist()
+        const outbox = yield* Outbox
+        expect((yield* outbox.waiting).map(({ label, path }) => [label, path])).toEqual([
+          ["your answer", "/api/sessions/geometry/answers"]
+        ])
+        state.offline = false
+        expect(yield* outbox.flush).toEqual({ sent: 1, refused: 0, waiting: 0 })
+        expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({ text: "It doubles twice" })
+      })
+    )
+  )
+})
+
+describe("the hosted tutor on the phone", () => {
+  it.effect("asks it about the course, and shows its reply as it streams", () =>
+    lesson(
+      ({ play, state }) =>
+        Effect.gen(function* () {
+          yield* play.expect(saying("Ask the tutor anything")).toExist()
+          yield* play.fire(named("Ask the tutor"), "input", { value: "What is area?" })
+          yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+          yield* TestClock.adjust("1 millis")
+          yield* play.expect(Locator.text("Good question.")).toExist()
+          // Geometry's session is open, so the turn belongs to it.
+          expect(JSON.parse(state.turns[0] ?? "{}")).toEqual({
+            courseId: "geometry",
+            sessionId: "session-1",
+            message: "What is area?"
+          })
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(null)
+        })
+    )
+  )
+
+  it.effect("gives the words back when a turn fails", () =>
+    lesson(
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.fire(named("Ask the tutor"), "input", { value: "What is area?" })
+          yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+          yield* TestClock.adjust("1 millis")
+          yield* play.expect(saying("The tutor's model didn't answer.")).toExist()
+          expect(play.root.model()?.draft.text).toBe("What is area?")
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(null)
+          state.turn = sse([{ _tag: "Failed", error: "ModelFailed", message: "The tutor's model didn't answer." }])
+        })
+    )
+  )
+
+  it.effect("takes an answer on a hosted beat as a turn, with what was pressed", () =>
+    lesson(
+      ({ play, state, store, tell }) =>
+        Effect.gen(function* () {
+          yield* tell(store.showBeat(shows(1, "The square")))
+          yield* said(play)
+          yield* play.fire(named("Twice the side"), "press", { x: 0, y: 0 })
+          yield* play.fire(bar, "input", { value: "It grows" })
+          yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+          yield* TestClock.adjust("1 millis")
+          expect(JSON.parse(state.turns[0] ?? "{}")).toEqual({
+            courseId: "geometry",
+            sessionId: "session-1",
+            message: "It grows (about Twice the side)"
+          })
+          yield* play.expect(Locator.text("Good question.")).toExist()
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry("hosted")
+        })
+    )
+  )
+})
+
+describe("the end of a session on the phone", () => {
+  it.effect("says what it came to once the session closes, and how the levels moved", () =>
+    lesson(({ play, state, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        state.closed = true
+        state.course = geometry("cursor", 4)
+        yield* tell(Effect.void)
+        yield* TestClock.adjust("1 minute")
+        yield* play.expect(Locator.text("You worked on Area.")).toExist()
+        yield* play.expect(Locator.text("Levels that changed")).toExist()
+        yield* play.expect(named("Done")).toExist()
+      })
+    )
+  )
+})
