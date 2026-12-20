@@ -104,12 +104,13 @@ const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
 }
 
 /** What the system's own controls take besides a style. */
-const notControlStyle = new Set([...notStyle, "disabled", "segments", "trackColor"])
+const notControlStyle = new Set([...notStyle, "disabled", "iosBackgroundColor", "segments", "thumbColor", "trackColor"])
 
 const drawSwitch = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
-  const { accessibilityHint, accessibilityLabel, disabled, trackColor, value } = node.props
+  const { accessibilityHint, accessibilityLabel, disabled, thumbColor, trackColor, value } = node.props
   const on = value === true
-  const track = Predicate.hasProperty(trackColor, "true") ? trackColor.true : undefined
+  const track = Predicate.hasProperty(trackColor, on ? "true" : "false") ? trackColor[on ? "true" : "false"] : undefined
+  const thumb = thumbColor === undefined ? undefined : colorFromNative("thumbColor", thumbColor)
   return h.button
     .key(key)
     .class("g-ios-switch")
@@ -118,10 +119,10 @@ const drawSwitch = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
     .disabled(disabled === true)
     .style({
       ...cssFromNative(node.props, notControlStyle),
-      ...(on && track !== undefined ? { background: colorFromNative("trackColor", track) } : {})
+      ...(track === undefined ? {} : { background: colorFromNative("trackColor", track) })
     })
     .on("click", () => sent<M>(node.handlers["change"], { checked: !on }))
-    .children(h.span)
+    .children(h.span.style(thumb === undefined ? {} : { background: thumb }))
 }
 
 const drawSegmented = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {

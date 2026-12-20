@@ -23,7 +23,13 @@ import { utc } from "../db/time.ts"
 // here until its column exists. Stored text came out of the log, which checked it on its way in.
 
 /** The fold's `Evidence`, as `skill_state.evidence` keeps it. */
-const Evidence = Schema.Struct({ kind: CheckKind, outcome: Outcome, prompted: Schema.Boolean, day: Schema.String })
+const Evidence = Schema.Struct({
+  kind: CheckKind,
+  outcome: Outcome,
+  prompted: Schema.Boolean,
+  day: Schema.String,
+  at: Schema.DateTimeUtcFromMillis
+})
 const encodeEvidence = Schema.encodeSync(Schema.Array(Evidence))
 const decodeEvidence = Schema.decodeUnknownSync(Schema.Array(Evidence))
 const encodeCard = Schema.encodeSync(Card)

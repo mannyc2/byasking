@@ -18,7 +18,7 @@ export const ConfirmDialog = <M>(h: Native.Tags<M>, o: ConfirmDialogOptions<M>) 
         Row(h, { gap: 2, align: "start" }).children(
           Icon(h, { name: "notice" }),
           Text(h).style({ flexShrink: 1 }).children(o.error),
-          Announce(h, { text: o.error })
+          Announce(h, { key: `${o.key}:error`, text: o.error })
         )
     ),
     [Pressable(h, confirm)]

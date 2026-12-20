@@ -29,10 +29,17 @@ it.effect("loads each exhibit by its own id", () =>
   })
 )
 
+const SUPPORT_FILES = new Set([
+  "cont-account-index.exhibit.ts",
+  "cont-account-shared.exhibit.ts",
+  "cont-dashboard-all.exhibit.ts",
+  "cont-dashboard-samples.exhibit.ts",
+  "cont-session-index.exhibit.ts",
+  "cont-session-samples.exhibit.ts"
+])
+
 it("leaves no exhibit on disk out of the list", () => {
   const loaders = readFileSync(new URL("loaders.ts", folder), "utf8")
-  const onDisk = readdirSync(folder).filter((name) => name.endsWith(".exhibit.ts"))
-  // INTEGRATION: the cont-* lanes add their exhibits' files first. Drop this filter once Wave 3 lists them.
-  const listed = onDisk.filter((name) => !name.startsWith("cont-"))
-  expect(listed.filter((name) => !loaders.includes(`import("./${name}")`))).toEqual([])
+  const onDisk = readdirSync(folder).filter((name) => name.endsWith(".exhibit.ts") && !SUPPORT_FILES.has(name))
+  expect(onDisk.filter((name) => !loaders.includes(`import("./${name}")`))).toEqual([])
 })

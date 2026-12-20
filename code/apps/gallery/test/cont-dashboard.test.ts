@@ -57,10 +57,10 @@ const textOf = (exhibit: Exhibit, shown: Shown, draw: typeof SurfaceView) =>
   }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
 
 describe("the dashboard's exhibits", () => {
-  it("each have their own id, apart from the gallery's, in a group the list shows", () => {
+  it("each have their own id, listed in the gallery, in a group the list shows", () => {
     const ids = DASHBOARD_EXHIBITS.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids.filter((id) => EXHIBITS.some((exhibit) => exhibit.id === id))).toEqual([])
+    expect(ids.filter((id) => !EXHIBITS.some((exhibit) => exhibit.id === id))).toEqual([])
     expect(DASHBOARD_EXHIBITS.filter(({ group }) => !EXHIBIT_GROUPS.includes(group))).toEqual([])
     expect(ids).toHaveLength(14)
   })

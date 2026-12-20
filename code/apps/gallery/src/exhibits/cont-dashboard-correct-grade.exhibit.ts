@@ -76,6 +76,7 @@ export const correctGradeExhibit = defineExhibit({
   surfaces: ["web-desktop", "web-phone", "ios"],
   defaultViewport: "phone",
   coversPage: true,
+  variantState: "editing",
   renderWeb: (h, ctx) => CorrectGrade(h, grade(ctx)),
   renderNative: (h, ctx) => IosUi.CorrectGrade(h, grade(ctx))
 })

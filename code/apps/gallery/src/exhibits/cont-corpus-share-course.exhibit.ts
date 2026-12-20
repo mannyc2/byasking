@@ -73,6 +73,7 @@ export const shareCourseExhibit = defineExhibit({
   surfaces: ["web-desktop", "web-phone", "ios"],
   defaultViewport: "phone",
   coversPage: true,
+  variantState: "rights",
   renderWeb: (h, ctx) => ShareCourse(h, share(ctx)),
   renderNative: (h, ctx) => IosCorpus.ShareCourse(h, share(ctx))
 })

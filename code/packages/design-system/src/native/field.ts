@@ -22,7 +22,7 @@ export const FieldFrame = <M, R = never>(h: Native.Tags<M>, o: FieldOptions, con
             .children(
               glyph(h, "notice", color.text, "small"),
               Text(h, { role: "small" }).children(o.error),
-              Announce(h, { text: o.error })
+              Announce(h, { key: `${o.key ?? o.label}:error`, text: o.error })
             )
         : o.hint !== undefined && Text(h, { role: "small", tone: "quiet" }).children(o.hint)
     )

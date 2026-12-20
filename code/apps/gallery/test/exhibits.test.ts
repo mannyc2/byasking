@@ -101,16 +101,33 @@ describe("the gallery's standard", () => {
     )
   }
 
+  const EPHEMERAL_ATTRS = new Set(["id", "for", "aria-labelledby", "aria-describedby", "aria-controls", "name"])
+
+  /** The rendered node tree (tags, semantic attrs, typed props and text), without random kit IDs. */
+  const describeTree = (node: Locator.Node): string => {
+    if (node.text !== undefined) return JSON.stringify(node.text)
+    const attrs = Object.entries(node.attrs ?? {})
+      .filter(([k]) => !EPHEMERAL_ATTRS.has(k))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+    const props = Object.entries(node.props ?? {})
+      .filter(([k]) => !EPHEMERAL_ATTRS.has(k))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}:${String(v)}`)
+    const meta = [...attrs, ...props].join(" ")
+    return `<${node.tag ?? ""}${meta ? ` ${meta}` : ""}>${(node.children ?? []).map(describeTree).join("")}</>`
+  }
+
   it.effect.each(each.filter(([, { coversPage, variants }]) => coversPage === true && variants.length > 0))(
     "%s looks different in each variant, in the state that shows them",
     ([, exhibit]) =>
       Effect.gen(function* () {
         const base = { ...baseConfig(exhibit), state: exhibit.variantState ?? defaultState(exhibit) }
-        const text = (variants: FrameConfig["variants"]) =>
-          Effect.map(draw({ ...base, variants }), ({ root }) => root.text()).pipe(Effect.scoped, alone)
+        const snapshot = (variants: FrameConfig["variants"]) =>
+          Effect.map(draw({ ...base, variants }), ({ root }) => describeTree(root.container)).pipe(Effect.scoped, alone)
         for (const { key, options } of exhibit.variants) {
-          const texts = yield* Effect.forEach(options, ({ value }) => text({ ...base.variants, [key]: value }))
-          expect(new Set(texts).size).toBe(options.length)
+          const shown = yield* Effect.forEach(options, ({ value }) => snapshot({ ...base.variants, [key]: value }))
+          expect(new Set(shown).size).toBe(options.length)
         }
       })
   )
@@ -163,6 +180,6 @@ describe("the gallery's standard", () => {
   it("keeps every token pair at its contrast, the learner's own marks included", () => {
     const checks = allContrastChecks()
     expect(checks.filter(({ pass }) => !pass)).toEqual([])
-    expect(checks.filter(({ label }) => label.startsWith("own ")).length).toBe(6)
+    expect(checks.filter(({ label }) => label.startsWith("own ")).length).toBe(10)
   })
 })
