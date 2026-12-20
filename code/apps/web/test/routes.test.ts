@@ -1,3 +1,4 @@
+import { CourseId } from "@tutor/domain"
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import { AppRoute, signInHref } from "../src/routes.ts"
@@ -20,6 +21,16 @@ describe("routes", () => {
       params: { courseId: "meno", sourceId: "jowett" }
     })
     expect(parsed("/settings")).toMatchObject({ _tag: "Settings", search: { tab: "profile" } })
+    expect(parsed("/welcome")._tag).toBe("Landing")
+    expect(parsed("/studio")._tag).toBe("Studio")
+    expect(parsed("/studio/plato-meno")).toMatchObject({ _tag: "StudioCourse", params: { courseId: "plato-meno" } })
+  })
+
+  it("gives the front door and the studio their own addresses, apart from the courses'", () => {
+    expect(AppRoute.Landing.href()).toBe("/welcome")
+    expect(AppRoute.Studio.href()).toBe("/studio")
+    expect(AppRoute.StudioCourse.href({ params: { courseId: CourseId.make("plato-meno") } })).toBe("/studio/plato-meno")
+    expect(signInHref(AppRoute.Landing.href())).toBe("/sign-in?return_to=%2Fwelcome")
   })
 
   it("reads each page's search, and leaves a default out of the address", () => {
@@ -44,7 +55,10 @@ describe("routes", () => {
       "/history",
       "/history?course=logic&kind=wrong",
       "/reader/meno/jowett?ref=82b",
-      "/settings?tab=key"
+      "/settings?tab=key",
+      "/welcome",
+      "/studio",
+      "/studio/plato-meno"
     ]) {
       expect(AppRoute.print(parsed(url))).toBe(url)
     }
@@ -67,7 +81,11 @@ describe("routes", () => {
       "/courses/logic/skills/Truth",
       "/sessions/-meno",
       "/sessions/meno/x",
-      "/reader/meno"
+      "/reader/meno",
+      "/welcome/again",
+      "/studio/Meno",
+      "/studio/-meno",
+      "/studio/meno/edit"
     ]) {
       expect(parsed(url)._tag, url).toBe("NotFound")
     }

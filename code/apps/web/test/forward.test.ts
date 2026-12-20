@@ -61,6 +61,26 @@ describe("web Worker forward", () => {
     ])
   })
 
+  it("sends the routes Wave 4 adds to the API Worker, and leaves the front door and the studio to the app", () => {
+    for (const path of [
+      "/api/billing/checkout",
+      "/api/billing/portal",
+      "/api/billing/webhook",
+      "/api/account/usage",
+      "/api/diagrams/d1",
+      "/api/agent/turn",
+      "/api/stage/turn",
+      "/api/studio/courses/plato-meno",
+      "/oauth/device/code",
+      "/oauth/device/approve"
+    ]) {
+      expect(isApiPath(path), path).toBe(true)
+    }
+    for (const path of ["/welcome", "/studio", "/studio/plato-meno", "/billing", "/stage"]) {
+      expect(isApiPath(path), path).toBe(false)
+    }
+  })
+
   it("sends the routes Wave 3 adds to the API Worker, and leaves the app's own pages to the app", () => {
     for (const path of [
       "/api/catalogue",

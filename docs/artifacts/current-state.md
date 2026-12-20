@@ -1,56 +1,74 @@
 # Socratic tutor: current state
 
-Last updated Dec 19, 2026
+Last updated Dec 20, 2026
 
 ## Where things stand
 
-The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo with eleven packages and four apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. The backend works end to end in tests: an agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. The web app has its first four pages, and the components for the rest are built for the web and iOS.
+The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty workspaces, thirteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object, scheduled by FSRS-6. The web app has every page a learner needs, a live session stage, and a public front door with a lesson anyone can try.
 
-Wave 2 is closing. Eight lanes worked side by side: four fixed what an audit of v3 found, and four built the remaining components. All eight have committed on their own branches, and none is merged yet. Wave 3 merges them and puts the components on screens.
+Wave 3 and the Effect Diagram 3 lanes (ED3) are merged on `v3-rebuild`. Wave 4 is under way: seven lanes, each on its own branch, building the terminal and iOS apps, code morph and narration, the course studio, billing and the hosted stage, the end-to-end tests and operations, and the landing page with these docs. None of them is merged yet.
 
-The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 still needs one.
+The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 still needs one; the Wave 4 operations lane prepares it.
 
 ## What is built
 
 | Part | Where | What works |
 | --- | --- | --- |
 | Domain | `packages/domain` | Ids, text checks, events, deciders, level rules and the projection, all pure |
-| Contracts and tools | `packages/capability`, `packages/core` | 19 contracts: 17 MCP tools and 2 calls that are HTTP only. The skill text an agent follows is generated from here |
-| Reviews | `packages/scheduler` | A ladder of 1, 3, 7, 14, 30 and 60 days. FSRS-6 is planned |
-| Learner store | `packages/learner-store` | One Durable Object per learner, twelve SQLite tables through Drizzle, an outbox, live updates |
-| Accounts | `packages/auth`, `apps/api` | `stp_` tokens with a keyed HMAC, OAuth 2.1 for agents, magic-link sign-in, a D1 directory |
-| MCP and API | `apps/api` | Stateless MCP `2026-07-28` at `/mcp`, `/api`, the live socket, reminders and analytics queues |
-| Web app | `apps/web` | Today, Course, Session and Settings. The session page shows who is teaching and the skills moving, not the stage yet |
-| Design system | `packages/design-system` | Tokens, and the primitives on the web and iOS. Five fields, such as the date and file pickers, are web only so far |
-| Components | `packages/ui` | 81 of the plan's 90, counting the Wave 2 branches: 79 on the web and iOS, and two emails. [The plan](component-plan.md#components-built-so-far-2026-12-19) lists them, and the nine that aren't separate components |
-| Diagrams | `packages/diagram` | The types every package shares for a diagram: its source, its problems and what the learner does on a board. `DiagramScene` in `packages/ui` draws them |
-| Scaffolds | `packages/course`, `packages/agent` | Empty packages, ready for Wave 3 |
-| Gallery | `apps/gallery` | 113 exhibits. Every iOS frame draws the real iOS view; terminal frames are mock-ups |
+| Contracts and tools | `packages/capability`, `packages/core` | 44 contracts, 38 of them MCP tools; the rest are HTTP only, such as the page's own `submit_answer`. The skill text an agent follows is generated from here |
+| Reviews | `packages/scheduler` | FSRS-6 through ts-fsrs 5.4.2, at 0.9 retention with no fuzz, beside the old ladder of 1, 3, 7, 14, 30 and 60 days |
+| Learner store | `packages/learner-store` | One Durable Object per learner, SQLite through Drizzle, an outbox, live updates, the diagram repo |
+| Accounts | `packages/auth`, `apps/api` | `stp_` tokens with a keyed HMAC, OAuth 2.1 for agents, magic-link sign-in, a D1 directory. Settings, a key vault for a learner's own Anthropic key, step-up, device codes, a sweep and account deletion |
+| MCP and API | `apps/api` | Stateless MCP `2026-07-28` at `/mcp`, `/api`, the live socket, reminders and analytics queues, the catalogue and diagram routes |
+| Courses | `packages/course` | Shared courses, the corpus engine with search, citation checks, the catalogue API, and the Meno seed (Jowett, 80d to 82e) |
+| Hosted agent | `packages/agent` | Our own tutor agent, the beat writer, a Decision grader, entitlement and model access, and the FSRS-6 mastery engine with demotion |
+| Diagrams | `packages/diagram` | effect-diagram 3: the tutor's look, engine, story, board, web views and the agent's verbs, with deciders, MCP and HTTP contracts and a store behind them |
+| Web app | `apps/web` | Today, Courses, Course, Skill, History, Reader, every Settings tab, and the Session page with its live stage. `/welcome` is the public landing page, with a lesson to try and no account. `/studio` is routed to a stub that the studio lane fills |
+| Design system | `packages/design-system` | Tokens, and the primitives on the web and iOS, with Selectable, DragArea and editable code lines. The terminal's primitives are the TUI lane's |
+| Components | `packages/ui` | 82 on the web, most on iOS too, and two emails. [The plan](component-plan.md) lists them |
+| Gallery | `apps/gallery` | 104 exhibits listed. Every iOS frame draws the real iOS view; terminal frames are mock-ups. Wave 4 adds its own, listed when the lanes merge |
+| Wave 4 scaffolds | `packages/media`, `packages/billing`, `apps/tui`, `apps/ios`, `apps/e2e` | Registered in the lint layers with their dependencies installed, for the Wave 4 lanes to fill |
 | Infrastructure | `apps/infra` | One Alchemy stack: one hostname per stage, email sending, queues, alerts |
 
-Not built: the shared course catalogue, corpora and search, saved beats, tools that show a picture, our own hosted agent, FSRS-6, account deletion, a page to make a personal token, and the terminal app.
+Not built yet: the terminal and iOS apps, billing and the Hosted plan, code morph and narration, the course studio, a page at `/device` where a signed-in learner types a device's code, and a choice of the EU at sign-up. Each is a Wave 4 lane's, except the last two, which no lane has.
 
-## Wave 2, by branch
+## Wave 3 and ED3, by branch
 
-| Branch | What it does |
+All are merged on `v3-rebuild`.
+
+| Branch | What it did |
 | --- | --- |
-| `fix/core` | Stricter text and id checks, a fairer "another day" rule for raises, late checks folding in order, typed HTTP answers |
-| `fix/backend` | Sign-in and consent hardening, token key rotation, reads from the projection tables, dead letters counted, reminders off until a learner turns them on |
-| `fix/design-ui` | The audit's findings in the primitives and the first components, and contrast checks in the design system |
-| `fix/web-gallery` | Signed-out, polling and live-session bugs in the web app; a gallery that loads one exhibit at a time |
-| `cont/dashboard-ui` | 14 components: the shell, a course, a skill, the history |
-| `cont/session-stage` | 18 components: the session, its stage and scenes, answers and outcomes |
-| `cont/account-auth-ui` | 17 components: sign-in, consent, settings, two emails |
-| `cont/corpus-ui-docs` | 13 components: sources, the reader, courses and sharing; the citation checker; these docs |
+| `wave3/m1-lifecycle` | The account lifecycle: settings, the key vault, step-up, device codes, the sweep and deletion |
+| `wave3/web-wiring` | The multi-screen web app: Courses, Course, Skill, History, Settings and Reader, with lazy routes |
+| `wave3/stage-backend` | The interactive session stage: beats, answers, the design system's interactions and the live Session page |
+| `wave3/course-backend` | Shared courses, the corpus engine, citation checks and the catalogue API |
+| `wave3/agent-fsrs` | The hosted tutor agent, the Decision grader and the FSRS-6 mastery engine |
+| `ed3/engine-board` | `@tutor/diagram` on effect-diagram 3: look, engine, story, board, web views and agent verbs |
+| `ed3/backend-mcp` | The diagram backend: deciders, a store port, MCP and HTTP contracts, the learner-store repo |
+| `ed3/ui-gallery-docs` | `DiagramScene` drawn with effect-diagram 3.0.0, its exhibit, and the docs |
 
-## Next: Wave 3
+## Wave 4, by lane
 
-1. Merge the eight branches, list their exhibits in the gallery, and load their stylesheets in the gallery and the web app.
-2. Build the screens from the components: the shell and navigation, Course, Skill, History, every Settings tab, and the session with its stage.
-3. Deploy v3 to the `dev` stage, then check the first milestone: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector carries it on.
-4. Add the tools that show a picture, and settle how an agent hears of an answer given on the page.
+Each lane owns its files outright, and [the Wave 4 roadmap](system-design.md#wave-4) says what it delivers.
 
-After that come the course catalogue and corpora (M3), then FSRS-6 (M4). [The milestones](system-design.md#milestones) have the detail.
+| Lane | Branch | What it builds |
+| --- | --- | --- |
+| Integration, end to end and operations | `wave4/integration-e2e-ops` | The core's last contracts, the learner store, the Worker's wiring, workflows, the Alchemy stack, CI and `@tutor/e2e` |
+| Terminal app | `wave4/tui-app` | `@tutor/tui` on OpenTUI and `@effect/ui-opentui`, the design system's terminal primitives and the components' terminal views |
+| iOS app | `wave4/ios-app` | `@tutor/ios` on `@effect/ui-native` |
+| Code morph and narration | `wave4/code-morph-narration` | `@tutor/media`, code morph and narration on one clock, for the web and iOS |
+| Studio and corpora | `wave4/studio-corpora` | The course studio at `/studio`, seeds, ingest and embeddings |
+| Billing and the hosted stage | `wave4/billing-hosted-stage` | `@tutor/billing`, the Hosted plan, our agent on the stage, and the Session page |
+| Landing, showcase and docs | `wave4/landing-showcase-docs` | The landing page at `/welcome` with its lesson, the web routes, the interaction exhibits, and these docs |
+
+## Next
+
+1. Merge the seven Wave 4 branches, list their exhibits in the gallery, and regenerate its manifest.
+2. Serve `/device` in the web app, so the terminal app's sign-in can finish, and let a learner choose the EU at sign-up.
+3. Deploy v3 to the `dev` stage, then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
+4. Open the Hosted plan once billing is live, with its price set there.
+
+[The milestones](system-design.md#milestones) have the detail.
 
 ## Stack and versions
 
@@ -59,15 +77,19 @@ Every version is pinned exactly. Effect and its packages, and Alchemy and its pa
 | Concern | Choice | Version | Maturity |
 | --- | --- | --- | --- |
 | Language | Effect, with every `@effect/*` package at the same version | 4.2.1 | Core stable; `ai`, `http-api`, `sql` and `ui` are unstable or experimental |
-| Frontend | Effect UI (`effect/ui`, `effect/ui/html`, `effect/ui/kit`), `@effect/ui-native` for iOS, `@effect/ui-devtools` | 4.2.1 | Experimental |
+| Frontend | Effect UI (`effect/ui`, `effect/ui/html`, `effect/ui/kit`), `@effect/ui-devtools` | 4.2.1 | Experimental |
+| iOS | `@effect/ui-native` on React Native | 4.2.1, react-native 0.88.1 | Experimental |
+| Terminal | `@effect/ui-opentui` on OpenTUI | 4.2.1, `@opentui/core` 0.9.19 | Experimental |
 | MCP server | `effect/ai` `McpServer`, stateless, protocol `2026-07-28` only | 4.2.1 | Unstable |
+| Reviews | FSRS-6 through ts-fsrs | 5.4.2 | Stable |
 | Infrastructure | Alchemy with `@alchemy.run/cloudflare` and `@alchemy.run/better-auth` | 2.0.0-beta.88 | Beta, breaking changes most releases |
 | Learner store | A Durable Object per learner with SQLite, through Drizzle | drizzle-orm 1.0.0-rc.5 | Durable Objects are GA, Drizzle is a release candidate |
 | Global store | Cloudflare D1, through Drizzle | drizzle-orm 1.0.0-rc.5 | GA; read replicas in beta |
 | Web sign-in | Better Auth magic links | better-auth 1.7.30 | The Alchemy wrapper is beta |
 | Email | Cloudflare Email Sending | A Cloudflare service | Public beta; needs the Workers Paid plan to reach any address |
 | OAuth for agents | `@cloudflare/workers-oauth-provider` | 1.4.2 | Stable, but it doesn't enforce scopes, so we do |
-| Diagrams | `@effect-diagram/*` from npm, behind `@tutor/diagram` | 3.0.0 | Released; its `Board` is still marked experimental. `DiagramScene` draws with it on the web |
+| Diagrams | `@effect-diagram/*` from npm, behind `@tutor/diagram` | 3.0.0 | Released; its `Board` is still marked experimental |
+| Build | Vite | 8.4.1 | Stable |
 | Checks | TypeScript, `@effect/tsgo`, Oxlint, oxfmt, Vitest, Turborepo | 5.9.3, 0.78.3, 1.98.0, 0.83.0, 5.1.2, 2.11.16 | Stable |
 | Runtime types | `@cloudflare/workers-types` | 5.20261202.1 | Stable |
 
@@ -152,7 +174,10 @@ These are older versions kept for reference. Read the newer one in each row. Pat
 
 ## Open questions
 
-- **How an agent hears of an answer given on the page.** Nothing polls for one any more, so this is settled with the tools that show a picture. Until then, learners answer in their agent's chat.
 - **Whether every client we care about speaks MCP `2026-07-28`,** since v3 answers nothing older. Check claude.ai, ChatGPT and Cursor against the deployed `dev` stage.
+- **What the Hosted plan costs.** The landing page says what it includes and that its budget is shown before each session, and names no price until billing sets one.
+- **Who builds `/device`.** The API's device codes send a learner there, the web Worker leaves the path to the app, and no Wave 4 lane owns the page.
+
+How an agent hears of an answer given on the page is settled: the page sends it with `submit_answer`, and the agent reads it with the `read_answer` tool.
 
 Earlier questions are all answered, and the answers are rows in the table above.

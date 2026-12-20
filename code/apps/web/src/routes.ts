@@ -14,7 +14,10 @@ const SourceParam = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,
 const orElse = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
   schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)))
 
-/** The settings tabs, in the order they're listed. A link can open any of them. */
+/**
+ * The settings tabs, in the order they're listed. A link can open any of them. A new tab comes with its view in
+ * pages/Settings.ts, which draws each one by name and has nothing to draw for a tab it doesn't know.
+ */
 export const SettingsTab = Schema.Literals([
   "profile",
   "agents",
@@ -52,6 +55,11 @@ export const AppRoute = Route.union(
       search: { ref: Schema.optional(Schema.String) }
     }),
     Settings: Route.make("/settings", { search: { tab: orElse(SettingsTab, "profile") } }),
+    /** Where a course is made: its skill map and its texts. A course id opens that course to edit. */
+    Studio: Route.make("/studio"),
+    StudioCourse: Route.make("/studio/:courseId", { params: { courseId: CourseParam } }),
+    /** The public front door: what the tutor is, and a lesson to try with no account. */
+    Landing: Route.make("/welcome"),
     /** The API Worker's page. The app only passes through it, with a full page load. */
     SignIn: Route.make("/sign-in", { search: { return_to: Schema.optional(Schema.String) } }),
     NotFound: Route.make("/*")

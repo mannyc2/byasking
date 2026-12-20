@@ -1,6 +1,6 @@
 # Socratic Tutor v3: canonical architecture
 
-Status: accepted, 2026-12-19. This is the canonical record of the v3 architecture. It writes down every decision in the shared lane contract (`SPEC.md`), the Cloudflare corrections and closed gaps that shaped it, and the lint and tooling stack that enforces it. Where `system-design.md`, `tutor-table-design.md` or `tutor-api-design.md` disagree with this page, this page wins.
+Status: accepted, 2026-12-19; brought up to date with Wave 3, ED3 and the Wave 4 scaffold on 2026-12-20. This is the canonical record of the v3 architecture. It writes down every decision in the shared lane contract (`SPEC.md`), the Cloudflare corrections and closed gaps that shaped it, and the lint and tooling stack that enforces it. Where `system-design.md`, `tutor-table-design.md` or `tutor-api-design.md` disagree with this page, this page wins.
 
 v3 is greenfield. There are no users to migrate, so nothing below keeps a v1 or v2 path alive.
 
@@ -22,7 +22,7 @@ These hold in every lane. The right-hand column is what fails the build. Rules m
 
 | Rule | Enforced by |
 | --- | --- |
-| No legacy paths: no v1→v2 event shims, `2025-11-25` MCP sessions, `read_answer` polling, `waiting.ts`, `beats`/`beats_shown`, `show_beat`, `note_misconception`, `sessionApi.ts` | Review; the lanes delete them |
+| No legacy paths: no v1→v2 event shims, `2025-11-25` MCP sessions, v2's held `read_answer` poll, `waiting.ts`, v2's `beats`/`beats_shown` tables and `show_beat`, `note_misconception`, `sessionApi.ts`. Wave 3's `show_beat` and `read_answer` are new contracts over the stage store: `read_answer` answers at once and never holds a request | Review; the lanes delete them |
 | Effect 4.2.1 APIs only, checked against `code/node_modules/.pnpm/effect@4.2.1/node_modules/effect/dist/` | `effecttsgo/outdated-api`, typecheck |
 | `effect/Data` is allowed for internal ADTs (`Data.TaggedEnum`, `Data.TaggedEnum.WithGenerics`) and value-equality keys (`Data.Class`, e.g. `SkillKey`). Wire, boundary and event types use `Schema.*` | `scripts/lint.ts` never bans `effect/Data` (a test pins this); wire types: review |
 | No `as any` | `typescript/no-explicit-any` |
@@ -45,22 +45,27 @@ A package imports only the packages listed against it. `scripts/lint.ts` (`LAYER
 | Package | May import | Role |
 | --- | --- | --- |
 | `@tutor/domain` | none | Pure: IDs, text codecs, check primitives, errors, events, deciders, policy, projection, analytics facts |
-| `@tutor/design-system` | none | Tokens, and each primitive's options with its web and iOS views |
-| `@tutor/diagram` | domain, design-system | The types a diagram is sent, checked and stored as, over `@effect-diagram/*` 3.0.0 |
-| `@tutor/ui` | domain, design-system, diagram | The components: one logic file, and a web and an iOS view of it |
-| `@tutor/scheduler` | domain | The review scheduler |
+| `@tutor/design-system` | none | Tokens, and each primitive's options with its web, iOS and terminal views |
+| `@tutor/diagram` | domain, design-system | The tutor's diagrams on `@effect-diagram/*` 3.0.0: the look, engine, story, board, web views and the agent's verbs |
+| `@tutor/media` | domain, design-system, diagram | Code morph and narration on one clock (Wave 4) |
+| `@tutor/ui` | domain, design-system, diagram, media | The components: one logic file, and a web, an iOS and a terminal view of it |
+| `@tutor/scheduler` | domain | FSRS-6 through ts-fsrs 5.4.2, and the older ladder |
 | `@tutor/capability` | domain | `defineContract`, `toToolkit`, `toHttpApi`, `CallWatch` |
 | `@tutor/core` | domain, capability, scheduler, diagram | Principal, surface adaptation, ports, capabilities, `mcp.ts`, browser-safe `api.ts` |
 | `@tutor/learner-store` | domain, capability, core, scheduler, diagram | The Learner Durable Object, its Drizzle schema and repositories |
 | `@tutor/auth` | domain, capability, core | Keyed HMAC tokens, the D1 directory, Better Auth |
-| `@tutor/course` | domain, capability, core | A scaffold: the course catalogue and corpus search |
-| `@tutor/agent` | domain, capability, core, scheduler, diagram | A scaffold: the hosted agent |
-| `@tutor/api` | domain, capability, core, scheduler, learner-store, auth, course, agent, diagram, ui | The Worker: one Effect `HttpRouter`, MCP, HTTP API, queue consumers |
-| `@tutor/web` | domain, capability, core, design-system, diagram, ui | The Effect UI web app |
-| `@tutor/gallery` | domain, design-system, diagram, ui | Every component in every state |
+| `@tutor/course` | domain, capability, core, diagram | Shared courses, the catalogue, the corpus engine and its search, citation checks, seeds |
+| `@tutor/billing` | domain, capability, core | Plans, budgets and payments for the Hosted plan (Wave 4) |
+| `@tutor/agent` | domain, capability, core, scheduler, diagram, billing, media | The hosted tutor agent, the beat writer, the Decision grader and the FSRS-6 mastery engine |
+| `@tutor/api` | domain, capability, core, scheduler, learner-store, auth, course, billing, agent, diagram, media, ui | The Worker: one Effect `HttpRouter`, MCP, HTTP API, queue consumers |
+| `@tutor/web` | domain, capability, core, design-system, diagram, media, ui | The Effect UI web app, with the public landing page |
+| `@tutor/gallery` | domain, design-system, diagram, media, ui | Every component in every state |
+| `@tutor/tui` | domain, capability, core, design-system, diagram, media, ui | The terminal app, `byasking`, on OpenTUI and `@effect/ui-opentui` (Wave 4) |
+| `@tutor/ios` | domain, capability, core, design-system, diagram, media, ui | The iOS app on `@effect/ui-native` (Wave 4) |
+| `@tutor/e2e` | domain, capability, scheduler, core, learner-store, auth, course, billing, agent, diagram, media, api | End-to-end tests across the Worker and its stores (Wave 4) |
 | `@tutor/infra` | api, web | The Alchemy stack |
 
-The pure core (domain, scheduler, capability, core) imports no adapters: no `node:`, `cloudflare:`, Alchemy, `@cloudflare/*`, `@effect/platform-*`, `@effect/sql-*`, `effect/sql`, `effect/http`, Better Auth or Drizzle. `effect/ai`, `effect/http-api` and `effect/crypto` are allowed, since contracts and MCP surfaces are built from them. The browser build (web, design-system) imports no server-only module, including `@tutor/learner-store`, `@tutor/auth`, `@tutor/api`, `@tutor/infra`, Drizzle and `@effect/platform-node`. A component's `*.logic.ts` imports no host (`effect/ui/html`, `effect/ui/kit`, `@effect/ui-*`, the design system, the diagram board's UI), so every host can render it.
+The pure core (domain, scheduler, capability, core) imports no adapters: no `node:`, `cloudflare:`, Alchemy, `@cloudflare/*`, `@effect/platform-*`, `@effect/sql-*`, `effect/sql`, `effect/http`, Better Auth or Drizzle. `effect/ai`, `effect/http-api` and `effect/crypto` are allowed, since contracts and MCP surfaces are built from them. The browser and native builds (web, gallery, ios, ui, diagram, media) import no server-only module, including `@tutor/billing`, `@tutor/learner-store`, `@tutor/auth`, `@tutor/api`, `@tutor/infra`, Drizzle and `@effect/platform-node`. A component's `*.logic.ts` imports no host (`effect/ui/html`, `effect/ui/kit`, `@effect/ui-*`, the design system's web, native and terminal views, `@tutor/diagram/web`, `@tutor/media/web`, the diagram board's UI), so every host can render it.
 
 ## `@tutor/domain`
 
@@ -114,6 +119,7 @@ The pure core (domain, scheduler, capability, core) imports no adapters: no `nod
   - Write: `create_course`, `start_session`, `record_check`, `request_level_change`, `end_session`, `import_session`, `cancel_job`. `record_check` carries `misconceptions` and `resolvedMisconceptions` and has a terse `toModelOutput`, with no `question` or `answerSummary`. `end_session` takes an optional `focusNext` and an optional `nextStep` of at most 120 characters.
   - Manage: `delete_course` (confirms through `askForm`), `void_check`, `export_my_data`, `configure_byo_key` (always through `askUrl`, never a form, so a key never passes through the client).
   - HTTP only: `ingest_turns` (`POST /api/transcripts/turns`) and `submit_import` (`POST /api/imports`).
+  - Added in Wave 3 and ED3, 44 contracts in all with 38 of them MCP tools: the catalogue, courses and corpora (`search_corpus` among them), the session stage (`show_beat`, `update_stage`, `list_beats`, and `read_answer` for an answer given on the page, which the page itself sends with the HTTP-only `submit_answer`), diagrams (source, patch, engine, views and a guide), grades, levels, the skill map, settings and a learner's own key.
 - **`mcp.ts`:** `TutorRegistrations` (the toolkits gated by `McpGate`, plus `McpServer.skill`) and `SERVER_INFO`. MCP `2026-07-28` only.
 - **`api.ts`:** the browser-safe `TutorApi`, projected from `toHttpApi`.
 
@@ -176,8 +182,12 @@ Parse by fixed widths, never by splitting on `_`. The base64url alphabet itself 
 
 ## The web app (`apps/web`)
 
-- Routing uses `effect/ui/Router` and `Route` with `BrowserRouter.layer` (`Today`, `Course`, `Session`, `Settings`), not branching on `window.location.pathname`.
+- Routing uses `effect/ui/Router` and `Route` with `BrowserRouter.layer`, not branching on `window.location.pathname`. `routes.ts` has every page: Today (`/`), Courses, Course, Skill, Session (`/sessions/:courseId`, with the old `/session/:courseId` still read), History, Reader, Settings with its tabs, Studio (`/studio` and `/studio/:courseId`), Landing (`/welcome`), and SignIn, which leaves the app for the API Worker's page.
+- Every page but Today is its own lazy chunk (`Component.lazy`), so the first load carries only the shell and Today.
+- The shell (`AppShell`) holds the nav, the account menu and the signed-out and offline banners. `/welcome` is drawn without it: a visitor has no pages yet, and the landing page has its own header and footer.
+- **The landing page** (`pages/Landing.ts`, `landing/**`) runs entirely in the browser. Its lesson is the Meno's doubled square: the figure is an effect-diagram `Scene` drawn by `TutorDiagramView`, the answer goes through the real `StatedGuess`, `ItemMenu`, `WhyPanel` and `LevelMeter`, and the record shows the rating `rating()` gives and the first FSRS-6 interval `@tutor/scheduler` would set. Nothing is sent or saved. Below it, a tab for each way in (Claude Code, claude.ai, the terminal, the iPhone, the browser) and an architecture diagram drawn with `DiagramScene`.
 - `services/apiClient.ts` is `HttpApiClient.make(TutorApi)` with an `HttpClient` middleware that carries the `x-d1-bookmark` header, as described under read replication.
+- The web Worker (`forward.ts`) sends `/api/*`, `/mcp`, the OAuth and `.well-known` paths, `/authorize`, `/sign-in` and `/auth/*` to the API Worker, and everything else, `/device` included, to the built app.
 - In dev only (`import.meta.env.DEV`), `@effect/ui-devtools` and `effect/ui/MessageLog` are wired in. `apps/api/src/dev.ts` wires `effect/devtools` (`DevTools.layer`) and `Logger.pretty` for local work.
 
 ## Four Cloudflare corrections
@@ -249,6 +259,7 @@ Friction found, and how it's contained:
 
 ## Integration notes
 
+- Wave 4's seven lanes each own their files outright; after they merge, list their exhibits in `apps/gallery/src/exhibits/loaders.ts` and regenerate the manifest with `pnpm --filter @tutor/gallery manifest`.
 - After the four lanes merge, run `pnpm install` (this runs `prepare`), then `pnpm format` once to adopt oxfmt across the repo. Until then `format:check` reports the lanes' files and `code/README.md`.
 - `pnpm lint` and `pnpm check:effect` report findings in code the other lanes are rewriting. On 2026-12-19, before their changes, that was 479 Oxlint findings and 200 Effect diagnostics, none in `scripts/` or the tooling config. Each lane's code should bring its share to zero.
 - `scripts/write-generated.ts` imports `GLOBAL_MIGRATIONS` from `packages/auth/src/schema.ts`, which Lane 3 deletes in favour of `drizzle-kit` migrations. After the merge it should write only `skills/socratic-tutor/SKILL.md`.

@@ -60,6 +60,7 @@ describe("App", () => {
       const play = yield* openApp
       yield* play.expect(inNav("Settings")).toHaveAttributes({ href: "/settings", "aria-current": "page" })
       yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses" })
+      yield* play.expect(inNav("Studio")).toHaveAttributes({ href: "/studio" })
       yield* play.expect(inNav("History")).toHaveAttributes({ href: "/history" })
       // The count is drawn as a number, and said with what it counts.
       yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ href: "/" })
@@ -70,6 +71,34 @@ describe("App", () => {
       yield* goTo(AppRoute.Today())
       yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ "aria-current": "page" })
     }).pipe(Effect.provide(open("/settings").layer))
+  )
+
+  it.effect("opens the studio, and a course in it, from its own chunk, marked in the nav", () =>
+    Effect.gen(function* () {
+      const play = yield* openApp
+      yield* play.expect(heading("Course studio")).toExist()
+      yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
+      expect(play.root.head().title).toBe("Studio in Socratic tutor")
+      yield* goTo(AppRoute.StudioCourse({ params: { courseId: CourseId.make("logic") } }))
+      yield* play.expect(heading("Course studio")).toExist()
+      yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
+      yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses", "aria-current": false })
+    }).pipe(Effect.provide(open("/studio").layer))
+  )
+
+  it.effect("draws the front door without the app's frame, signed in or not, and goes into the app from it", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
+      const play = yield* openApp
+      yield* play.expect(heading("Teaches by asking.")).toExist()
+      yield* play.expect(nav).toBeAbsent()
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(link("Skip to the page")).toBeAbsent()
+      yield* goTo(AppRoute.Today())
+      yield* play.expect(heading("Today")).toExist()
+      yield* play.expect(nav).toBeAbsent()
+      yield* play.expect(alert).toHaveText("Sign in to see your courses.")
+    }).pipe(Effect.provide(open("/welcome", { email: null }).layer))
   )
 
   it.effect("shows who is signed in, with their account's menu", () =>
