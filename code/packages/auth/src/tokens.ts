@@ -58,6 +58,12 @@ export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid,
   }
 }
 
+/** A version a token can name. */
+const checkVersion = (version: number) =>
+  Number.isInteger(version) && version >= 1 && version <= 9999
+    ? Effect.void
+    : Effect.fail(new TokenKeyRingInvalid({ reason: `Key version ${version} isn't a whole number from 1 to 9999` }))
+
 /** The HMAC keys for personal tokens, by version. New tokens use `active`; older versions still verify until removed. */
 export class TokenKeyRing extends Context.Service<
   TokenKeyRing,
@@ -73,9 +79,7 @@ export class TokenKeyRing extends Context.Service<
   ) {
     const keys = new Map<number, Mac.Key>()
     for (const [version, secret] of secrets) {
-      if (!Number.isInteger(version) || version < 1 || version > 9999) {
-        return yield* new TokenKeyRingInvalid({ reason: `Key version ${version} isn't a whole number from 1 to 9999` })
-      }
+      yield* checkVersion(version)
       keys.set(version, yield* Mac.key(Mac.hmacSha256, utf8.encode(Redacted.value(secret))))
     }
     if (!keys.has(active))
@@ -95,6 +99,8 @@ export class TokenKeyRing extends Context.Service<
     TokenKeyRing,
     Effect.gen(function* () {
       const active = yield* Config.Int("TOKEN_EDGE_KEY_VERSION").pipe(Config.withDefault(1))
+      // Checked before the loop, which would otherwise look up as many keys as a mistyped version says.
+      yield* checkVersion(active)
       const secrets: Array<readonly [number, Redacted.Redacted<string>]> = []
       for (let version = 1; version <= active; version++) {
         const named = Config.Redacted(`TOKEN_EDGE_KEY_V${version}`)

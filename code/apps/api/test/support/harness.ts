@@ -31,7 +31,13 @@ export const TEST_ENV = {
   TURNSTILE_SECRET: "turnstile-secret"
 }
 
-export const ConfigTest = (env: Partial<typeof TEST_ENV> = {}) =>
+/** Any setting there is, over the ones above. */
+export type TestEnv = Partial<typeof TEST_ENV> & {
+  readonly TOKEN_EDGE_KEY_VERSION?: string
+  readonly TOKEN_EDGE_KEY_PREVIOUS?: string
+}
+
+export const ConfigTest = (env: TestEnv = {}) =>
   WorkerConfig.layerConfig.pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...TEST_ENV, ...env })))
   )
@@ -73,7 +79,7 @@ export const directoryD1 = () => {
  */
 export const makeTestApp = (
   options: {
-    readonly env?: Partial<typeof TEST_ENV>
+    readonly env?: TestEnv
     readonly allow?: (key: string) => boolean
     readonly turnstile?: boolean
   } = {}
@@ -103,7 +109,9 @@ export const makeTestApp = (
     Layer.succeed(FailureCounter, { writeDataPoint: (point) => void seen.failures.push(point) }),
     Layer.succeed(OAuthPlatform, { kv: tableBackend(new KvTable(nodeSql())), execution: Effect.succeed(event) }),
     Layer.succeed(EdgeLimiter, {
-      allow: (key) => Effect.sync(() => (seen.limited.push(key), options.allow?.(key) ?? true))
+      allow: (key) => Effect.sync(() => (seen.limited.push(key), options.allow?.(key) ?? true)),
+      allowMail: (email) =>
+        Effect.sync(() => (seen.limited.push(`mail:${email}`), options.allow?.(`mail:${email}`) ?? true))
     }),
     Layer.succeed(Learners, {
       object: ({ learnerId }) => learners.object(learnerId),

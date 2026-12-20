@@ -41,7 +41,7 @@ export const learnerPorts = (client: LearnerClient<never>, principal: Principal)
   }),
   transcripts: TranscriptStore.of({
     appendTurns: (turns) =>
-      client.appendTurns({ turns }).pipe(
+      client.appendTurns({ principal, turns }).pipe(
         Effect.map(({ inserted }) => inserted),
         Effect.mapError((reason) => new WriteRefused({ reason }))
       ),

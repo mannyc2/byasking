@@ -20,6 +20,12 @@ export const siteOrigin = (domain: string, stage: string) => `https://${siteHost
 /** Sign-in mail is sent from the site's own hostname, which the stack onboards for Email Sending. */
 export const mailFrom = (domain: string, stage: string) => `sign-in@${siteHost(domain, stage)}`
 
+/**
+ * Whether a stage holds data worth keeping: prod, and the shared `dev` one that is deployed. A pull request's stage goes
+ * when the pull request closes, and a developer's own (`dev_<name>`, `local`) is theirs to throw away.
+ */
+export const keepsData = (stage: string) => !/^((pr|dev|local)[_-].*|local)$/.test(stage)
+
 /** Hosts where the Turnstile check is skipped, because a local `alchemy dev` page can't pass it. */
 export const isLocalHost = (hostname: string) =>
   hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname.endsWith(".localhost")

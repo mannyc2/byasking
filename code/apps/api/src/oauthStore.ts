@@ -41,6 +41,8 @@ CREATE INDEX IF NOT EXISTS kv_expires ON kv(expires_at) WHERE expires_at IS NOT 
 
 const MAX_LIST = 1000
 const SWEEP_BATCH = 100
+/** The highest code point there is. No key uses it, so a prefix followed by it sorts after every key under the prefix. */
+const LAST_CHARACTER = "\u{10FFFF}"
 
 export class KvTable {
   private readonly sql: SyncSql
@@ -51,20 +53,17 @@ export class KvTable {
 
   /** Seconds since the epoch, as KV counts expiry. */
   get(key: string, nowSeconds: number): string | null {
-    const row = this.sql.all("SELECT value, expires_at FROM kv WHERE key = ?", key)[0]
-    if (!row) return null
-    if (row.expires_at !== null && Number(row.expires_at) <= nowSeconds) {
-      this.sql.run("DELETE FROM kv WHERE key = ?", key)
-      return null
-    }
-    return String(row.value)
+    return this.getWithMetadata(key, nowSeconds).value
   }
 
   getWithMetadata(key: string, nowSeconds: number): { value: string | null; metadata: unknown } {
-    const value = this.get(key, nowSeconds)
-    if (value === null) return { value: null, metadata: null }
-    const row = this.sql.all("SELECT metadata FROM kv WHERE key = ?", key)[0]
-    return { value, metadata: row?.metadata == null ? null : JSON.parse(String(row.metadata)) }
+    const row = this.sql.all("SELECT value, expires_at, metadata FROM kv WHERE key = ?", key)[0]
+    if (!row) return { value: null, metadata: null }
+    if (row.expires_at !== null && Number(row.expires_at) <= nowSeconds) {
+      this.sql.run("DELETE FROM kv WHERE key = ?", key)
+      return { value: null, metadata: null }
+    }
+    return { value: String(row.value), metadata: row.metadata === null ? null : JSON.parse(String(row.metadata)) }
   }
 
   put(key: string, value: string, options: PutOptions | undefined, nowSeconds: number): void {
@@ -97,13 +96,15 @@ export class KvTable {
   list(options: ListOptions | undefined, nowSeconds: number): ListResult {
     const prefix = options?.prefix ?? ""
     const limit = Math.max(1, Math.min(options?.limit ?? MAX_LIST, MAX_LIST))
-    const after = options?.cursor ?? ""
+    // Keys compare by their UTF-8 bytes, so everything under the prefix lies between these two and the primary key's
+    // own order finds it without reading the rest.
+    const cursor = options?.cursor ?? ""
+    const [from, after] = cursor.startsWith(prefix) && cursor !== "" ? [cursor, ">"] : [prefix, ">="]
     const rows = this.sql.all(
-      "SELECT key, expires_at, metadata FROM kv WHERE substr(key, 1, ?) = ? AND key > ? " +
+      `SELECT key, expires_at, metadata FROM kv WHERE key ${after} ? AND key < ? ` +
         "AND (expires_at IS NULL OR expires_at > ?) ORDER BY key LIMIT ?",
-      prefix.length,
-      prefix,
-      after,
+      from,
+      `${prefix}${LAST_CHARACTER}`,
       nowSeconds,
       limit + 1
     )

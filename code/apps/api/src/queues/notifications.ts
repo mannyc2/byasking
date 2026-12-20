@@ -1,4 +1,5 @@
 import {
+  Array as Arr,
   Clock,
   Context,
   DateTime,
@@ -13,7 +14,7 @@ import {
 } from "effect"
 import { Mac } from "effect/crypto"
 import * as Base64 from "effect/encoding/Base64"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import { NotificationEndpoint, NotificationFailed, NotificationRouter, ReviewDue } from "@tutor/core"
 import type { LearnerId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
@@ -30,6 +31,10 @@ export class NotificationStore extends Context.Service<NotificationStore, KvBack
 
 const StoredEndpoint = Schema.fromJsonString(NotificationEndpoint)
 const endpointKey = (learnerId: LearnerId) => `endpoint:${learnerId}`
+/** How long one delivery may take, its own retries included. A longer outage waits for the queue's next delivery. */
+const DELIVER_WITHIN = "15 seconds"
+/** How many of a batch's reminders go out at once, so one slow endpoint doesn't hold up the rest. */
+const AT_ONCE = 5
 /** Longer than the queue can keep retrying one message. */
 const REMEMBER_SENT_SECONDS = 14 * 86_400
 
@@ -62,8 +67,8 @@ export class McpEventWebhook extends Context.Service<
         HttpClient.filterStatusOk,
         HttpClient.retryTransient({
           times: 3,
-          // Past 30 s the queue's own retry is the better wait.
-          schedule: Schedule.exponential("200 millis").pipe(Schedule.while(HttpClient.retryAfterAtMost("30 seconds")))
+          // An endpoint that asks for a longer wait than this delivery has gets it from the queue's own retry.
+          schedule: Schedule.exponential("200 millis").pipe(Schedule.while(HttpClient.retryAfterAtMost("5 seconds")))
         })
       )
       return {
@@ -87,7 +92,7 @@ export class McpEventWebhook extends Context.Service<
             )
           },
           Effect.scoped,
-          Effect.timeout("90 seconds"),
+          Effect.timeout(DELIVER_WITHIN),
           // A redirect would carry the signed event somewhere the learner never registered.
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
           Effect.mapError((cause) => new NotificationFailed({ channel: "webhook", cause }))
@@ -97,7 +102,14 @@ export class McpEventWebhook extends Context.Service<
   )
 }
 
-/** Sends a reminder to the learner's webhook if they have one, and by email if they don't or it can't be reached. */
+/** The endpoint answered 410 Gone, which says it is never coming back. */
+const isGone = ({ cause }: NotificationFailed) =>
+  HttpClientError.isHttpClientError(cause) && cause.response?.status === 410
+
+/**
+ * Sends a reminder to the learner's webhook if they have one, and by email if they don't or it can't be reached. An
+ * endpoint that says it is gone is forgotten, so the next reminder goes straight to email.
+ */
 export const notificationRouter = Layer.effect(
   NotificationRouter,
   Effect.gen(function* () {
@@ -125,7 +137,10 @@ export const notificationRouter = Layer.effect(
           .deliver(endpoint.value, due)
           .pipe(
             Effect.catch((error) =>
-              Effect.andThen(Effect.logWarning("Webhook failed, sending email", error), byEmail(due))
+              Effect.logWarning("Webhook failed, sending email", error).pipe(
+                Effect.andThen(isGone(error) ? store.delete(endpointKey(due.learnerId)) : Effect.void),
+                Effect.andThen(byEmail(due))
+              )
             )
           )
       }),
@@ -141,27 +156,33 @@ export const notificationRouter = Layer.effect(
 
 /**
  * Sends each reminder once. The queue may deliver a job again, so a sent job's key is remembered and a repeat is only
- * acknowledged. Jobs succeed and retry one by one: a failed one comes back without the rest being sent twice.
+ * acknowledged. Jobs succeed and retry one by one: a failed one comes back without the rest being sent twice. Several go
+ * out at once, and copies of the same job in one batch follow each other, so the second sees that the first was sent.
  */
 export const NotificationsConsumer = Effect.fn("NotificationsConsumer")(function* (
   messages: Stream.Stream<QueueMessage>
 ) {
   const store = yield* NotificationStore
   const router = yield* NotificationRouter
-  for (const { message, value: due } of yield* decodeBatch(ReviewDue, messages)) {
+
+  const send = Effect.fnUntraced(function* (due: ReviewDue) {
     const sentKey = `sent:${due.dedupeKey}`
-    if ((yield* store.get(sentKey)) !== null) {
-      message.ack()
-      continue
-    }
-    yield* router.dispatchDue(due).pipe(
-      Effect.andThen(
-        Effect.flatMap(DateTime.now, (now) =>
-          store.put(sentKey, DateTime.formatIso(now), { expirationTtl: REMEMBER_SENT_SECONDS })
-        )
-      ),
-      Effect.andThen(Effect.sync(message.ack)),
-      Effect.catchCause((cause) => Effect.andThen(ErrorReporter.report(cause), Effect.sync(message.retry)))
-    )
-  }
+    if ((yield* store.get(sentKey)) !== null) return
+    yield* router.dispatchDue(due)
+    yield* store.put(sentKey, DateTime.formatIso(yield* DateTime.now), { expirationTtl: REMEMBER_SENT_SECONDS })
+  })
+
+  const jobs = Object.values(Arr.groupBy(yield* decodeBatch(ReviewDue, messages), ({ value }) => value.dedupeKey))
+  yield* Effect.forEach(
+    jobs,
+    Effect.forEach(
+      ({ message, value: due }) =>
+        send(due).pipe(
+          Effect.andThen(Effect.sync(message.ack)),
+          Effect.catchCause((cause) => Effect.andThen(ErrorReporter.report(cause), Effect.sync(message.retry)))
+        ),
+      { discard: true }
+    ),
+    { concurrency: AT_ONCE, discard: true }
+  )
 })

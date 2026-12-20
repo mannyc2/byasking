@@ -4,11 +4,22 @@
  * The page side is the web app's own feed code.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { Deferred, Effect, Exit, Stream } from "effect"
+import { connect } from "node:net"
+import { DateTime, Deferred, Effect, Exit, Stream } from "effect"
 import * as Socket from "effect/socket/Socket"
 import type { Principal } from "@tutor/core"
-import { CourseId, EventId, HintCount, LearnerId, Level, type SessionHandle, SkillId, TokenId } from "@tutor/domain"
-import { learnerClient, learnerPorts, type WireResult } from "@tutor/learner-store"
+import {
+  CourseId,
+  EventId,
+  HintCount,
+  LearnerId,
+  Level,
+  type SessionHandle,
+  SkillId,
+  TokenId,
+  TurnId
+} from "@tutor/domain"
+import { learnerClient, learnerPorts, MAX_LIVE_SOCKETS, type WireResult } from "@tutor/learner-store"
 import { liveChanges } from "../../web/src/session/SessionFeed.ts"
 import { type Running, startWorkerd } from "./workerd/harness.ts"
 
@@ -29,7 +40,7 @@ let w: Running
 let sessionId: SessionHandle
 
 /** The agent's own store, over the same calls the Worker makes. */
-const { store } = learnerPorts(
+const { store, transcripts } = learnerPorts(
   learnerClient((method, wire) =>
     Effect.promise(async () => {
       const res = await fetch(`${w.http}/test/call`, {
@@ -96,6 +107,35 @@ const openPage = async (path: string) => {
   }
 }
 
+/** A page's socket a browser leaves by going to another page: it closes with 1001, which scripts can't send. */
+const openAndGoAway = (path: string) =>
+  new Promise<{ readonly code: number }>((resolve, reject) => {
+    const socket = connect(Number(new URL(w.http).port), "127.0.0.1")
+    const key = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64")
+    socket.write(
+      `GET ${path} HTTP/1.1\r\nHost: tutor\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+        `Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${key}\r\n\r\n`
+    )
+    let upgraded = false
+    socket.on("error", reject)
+    socket.on("data", (data: Buffer) => {
+      if (!upgraded) {
+        upgraded = true
+        // A masked close frame with a zero mask, holding the code.
+        socket.write(Buffer.from([0x88, 0x82, 0, 0, 0, 0, 1001 >> 8, 1001 & 0xff]))
+      } else if (data[0] === 0x88) {
+        resolve({ code: data.length >= 4 ? data.readUInt16BE(2) : 1005 })
+        socket.destroy()
+      }
+    })
+  })
+
+/** Waits for the object to let go of its closed sockets, and returns how many it still holds. */
+const settled = async (want: number) => {
+  for (let i = 0; i < 40 && (await socketsOpen()) !== want; i++) await new Promise((r) => setTimeout(r, 50))
+  return socketsOpen()
+}
+
 const socketsOpen = async () => (await fetch(`${w.http}/test/sockets?learner=${LEARNER}`)).json<number>()
 
 beforeAll(async () => {
@@ -136,8 +176,25 @@ describe("the live socket in workerd", () => {
     expect(await socketsOpen()).toBe(3)
     for (const page of [one, two, elsewhere]) await page.close()
     // A closed page lets go of its socket.
-    for (let i = 0; i < 20 && (await socketsOpen()) > 0; i++) await new Promise((r) => setTimeout(r, 50))
-    expect(await socketsOpen()).toBe(0)
+    expect(await settled(0)).toBe(0)
+  })
+
+  it("lets go of the socket of a page that went away", async () => {
+    await settled(0)
+    expect(await openAndGoAway(`/api/live?course=meno&user=${LEARNER}`)).toEqual({ code: expect.any(Number) })
+    expect(await settled(0)).toBe(0)
+  })
+
+  it(`holds ${MAX_LIVE_SOCKETS} pages of one learner, and refuses the next until one closes`, async () => {
+    await settled(0)
+    const path = `/api/live?course=meno&user=${LEARNER}`
+    const pages = await Promise.all(Array.from({ length: MAX_LIVE_SOCKETS }, () => openPage(path)))
+    await expect(openPage(path)).rejects.toThrow("refused")
+    await pages[0]!.close()
+    expect(await settled(MAX_LIVE_SOCKETS - 1)).toBe(MAX_LIVE_SOCKETS - 1)
+    const again = await openPage(path)
+    for (const page of [again, ...pages.slice(1)]) await page.close()
+    expect(await settled(0)).toBe(0)
   })
 
   it("feeds the page's own socket code: once as it opens, then at each change", async () => {
@@ -169,5 +226,37 @@ describe("the live socket in workerd", () => {
       )
     )
     expect(exit).toEqual(Exit.fail(expect.objectContaining({ _tag: "ApiFailed", status: 0 })))
+  })
+})
+
+describe("the learner's object on Durable Object SQLite", () => {
+  it("takes the largest writes: a course of 200 skills, and 500 transcript turns at once", async () => {
+    const skills = Array.from({ length: 200 }, (_, i) => ({
+      id: SkillId.make(`s${i}`),
+      name: `Skill ${i}`,
+      prerequisites: i === 0 ? [] : [SkillId.make(`s${i - 1}`)]
+    }))
+    const courseId = CourseId.make("large")
+    const turns = Array.from({ length: 500 }, (_, i) => ({
+      turnId: TurnId.make(`t${i}`),
+      externalSessionId: "conv",
+      courseId,
+      sessionId: null,
+      role: "learner" as const,
+      text: `Turn ${i}`,
+      source: "hook",
+      occurredAt: DateTime.makeUnsafe(i)
+    }))
+    const read = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* store.createCourse({ eventId: eventId(), courseId, title: "Large", skills })
+        expect(yield* transcripts.appendTurns(turns)).toBe(500)
+        const course = yield* store.getCourse({ courseId })
+        yield* store.deleteCourse({ eventId: eventId(), courseId })
+        return course
+      })
+    )
+    expect(read.skills).toHaveLength(200)
+    expect(await Effect.runPromise(transcripts.listTurns("conv"))).toEqual([])
   })
 })

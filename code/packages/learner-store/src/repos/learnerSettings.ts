@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { eq, sql } from "drizzle-orm"
-import { LearnerId, TextRejected } from "@tutor/domain"
+import { LearnerId, PROJECTION_VERSION, TextRejected } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { learner } from "../db/schema.ts"
 import { nowMs } from "../db/time.ts"
@@ -16,6 +16,9 @@ export interface LearnerCounters {
   readonly events: number
   readonly enrolments: number
   readonly skills: number
+  readonly turns: number
+  /** UTF-8 bytes of every stored turn's text. */
+  readonly turnBytes: number
 }
 
 const SINGLETON = 1
@@ -27,7 +30,10 @@ const SINGLETON = 1
 export class LearnerSettingsRepo extends Context.Service<
   LearnerSettingsRepo,
   {
-    /** Creates the settings row on the object's first activation; later calls leave it alone. */
+    /**
+     * Creates the settings row on the object's first activation; later calls leave it alone. A new learner's empty
+     * tables already match their empty log, so the row starts at this build's projection version.
+     */
     readonly ensure: (learnerId: LearnerId) => Effect.Effect<LearnerSettings, DbError>
     readonly getSettings: Effect.Effect<LearnerSettings, DbError>
     readonly getTimeZone: Effect.Effect<string, DbError>
@@ -36,7 +42,9 @@ export class LearnerSettingsRepo extends Context.Service<
     readonly setProjectionVersion: (version: number) => Effect.Effect<void, DbError>
     readonly counters: Effect.Effect<LearnerCounters, DbError>
     readonly addCounts: (delta: Partial<LearnerCounters>) => Effect.Effect<void, DbError>
-    readonly setCounts: (counts: LearnerCounters) => Effect.Effect<void, DbError>
+    readonly setCounts: (
+      counts: Pick<LearnerCounters, "events" | "enrolments" | "skills">
+    ) => Effect.Effect<void, DbError>
   }
 >()("@tutor/learner-store/repos/learnerSettings/LearnerSettingsRepo") {
   static readonly layer = Layer.effect(
@@ -69,7 +77,7 @@ export class LearnerSettingsRepo extends Context.Service<
       const ensure = Effect.fn("LearnerSettingsRepo.ensure")(function* (learnerId: LearnerId) {
         yield* db
           .insert(learner)
-          .values({ id: SINGLETON, learnerId, createdAt: yield* nowMs })
+          .values({ id: SINGLETON, learnerId, projectionVersion: PROJECTION_VERSION, createdAt: yield* nowMs })
           .onConflictDoNothing()
         return yield* getSettings
       })
@@ -93,12 +101,16 @@ export class LearnerSettingsRepo extends Context.Service<
           .set({
             eventCount: sql`${learner.eventCount} + ${delta.events ?? 0}`,
             enrolmentCount: sql`${learner.enrolmentCount} + ${delta.enrolments ?? 0}`,
-            skillCount: sql`${learner.skillCount} + ${delta.skills ?? 0}`
+            skillCount: sql`${learner.skillCount} + ${delta.skills ?? 0}`,
+            turnCount: sql`${learner.turnCount} + ${delta.turns ?? 0}`,
+            turnBytes: sql`${learner.turnBytes} + ${delta.turnBytes ?? 0}`
           })
           .where(eq(learner.id, SINGLETON))
       })
 
-      const setCounts = Effect.fn("LearnerSettingsRepo.setCounts")(function* (counts: LearnerCounters) {
+      const setCounts = Effect.fn("LearnerSettingsRepo.setCounts")(function* (
+        counts: Pick<LearnerCounters, "events" | "enrolments" | "skills">
+      ) {
         yield* update({ eventCount: counts.events, enrolmentCount: counts.enrolments, skillCount: counts.skills })
       })
 
@@ -112,7 +124,9 @@ export class LearnerSettingsRepo extends Context.Service<
         counters: Effect.map(row, (r) => ({
           events: r.eventCount,
           enrolments: r.enrolmentCount,
-          skills: r.skillCount
+          skills: r.skillCount,
+          turns: r.turnCount,
+          turnBytes: r.turnBytes
         })),
         addCounts,
         setCounts

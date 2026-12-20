@@ -15,6 +15,9 @@ export interface Limits {
   readonly maxSkills: number
   readonly maxEvents: number
   readonly maxTurnsPerAppend: number
+  readonly maxTranscriptTurns: number
+  /** UTF-8 bytes of transcript text, over every conversation the learner has stored. */
+  readonly maxTranscriptBytes: number
 }
 
 /** The learner's limits. The quotas are the design's; the write rates are this build's picks, to revisit with use. */
@@ -25,7 +28,9 @@ export const LearnerLimits = Context.Reference<Limits>("tutor/learner-store/Lear
     maxEnrolments: 2_000,
     maxSkills: 20_000,
     maxEvents: 500_000,
-    maxTurnsPerAppend: 500
+    maxTurnsPerAppend: 500,
+    maxTranscriptTurns: 200_000,
+    maxTranscriptBytes: 256 * 1024 * 1024
   })
 })
 

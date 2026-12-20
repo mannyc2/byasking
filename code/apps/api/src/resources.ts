@@ -1,4 +1,19 @@
+import * as Alchemy from "alchemy"
 import * as Cloudflare from "@alchemy.run/cloudflare"
+import { Effect, Layer } from "effect"
+import { keepsData } from "./site.ts"
+
+const { RemovalPolicy } = Alchemy
+
+/** Whether this stage holds data worth keeping. Alchemy then refuses any plan that would delete or replace it. */
+const holdsData = Effect.map(Alchemy.Stage, keepsData)
+const protectData = RemovalPolicy.protect(holdsData)
+
+/** The same for the API Worker, whose Durable Objects hold each learner's courses. A layer, as the Worker is one. */
+export const ProtectedWorker = Layer.effect(
+  RemovalPolicy.RemovalPolicy,
+  Effect.map(holdsData, (holds) => (holds ? "protect" : "destroy"))
+)
 
 /**
  * The directory of learners, and Better Auth's tables, which it migrates itself. Tokens, settings and learning data
@@ -8,7 +23,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 export const GlobalDb = Cloudflare.D1.Database("GlobalDb", {
   migrations: new URL("../../../packages/auth/drizzle", import.meta.url).pathname,
   readReplication: { mode: "auto" }
-})
+}).pipe(protectData)
 
 /** One data point per failure; the emailed alert counts these. */
 export const Failures = Cloudflare.AnalyticsEngine.Dataset("Failures")
@@ -22,4 +37,4 @@ export const NotificationsQueue = Cloudflare.Queues.Queue("NotificationsQueue")
 export const NotificationsDeadLetters = Cloudflare.Queues.Queue("NotificationsDeadLetters")
 
 /** Facts as newline-delimited JSON, one folder per day. */
-export const AnalyticsBucket = Cloudflare.R2.Bucket("AnalyticsBucket")
+export const AnalyticsBucket = Cloudflare.R2.Bucket("AnalyticsBucket").pipe(protectData)

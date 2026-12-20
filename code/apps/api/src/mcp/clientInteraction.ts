@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { Clock, Duration, Effect, Option, Redacted, Result, Schema } from "effect"
 import { McpSchema, McpServer } from "effect/ai"
 import { Mac, SecureRandom } from "effect/crypto"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -38,16 +38,17 @@ const formSchema = (schema: Schema.Constraint) => Schema.toJsonSchemaDocument(sc
  * the answer only if the state is ours, unexpired, for this learner and for this very question. Anything else asks
  * afresh, so a forged or stale answer is never taken for a yes.
  */
-export const mcpStateless = Layer.effect(
-  ClientInteraction,
-  Effect.gen(function* () {
-    const mac = yield* Mac.Mac
-    const random = yield* SecureRandom.SecureRandom
-    const { consentSecret } = yield* WorkerConfig
+const makeInteraction = Effect.gen(function* () {
+  const mac = yield* Mac.Mac
+  const random = yield* SecureRandom.SecureRandom
+  const { consentSecret } = yield* WorkerConfig
+  // Importing a key is work, and every call signs with the same one.
+  const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
+
+  const forCall = Effect.gen(function* () {
     const { learnerId } = yield* CurrentPrincipal
     const request = yield* McpSchema.McpRequestContext
     const { elicitation } = parseSurface(request)
-    const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
 
     const sign = Effect.fnUntraced(function* (question: Question) {
       const now = yield* Clock.currentTimeMillis
@@ -64,7 +65,9 @@ export const mcpStateless = Layer.effect(
 
     /** True only for a state this server signed for this learner, this question and the same subject, still in time. */
     const isAnswerTo = Effect.fnUntraced(function* (question: Question, requestState: string) {
-      const [payload = "", tag = ""] = requestState.split(".")
+      const parts = requestState.split(".")
+      if (parts.length !== 2) return false
+      const [payload = "", tag = ""] = parts
       const given = Base64Url.decode(tag)
       const text = Base64Url.decodeString(payload)
       if (Result.isFailure(given) || Result.isFailure(text)) return false
@@ -110,7 +113,7 @@ export const mcpStateless = Layer.effect(
       )
     })
 
-    return {
+    return ClientInteraction.of({
       askForm: ({ schema, ...question }) =>
         elicitation.form
           ? ask(question, { mode: "form", requestedSchema: formSchema(schema) }, Schema.decodeUnknownOption(schema))
@@ -121,16 +124,15 @@ export const mcpStateless = Layer.effect(
               ask(question, { mode: "url", url, elicitationId }, () => Option.some<void>(undefined))
             )
           : Effect.fail(new ElicitationUnsupported({ mode: "url" }))
-    }
+    })
   })
-)
+  return { forCall }
+})
 
 /** Gives every tool call a ClientInteraction bound to its caller. */
 export const InteractionMiddleware = McpServer.middleware<{ provides: ClientInteraction }>()(
   Effect.gen(function* () {
-    const services = yield* Effect.context<Mac.Mac | SecureRandom.SecureRandom | WorkerConfig>()
-    const perCall = Layer.provide(mcpStateless, Layer.succeedContext(services))
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- built anew for each call, from its request
-    return (effect) => Effect.provide(effect, perCall)
+    const { forCall } = yield* makeInteraction
+    return (effect) => Effect.provideServiceEffect(effect, ClientInteraction, forCall)
   })
 )

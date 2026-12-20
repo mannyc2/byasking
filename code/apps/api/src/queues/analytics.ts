@@ -5,8 +5,11 @@ import { AnalyticsFact } from "@tutor/domain"
 import { decodeBatch, type QueueMessage } from "./messages.ts"
 
 const encodeLine = Schema.encodeSync(Schema.fromJsonString(AnalyticsFact))
-/** One write can append several events under its eventId, and `seq` tells them apart. */
-const factKey = (fact: AnalyticsFact) => `${fact.eventId}:${fact.seq}`
+/**
+ * One write can append several events under its eventId, and `seq` tells them apart. Each learner's client picks its own
+ * event ids, so two learners can use the same one, and the pseudonym tells those apart.
+ */
+const factKey = (fact: AnalyticsFact) => `${fact.cohortId}:${fact.eventId}:${fact.seq}`
 const dayOf = (fact: AnalyticsFact) => DateTime.formatIsoDateUtc(fact.occurredAt)
 
 /** Where fact files go: the analytics bucket. */
@@ -20,8 +23,8 @@ export class FactFiles extends Context.Service<
 /**
  * The default sink: newline-delimited JSON in R2, one file per day in the batch. A file is named after the facts in it,
  * so writing the same batch twice writes the same files. A redelivered fact can still land in a second file when the
- * queue batches it differently, so readers keep one row per `eventId` and `seq`. Another sink, such as Postgres, is
- * another layer for the same port.
+ * queue batches it differently, so readers keep one row per `cohortId`, `eventId` and `seq`. Another sink, such as
+ * Postgres, is another layer for the same port.
  */
 export const analyticsSinkR2 = Layer.effect(
   AnalyticsSink,

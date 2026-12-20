@@ -57,6 +57,20 @@ describe("AnalyticsConsumer", () => {
     }).pipe(Effect.provide(layer))
   })
 
+  it.effect("keeps both facts when two learners used the same event id", () => {
+    const { files, layer, rows } = setup()
+    return Effect.gen(function* () {
+      const other = fact(1, undefined, { cohortId: "d".repeat(22) })
+      yield* AnalyticsConsumer(batchOf([fact(1), other]).stream)
+      expect(rows()).toHaveLength(2)
+      // Alone in a batch each, they go to different files, so neither overwrites the other.
+      files.clear()
+      yield* AnalyticsConsumer(batchOf([fact(1)]).stream)
+      yield* AnalyticsConsumer(batchOf([other]).stream)
+      expect(files.size).toBe(2)
+    }).pipe(Effect.provide(layer))
+  })
+
   it.effect("sends back only the message it can't read", () => {
     const { layer, rows } = setup()
     return Effect.gen(function* () {

@@ -1,15 +1,21 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import { and, asc, eq, gt, or } from "drizzle-orm"
+import { and, asc, count, eq, gt, or, sql } from "drizzle-orm"
+import type { CourseId } from "@tutor/domain"
 import { TranscriptTurn } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { transcriptTurns } from "../db/schema.ts"
+import { insertsOf } from "../db/statements.ts"
 import { utc } from "../db/time.ts"
 
 export interface AppendTurnsResult {
   readonly inserted: number
   /** Turns already stored under the same (externalSessionId, turnId): a retried upload. */
   readonly duplicates: number
+  /** UTF-8 bytes of the inserted turns' text. */
+  readonly bytes: number
 }
+
+const textBytes = sql<number>`length(CAST(${transcriptTurns.text} AS BLOB))`.mapWith(Number)
 
 const decodeTurn = Schema.decodeUnknownSync(TranscriptTurn)
 
@@ -25,6 +31,13 @@ export class TranscriptRepo extends Context.Service<
       readonly limit: number
       readonly after?: { readonly occurredAt: DateTime.Utc; readonly turnId: string }
     }) => Effect.Effect<ReadonlyArray<TranscriptTurn>, DbError>
+    /**
+     * Deletes the turns about a course: the ones sent with its id, and the ones sent with a session of it. Returns what
+     * went. Runs before the course's sessions are deleted.
+     */
+    readonly forgetCourse: (
+      courseId: CourseId
+    ) => Effect.Effect<{ readonly turns: number; readonly bytes: number }, DbError>
   }
 >()("@tutor/learner-store/repos/transcripts/TranscriptRepo") {
   static readonly layer = Layer.effect(
@@ -33,24 +46,16 @@ export class TranscriptRepo extends Context.Service<
       const { db } = yield* LearnerDb
 
       const appendTurns = Effect.fn("TranscriptRepo.appendTurns")(function* (turns: ReadonlyArray<TranscriptTurn>) {
-        if (turns.length === 0) return { inserted: 0, duplicates: 0 }
-        const rows = yield* db
-          .insert(transcriptTurns)
-          .values(
-            turns.map((t) => ({
-              turnId: t.turnId,
-              externalSessionId: t.externalSessionId,
-              courseId: t.courseId,
-              sessionId: t.sessionId,
-              role: t.role,
-              text: t.text,
-              source: t.source,
-              occurredAt: DateTime.toEpochMillis(t.occurredAt)
-            }))
-          )
-          .onConflictDoNothing()
-          .returning({ turnId: transcriptTurns.turnId })
-        return { inserted: rows.length, duplicates: turns.length - rows.length }
+        const rows = turns.map((t) => ({ ...t, occurredAt: DateTime.toEpochMillis(t.occurredAt) }))
+        const stored = yield* Effect.forEach(insertsOf(transcriptTurns, rows), (some) =>
+          db.insert(transcriptTurns).values(some).onConflictDoNothing().returning({ bytes: textBytes })
+        )
+        const inserted = stored.flat()
+        return {
+          inserted: inserted.length,
+          duplicates: turns.length - inserted.length,
+          bytes: inserted.reduce((n, r) => n + r.bytes, 0)
+        }
       })
 
       const listTurns = Effect.fn("TranscriptRepo.listTurns")(function* (input: {
@@ -80,7 +85,20 @@ export class TranscriptRepo extends Context.Service<
         return rows.map((r) => decodeTurn({ ...r, occurredAt: DateTime.formatIso(utc(r.occurredAt)) }))
       })
 
-      return TranscriptRepo.of({ appendTurns, listTurns })
+      const forgetCourse = Effect.fn("TranscriptRepo.forgetCourse")(function* (courseId: CourseId) {
+        const about = or(
+          eq(transcriptTurns.courseId, courseId),
+          sql`${transcriptTurns.sessionId} IN (SELECT session_id FROM sessions WHERE course_id = ${courseId})`
+        )
+        const found = yield* db
+          .select({ turns: count(), bytes: sql<number>`coalesce(sum(${textBytes}), 0)`.mapWith(Number) })
+          .from(transcriptTurns)
+          .where(about)
+        yield* db.delete(transcriptTurns).where(about)
+        return found[0] ?? { turns: 0, bytes: 0 }
+      })
+
+      return TranscriptRepo.of({ appendTurns, listTurns, forgetCourse })
     })
   )
 }

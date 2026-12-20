@@ -1,12 +1,14 @@
 import { Config, Context, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Mac } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, min } from "drizzle-orm"
+import { and, asc, eq, isNotNull, isNull, lt, lte, max, min, or } from "drizzle-orm"
 import { AnalyticsFact, CohortId, type EventRecord, type LearnerId, toAnalyticsFact } from "@tutor/domain"
 import { ReviewDue } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { outbox } from "../db/schema.ts"
+import { insertsOf, isOneOf } from "../db/statements.ts"
 import { nowMs, utcOption } from "../db/time.ts"
+import { jsonBytes, queueBatches } from "../queueBatches.ts"
 
 const utf8 = new TextEncoder()
 
@@ -44,6 +46,8 @@ export type OutboxMessage =
   | { readonly id: number; readonly dedupeKey: string; readonly channel: "notification"; readonly reminder: ReviewDue }
   | { readonly id: number; readonly dedupeKey: string; readonly channel: "analytics"; readonly fact: AnalyticsFact }
 
+export type OutboxChannel = OutboxMessage["channel"]
+
 /** How long a sent row is kept before {@link OutboxRepo} prunes it. */
 export const OUTBOX_RETENTION = Duration.days(1)
 
@@ -69,19 +73,26 @@ export class OutboxRepo extends Context.Service<
     /** Schedules the learner's next review reminder, replacing any pending one. */
     readonly scheduleReminder: (reminder: ReviewDue) => Effect.Effect<void, DbError>
     readonly cancelReminders: Effect.Effect<void, DbError>
-    /** Rows ready to send, oldest first. */
-    readonly pending: (limit: number) => Effect.Effect<ReadonlyArray<OutboxMessage>, DbError>
+    /** The due time the last reminder sent was for. Reviews due up to then have had theirs. */
+    readonly lastReminded: Effect.Effect<Option.Option<DateTime.Utc>, DbError>
+    /** A channel's rows ready to send, oldest first. */
+    readonly pending: (channel: OutboxChannel, limit: number) => Effect.Effect<ReadonlyArray<OutboxMessage>, DbError>
     /**
-     * Sends ready rows through `dispatch` and marks them sent once it succeeds. If it fails they stay pending for the
-     * next drain; a row already marked is never sent again. Returns how many were sent.
+     * Sends a channel's ready rows through `dispatch`, in batches a queue takes whole, and marks each batch sent once
+     * it succeeds. At the first failure the rest stay pending for the next drain; a row already marked is never sent
+     * again. Returns how many were sent.
      */
     readonly drain: <E, R>(
+      channel: OutboxChannel,
       dispatch: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, E, R>,
       limit: number
     ) => Effect.Effect<number, E | DbError, R>
     /** When the next pending row becomes ready. */
     readonly nextAvailableAt: Effect.Effect<Option.Option<DateTime.Utc>, DbError>
-    /** Deletes rows sent more than {@link OUTBOX_RETENTION} ago. Returns how many. */
+    /**
+     * Deletes rows sent more than {@link OUTBOX_RETENTION} ago, and returns how many. The last reminder sent stays:
+     * it is what says which reviews have had theirs.
+     */
     readonly prune: Effect.Effect<number, DbError>
   }
 >()("@tutor/learner-store/repos/outbox/OutboxRepo") {
@@ -105,8 +116,10 @@ export class OutboxRepo extends Context.Service<
           availableAt: now,
           createdAt: now
         }))
-        const inserted = yield* db.insert(outbox).values(rows).onConflictDoNothing().returning({ id: outbox.id })
-        return inserted.length
+        const inserted = yield* Effect.forEach(insertsOf(outbox, rows), (some) =>
+          db.insert(outbox).values(some).onConflictDoNothing().returning({ id: outbox.id })
+        )
+        return inserted.flat().length
       })
 
       const cancelReminders = Effect.asVoid(
@@ -128,37 +141,43 @@ export class OutboxRepo extends Context.Service<
           .onConflictDoNothing()
       })
 
-      const pending = Effect.fn("OutboxRepo.pending")(function* (limit: number) {
-        const rows = yield* db
+      const lastReminded = db
+        .select({ last: max(outbox.availableAt) })
+        .from(outbox)
+        .where(and(eq(outbox.channel, "notification"), isNotNull(outbox.dispatchedAt)))
+        .pipe(
+          Effect.map((rows) => utcOption(rows[0]?.last ?? null)),
+          Effect.withSpan("OutboxRepo.lastReminded")
+        )
+
+      const ready = Effect.fnUntraced(function* (channel: OutboxChannel, limit: number) {
+        return yield* db
           .select()
           .from(outbox)
-          .where(and(isNull(outbox.dispatchedAt), lte(outbox.availableAt, yield* nowMs)))
+          .where(and(eq(outbox.channel, channel), isNull(outbox.dispatchedAt), lte(outbox.availableAt, yield* nowMs)))
           .orderBy(asc(outbox.availableAt), asc(outbox.id))
           .limit(limit)
-        return rows.map(toMessage)
+      })
+
+      const pending = Effect.fn("OutboxRepo.pending")(function* (channel: OutboxChannel, limit: number) {
+        return (yield* ready(channel, limit)).map(toMessage)
       })
 
       const drain = Effect.fn("OutboxRepo.drain")(function* <E, R>(
+        channel: OutboxChannel,
         dispatch: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, E, R>,
         limit: number
       ) {
-        const ready = yield* pending(limit)
-        if (ready.length === 0) return 0
-        yield* dispatch(ready)
-        const sent = yield* db
-          .update(outbox)
-          .set({ dispatchedAt: yield* nowMs })
-          .where(
-            and(
-              isNull(outbox.dispatchedAt),
-              inArray(
-                outbox.id,
-                ready.map((m) => m.id)
-              )
-            )
-          )
-          .returning({ id: outbox.id })
-        return sent.length
+        const rows = yield* ready(channel, limit)
+        for (const batch of queueBatches(rows, (r) => jsonBytes(r.payload))) {
+          yield* dispatch(batch.map(toMessage))
+          const ids = batch.map((r) => r.id)
+          yield* db
+            .update(outbox)
+            .set({ dispatchedAt: yield* nowMs })
+            .where(and(isNull(outbox.dispatchedAt), isOneOf(outbox.id, ids)))
+        }
+        return rows.length
       })
 
       const nextAvailableAt = db
@@ -172,14 +191,30 @@ export class OutboxRepo extends Context.Service<
 
       const prune = Effect.gen(function* () {
         const cutoff = (yield* nowMs) - Duration.toMillis(OUTBOX_RETENTION)
+        const last = Option.match(yield* lastReminded, { onNone: () => 0, onSome: DateTime.toEpochMillis })
         const gone = yield* db
           .delete(outbox)
-          .where(and(isNotNull(outbox.dispatchedAt), lt(outbox.dispatchedAt, cutoff)))
+          .where(
+            and(
+              isNotNull(outbox.dispatchedAt),
+              lt(outbox.dispatchedAt, cutoff),
+              or(eq(outbox.channel, "analytics"), lt(outbox.availableAt, last))
+            )
+          )
           .returning({ id: outbox.id })
         return gone.length
       }).pipe(Effect.withSpan("OutboxRepo.prune"))
 
-      return OutboxRepo.of({ enqueueFacts, scheduleReminder, cancelReminders, pending, drain, nextAvailableAt, prune })
+      return OutboxRepo.of({
+        enqueueFacts,
+        scheduleReminder,
+        cancelReminders,
+        lastReminded,
+        pending,
+        drain,
+        nextAvailableAt,
+        prune
+      })
     })
   )
 }

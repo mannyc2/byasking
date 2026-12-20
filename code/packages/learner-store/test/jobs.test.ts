@@ -63,7 +63,7 @@ describe("jobs", () => {
       yield* Recorded.use((r) => Ref.set(r.sockets, [socket]))
       const job = yield* start()
       yield* client.cancelJob({ jobId: job.jobId })
-      expect(yield* receivedBy(socket, 2)).toEqual([
+      expect(receivedBy(socket)).toEqual([
         { _tag: "JobChanged", jobId: job.jobId, status: "working" },
         { _tag: "JobChanged", jobId: job.jobId, status: "cancelled" }
       ])

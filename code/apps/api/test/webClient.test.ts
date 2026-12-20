@@ -21,7 +21,11 @@ const tab = (user: string | null) => {
     HttpClient.make((request) =>
       Effect.promise(async () => {
         sent.push(request.headers[BOOKMARK_HEADER])
-        const headers = { ...request.headers, ...(user === null ? {} : { cookie: `test_session=${user}` }) }
+        const headers = {
+          ...request.headers,
+          "sec-fetch-site": "same-origin",
+          ...(user === null ? {} : { cookie: `test_session=${user}` })
+        }
         const body = request.body._tag === "Uint8Array" ? { body: new Uint8Array(request.body.body) } : {}
         return HttpClientResponse.fromWeb(
           request,

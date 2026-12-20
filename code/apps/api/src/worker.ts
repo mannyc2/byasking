@@ -23,6 +23,7 @@ import { ErrorReporterLive, FailureCounter } from "./errorReporter.ts"
 import { Mailer } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
+import { DeadLetterConsumer } from "./queues/deadLetters.ts"
 import {
   McpEventWebhook,
   notificationRouter,
@@ -37,7 +38,8 @@ import {
   Failures,
   GlobalDb,
   NotificationsDeadLetters,
-  NotificationsQueue
+  NotificationsQueue,
+  ProtectedWorker
 } from "./resources.ts"
 import { EdgeLimiter, type LearnerAddress, Learners, WebAccounts } from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
@@ -48,6 +50,11 @@ export class Api extends Cloudflare.Worker<Api, {}, Learner | OAuthStore>()("Api
 const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
   Layer.provideMerge(SecureRandom.layerWebCrypto)
 )
+
+/** Each version's key has a name of its own, so a rotation makes a new one and leaves the one before it in place. */
+const tokenKey = Effect.fnUntraced(function* (version: number) {
+  return yield* (yield* Alchemy.Random(version === 1 ? "TokenEdgeKey" : `TokenEdgeKeyV${version}`)).text
+})
 
 export default Api.make(
   Effect.map(Alchemy.Random("AnalyticsKey"), (analyticsKey) => ({
@@ -62,6 +69,8 @@ export default Api.make(
     // the stage (see site.ts); the stack gives the web Worker that hostname and onboards it for Email Sending.
     const domain = yield* Config.String("TUTOR_DOMAIN")
     const stage = yield* Alchemy.Stage
+    // Raise this by one to rotate the key that signs personal tokens. The version before keeps working until the next.
+    const keyVersion = yield* Config.Int("TOKEN_EDGE_KEY_VERSION").pipe(Config.withDefault(1))
     const inspect = yield* Config.Boolean("EFFECT_DEVTOOLS").pipe(Config.withDefault(false))
 
     const learners = yield* Learner
@@ -70,6 +79,10 @@ export default Api.make(
     const failures = yield* Cloudflare.AnalyticsEngine.WriteDataset(Failures)
     const bucket = yield* Cloudflare.R2.WriteBucket(yield* AnalyticsBucket)
     const edge = yield* Cloudflare.RateLimit("EDGE_LIMIT", { namespaceId: 1001, simple: { limit: 120, period: 60 } })
+    const signInMail = yield* Cloudflare.RateLimit("SIGN_IN_MAIL_LIMIT", {
+      namespaceId: 1002,
+      simple: { limit: 5, period: 60 }
+    })
 
     // Secrets Alchemy owns and keeps in its state. Yielding a resource's attribute binds it to the Worker and gives back
     // an accessor, which has a value only in the running Worker.
@@ -79,7 +92,9 @@ export default Api.make(
     })
     const secrets = {
       consentSecret: yield* (yield* Alchemy.Random("ConsentSecret")).text,
-      tokenEdgeKey: yield* (yield* Alchemy.Random("TokenEdgeKey")).text,
+      tokenEdgeKey: yield* tokenKey(keyVersion),
+      tokenEdgeKeyVersion: Effect.succeed(keyVersion),
+      previousTokenEdgeKey: keyVersion > 1 ? Effect.asSome(yield* tokenKey(keyVersion - 1)) : Effect.succeedNone,
       turnstileSiteKey: yield* turnstile.sitekey,
       turnstileSecret: yield* turnstile.secret
     }
@@ -96,6 +111,14 @@ export default Api.make(
     const stubOf = ({ jurisdiction, learnerId }: LearnerAddress) =>
       (jurisdiction === "e" ? learners.jurisdiction("eu") : learners).getByName(learnerId)
 
+    const within = (limiter: typeof edge) => (key: string) =>
+      limiter.limit({ key }).pipe(
+        Effect.map(({ success }) => success),
+        // A learner's object has limits of its own and sign-in has its check, so a limiter that's down lets the call by.
+        Effect.catch((error) => Effect.as(Effect.logWarning("The edge limiter failed", error), true)),
+        inWorker
+      )
+
     const DatabaseLive = Layer.effect(GlobalDatabase, database.raw)
     const BindingsLive = Layer.mergeAll(
       DatabaseLive,
@@ -107,15 +130,7 @@ export default Api.make(
         object: (learner) => learnerClientFromStub(stubOf(learner)),
         live: (learner, request) => Effect.orDie(stubOf(learner).fetch(request))
       }),
-      Layer.succeed(EdgeLimiter, {
-        allow: (key) =>
-          edge.limit({ key }).pipe(
-            Effect.map(({ success }) => success),
-            // The learner's object has limits of its own, so a limiter that's down lets the call through.
-            Effect.catch((error) => Effect.as(Effect.logWarning("The edge limiter failed", error), true)),
-            inWorker
-          )
-      }),
+      Layer.succeed(EdgeLimiter, { allow: within(edge), allowMail: within(signInMail) }),
       Layer.succeed(OAuthPlatform, {
         kv: stores.getByName(OAUTH_STORE_NAME),
         // SAFETY: both types are workerd's ExecutionContext. Alchemy's imports it, and the library's is the global one,
@@ -179,6 +194,12 @@ export default Api.make(
       },
       (messages) => running(NotificationsConsumer(messages))
     )
+    yield* Cloudflare.Queues.consumeQueueMessages<unknown>(yield* AnalyticsDeadLetters, (messages) =>
+      running(DeadLetterConsumer("AnalyticsDeadLetters", messages))
+    )
+    yield* Cloudflare.Queues.consumeQueueMessages<unknown>(yield* NotificationsDeadLetters, (messages) =>
+      running(DeadLetterConsumer("NotificationsDeadLetters", messages))
+    )
 
     const app =
       services === undefined
@@ -186,7 +207,7 @@ export default Api.make(
         : running(yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provide(services)))
     return { fetch: app }
   }).pipe(
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the Worker's entry point
+    // @effect-diagnostics-next-line strictEffectProvide:off -- the Worker's entry point
     Effect.provide(
       Layer.mergeAll(
         LearnerLive.pipe(Layer.provide(OutboxQueues)),
@@ -199,6 +220,8 @@ export default Api.make(
         Cloudflare.Queues.EventSourceLive,
         Cloudflare.RateLimitBinding
       )
-    )
+    ),
+    // What the program declares sets its own policy, so the Worker's stays with the Worker.
+    Effect.provideService(Alchemy.RemovalPolicy.RemovalPolicy, "destroy")
   )
-)
+).pipe(Layer.provide(ProtectedWorker))

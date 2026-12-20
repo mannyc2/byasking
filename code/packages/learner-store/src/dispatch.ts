@@ -34,10 +34,11 @@ const encodeFact = Schema.encodeEffect(AnalyticsFact)
 export class OutboxDispatcher extends Context.Service<
   OutboxDispatcher,
   {
+    /** Sends one batch: the caller keeps it within what a queue takes, see `queueBatches`. */
     readonly send: (messages: ReadonlyArray<OutboxMessage>) => Effect.Effect<void, OutboxDispatchFailed>
   }
 >()("@tutor/learner-store/dispatch/OutboxDispatcher") {
-  /** Splits a batch by channel and sends each part, encoded, to its queue. */
+  /** Splits a batch by channel and sends each part, encoded, to its queue in one call. */
   static readonly fromQueues = (queues: QueueSenders): OutboxDispatcher["Service"] =>
     OutboxDispatcher.of({
       send: Effect.fn("OutboxDispatcher.send")(function* (messages) {

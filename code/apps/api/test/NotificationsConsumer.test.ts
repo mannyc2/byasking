@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Option, Redacted } from "effect"
+import { Effect, Fiber, Layer, Option, Redacted } from "effect"
+import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { NotificationRouter } from "@tutor/core"
 import { LearnerId } from "@tutor/domain"
@@ -28,11 +29,27 @@ const due = (key: string, learnerId = "lrn_ada") => ({
   dueCount: 3
 })
 
-const setup = (options: { readonly webhookStatus?: number; readonly mailFails?: (to: string) => boolean } = {}) => {
+const setup = (
+  options: {
+    readonly webhookStatus?: number
+    /** Answers instead of the endpoint. */
+    readonly webhook?: () => Effect.Effect<never>
+    readonly mailFails?: (to: string) => boolean
+    readonly beforeMail?: Effect.Effect<void>
+  } = {}
+) => {
   const mail: Array<MailMessage> = []
   const http = fakeHttp(() => new Response(null, { status: options.webhookStatus ?? 202 }))
   const layer = notificationRouter.pipe(
-    Layer.provide(McpEventWebhook.layer.pipe(Layer.provide(http.layer))),
+    Layer.provide(
+      McpEventWebhook.layer.pipe(
+        Layer.provide(
+          options.webhook === undefined
+            ? http.layer
+            : Layer.succeed(HttpClient.HttpClient, HttpClient.make(options.webhook))
+        )
+      )
+    ),
     Layer.provideMerge(Layer.succeed(NotificationStore, tableBackend(new KvTable(nodeSql())))),
     Layer.provide(
       Layer.succeed(LearnerContacts, {
@@ -44,7 +61,10 @@ const setup = (options: { readonly webhookStatus?: number; readonly mailFails?: 
         send: (message) =>
           options.mailFails?.(message.to)
             ? Effect.fail(new MailFailed({ code: "E_UNKNOWN" }))
-            : Effect.sync(() => void mail.push(message))
+            : Effect.andThen(
+                options.beforeMail ?? Effect.void,
+                Effect.sync(() => void mail.push(message))
+              )
       })
     ),
     Layer.provide(Layer.merge(ConfigTest(), CryptoTest))
@@ -66,6 +86,33 @@ describe("NotificationsConsumer", () => {
       expect(mail[0]!.text).toContain("https://tutor-dev.tutor.test")
       expect(first.settled).toEqual({ m1: "ack", m2: "ack", m3: "ack" })
       expect(again.settled).toEqual({ m1: "ack", m2: "ack" })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("sends five at a time, so one slow delivery doesn't hold up the rest", () => {
+    let busy = 0
+    let most = 0
+    const { layer, mail } = setup({
+      beforeMail: Effect.sync(() => {
+        busy += 1
+        most = Math.max(most, busy)
+      }).pipe(
+        Effect.andThen(Effect.sleep("1 second")),
+        Effect.andThen(
+          Effect.sync(() => {
+            busy -= 1
+          })
+        )
+      )
+    })
+    return Effect.gen(function* () {
+      const { settled, stream } = batchOf(Array.from({ length: 10 }, (_, i) => due(`r${i}`)))
+      const sending = yield* Effect.forkChild(NotificationsConsumer(stream))
+      yield* TestClock.adjust("2 seconds")
+      yield* Fiber.join(sending)
+      expect(most).toBe(5)
+      expect(mail).toHaveLength(10)
+      expect(Object.values(settled)).toEqual(Array.from({ length: 10 }, () => "ack"))
     }).pipe(Effect.provide(layer))
   })
 
@@ -105,8 +152,36 @@ describe("McpEventWebhook", () => {
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect("falls back to email when the endpoint refuses, and stops once it is turned off", () => {
+  it.effect("forgets an endpoint that says it is gone, and mails that reminder and the next", () => {
     const { layer, mail, requests } = setup({ webhookStatus: 410 })
+    return Effect.gen(function* () {
+      yield* register
+      const first = batchOf([due("r1")])
+      yield* NotificationsConsumer(first.stream)
+      yield* NotificationsConsumer(batchOf([due("r2")]).stream)
+      expect(requests).toHaveLength(1)
+      expect(mail).toHaveLength(2)
+      expect(first.settled).toEqual({ m1: "ack" })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("gives up on an endpoint that doesn't answer in 15 seconds, and mails instead", () => {
+    const { layer, mail } = setup({ webhook: () => Effect.never })
+    return Effect.gen(function* () {
+      yield* register
+      const { settled, stream } = batchOf([due("r1")])
+      const sending = yield* Effect.forkChild(NotificationsConsumer(stream))
+      yield* TestClock.adjust("14 seconds")
+      expect(mail).toEqual([])
+      yield* TestClock.adjust("1 second")
+      yield* Fiber.join(sending)
+      expect(mail).toHaveLength(1)
+      expect(settled).toEqual({ m1: "ack" })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("falls back to email when the endpoint refuses, and stops once it is turned off", () => {
+    const { layer, mail, requests } = setup({ webhookStatus: 403 })
     return Effect.gen(function* () {
       yield* register
       const refused = batchOf([due("r1")])

@@ -1,10 +1,21 @@
 import { Context, type DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { and, desc, eq, gt, isNull, lt, ne } from "drizzle-orm"
-import { Agent, CourseId, SessionClosed, SessionHandle, SkillId, TokenId } from "@tutor/domain"
+import { and, desc, eq, gt, isNull, lt, ne, not, sql } from "drizzle-orm"
+import {
+  Agent,
+  CourseId,
+  type CourseState,
+  type OpenSession,
+  SessionClosed,
+  SessionHandle,
+  SkillId,
+  TokenId
+} from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { sessions } from "../db/schema.ts"
+import { insertsOf, isOneOf } from "../db/statements.ts"
 import { nowMs, utc, utcOption } from "../db/time.ts"
+import { sessionRow, toOpenSession } from "./projectionRows.ts"
 
 /** Another agent counts as tutoring the course right now if its session was seen this recently. */
 export const SESSION_LEASE = Duration.minutes(10)
@@ -57,6 +68,14 @@ export class SessionRepo extends Context.Service<
     /** Closes every session idle past {@link SESSION_STALE_AFTER}; returns how many. */
     readonly closeStale: Effect.Effect<number, DbError>
     readonly latest: (courseId: CourseId) => Effect.Effect<Option.Option<SessionRow>, DbError>
+    /**
+     * Brings a course's rows in step with the log. `open` is every session of the course the log has started and not
+     * ended: live ones are written as they stand, and a row the log has ended closes with the plan the course now has.
+     * One idle past {@link SESSION_STALE_AFTER} is left to `closeStale`.
+     */
+    readonly sync: (course: CourseState, open: ReadonlyArray<OpenSession>) => Effect.Effect<void, DbError>
+    /** Every session not closed yet. */
+    readonly allOpen: Effect.Effect<ReadonlyArray<OpenSession>, DbError>
   }
 >()("@tutor/learner-store/repos/sessions/SessionRepo") {
   static readonly layer = Layer.effect(
@@ -155,7 +174,50 @@ export class SessionRepo extends Context.Service<
         return Option.map(Option.fromNullishOr(rows[0]), toRow)
       })
 
-      return SessionRepo.of({ open, touch, end, closeStale, latest })
+      const sync = Effect.fn("SessionRepo.sync")(function* (course: CourseState, open: ReadonlyArray<OpenSession>) {
+        const now = yield* nowMs
+        const live = open.map(sessionRow).filter((r) => r.lastSeenAt >= now - Duration.toMillis(SESSION_STALE_AFTER))
+        for (const rows of insertsOf(sessions, live)) {
+          yield* db
+            .insert(sessions)
+            .values(rows)
+            .onConflictDoUpdate({
+              target: sessions.sessionId,
+              set: {
+                client: sql`excluded.client`,
+                // A command renews its session's row itself, for more than the log counts as activity.
+                lastSeenAt: sql`max(${sessions.lastSeenAt}, excluded.last_seen_at)`,
+                endedAt: null
+              }
+            })
+        }
+        yield* db
+          .update(sessions)
+          .set({ endedAt: now, focusNext: course.lastFocusNext, nextStep: course.lastNextStep })
+          .where(
+            and(
+              eq(sessions.courseId, course.courseId),
+              isNull(sessions.endedAt),
+              not(
+                isOneOf(
+                  sessions.sessionId,
+                  open.map((s) => s.session)
+                )
+              )
+            )
+          )
+      })
+
+      const allOpen = db
+        .select()
+        .from(sessions)
+        .where(isNull(sessions.endedAt))
+        .pipe(
+          Effect.map((rows) => rows.map(toOpenSession)),
+          Effect.withSpan("SessionRepo.allOpen")
+        )
+
+      return SessionRepo.of({ open, touch, end, closeStale, latest, sync, allOpen })
     })
   )
 }
