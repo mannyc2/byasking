@@ -15,8 +15,13 @@ describe("SKILL.md", () => {
     expect([...named].filter((name) => !tools.has(name))).toEqual(["confuses_area_with_side"])
   })
   it("has none of the old loop left in it", () => {
-    for (const gone of ["answerSummary", "note_misconception", "read_answer", "show_beat", "1,500"]) {
+    for (const gone of ["answerSummary", "note_misconception", "1,500"]) {
       expect(SKILL_MD).not.toContain(gone)
     }
+  })
+  it("covers the stage, the board, the texts and the skill map", () => {
+    const verbs = ["show_beat", "read_answer", "update_stage", "guide_diagram", "check_diagram", "show_diagram"]
+    const more = ["patch_diagram", "search_corpus", "get_passage", "find_beats", "edit_skill_map"]
+    for (const verb of [...verbs, ...more]) expect(SKILL_MD).toContain(`\`${verb}\``)
   })
 })

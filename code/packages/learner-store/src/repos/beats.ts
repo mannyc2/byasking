@@ -5,11 +5,21 @@ import type { SqlError } from "effect/sql/SqlError"
 import type { Fragment } from "effect/sql/Statement"
 import { CourseId, DiagramId, DiagramRevision, SessionHandle, SkillId } from "@tutor/domain"
 import { LearnerAnswer, OwnNode, StageBeat, StageSteer } from "@tutor/domain/beat"
+import type { LiveChange } from "@tutor/core"
 import { type StageChange, type StageRows, StageStore } from "@tutor/core/ports/StageStore"
 import { LearnerDb } from "../db/client.ts"
 import { nowMs } from "../db/time.ts"
 import { LiveHub } from "../live.ts"
+import { STAGE_TABLES } from "./projection.ts"
 import { SESSION_STALE_AFTER } from "./sessions.ts"
+
+/** A learner's stages, whole. */
+export interface StageExport {
+  readonly beats: ReadonlyArray<StageBeat>
+  readonly answers: ReadonlyArray<LearnerAnswer>
+  readonly ownNodes: ReadonlyArray<OwnNode>
+  readonly steers: ReadonlyArray<StageSteer>
+}
 
 // Each row holds its value whole, as JSON, beside the columns it's found by.
 const bodies = <A, I>(value: Schema.Codec<A, I>) => {
@@ -45,6 +55,8 @@ export class BeatsRepo extends Context.Service<
     readonly ensureTables: Effect.Effect<void>
     /** Drops all that a course had on its stage. For when the course is deleted. */
     readonly forgetCourse: (courseId: CourseId) => Effect.Effect<void>
+    /** Every row of every stage, oldest first, for the learner's export. */
+    readonly exportAll: Effect.Effect<StageExport>
   }
 >()("@tutor/learner-store/repos/beats/BeatsRepo") {
   /** The repository with its tables in place. */
@@ -140,19 +152,26 @@ export class BeatsRepo extends Context.Service<
 
       const forgetCourse = Effect.fn("BeatsRepo.forgetCourse")(
         function* (courseId: CourseId) {
-          yield* Effect.forEach(
-            ["stage_beats", "stage_answers", "stage_own_nodes", "stage_steers"],
-            (table) => sql`DELETE FROM ${sql(table)} WHERE course_id = ${courseId}`
-          )
+          yield* Effect.forEach(STAGE_TABLES, (table) => sql`DELETE FROM ${sql(table)} WHERE course_id = ${courseId}`)
         },
         sql.withTransaction,
         Effect.orDie
       )
 
+      const exportAll = Effect.gen(function* () {
+        return {
+          beats: yield* beat.read(yield* sql`SELECT body FROM stage_beats ORDER BY session_id, seq`),
+          answers: yield* answer.read(yield* sql`SELECT body FROM stage_answers ORDER BY seq`),
+          ownNodes: yield* own.read(yield* sql`SELECT body FROM stage_own_nodes ORDER BY seq`),
+          steers: yield* steer.read(yield* sql`SELECT body FROM stage_steers ORDER BY session_id`)
+        }
+      }).pipe(Effect.orDie, Effect.withSpan("BeatsRepo.exportAll"))
+
       yield* ensureTables
       return BeatsRepo.of({
         ensureTables,
         forgetCourse,
+        exportAll,
         atomic: (write) => Effect.catchIf(sql.withTransaction(write), isSqlError, Effect.die),
         load,
         save,
@@ -175,20 +194,25 @@ export const LearnerSql: Layer.Layer<SqlClient, never, LearnerDb> = Layer.effect
   )
 )
 
+/** What a write to the stage tells the learner's open pages: which beat is up, as the board's change. */
+export const beatChanged = ({ beatId, courseId, revision }: StageBeat): LiveChange => ({
+  _tag: "DiagramChanged",
+  diagramId: DiagramId.make(beatId),
+  courseId,
+  revision: DiagramRevision.make(revision)
+})
+
+/** `StageStore` over the repository, telling `changed` what moved after each write that went through. */
+export const stageOver = (
+  rows: BeatsRepo["Service"],
+  changed: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>
+): StageStore["Service"] => StageStore.over(rows, (current) => changed([beatChanged(current)]))
+
 /** `StageStore` over the repository. Each write tells the learner's open pages which beat is up. */
 export const StageStoreSqlite: Layer.Layer<StageStore, never, BeatsRepo | LiveHub> = Layer.effect(
   StageStore,
   Effect.gen(function* () {
     const { publish } = yield* LiveHub
-    return StageStore.over(yield* BeatsRepo, ({ beatId, courseId, revision }) =>
-      publish([
-        {
-          _tag: "DiagramChanged",
-          diagramId: DiagramId.make(beatId),
-          courseId,
-          revision: DiagramRevision.make(revision)
-        }
-      ])
-    )
+    return stageOver(yield* BeatsRepo, publish)
   })
 )

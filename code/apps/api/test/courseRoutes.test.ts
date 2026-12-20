@@ -10,7 +10,7 @@ import { MENO_COURSE, seedMeno } from "@tutor/course/seeds/meno"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { CourseId, SkillId } from "@tutor/domain"
 import { AppRoutes } from "../src/app.ts"
-import { CourseDetails, CourseRoutes } from "../src/http/courseRoutes.ts"
+import { CourseDetails } from "../src/http/courseRoutes.ts"
 import { fakeD1 } from "./support/fakeD1.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
@@ -42,7 +42,7 @@ const start = async () => {
   const handler = await app.runtime.runPromise(
     Effect.gen(function* () {
       const scope = yield* Effect.scope
-      const routes = Layer.mergeAll(AppRoutes, CourseRoutes).pipe(Layer.provide(Layer.succeedContext(services)))
+      const routes = AppRoutes.pipe(Layer.provide(Layer.succeedContext(services)))
       return yield* HttpRouter.toHttpEffect(routes).pipe(Effect.provideService(Effect.scope as never, scope as never))
     }).pipe(Effect.scoped)
   )

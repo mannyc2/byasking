@@ -6,22 +6,27 @@ import { Grader, type Principal } from "@tutor/core"
 import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import type { LearnerId } from "@tutor/domain"
 import {
+  accountClient,
   AlarmClock,
   AnalyticsKey,
+  boardClient,
   learnerClient,
   LearnerObject,
   learnerServices,
   LiveHub,
-  OutboxDispatcher
+  OutboxDispatcher,
+  stageClient
 } from "@tutor/learner-store"
 import { LearnerDbMemory } from "@tutor/learner-store/db/memory"
 import { diagramStoreFor, DiagramsRepo } from "@tutor/learner-store/repos/diagrams"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { GlobalDatabase } from "../src/auth/d1Session.ts"
+import { LearnerAccounts } from "../src/background/deleteAccount.ts"
 import { WebAppLive } from "../src/config.ts"
 import { ApiRoutes } from "../src/http/api.ts"
 import { DiagramRoutes, LearnerDiagrams } from "../src/http/diagramRoutes.ts"
-import { Learners, type User, WebAccounts } from "../src/services.ts"
+import { Stages } from "../src/http/stageRoutes.ts"
+import { LearnerBoards, Learners, type User, WebAccounts } from "../src/services.ts"
 import { ConfigTest, CryptoTest, directoryD1, ORIGIN } from "./support/harness.ts"
 
 const AnalyticsTest = AnalyticsKey.layer(Redacted.make("analytics-test-key")).pipe(
@@ -32,8 +37,8 @@ const AnalyticsTest = AnalyticsKey.layer(Redacted.make("analytics-test-key")).pi
 /** One learner's object and diagrams, awake over one in-memory database, as the Durable Object will hold them. */
 const wake = (learnerId: LearnerId) =>
   ManagedRuntime.make(
-    Layer.mergeAll(LearnerObject.layer(learnerId), DiagramsRepo.layer).pipe(
-      Layer.provide(learnerServices),
+    LearnerObject.layer(learnerId).pipe(
+      Layer.provideMerge(learnerServices),
       Layer.provide([AnalyticsTest, ReviewScheduler.ladder, LearnerDbMemory]),
       Layer.provide(LiveHub.layer(Effect.succeed([]))),
       Layer.provide(Layer.succeed(AlarmClock, { set: () => Effect.void })),
@@ -52,6 +57,13 @@ const makeApp = () => {
     return runtime
   }
   const users: Record<string, User> = { ada: { id: "user_ada", email: "ada@example.com" } }
+
+  const send = (learnerId: LearnerId) => (method: string, wire: unknown) =>
+    Effect.promise(() =>
+      runtimeOf(learnerId).runPromise(
+        LearnerObject.use((learner) => learner.call(method, throughJson(wire))).pipe(Effect.map(throughJson))
+      )
+    )
 
   /** The learner's diagrams in their own object, failures and all. */
   const storeOf = (principal: Principal): DiagramStore["Service"] => {
@@ -92,7 +104,11 @@ const makeApp = () => {
       sendMagicLink: () => Effect.void,
       routes: Effect.succeed(HttpServerResponse.text("auth"))
     }),
-    Layer.succeed(LearnerDiagrams, { of: storeOf })
+    Layer.succeed(LearnerDiagrams, { of: storeOf }),
+    // The typed API opens the caller's other ports over the same object.
+    Layer.succeed(LearnerBoards, { object: ({ learnerId }) => boardClient(send(learnerId)) }),
+    Layer.succeed(LearnerAccounts, { object: ({ learnerId }) => accountClient(send(learnerId)) }),
+    Layer.succeed(Stages, { of: ({ learnerId }) => stageClient(boardClient(send(learnerId))) })
   ).pipe(Layer.provideMerge(ConfigTest()), Layer.provideMerge(CryptoTest))
 
   const Routes = Layer.mergeAll(ApiRoutes, DiagramRoutes).pipe(

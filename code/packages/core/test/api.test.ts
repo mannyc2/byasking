@@ -81,8 +81,29 @@ describe("the wire", () => {
   it("keeps the HTTP-only capabilities away from models, and the key setup away from HTTP", () => {
     const tools = toolContracts.map((c): string => c.contractName)
     const endpoints = Object.values(apiContracts).flatMap((group) => group.map((c): string => c.contractName))
-    expect(endpoints.filter((name) => !tools.includes(name))).toEqual(["submit_import", "ingest_turns"])
-    expect(tools.filter((name) => !endpoints.includes(name))).toEqual(["import_session", "configure_byo_key"])
+    expect(endpoints.filter((name) => !tools.includes(name))).toEqual([
+      "list_beats",
+      "submit_answer",
+      "correct_grade",
+      "submit_import",
+      "ingest_turns"
+    ])
+    expect(tools.filter((name) => !endpoints.includes(name))).toEqual([
+      "get_settings",
+      "edit_skill_map",
+      "import_session",
+      "update_stage",
+      "browse_courses",
+      "copy_course",
+      "search_corpus",
+      "get_passage",
+      "find_beats",
+      "add_source",
+      "publish_course",
+      "get_course_counts",
+      "report_course",
+      "configure_byo_key"
+    ])
   })
 })
 

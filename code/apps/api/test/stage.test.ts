@@ -1,31 +1,17 @@
 import { runInNewContext } from "node:vm"
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
-import { McpProtocol, McpServer } from "effect/ai"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { routeHttpApi, serveHttpApi, toHttpApi, toToolkit } from "@tutor/capability"
-import {
-  apiContracts,
-  Capabilities,
-  DecodeErrors,
-  gateVisibility,
-  Grader,
-  RequireScope,
-  SERVER_INFO,
-  SurfaceMiddleware,
-  TutorRegistrations
-} from "@tutor/core"
-import {
-  STAGE_APP_URI,
-  StageCapabilities,
-  stageHttpContracts,
-  stageToolContracts
-} from "@tutor/core/capabilities/stage"
+import { Grader } from "@tutor/core"
+import { STAGE_APP_URI } from "@tutor/core/capabilities/stage"
 import { StageStore } from "@tutor/core/ports/StageStore"
 import type { LearnerId } from "@tutor/domain"
 import {
+  accountClient,
   AlarmClock,
   AnalyticsKey,
+  boardClient,
+  diagramClient,
   learnerClient,
   LearnerObject,
   learnerServices,
@@ -36,12 +22,14 @@ import {
 import { LearnerDbMemory } from "@tutor/learner-store/db/memory"
 import { BeatsRepo, LearnerSql, StageStoreSqlite } from "@tutor/learner-store/repos/beats"
 import { ReviewScheduler } from "@tutor/scheduler"
-import { McpAuthMiddleware, WebAuthMiddleware } from "../src/auth/middleware.ts"
+import { McpRoutes } from "../src/app.ts"
+import { LearnerAccounts } from "../src/background/deleteAccount.ts"
 import { WebAppLive } from "../src/config.ts"
-import { StageMiddleware, StageRoutes, Stages } from "../src/http/stageRoutes.ts"
-import { APP_MIME_TYPE, embeddedJson, sessionApp, SessionApp } from "../src/mcp/app.ts"
-import { InteractionMiddleware } from "../src/mcp/clientInteraction.ts"
-import { Learners } from "../src/services.ts"
+import { ApiRoutes } from "../src/http/api.ts"
+import { LearnerDiagrams } from "../src/http/diagramRoutes.ts"
+import { StageRoutes, Stages } from "../src/http/stageRoutes.ts"
+import { APP_MIME_TYPE, embeddedJson, sessionApp } from "../src/mcp/app.ts"
+import { LearnerBoards, Learners } from "../src/services.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { CryptoTest, makeTestApp, ORIGIN } from "./support/harness.ts"
 
@@ -72,39 +60,6 @@ const wake = (learnerId: LearnerId, heard: Array<any>) => {
   )
 }
 
-const tools = toToolkit(stageToolContracts)
-
-/** The MCP server with the stage's tools and app beside the others, behind the real token check. */
-const Mcp = McpServer.layerHttpRequestScoped({
-  ...SERVER_INFO,
-  path: "/mcp",
-  protocols: [McpProtocol.v2026_07_28],
-  registrations: Layer.mergeAll(
-    TutorRegistrations.pipe(Layer.provide(InteractionMiddleware.layer)),
-    McpServer.toolkit(tools.toolkit).pipe(
-      Layer.provide(gateVisibility(stageToolContracts).combine(SurfaceMiddleware).layer),
-      Layer.provide(tools.layer),
-      Layer.provide(StageCapabilities)
-    ),
-    SessionApp
-  )
-}).pipe(Layer.provide(StageMiddleware.combine(McpAuthMiddleware).layer), Layer.orDie)
-
-/** The typed API with the stage's contracts in it, as it is once they join `apiContracts`. */
-const contracts = {
-  ...apiContracts,
-  read: [...apiContracts.read, ...stageHttpContracts.read],
-  write: [...apiContracts.write, ...stageHttpContracts.write]
-} as const
-const Api = toHttpApi(contracts, { decodeErrors: DecodeErrors, authorize: RequireScope })
-const Contracts = routeHttpApi(Api).pipe(
-  Layer.provide(
-    serveHttpApi(Api, contracts).pipe(Layer.provideMerge(Layer.mergeAll(DecodeErrors.layer, RequireScope.layer)))
-  ),
-  Layer.provide([Capabilities, StageCapabilities]),
-  Layer.provide(StageMiddleware.combine(WebAuthMiddleware).layer)
-)
-
 const stageApp = async ({ withContracts = false } = {}) => {
   const base = makeTestApp()
   const heard = { ada: [] as Array<any>, bob: [] as Array<any> }
@@ -120,16 +75,26 @@ const stageApp = async ({ withContracts = false } = {}) => {
             Effect.provideContext(context)
           )
         )
+        const send = (method: string, wire: unknown) =>
+          LearnerObject.use((learner) => learner.call(method, throughJson(wire))).pipe(
+            Effect.map(throughJson),
+            Effect.provideContext(context)
+          )
         const stage = await runtime.runPromise(StageStore)
-        return [learnerId, { object, runtime, stage }] as const
+        return [learnerId, { object, board: boardClient(send), account: accountClient(send), runtime, stage }] as const
       })
     )
   )
   const roomOf = (learnerId: LearnerId) => rooms.get(learnerId)!
-  const Routes = Layer.mergeAll(StageRoutes, Mcp, withContracts ? Contracts : Layer.empty).pipe(
+  const Routes = Layer.mergeAll(StageRoutes, McpRoutes, withContracts ? ApiRoutes : Layer.empty).pipe(
     Layer.provide([HttpServer.layerServices, Grader.reported, WebAppLive]),
     Layer.provide([
       Layer.succeed(Stages, { of: ({ learnerId }) => roomOf(learnerId).stage }),
+      Layer.succeed(LearnerDiagrams, {
+        of: (principal) => diagramClient(roomOf(principal.learnerId).board, principal)
+      }),
+      Layer.succeed(LearnerBoards, { object: ({ learnerId }) => roomOf(learnerId).board }),
+      Layer.succeed(LearnerAccounts, { object: ({ learnerId }) => roomOf(learnerId).account }),
       Layer.succeed(Learners, {
         object: ({ learnerId }) => roomOf(learnerId).object,
         live: () => Effect.succeed(HttpServerResponse.text("forwarded"))

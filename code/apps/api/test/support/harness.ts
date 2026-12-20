@@ -1,21 +1,34 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { ConfigProvider, Effect, Layer, ManagedRuntime, Option } from "effect"
+import { ConfigProvider, DateTime, Effect, Layer, ManagedRuntime, Option, Redacted, Stream } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as D1Client from "@effect/sql-d1/D1Client"
+import { type AgentStreamEvent, TutorAgent } from "@tutor/agent"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
 import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
+import { COURSE_MIGRATIONS_DIR } from "@tutor/course/db/memory"
 import { AppRoutes } from "../../src/app.ts"
 import { CsrfService } from "../../src/auth/csrf.ts"
 import { GlobalDatabase, learnerOf } from "../../src/auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "../../src/auth/oauthServer.ts"
+import { StepUpGuard, WebSessions } from "../../src/auth/stepUp.ts"
+import { LearnerAccounts } from "../../src/background/deleteAccount.ts"
 import { TokenVerifierLive } from "../../src/auth/tokenKeys.ts"
 import { TurnstileVerifier } from "../../src/auth/turnstile.ts"
 import { WorkerConfig } from "../../src/config.ts"
 import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../../src/errorReporter.ts"
+import { UnsubscribeTokens } from "../../src/mail.ts"
 import { KvTable, tableBackend } from "../../src/oauthStore.ts"
-import { EdgeLimiter, type LearnerAddress, Learners, type User, WebAccounts } from "../../src/services.ts"
+import {
+  catalogueOver,
+  EdgeLimiter,
+  type LearnerAddress,
+  LearnerBoards,
+  Learners,
+  type User,
+  WebAccounts
+} from "../../src/services.ts"
 import { fakeD1 } from "./fakeD1.ts"
 import { learnerObjects } from "./learners.ts"
 import { nodeSql } from "./nodeSql.ts"
@@ -73,6 +86,34 @@ export const directoryD1 = () => {
   return fake
 }
 
+/** The shared catalogue over a fake D1 with its own migrations, the files a deploy applies. */
+export const catalogueD1 = () => {
+  const fake = fakeD1()
+  for (const name of readdirSync(COURSE_MIGRATIONS_DIR, { withFileTypes: true }).toSorted((a, b) =>
+    a.name.localeCompare(b.name)
+  )) {
+    if (name.isDirectory())
+      void fake.d1.exec(readFileSync(join(COURSE_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
+  }
+  return fake
+}
+
+/** A hosted agent that answers every turn with nothing but its end. */
+export const QuietAgent = Layer.succeed(TutorAgent, {
+  turn: () =>
+    Stream.make<ReadonlyArray<AgentStreamEvent>>({
+      _tag: "Done",
+      finishReason: "stop",
+      inputTokens: 0,
+      outputTokens: 0
+    })
+})
+
+/** A step-up that always finds a sign-in from just now. */
+export const FreshSignIn = StepUpGuard.layer.pipe(
+  Layer.provide(Layer.succeed(WebSessions, { startedAt: Effect.asSome(DateTime.now) }))
+)
+
 /**
  * The whole app over fakes: each learner's real object in memory, D1 and the OAuth store on node:sqlite, and sign-in by
  * test cookie.
@@ -121,20 +162,26 @@ export const makeTestApp = (
           return HttpServerResponse.text("forwarded")
         })
     }),
+    Layer.succeed(LearnerBoards, { object: ({ learnerId }) => learners.board(learnerId) }),
+    Layer.succeed(LearnerAccounts, { object: ({ learnerId }) => learners.account(learnerId) }),
     Layer.succeed(WebAccounts, {
       currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ headers }) =>
         Option.fromNullishOr(users[/test_session=(\w+)/.exec(headers.cookie ?? "")?.[1] ?? ""])
       ),
       sendMagicLink: (link) => Effect.sync(() => void seen.links.push(link)),
       routes: Effect.succeed(HttpServerResponse.text("auth"))
-    })
+    }),
+    QuietAgent,
+    FreshSignIn,
+    UnsubscribeTokens.layer(Redacted.make("unsubscribe-test-secret"))
   )
   const Services = Layer.mergeAll(
     ErrorReporterLive,
     OAuthServer.layer,
     CsrfService.layer,
     TurnstileVerifier.layer.pipe(Layer.provide(turnstile.layer)),
-    TokenVerifierLive
+    TokenVerifierLive,
+    catalogueOver(catalogueD1().d1)
   ).pipe(Layer.provideMerge(Bindings), Layer.provideMerge(ConfigTest(options.env)), Layer.provideMerge(CryptoTest))
 
   const runtime = ManagedRuntime.make(Services)

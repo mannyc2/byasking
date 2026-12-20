@@ -26,6 +26,11 @@ describe("learner Durable Object migrations", () => {
         "rate_buckets",
         "sessions",
         "skill_state",
+        // The stage's own tables: BeatsRepo makes them when the object wakes, not the migrations.
+        "stage_answers",
+        "stage_beats",
+        "stage_own_nodes",
+        "stage_steers",
         "transcript_turns"
       ])
       const applied = yield* query<{ name: string }>("SELECT name FROM __drizzle_migrations")

@@ -1,0 +1,60 @@
+name: CI
+
+# Every change is checked as the repo's own scripts check it: formatting, the architecture and type-aware lint, types,
+# Effect's diagnostics, every package's tests (the M0–M4 end-to-end suite among them), and the two builds that ship.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: code
+
+jobs:
+  check:
+    name: Lint, types and Effect diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Format
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Effect diagnostics
+        run: pnpm check:effect
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Test
+        run: pnpm test
+
+  build:
+    name: Web and gallery builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build the web app
+        run: pnpm --filter @tutor/web build
+      - name: Build the gallery
+        run: pnpm gallery:build

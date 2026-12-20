@@ -1,0 +1,129 @@
+name: Deploy
+
+# Three kinds of stage (apps/infra/src/stages.ts):
+#
+# - dev: on every push to main, once this run's own checks pass on the commit.
+# - prod: by hand (Run workflow, stage "prod"), from main only, behind the `production` environment's reviewers.
+# - pr-<n>: a pull request's own stage, deployed on every push to it and destroyed when it closes. Pull requests from
+#   forks get none: they never see the deploy secrets.
+#
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and optionally ANTHROPIC_API_KEY (the platform's model key).
+# Variables: TUTOR_DOMAIN, ALERT_EMAIL, and optionally SCHEDULER and AGENT_MODEL.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage to deploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+# One deploy per stage at a time, never cancelled halfway: Alchemy's state must see each plan through.
+concurrency:
+  group: deploy-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || inputs.stage || 'dev' }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  TUTOR_DOMAIN: ${{ vars.TUTOR_DOMAIN }}
+  ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+  SCHEDULER: ${{ vars.SCHEDULER }}
+  AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+  CI: "true"
+
+defaults:
+  run:
+    working-directory: code
+
+jobs:
+  verify:
+    name: Checks before deploying
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  dev:
+    name: Deploy dev
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.stage == 'dev')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: dev
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - id: deploy
+        run: |
+          pnpm --filter @tutor/infra run deploy --stage dev --yes
+          echo "url=https://tutor-dev.${TUTOR_DOMAIN}" >> "$GITHUB_OUTPUT"
+
+  prod:
+    name: Deploy prod
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'prod' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - id: deploy
+        run: |
+          pnpm --filter @tutor/infra run deploy --stage prod --yes
+          echo "url=https://tutor.${TUTOR_DOMAIN}" >> "$GITHUB_OUTPUT"
+
+  preview:
+    name: Deploy the pull request's stage
+    needs: verify
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: pr-${{ github.event.pull_request.number }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - id: deploy
+        env:
+          STAGE: pr-${{ github.event.pull_request.number }}
+        run: |
+          pnpm --filter @tutor/infra run deploy --stage "$STAGE" --yes
+          echo "url=https://tutor-${STAGE}.${TUTOR_DOMAIN}" >> "$GITHUB_OUTPUT"
+      - name: Say where it is
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: echo "Deployed this pull request to $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  teardown:
+    name: Destroy the pull request's stage
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Destroy
+        env:
+          STAGE: pr-${{ github.event.pull_request.number }}
+        run: pnpm --filter @tutor/infra run alchemy destroy alchemy.run.ts --stage "$STAGE" --yes
