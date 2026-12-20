@@ -41,7 +41,8 @@ const sceneAt = <M>(ctx: RenderContext<M>) => {
   const conclusion = reading === "half" ? beat.conclusion : undefined
   const pick = (id: string) => ctx.onSync({ variants: { ...ctx.variants, picked: id } })
   const guess: StatedGuessOptions<M> = {
-    key: `guess:${ctx.instance}`,
+    // With the state in it, so another step starts with a fresh guess and not the last one's Undo.
+    key: `guess:${ctx.instance}:${ctx.state}`,
     lead: "I read your example as",
     value: reading,
     readings: READINGS,

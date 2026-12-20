@@ -62,7 +62,9 @@ export const iconExhibit = defineExhibit({
       h,
       { gap: 4, cols: 2 },
       names.map((name) =>
-        Ios.Row(h, { gap: 2 }).children(Ios.Icon(h, { name, role, tone }), Ios.Text(h, { role, tone }).children(name))
+        Ios.Row(h, { gap: 2 })
+          .key(name)
+          .children(Ios.Icon(h, { name, role, tone }), Ios.Text(h, { role, tone }).children(name))
       )
     )
   }

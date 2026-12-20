@@ -10,7 +10,7 @@ import { Html } from "effect/ui/html"
 export const startedFrom = <Name extends string, Props, Model, Msg, Events>(
   component: Pick<
     Component.Component<Name, Props, Model, Msg, Events>,
-    "definition" | "props" | "model" | "message" | "events" | "update" | "view"
+    "definition" | "props" | "model" | "message" | "events" | "update" | "subscriptions" | "view"
   >
 ) =>
   Html.component({
@@ -27,5 +27,6 @@ export const startedFrom = <Name extends string, Props, Model, Msg, Events>(
         .run(...next.commands)
         .emit(...next.events)
     },
+    subscriptions: ({ model, props }) => component.subscriptions?.(model, props.props) ?? [],
     view: (h, model) => component.view(model, h.props.props)
   })

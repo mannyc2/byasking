@@ -27,6 +27,9 @@ const px = (n: number) => `${n}px`
 /**
  * An exhibit in a page of its own, so media queries and `vh` see the width it's given and not the gallery's. `scale`
  * shrinks the picture and leaves the layout alone. A `pinned` one can't be pressed.
+ *
+ * Colour vision is a filter on the frame itself. One inside it would miss what opens over the page, since the browser
+ * draws dialogs, menus and popovers in a layer that no filter on the page reaches.
  */
 export const ExhibitFrame = <M>(
   h: Html.H<M>,
@@ -50,6 +53,7 @@ export const ExhibitFrame = <M>(
     .children(
       h.iframe
         .attr("title", o.title)
+        .attr("data-cvd", o.config.cvd)
         .attr("inert", o.pinned === true ? "" : undefined)
         .style({
           width: o.width === null ? "100%" : px(o.width),

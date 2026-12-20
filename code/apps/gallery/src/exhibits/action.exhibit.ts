@@ -31,6 +31,13 @@ const button = <M>(ctx: RenderContext<M>): PressableOptions<M> & { readonly emph
   }
 }
 
+/** Beside a main button, and not beside another plain one. It puts the exhibit back the way it opened. */
+const cancel = <M>(ctx: RenderContext<M>): PressableOptions<M> | undefined => {
+  const { emphasis, size } = button(ctx)
+  if (emphasis === "plain") return undefined
+  return { label: "Cancel", emphasis: "plain", size: size ?? "regular", onPress: ctx.onSync({ state: "idle" }) }
+}
+
 export const pressableExhibit = defineExhibit({
   id: "pressable",
   title: "Pressable",
@@ -84,20 +91,11 @@ export const pressableExhibit = defineExhibit({
   defaultViewport: "tablet",
   renderWeb: (h, ctx) => {
     const shown = button(ctx)
-    const { emphasis } = shown
+    const beside = cancel(ctx)
     return Stack(h, { gap: 4, align: "start" }).children(
-      Row(h, { gap: 3, wrap: true }).children(
-        Pressable(h, shown),
-        emphasis !== "plain" &&
-          Pressable(h, {
-            label: "Cancel",
-            emphasis: "plain",
-            size: shown.size ?? "regular",
-            onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis: "plain" } })
-          })
-      ),
+      Row(h, { gap: 3, wrap: true }).children(Pressable(h, shown), beside !== undefined && Pressable(h, beside)),
       Text(h, { role: "small", tone: "muted" }).children(
-        emphasis === "danger"
+        shown.emphasis === "danger"
           ? "Danger replaces primary only on the confirm button of an irreversible action."
           : "Press the button to toggle its pressed ring across surfaces."
       )
@@ -121,6 +119,22 @@ export const pressableExhibit = defineExhibit({
                     size,
                     onPress: ctx.onSync({ variants: { ...ctx.variants, emphasis, size } })
                   }).key(`${size}-${emphasis}`)
+                )
+              ),
+              Row(h, { gap: 3, wrap: true }).children(
+                emphases.map((emphasis) =>
+                  Pressable(h, { label: labelForEmphasis[emphasis], icon: "play", emphasis, size }).key(emphasis)
+                )
+              ),
+              Row(h, { gap: 3, wrap: true }).children(
+                emphases.map((emphasis) =>
+                  Pressable(h, {
+                    label: labelForEmphasis[emphasis],
+                    icon: "play",
+                    iconOnly: true,
+                    emphasis,
+                    size
+                  }).key(emphasis)
                 )
               ),
               Row(h, { gap: 3, wrap: true }).children(
@@ -150,9 +164,10 @@ export const pressableExhibit = defineExhibit({
   },
   renderNative: (h, ctx) => {
     const shown = button(ctx)
+    const beside = cancel(ctx)
     return Ios.Stack(h, { gap: 4, align: shown.iconOnly === true ? "start" : "stretch" }).children(
       Ios.Pressable(h, shown),
-      Ios.Pressable(h, { label: "Cancel", size: shown.size ?? "regular", onPress: ctx.onSync({ state: "idle" }) })
+      beside !== undefined && Ios.Pressable(h, beside)
     )
   }
 })

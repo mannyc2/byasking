@@ -53,12 +53,26 @@ describe("SessionPage", () => {
     })
   )
 
+  it.effect("says it's connecting again after a drop, even with nobody teaching", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      s.loaded("live", { course, connected: true })
+        .expect(Locator.text("Connecting"))
+        .toBeAbsent()
+        .loaded("live", { course, connected: false })
+        .expect(Locator.text("Connecting"))
+        .toExist()
+        .expect(Locator.text("Level 2 of 5"))
+        .toExist()
+    })
+  )
+
   it.effect("explains why it can't show the session", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(SessionPageNoDeps, props)
       s.loadFailed("live", new ApiFailed({ status: 0 }))
-        .expect(HtmlLocator.role("alert"))
-        .toHaveText("The tutor couldn't be reached. Try again in a minute.")
+        .expect(HtmlLocator.role("heading", { name: "Couldn't load this session" }))
+        .toExist()
     })
   )
 })

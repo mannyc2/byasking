@@ -70,6 +70,7 @@ export const itemMenuExhibit = defineExhibit({
   surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
   defaultViewport: "tablet",
   coversPage: true,
+  variantState: "open",
   renderWeb: (h, ctx) =>
     Stack(h, { gap: 3 }).children(
       ItemMenu(h, menu(ctx), Node(h, things[madeOf(ctx)].node)),

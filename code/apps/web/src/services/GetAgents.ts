@@ -1,14 +1,16 @@
 import { Effect } from "effect"
 import { Query } from "effect/ui"
-import { AsyncResult } from "effect/reactivity"
 import { Account, Agents } from "./Account.ts"
+import { ApiFailed } from "./apiClient.ts"
 
-/** Asks again while no agent is connected, so a page that shows how to connect one notices when it has come. */
+/**
+ * Who can reach the learner's courses. It has no `refetchInterval`, since it can't know whether anyone is waiting for an
+ * agent: `Today` asks again while its dialog is open, and an idle page wakes nothing.
+ */
 export class GetAgents extends Query.Service<GetAgents>()("tutor/web/GetAgents", {
   success: Agents,
-  staleTime: "5 seconds",
-  refetchInterval: (result) =>
-    AsyncResult.isSuccess(result) && result.value.agents.length > 0 ? undefined : "10 seconds"
+  error: ApiFailed,
+  staleTime: "5 seconds"
 }) {
   static readonly layer = this.toLayer(Effect.map(Account, (account) => () => account.agents))
 }

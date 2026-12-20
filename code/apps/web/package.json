@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
+    "./forward": "./src/forward.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests"
   },

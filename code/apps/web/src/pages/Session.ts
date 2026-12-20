@@ -37,10 +37,20 @@ export const SessionPageNoDeps = Html.component({
     AsyncResult.match(h.queries.live, {
       onInitial: () => Page(h, "Session")(LiveDot(h, dot(true)), Loading(h, "Loading your session.")),
       onFailure: ({ cause }) =>
-        Page(h, "Session")(Failure(h, cause, AppRoute.Session.href({ params: { courseId: h.props.courseId } }))),
+        Page(
+          h,
+          "Session"
+        )(
+          Failure(h, {
+            cause,
+            what: "this session",
+            returnTo: AppRoute.Session.href({ params: { courseId: h.props.courseId } })
+          })
+        ),
       onSuccess: ({ value: { connected, course }, waiting }) =>
         Page(h, course.title)(
-          (!connected || course.activeAgent !== null) && LiveDot(h, dot(waiting || !connected)),
+          // With nobody teaching there is nothing live to show, but a socket on its way back still says so.
+          (waiting || !connected || course.activeAgent !== null) && LiveDot(h, dot(waiting || !connected)),
           Text(h, { tone: "quiet" }).attr("role", "status").children(standing(course.activeAgent)),
           SkillList(h, course.skills)
         )

@@ -1,6 +1,6 @@
 import { Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import type { Exhibit } from "../core/exhibit.ts"
+import type { ExhibitMeta } from "../core/exhibit.ts"
 import { hrefFor } from "../core/routes.ts"
 import { CVD_MODES, CvdMode, type GalleryMode, VIEWPORTS } from "../core/surfaces.ts"
 import { EXHIBIT_GROUPS, exhibitsByGroup } from "../exhibits/registry.ts"
@@ -19,14 +19,14 @@ const MODES: ReadonlyArray<readonly [GalleryMode, string]> = [
 const current = (is: boolean) => (is ? "page" : undefined)
 
 /** Every exhibit by group, and a box to find one. */
-export const Sidebar = (h: H, model: GalleryModel, mode: GalleryMode, shown: Exhibit | undefined) => {
+export const Sidebar = (h: H, model: GalleryModel, mode: GalleryMode, shown: ExhibitMeta | undefined) => {
   const groups = EXHIBIT_GROUPS.map((group) => ({ group, found: exhibitsByGroup(group, model.query) })).filter(
     ({ found }) => found.length > 0
   )
   return stack(h.aside.class("s-side"), { gap: 5 }).children(
     Span(h, { role: "label" }).children("Component gallery"),
     h.input
-      .class("p-input")
+      .class("s-input")
       .attr("type", "search")
       .attr("aria-label", "Find an exhibit")
       .attr("placeholder", "Find an exhibit")
@@ -93,7 +93,7 @@ const Seen = (h: H, model: GalleryModel) =>
     }),
     Pressable(h, { label: "Show parts", size: "small", pressed: model.showParts, onPress: Msg.ToggledParts() }),
     h.select
-      .class("p-input s-select")
+      .class("s-input s-select")
       .attr("aria-label", "Colour vision")
       .value(model.cvd)
       .on("change", ({ value }) => Msg.PickedVision({ cvd: toVision(value) }))
@@ -101,7 +101,7 @@ const Seen = (h: H, model: GalleryModel) =>
   )
 
 /** The exhibit's name, the ways of looking at it, and what can be picked for it. */
-export const Controls = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: Exhibit) => {
+export const Controls = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: ExhibitMeta) => {
   const state = exhibit.states.find(({ id }) => id === model.state)
   return stack(h.header, { gap: 4 }).children(
     Stack(h, { gap: 1 }).children(

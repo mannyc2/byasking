@@ -1,6 +1,6 @@
 import { Effect, Schema, Stream } from "effect"
 import { Component, Router, Subscription, UiSchema } from "effect/ui"
-import { defaultState, defaultVariants, type Exhibit, resolveState, resolveVariants } from "../core/exhibit.ts"
+import { defaultState, defaultVariants, type ExhibitMeta, resolveState, resolveVariants } from "../core/exhibit.ts"
 import { type FrameConfig, GalleryBridge, SyncPayload } from "../core/protocol.ts"
 import { GalleryRoute } from "../core/routes.ts"
 import { CvdMode, type GalleryMode, type SurfaceId, ThemeName, ViewportId } from "../core/surfaces.ts"
@@ -37,13 +37,13 @@ export type GalleryMessage = typeof GalleryMessage.Type
 export interface Place {
   readonly mode: GalleryMode
   /** None for an address that names no exhibit we have. */
-  readonly exhibit: Exhibit | undefined
+  readonly exhibit: ExhibitMeta | undefined
 }
 
 /** Which exhibit a page shows, and how. */
 export const placeOf = (route: GalleryRoute): Place =>
   GalleryRoute.match(route, {
-    Home: (): Place => ({ mode: "inspector", exhibit: DEFAULT_EXHIBIT }),
+    Home: (): Place => ({ mode: "inspector", exhibit: exhibitById(DEFAULT_EXHIBIT) }),
     Inspector: ({ params }): Place => ({ mode: "inspector", exhibit: exhibitById(params.id) }),
     Variants: ({ params }): Place => ({ mode: "variants", exhibit: exhibitById(params.id) }),
     Viewports: ({ params }): Place => ({ mode: "viewports", exhibit: exhibitById(params.id) }),
@@ -51,17 +51,17 @@ export const placeOf = (route: GalleryRoute): Place =>
     NotFound: (): Place => ({ mode: "inspector", exhibit: undefined })
   })
 
-/** An exhibit as it opens. */
-const opened = (exhibit: Exhibit) => ({
-  state: defaultState(exhibit),
-  variants: defaultVariants(exhibit),
-  viewport: exhibit.defaultViewport
+/** An exhibit as it opens. An address that names none of them has nothing to pick. */
+const opened = (exhibit: ExhibitMeta | undefined) => ({
+  state: exhibit === undefined ? "" : defaultState(exhibit),
+  variants: exhibit === undefined ? {} : defaultVariants(exhibit),
+  viewport: exhibit?.defaultViewport ?? "desktop"
 })
 
 /** What one frame should show: the exhibit under the controls as they are now. */
 export const frameConfig = (
   model: GalleryModel,
-  exhibit: Exhibit,
+  exhibit: ExhibitMeta,
   surface: SurfaceId,
   over: Partial<FrameConfig> = {}
 ): FrameConfig => ({
@@ -90,7 +90,7 @@ export const GalleryLogic = Component.define({
     cvd: "none" as const,
     reducedMotion: false,
     showParts: false,
-    ...opened(placeOf($.props.route).exhibit ?? DEFAULT_EXHIBIT)
+    ...opened(placeOf($.props.route).exhibit)
   }),
   update: {
     // Another way of looking at the same exhibit keeps what was picked for it.
@@ -113,7 +113,8 @@ export const GalleryLogic = Component.define({
       if (exhibit === undefined || exhibit.id !== payload.exhibit) return $.model
       return $.evolve({
         state: resolveState(exhibit, payload.state ?? $.model.state),
-        variants: resolveVariants(exhibit, payload.variants ?? $.model.variants)
+        // A frame says only what changed, so the other axes stay as they were picked.
+        variants: resolveVariants(exhibit, { ...$.model.variants, ...payload.variants })
       })
     }
   },

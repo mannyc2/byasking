@@ -2,7 +2,8 @@ import { DateField, FileDrop, SelectField, Slider, Stack, TimeField } from "@tut
 import { DateTime, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { now } from "./samples.ts"
 
 const paces: Record<string, { readonly value: number; readonly words: string }> = {
   slower: { value: 180, words: "180 words a minute" },
@@ -10,46 +11,59 @@ const paces: Record<string, { readonly value: number; readonly words: string }> 
   faster: { value: 360, words: "360 words a minute" }
 }
 
+const courses = [
+  { value: "meno", label: "Plato's Meno" },
+  { value: "euclid", label: "Euclid, Book I" },
+  { value: "darwin", label: "On the Origin of Species" }
+]
+
 const PicksMessage = UiSchema.TaggedEnum({
   PickedCourse: { course: Schema.String },
   PickedTime: { time: Schema.NullOr(Schema.String) },
   PickedDate: { date: Schema.NullOr(Schema.DateTimeUtc) }
 })
 
-/** A page that keeps what's picked, so the fields can be tried. */
+const PicksEvents = UiSchema.TaggedEnum({
+  Course: { course: Schema.String },
+  /** A date of birth, and whether it's one of a learner old enough to have an account. */
+  Born: { tooYoung: Schema.Boolean }
+})
+
+const oldEnough = DateTime.subtract(now, { years: 13 })
+
+/**
+ * A page that keeps the time and the date, so the fields can be tried. The course is the gallery's to keep, since every
+ * surface can show the same one.
+ */
 const Picks = Html.component({
   name: "Picks",
-  props: Schema.Struct({ disabled: Schema.Boolean, wrong: Schema.Boolean }),
+  props: Schema.Struct({ disabled: Schema.Boolean, wrong: Schema.Boolean, course: Schema.String }),
   model: Schema.Struct({
-    course: Schema.String,
     time: Schema.NullOr(Schema.String),
     date: Schema.NullOr(Schema.DateTimeUtc)
   }),
-  message: PicksMessage
+  message: PicksMessage,
+  events: PicksEvents
 }).make({
   init: ($) => ({
-    course: "meno",
     time: "08:00",
     date: DateTime.makeUnsafe($.props.wrong ? "2016-04-12T00:00:00Z" : "1994-04-12T00:00:00Z")
   }),
   update: {
-    PickedCourse: ($, { course }) => $.evolve({ course }),
+    PickedCourse: ($, { course }) => $.emit(PicksEvents.Course({ course })),
     PickedTime: ($, { time }) => $.evolve({ time }),
-    PickedDate: ($, { date }) => $.evolve({ date })
+    PickedDate: ($, { date }) =>
+      $.evolve({ date }).emit(PicksEvents.Born({ tooYoung: date !== null && DateTime.isGreaterThan(date, oldEnough) }))
   },
-  view: (h, { course, date, time }) => {
-    const { disabled, wrong } = h.props
+  view: (h, { date, time }) => {
+    const { course, disabled, wrong } = h.props
     return Stack(h, { gap: 6 }).children(
       SelectField(h, {
         disabled,
         key: "course",
         label: "Course",
         value: course,
-        choices: [
-          { value: "meno", label: "Plato's Meno" },
-          { value: "euclid", label: "Euclid, Book I" },
-          { value: "darwin", label: "On the Origin of Species" }
-        ],
+        choices: courses,
         onPick: (picked) => PicksMessage.PickedCourse({ course: picked })
       }),
       TimeField(h, {
@@ -81,7 +95,7 @@ export const pickerExhibit = defineExhibit({
     'SelectField(h, { key, label: "Course", value, choices, onPick })',
     'Slider(h, { key, label: "Reading pace", value, min: 150, max: 400, step: 10, words, onMove })'
   ],
-  variants: [],
+  variants: [{ key: "course", label: "Course", defaultValue: "meno", options: courses }],
   states: [
     { id: "usual", label: "Usual", description: "The pace in words, not a bare number." },
     { id: "slower", label: "Slower", description: "The caption preview follows it." },
@@ -101,7 +115,14 @@ export const pickerExhibit = defineExhibit({
     const shared = { disabled: ctx.state === "disabled" }
     const same = ctx.onSync({ state: ctx.state })
     return Stack(h, { gap: 6 }).children(
-      Picks(h, { key: `picks:${ctx.instance}:${wrong}`, props: { ...shared, wrong } }),
+      Picks(h, {
+        key: `picks:${ctx.instance}:${ctx.state}`,
+        props: { ...shared, wrong, course: variantValue(ctx.variants, "course", "meno") },
+        onEmit: {
+          Course: ({ course }) => ctx.onSync({ variants: { course } }),
+          Born: ({ tooYoung }) => (tooYoung === wrong ? undefined : ctx.onSync({ state: tooYoung ? "error" : "usual" }))
+        }
+      }),
       Slider(h, {
         ...shared,
         key: `pace:${ctx.instance}`,

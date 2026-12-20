@@ -25,7 +25,7 @@ export const Settings = Html.component({
           Heading(h, 2).children("Account"),
           AsyncResult.match(h.queries.me, {
             onInitial: () => Loading(h, "Checking your sign-in."),
-            onFailure: ({ cause }) => Failure(h, cause, AppRoute.Settings.href()),
+            onFailure: ({ cause }) => Failure(h, { cause, what: "your account", returnTo: AppRoute.Settings.href() }),
             onSuccess: ({ value: { email } }) =>
               email === null
                 ? Text(h).children(SignInLink(h, AppRoute.Settings.href()), " to use your courses here.")
