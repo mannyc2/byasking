@@ -17,9 +17,11 @@ describe("learner Durable Object migrations", () => {
         "diagrams",
         "enrolments",
         "events",
+        "grade_corrections",
         "idempotency",
         "jobs",
         "learner",
+        "learner_secrets",
         "outbox",
         "rate_buckets",
         "sessions",
@@ -29,7 +31,8 @@ describe("learner Durable Object migrations", () => {
       const applied = yield* query<{ name: string }>("SELECT name FROM __drizzle_migrations")
       expect(applied.map((m) => m.name)).toEqual([
         expect.stringMatching(/^\d{14}_learner$/),
-        expect.stringMatching(/^\d{14}_read_model$/)
+        expect.stringMatching(/^\d{14}_read_model$/),
+        expect.stringMatching(/^\d{14}_account$/)
       ])
     }).pipe(Effect.provide(TestLearner))
   )
@@ -82,6 +85,8 @@ describe("learner Durable Object migrations", () => {
         // Never set: the tables are rebuilt from the log when the object next wakes.
         projection_version: 0,
         nudges_enabled: 0,
+        nudge_time: "08:30",
+        appearance: null,
         event_count: 7,
         enrolment_count: 0,
         skill_count: 0,

@@ -1,4 +1,5 @@
 import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import { sql } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
 import type { JobView, LiveChange } from "@tutor/core"
 import { LearnerCommands } from "./commands.ts"
@@ -13,12 +14,23 @@ import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
 import { type OutboxChannel, OutboxRepo } from "./repos/outbox.ts"
 import { ProjectionStore } from "./repos/projection.ts"
 import { RateGate } from "./repos/rateGate.ts"
+import { SecretsRepo } from "./repos/secrets.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
-import { isLearnerMethod, type LearnerMethodName, LearnerMethods, serve, type WireResult } from "./rpc.ts"
-import { makeStoreMethods } from "./storeAdapter.ts"
+import {
+  AccountMethods,
+  isAccountMethod,
+  isLearnerMethod,
+  type LearnerMethodName,
+  LearnerMethods,
+  type NextAlarm,
+  serve,
+  type WireResult
+} from "./rpc.ts"
+import { makeAccountStoreMethods, makeStoreMethods } from "./storeAdapter.ts"
 import { makeAppendTurns } from "./transcriptUploads.ts"
 import { LearnerTx } from "./tx.ts"
+import type { HandlersOf } from "./wire.ts"
 
 /** The object's one alarm. `none` clears it. */
 export class AlarmClock extends Context.Service<
@@ -27,6 +39,19 @@ export class AlarmClock extends Context.Service<
     readonly set: (at: Option.Option<DateTime.Utc>) => Effect.Effect<void>
   }
 >()("@tutor/learner-store/object/AlarmClock") {}
+
+/**
+ * Closes the learner's live sockets when their account is deleted, answering how many it closed. The Durable Object
+ * gives one over its hibernating sockets; where there are none, it closes nothing.
+ */
+export const LiveSockets = Context.Reference<{
+  readonly closeAll: (code: number, reason: string) => Effect.Effect<number>
+}>("@tutor/learner-store/object/LiveSockets", { defaultValue: () => ({ closeAll: () => Effect.succeed(0) }) })
+
+/** Every table of the learner's: not SQLite's own, the platform's (`_cf_`) or the migration journal. */
+const LEARNER_TABLES = sql.raw(
+  "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_%' ESCAPE '\\'"
+)
 
 /** At most this many outbox rows go out per channel and alarm; as many as that re-arms the alarm at once for the rest. */
 export const DRAIN_BATCH = 100
@@ -74,14 +99,24 @@ export class LearnerObject extends Context.Service<
         const gate = yield* RateGate
         const reminders = yield* Reminders
         const tx = yield* LearnerTx
-        const { transaction } = yield* LearnerDb
+        const { db, transaction } = yield* LearnerDb
 
-        const arm = Effect.gen(function* () {
+        const secrets = yield* SecretsRepo.lazy(learnerId)
+        const sockets = yield* LiveSockets
+
+        const nextAlarm = Effect.gen(function* () {
           const now = yield* DateTime.now
           const due = yield* projections.nextDueAt(now)
           const send = yield* outbox.nextAvailableAt
-          yield* clock.set(earliest([...Option.toArray(due), ...Option.toArray(send)]))
+          return Option.map(earliest([...Option.toArray(due), ...Option.toArray(send)]), (at): NextAlarm => ({
+            at,
+            reason:
+              Option.isSome(due) && DateTime.toEpochMillis(due.value) === DateTime.toEpochMillis(at)
+                ? "review_due"
+                : "outbox"
+          }))
         })
+        const arm = Effect.flatMap(nextAlarm, (next) => clock.set(Option.map(next, ({ at }) => at)))
         yield* dieOnDbError(settings.ensure(learnerId))
         // A deploy can change the fold. Everything below reads the tables it fills, so they are brought up to date first.
         if (yield* dieOnDbError(tx.refresh)) yield* dieOnDbError(arm)
@@ -154,10 +189,44 @@ export class LearnerObject extends Context.Service<
           )
         }
 
+        // Every row in one transaction, so a deletion that stops halfway leaves the learner as they were.
+        const wipeAll = Effect.gen(function* () {
+          const tables = yield* transaction(
+            Effect.gen(function* () {
+              const names = yield* db.all<{ name: string }>(LEARNER_TABLES)
+              for (const { name } of names) yield* db.run(sql`DELETE FROM ${sql.identifier(name)}`)
+              return names.length
+            })
+          )
+          yield* clock.set(Option.none())
+          return { tables, sockets: yield* sockets.closeAll(4410, "account deleted") }
+        })
+
+        const A = AccountMethods
+        const account: HandlersOf<typeof AccountMethods> = {
+          ...(yield* makeAccountStoreMethods(changed, dieOnDbError(arm))),
+          putSecret: serve(A.putSecret, ({ name, value }) =>
+            Effect.flatMap(secrets, (s) => dieOnDbError(s.put(name, value)))
+          ),
+          secretStatus: serve(A.secretStatus, ({ name }) =>
+            Effect.flatMap(secrets, (s) => dieOnDbError(s.status(name)))
+          ),
+          // A secret that won't open is a defect here: nothing the caller sent can fix it, and storing it again can.
+          getSecret: serve(A.getSecret, ({ name }) => Effect.flatMap(secrets, (s) => Effect.orDie(s.get(name)))),
+          deleteSecret: serve(A.deleteSecret, ({ name }) =>
+            Effect.flatMap(secrets, (s) => dieOnDbError(s.delete(name)))
+          ),
+          wipeAll: serve(A.wipeAll, () => dieOnDbError(wipeAll)),
+          wake: serve(A.wake, () => Effect.andThen(alarm, dieOnDbError(nextAlarm)))
+        }
+
         const call = (method: string, input: unknown): Effect.Effect<WireResult> =>
-          isLearnerMethod(method)
-            ? methods[method](input).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
-            : Effect.die(`The Learner object has no method ${method}`)
+          (isLearnerMethod(method)
+            ? methods[method](input)
+            : isAccountMethod(method)
+              ? account[method](input)
+              : Effect.die(`The Learner object has no method ${method}`)
+          ).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
 
         /** Sends a channel's ready rows. `refused`: its queue took none, or only some, of them. */
         const drain = (channel: OutboxChannel) =>

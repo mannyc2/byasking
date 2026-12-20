@@ -16,6 +16,10 @@ export const learner = sqliteTable(
     projectionVersion: integer("projection_version").notNull().default(0),
     /** Off until the learner asks for them. */
     nudgesEnabled: integer("nudges_enabled", { mode: "boolean" }).notNull().default(false),
+    /** When in their day a nudge goes out, `HH:MM` in `time_zone`. */
+    nudgeTime: text("nudge_time").notNull().default("08:30"),
+    /** How their pages look: theme, motion and reading pace. Null until they choose. */
+    appearance: text("appearance", { mode: "json" }).$type<unknown>(),
     eventCount: integer("event_count").notNull().default(0),
     enrolmentCount: integer("enrolment_count").notNull().default(0),
     skillCount: integer("skill_count").notNull().default(0),
@@ -188,4 +192,40 @@ export const outbox = sqliteTable(
     dispatchedAt: integer("dispatched_at")
   },
   (t) => [index("outbox_pending").on(t.dispatchedAt, t.availableAt)]
+)
+
+/**
+ * The learner's own secrets, such as their model key. Each is AES-256-GCM ciphertext under a key the object never
+ * stores, with a fresh nonce per write and the learner and name bound in as associated data. `last_four` is the only
+ * part a page sees.
+ */
+export const learnerSecrets = sqliteTable("learner_secrets", {
+  name: text("name").primaryKey(),
+  /** Base64url. */
+  ciphertext: text("ciphertext").notNull(),
+  /** The 96-bit nonce, base64url. */
+  iv: text("iv").notNull(),
+  lastFour: text("last_four").notNull(),
+  updatedAt: integer("updated_at").notNull()
+})
+
+/**
+ * Every grade the learner corrected, with why and who: the log keeps the agent's grade and the voiding, this keeps the
+ * reason. `correction_id` is the event id the check was recorded again with.
+ */
+export const gradeCorrections = sqliteTable(
+  "grade_corrections",
+  {
+    correctionId: text("correction_id").primaryKey(),
+    checkId: text("check_id").notNull(),
+    courseId: text("course_id").notNull(),
+    skillId: text("skill_id").notNull(),
+    from: text("from_outcome").notNull(),
+    to: text("to_outcome").notNull(),
+    grader: text("grader", { mode: "json" }).$type<unknown>().notNull(),
+    reason: text("reason"),
+    actor: text("actor", { mode: "json" }).$type<unknown>().notNull(),
+    correctedAt: integer("corrected_at").notNull()
+  },
+  (t) => [index("grade_corrections_check").on(t.checkId)]
 )
