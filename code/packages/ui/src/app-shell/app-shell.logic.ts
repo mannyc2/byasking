@@ -1,0 +1,53 @@
+/** What frames every signed-in screen: the nav, the page, and a line on whether it's up to date. */
+import type { NavOptions, NavOrientation } from "../nav/nav.logic.ts"
+import type { PageLink } from "../page/page.logic.ts"
+
+/**
+ * `web` puts the nav down the side, `phone` puts it in a tab bar at the foot, and `session` hides it all so the
+ * stage fills the screen.
+ */
+export type ShellLayout = "web" | "phone" | "session"
+
+export type ShellState =
+  | { readonly _tag: "SignedIn" }
+  /** Nobody is signed in, so there's nowhere to go but in. */
+  | { readonly _tag: "SignedOut"; readonly signIn: PageLink }
+  /** Signed in, with no connection: the page shows what it last had. */
+  | { readonly _tag: "Offline" }
+
+export interface AppShellOptions<M> {
+  readonly layout: ShellLayout
+  readonly state: ShellState
+  /** The places to go. Which way it runs follows the layout. */
+  readonly nav: Omit<NavOptions<M>, "orientation">
+}
+
+/** The id of the page's main part, which the skip link goes to. */
+export const MAIN_ID = "main"
+export const SKIP_WORDS = "Skip to the page"
+export const OFFLINE_WORDS = "You're offline."
+export const OFFLINE_DETAIL = "What's here may be out of date, and changes wait until you're back."
+
+/** What the shell draws around the page in each layout and state. */
+export interface ShellParts {
+  readonly nav: boolean
+  /** Where the nav goes, when there is one. */
+  readonly orientation: NavOrientation
+  readonly status: boolean
+  /** A link past the nav, for the keyboard. Only the web has one. */
+  readonly skip: boolean
+  readonly offline: boolean
+  readonly signIn: PageLink | undefined
+}
+
+export const shellParts = <M>({ layout, state }: Pick<AppShellOptions<M>, "layout" | "state">): ShellParts => {
+  const nav = layout !== "session" && state._tag !== "SignedOut"
+  return {
+    nav,
+    orientation: layout === "phone" ? "tabBar" : "vertical",
+    status: layout !== "session" && state._tag !== "SignedOut",
+    skip: nav && layout === "web",
+    offline: state._tag === "Offline",
+    signIn: state._tag === "SignedOut" ? state.signIn : undefined
+  }
+}

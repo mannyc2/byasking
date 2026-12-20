@@ -1,0 +1,268 @@
+/* The dashboard's own styles: the shell, a course's map, a skill's page and the history. Most of each is primitives. */
+
+/* ---- lists drawn as rows, ruled between ---- */
+.c-nav-list,
+.c-skill-rows,
+.c-checks,
+.c-misconceptions,
+.c-history-entries,
+.c-misconception-quote,
+.c-misconception-quote blockquote {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-skill-rows,
+.c-checks,
+.c-misconceptions,
+.c-history-entries {
+  border-bottom: 1px solid var(--n-line);
+}
+.c-skill-rows > li,
+.c-check,
+.c-misconceptions > li,
+.c-history-session {
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--n-line);
+}
+.c-filters,
+.c-skill-map,
+.c-history,
+.c-history-day,
+.c-retention,
+.c-account-email {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* ---- the shell: the nav down the side on a wide window, a tab bar at the foot of a phone ---- */
+.c-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.c-shell[data-layout="web"]:not([data-signed-out]) {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  align-items: start;
+}
+/* Out of sight until the keyboard reaches it. */
+.c-shell-skip {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  z-index: 10;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--n-surface);
+  border-radius: var(--r-2);
+  transform: translateY(-200%);
+}
+.c-shell-skip:focus-visible {
+  transform: none;
+}
+.c-shell-side {
+  position: sticky;
+  top: 0;
+  min-height: 100vh;
+  padding: var(--sp-6) var(--sp-4);
+  border-right: 1px solid var(--n-line);
+}
+.c-shell-top {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--n-line);
+}
+.c-shell-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--sp-8) var(--sp-6);
+  outline: none;
+}
+.c-shell[data-layout="phone"] .c-shell-main {
+  padding: var(--sp-5) var(--sp-4);
+}
+.c-shell[data-layout="session"] .c-shell-main {
+  padding: 0;
+}
+.c-shell-bar {
+  position: sticky;
+  bottom: 0;
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  background: var(--n-surface);
+  border-top: 1px solid var(--n-line);
+}
+
+/* ---- nav ---- */
+.c-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.c-nav[data-orientation="horizontal"] .c-nav-list {
+  flex-flow: row wrap;
+  gap: var(--sp-2);
+}
+.c-nav[data-orientation="tabBar"] .c-nav-list {
+  flex-direction: row;
+  gap: 0;
+}
+.c-nav[data-orientation="tabBar"] .c-nav-list > li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.c-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  font: var(--t-label);
+  color: var(--n-text-quiet);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--r-2);
+  cursor: pointer;
+}
+.c-nav-link:hover,
+.c-nav-link[aria-current="page"] {
+  color: var(--n-text);
+  background: var(--n-sunken);
+}
+.c-nav-link[aria-current="page"] {
+  font-weight: 600;
+}
+.c-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The count has its own place: never part of the label's words. */
+.c-nav-count {
+  flex: none;
+  min-width: 22px;
+  padding: 0 var(--sp-1);
+  font: var(--t-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--n-text);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line-strong);
+  border-radius: var(--r-3);
+}
+.c-nav[data-orientation="tabBar"] .c-nav-link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--sp-1) 0;
+  font: var(--t-small);
+  text-align: center;
+  background: none;
+}
+.c-nav[data-orientation="tabBar"] .c-nav-label {
+  flex: none;
+  max-width: 100%;
+}
+.c-nav[data-orientation="tabBar"] .c-nav-count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + var(--sp-2));
+}
+.c-filter {
+  flex: 1 1 160px;
+  max-width: 100%;
+}
+
+/* ---- the skill map ---- */
+.c-skill {
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line-strong);
+  border-radius: var(--r-2);
+}
+.c-skill[data-state="attention"] {
+  background: var(--sig-attention-fill);
+}
+.c-skill[data-state="agree"],
+.c-skill[data-state="own"] {
+  padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px);
+  border: 2px solid var(--sig-agree-line);
+}
+/* The learner's own: dashed, and never filled. */
+.c-skill[data-state="own"] {
+  background: var(--n-surface);
+  border: 2px dashed var(--sig-own-line);
+}
+/* Locked is muted text, never dashed. */
+.c-skill[data-locked] {
+  color: var(--n-text-muted);
+  border-color: var(--n-line);
+}
+.c-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  min-height: 56px;
+}
+/* Room for the menu in the corner. */
+[data-mode="editing"] .c-skill,
+.c-misconception {
+  padding-right: calc(var(--sp-4) + 36px);
+}
+[data-mode="editing"] .c-skill-row {
+  padding-right: calc(var(--sp-2) + 36px);
+}
+
+/* ---- a skill's page ---- */
+.c-ladder {
+  gap: var(--sp-5);
+}
+.c-ladder[data-size="compact"] {
+  gap: var(--sp-3);
+}
+.c-ladder-missing {
+  margin-top: var(--sp-2);
+}
+.c-retention {
+  max-width: 560px;
+}
+.c-retention[data-size="spark"] {
+  max-width: 160px;
+}
+.c-grade-form {
+  max-width: var(--measure);
+}
+/* A bare button has room round its words for the finger. Here the words line up with the sentence above. */
+.c-grade-change {
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+/* ---- checks, misconceptions and sessions ---- */
+.c-check-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+.c-check[data-voided] {
+  color: var(--n-text-muted);
+}
+.c-history-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+}
+.c-history-more {
+  align-self: flex-start;
+}
