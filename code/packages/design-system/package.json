@@ -11,6 +11,7 @@
     "./native": "./src/native/index.ts",
     "./native/theme": "./src/native/theme.ts",
     "./tokens": "./src/tokens.ts",
+    "./contrast": "./src/contrast.ts",
     "./tutor.css": "./css/tutor.css",
     "./tutor-artifact.css": "./css/tutor-artifact.css"
   },

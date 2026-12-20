@@ -25,9 +25,9 @@ const body = <M>(h: Html.H<M>, content: WhyContent<M>) => {
         content.evidence.length > 0 &&
           Stack(h, { gap: 3 }).children(
             Text(h, { role: "label" }).children(EVIDENCE_TITLE),
-            content.evidence.map(({ from, quote }) =>
+            content.evidence.map(({ from, quote }, i) =>
               stack(h.figure.class("c-quote"), { gap: 1 })
-                .key(quote)
+                .key(`${i}:${quote}`)
                 .children(
                   h.blockquote.children(Text(h, { role: "reading" }).children(quoted(quote))),
                   h.figcaption.children(Text(h, { role: "small", tone: "muted" }).children(from))

@@ -29,6 +29,6 @@ export const Span = Text
 export const Heading = <M>(h: Native.Tags<M>, level: HeadingLevel, o: TextOptions = {}) =>
   Text(h, { role: headingRoles[level], ...o }).prop("role", "heading")
 
-/** Text only VoiceOver reads. */
+/** Text only VoiceOver reads. Off the screen, so not even a pixel of it shows. */
 export const ScreenReaderOnly = <M>(h: Native.Tags<M>) =>
-  h.text.style({ position: "absolute", width: 1, height: 1, overflow: "hidden" })
+  h.text.style({ position: "absolute", left: -10000, top: 0, width: 1, height: 1, overflow: "hidden" })

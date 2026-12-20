@@ -3,7 +3,7 @@ import { Announce, Icon, Mark, Pressable, Row, Stack, Text } from "@tutor/design
 import { kitHelper } from "@tutor/design-system/native/theme"
 import { space } from "@tutor/design-system/tokens"
 import {
-  guessSentence,
+  guessAnnouncement,
   isCorrected,
   readingWords,
   StatedGuessLogic,
@@ -46,7 +46,7 @@ export const StatedGuessComponent = Native.component(StatedGuessLogic).make({
           Icon(h, { name: "notice", role: "small" }),
           Text(h, { role: "small" }).children(error)
         ),
-      Announce(h, { text: error ?? (corrected ? guessSentence(h.props) : "") })
+      Announce(h, { text: error ?? guessAnnouncement(model, h.props) })
     )
   }
 })

@@ -21,7 +21,12 @@ export const Dialog = <M, R = never>(
 ) =>
   h.view.key(o.key).children(
     o.open &&
-      Modal(kitHelper(h), { onRequestClose: o.onClose, transparent: true, animationType: "fade" }).children(
+      Modal(kitHelper(h), {
+        // Android's Back asks too: while locked, answering with nothing keeps it open.
+        onRequestClose: o.locked === true ? (): M | undefined => undefined : o.onClose,
+        transparent: true,
+        animationType: "fade"
+      }).children(
         h.view
           .style({ flexGrow: 1, justifyContent: "center", padding: space[6], backgroundColor: color.scrim })
           .children(
@@ -30,9 +35,12 @@ export const Dialog = <M, R = never>(
               .style({ gap: space[3], padding: space[6], borderRadius: radius[3], backgroundColor: color.surface })
               .children(
                 Text(h, { role: "subheading" }).prop("role", "heading").children(o.title),
+                o.description !== undefined && Text(h, { tone: "quiet" }).children(o.description),
                 content,
                 h.view.style({ flexDirection: "row", flexWrap: "wrap", gap: space[3], marginTop: space[3] }).children(
                   // Side by side while they fit, and a line each when one is long.
+                  o.cancel !== undefined &&
+                    h.view.key("cancel").style({ flexGrow: 1 }).children(Pressable(h, o.cancel)),
                   actions.map((action, i) => h.view.key(`action-${i}`).style({ flexGrow: 1 }).children(action))
                 )
               )

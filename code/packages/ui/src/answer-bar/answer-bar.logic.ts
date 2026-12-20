@@ -24,10 +24,14 @@ export interface AnswerBarOptions<M> {
 export const canSend = (o: Pick<AnswerBarOptions<unknown>, "value" | "selection" | "sending">): boolean =>
   o.sending !== true && (o.value.trim() !== "" || o.selection !== undefined)
 
-/** The field and its button, for a surface to place. */
+/** The field and its buttons, for a surface to place. Send can't be pressed until there's something to send. */
 export const answerBar = <M>(
   o: AnswerBarOptions<M>
-): { readonly field: TextFieldOptions<M>; readonly send: PressableOptions<M> } => {
+): {
+  readonly field: TextFieldOptions<M>
+  readonly send: PressableOptions<M>
+  readonly clear: PressableOptions<M> | undefined
+} => {
   const ready = canSend(o)
   return {
     field: {
@@ -43,8 +47,21 @@ export const answerBar = <M>(
     send: {
       label: o.sending === true ? "Sending" : "Send",
       emphasis: ready ? "primary" : "plain",
-      disabled: o.sending ?? false,
+      disabled: !ready,
       ...(ready ? { onPress: o.onSubmit } : {})
-    }
+    },
+    // What was pressed goes along with the words, so it stays while they're on their way.
+    clear:
+      o.selection === undefined
+        ? undefined
+        : {
+            label: "Leave it out",
+            icon: "close",
+            iconOnly: true,
+            size: "small",
+            emphasis: "bare",
+            disabled: o.sending === true,
+            ...(o.sending === true ? {} : { onPress: o.selection.onClear })
+          }
   }
 }

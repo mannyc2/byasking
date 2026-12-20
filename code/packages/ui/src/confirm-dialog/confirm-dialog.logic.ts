@@ -24,17 +24,30 @@ export interface ConfirmDialogOptions<M> {
   readonly onClose: M
 }
 
+/** While it's working, nothing closes it and neither button sends anything (decision 31). */
 export const confirmDialog = <M>(
   o: ConfirmDialogOptions<M>
-): {
-  readonly dialog: DialogOptions<M>
-  readonly cancel: PressableOptions<M>
-  readonly confirm: PressableOptions<M>
-} => {
+): { readonly dialog: DialogOptions<M>; readonly confirm: PressableOptions<M> } => {
   const busy = o.working !== undefined
   return {
-    dialog: { key: o.key, open: o.open, title: o.title, onClose: o.onClose },
-    cancel: { label: "Cancel", disabled: busy, onPress: o.onClose },
-    confirm: { label: o.working ?? o.confirm, emphasis: "danger", disabled: busy, onPress: o.onConfirm }
+    dialog: {
+      key: o.key,
+      open: o.open,
+      title: o.title,
+      description: o.recovery,
+      locked: busy,
+      onClose: o.onClose,
+      cancel: { label: "Cancel", disabled: busy, ...(busy ? {} : { onPress: o.onClose }) }
+    },
+    confirm: {
+      label: o.working ?? o.confirm,
+      emphasis: "danger",
+      disabled: busy,
+      ...(busy ? {} : { onPress: o.onConfirm })
+    }
   }
 }
+
+/** The losses, when there are any to list. */
+export const lossesOf = ({ losses }: Pick<ConfirmDialogOptions<unknown>, "losses">): ReadonlyArray<string> =>
+  losses ?? []

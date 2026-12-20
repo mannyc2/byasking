@@ -12,6 +12,28 @@ const inkOf = (edge: GraphEdge | undefined) => {
     : { color: hue[drawn].line, thickness: 3, dashed: drawn === "own" }
 }
 
+/** Enough 6 pt dashes, 4 pt apart, for any row; the cell cuts off the rest. */
+const DASHES = 32
+
+/**
+ * An edge passing a row on its way further down. The learner's own is dashed
+ * here too (decision 19), and a dashed side of a box isn't drawn on iOS, so
+ * it's a column of short pieces.
+ */
+const Through = <M>(h: Native.Tags<M>, edge: GraphEdge | undefined) => {
+  const look = inkOf(edge)
+  const line = { flexGrow: 1, alignSelf: "center", width: look.thickness } as const
+  return look.dashed === true
+    ? h.view
+        .style({ ...line, gap: 4, overflow: "hidden" })
+        .children(
+          Array.from({ length: DASHES }, (_, i) =>
+            h.view.key(`dash-${i}`).style({ height: 6, flexShrink: 0, backgroundColor: look.color })
+          )
+        )
+    : h.view.style({ ...line, backgroundColor: look.color })
+}
+
 const PIECES = 12
 
 /** The same curve as the web's: it leaves and arrives straight down. */
@@ -41,6 +63,17 @@ const strike = ({ from, to }: GraphStretch, width: number): ReadonlyArray<Spot> 
 
 const key = ({ from, to }: GraphEdge) => `${from}>${to}`
 
+/** The space between two rows. VoiceOver stops on it only when something arrives there. */
+const Gap = <M>(h: Native.Tags<M>, below: ReadonlyArray<GraphStretch>) => {
+  const arrived = below
+    .filter(({ arrives }) => arrives)
+    .map(({ edge }) => edge.words)
+    .join(". ")
+  return h.view
+    .props({ accessible: arrived !== "", accessibilityLabel: arrived === "" ? undefined : arrived })
+    .style({ height: GRAPH_GAP })
+}
+
 /** Things and what they lead to. VoiceOver reads the gap between two rows as the edges that arrive there, in words. */
 export const Graph = <M, R = never>(
   h: Native.Tags<M>,
@@ -57,29 +90,13 @@ export const Graph = <M, R = never>(
                 h.view
                   .key(cell.key)
                   .style({ width: `${cell.width * 100}%`, paddingHorizontal: space[2], justifyContent: "center" })
-                  .children(
-                    cell.node === undefined
-                      ? h.view.style({
-                          flexGrow: 1,
-                          alignSelf: "center",
-                          width: inkOf(cell.edge).thickness,
-                          backgroundColor: inkOf(cell.edge).color
-                        })
-                      : draw(cell.node)
-                  )
+                  .children(cell.node === undefined ? Through(h, cell.edge) : draw(cell.node))
               )
             ),
             row.below.length > 0 &&
-              h.view
-                .props({
-                  accessible: true,
-                  accessibilityLabel: row.below
-                    .filter(({ arrives }) => arrives)
-                    .map(({ edge }) => edge.words)
-                    .join(". ")
-                })
-                .style({ height: GRAPH_GAP })
-                .children(
+              Gap(h, row.below).children(
+                // Until its first layout the graph is 0 wide, and every curve would start and end at the left.
+                width > 0 &&
                   row.below.map((stretch) =>
                     h.view
                       .key(key(stretch.edge))
@@ -96,7 +113,7 @@ export const Graph = <M, R = never>(
                           )
                       )
                   )
-                )
+              )
           )
         )
       )

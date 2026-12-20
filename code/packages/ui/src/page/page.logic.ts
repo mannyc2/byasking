@@ -22,6 +22,8 @@ export interface SectionOptions {
 /** Nothing here yet. Words only, with no picture. */
 export interface EmptyStateOptions<M> {
   readonly title: string
+  /** Its heading's level: 3 inside a section, 2 straight under the page's own heading. */
+  readonly level?: 2 | 3
   /** What will fill it. */
   readonly body: string
   readonly action?: NoticeAction<M> | undefined

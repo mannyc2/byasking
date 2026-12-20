@@ -11,7 +11,7 @@ import {
   type SliderOptions,
   type TimeFieldOptions
 } from "../options/entry.ts"
-import { fractionOf } from "../options/plot.ts"
+import { fractionOf, labelSide } from "../options/plot.ts"
 import { Pressable } from "./action.ts"
 import { FieldFrame, GroupFrame } from "./field.ts"
 import { glyph } from "./icon.ts"
@@ -19,17 +19,17 @@ import { Row } from "./layout.ts"
 import { Span } from "./text.ts"
 
 /** A key or password, never shown back. */
-export const SecretField = <M>(h: Html.H<M>, o: SecretFieldOptions<M>) =>
-  o.saved !== undefined
-    ? GroupFrame(
-        h,
-        o,
-        Row(h, { gap: 3, justify: "between" })
-          .attr("role", "group")
-          .attr("aria-label", o.label)
+export const SecretField = <M>(h: Html.H<M>, o: SecretFieldOptions<M>) => {
+  const saved = o.saved
+  return saved !== undefined
+    ? GroupFrame(h, o, (field) =>
+        field
+          .group(Row(h, { gap: 3, justify: "between" }))
           .children(
-            Span(h).children("Ends in ", h.code.class("p-code-inline").children(o.saved.ending)),
-            Pressable(h, { label: "Replace", size: "small", onPress: o.saved.onReplace })
+            Span(h).children("Ends in ", h.code.class("p-code-inline").children(saved.ending)),
+            field.member(
+              Pressable(h, { label: "Replace", size: "small", disabled: o.disabled ?? false, onPress: saved.onReplace })
+            )
           )
       )
     : FieldFrame(h, o, (field) =>
@@ -44,12 +44,11 @@ export const SecretField = <M>(h: Html.H<M>, o: SecretFieldOptions<M>) =>
           onUpdate: ({ value }) => o.onUpdate(Redacted.make(value))
         })
       )
+}
 
 /** A short code, one box per character. Pasting fills them all. */
 export const CodeField = <M>(h: Html.H<M>, o: CodeFieldOptions<M>) =>
-  GroupFrame(
-    h,
-    o,
+  GroupFrame(h, o, (field) =>
     OTPField(h, {
       key: `${o.key}:code`,
       props: {
@@ -64,10 +63,12 @@ export const CodeField = <M>(h: Html.H<M>, o: CodeFieldOptions<M>) =>
         Rejected: () => undefined
       },
       view: (code) =>
-        code.root(h.div.class("p-code-field").attr("aria-label", o.label)).children(
+        code.root(field.group(h.div.class("p-code-field"))).children(
           Array.from({ length: o.length }, (_, index) =>
             code.input({
-              element: h.input.class("p-input").attr("data-error", o.error === undefined ? undefined : ""),
+              element: field.member(
+                h.input.class("p-input").attr("data-error", o.error === undefined ? undefined : "")
+              ),
               index
             })
           )
@@ -138,12 +139,15 @@ export const Slider = <M>(h: Html.H<M>, o: SliderOptions<M>) =>
               .class("p-slider-marks")
               .attr("aria-hidden", "true")
               .children(
-                o.marks.map((mark) =>
-                  h.span
-                    .key(mark.label)
-                    .style({ "--at": String(fractionOf(mark.at, o.min, o.max)) })
+                o.marks.map((mark, i) => {
+                  const at = fractionOf(mark.at, o.min, o.max)
+                  // Near an edge it hangs inward, wherever the mark is in the list.
+                  return h.span
+                    .key(`${i}:${mark.label}`)
+                    .attr("data-side", labelSide(at))
+                    .style({ "--at": String(at) })
                     .children(mark.label)
-                )
+                })
               )
         )
     })

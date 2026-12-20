@@ -26,7 +26,7 @@ export interface Neutrals {
   readonly sunken: string
   /** Hairlines between things. */
   readonly line: string
-  /** Control outlines and the stronger rules. */
+  /** Control outlines and the stronger rules. 3:1 on ground, surface and sunken, so a control's edge can be seen (WCAG 1.4.11). */
   readonly lineStrong: string
   readonly text: string
   /** Secondary text: explanations, the tutor's earlier turns. */
@@ -92,7 +92,7 @@ export const light: Theme = {
     surface: "#FBFBFC",
     sunken: "#ECEEF1",
     line: "#DCE0E5",
-    lineStrong: "#A6AEB8",
+    lineStrong: "#808994",
     text: "#161B22",
     textQuiet: "#3F4955",
     textMuted: "#5E6875",
@@ -124,7 +124,7 @@ export const dark: Theme = {
     surface: "#1C2026",
     sunken: "#111418",
     line: "#2E343D",
-    lineStrong: "#4A525E",
+    lineStrong: "#68727F",
     text: "#E6E9ED",
     textQuiet: "#B4BCC6",
     textMuted: "#8F99A5",

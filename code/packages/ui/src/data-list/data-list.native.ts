@@ -23,6 +23,8 @@ export const DataList = <M, R = never>(
 ) => {
   const compact = o.compact === true
   const list = h.view.props({ role: "list", accessibilityLabel: o.label })
+  // The last row's hairline, as on the web.
+  const closed = { borderBottomWidth: 1, borderBottomColor: color.line }
   if (o.loading === true) {
     return list.children(
       Announce(h, { text: "Loading" }),
@@ -35,7 +37,7 @@ export const DataList = <M, R = never>(
     )
   }
   return Stack(h, { gap: 4 }).children(
-    list.children(
+    list.style(rows.length > 0 ? closed : {}).children(
       rows.map(({ detail, ends, href, key, title }) => {
         const words = stack(h.view, { gap: 0 })
           .style({ flexShrink: 1 })
@@ -47,12 +49,16 @@ export const DataList = <M, R = never>(
           ends !== undefined &&
           stack(h.view, { gap: 1, align: "end" }).children(ends.map((cell, i) => h.view.key(`end-${i}`).children(cell)))
         return href === undefined
-          ? h.view.key(key).style(rowStyle(compact)).children(words, end)
-          : KitLink(h, { href, props: { pressedStyle } })
+          ? h.view.key(key).prop("role", "listitem").style(rowStyle(compact)).children(words, end)
+          : h.view
               .key(key)
-              .prop("accessible", true)
-              .style(rowStyle(compact))
-              .children(words, end)
+              .prop("role", "listitem")
+              .children(
+                KitLink(h, { href, props: { pressedStyle } })
+                  .prop("accessible", true)
+                  .style(rowStyle(compact))
+                  .children(words, end)
+              )
       })
     ),
     o.more !== undefined && Pressable(h, moreButton(o.more))

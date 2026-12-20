@@ -39,7 +39,14 @@ export const DataList = <M>(
                 : NavLink(h, { label: title, href }).class("c-list-link"),
               detail !== undefined && Span(h, { role: "small", tone: "muted" }).children(detail)
             ),
-            ends?.map((end, i) => h.div.class("c-list-end").key(`end-${i}`).children(end))
+            // A row with fewer ends puts them in the last columns, so each lines up with the same kind above it.
+            ends?.map((end, i) =>
+              h.div
+                .class("c-list-end")
+                .key(`end-${i}`)
+                .style({ "--at": String(columns - ends.length + 2 + i) })
+                .children(end)
+            )
           )
         )
       ),

@@ -44,5 +44,5 @@ export const Command = <M>(h: Native.Tags<M>, o: CommandOptions<M>) =>
             .children(o.command)
         ),
       Pressable(h, { label: copyLabel(o.copied), size: "small", emphasis: "bare", onPress: o.onCopy }),
-      Announce(h, { text: o.copied ? copyLabel(true) : "" })
+      Announce(h, { key: `copied:${o.label}`, text: o.copied ? copyLabel(true) : "" })
     )

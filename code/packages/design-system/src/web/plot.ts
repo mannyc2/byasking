@@ -47,9 +47,9 @@ export const LinePlot = <M>(h: Html.H<M>, o: LinePlotOptions) => {
         h.div.class("p-plot-side").children(h.span.style({ top: percent(top(o.target.at)) }).children(o.target.label)),
       o.ticks !== undefined &&
         h.div.class("p-plot-ticks").children(
-          o.ticks.map(({ at, label }) =>
+          o.ticks.map(({ at, label }, i) =>
             h.span
-              .key(label)
+              .key(`${i}:${label}`)
               .attr("data-side", labelSide(left(at)))
               .style({ left: percent(left(at)) })
               .children(label)

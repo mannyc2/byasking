@@ -8,7 +8,7 @@ export const Scroll = <M>(h: Html.H<M>, o: ScrollOptions) =>
 
 /** A change only screen readers hear. */
 export const Announce = <M>(h: Html.H<M>, o: AnnounceOptions) =>
-  h.div
+  (o.key === undefined ? h.div : h.div.key(o.key))
     .class("p-sr")
     .attr("aria-live", o.urgent === true ? "assertive" : "polite")
     .children(o.text)

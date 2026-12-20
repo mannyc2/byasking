@@ -1,4 +1,4 @@
-import { type Signal, type WordState, wordState } from "@tutor/design-system/options"
+import { describeSignal, type Signal, type WordState, wordState } from "@tutor/design-system/options"
 
 /** Part of what the tutor says. One with a signal names the thing on the stage that carries the same one. */
 export type Phrase = string | { readonly text: string; readonly signal: Signal }
@@ -32,12 +32,31 @@ export const captionParts = ({ revealed = Infinity, says }: CaptionOptions): Rea
     const words = (textOf(phrase).match(/\S+\s*|\s+/g) ?? []).map((text) => {
       if (!inWord && text.trim() !== "") word++
       inWord = !/\s$/.test(text)
-      return { text, state: wordState(word, revealed) }
+      // Space before the first word belongs to no word, so nothing has said it yet.
+      return { text, state: word < 0 ? "waiting" : wordState(word, revealed) }
     })
-    const out = words.every(({ state }) => state !== "waiting")
+    // Only words count: a phrase that is all space has nothing to mark, and its space can't hold a mark back.
+    const said = words.filter(({ text }) => text.trim() !== "")
+    const out = said.length > 0 && said.every(({ state }) => state !== "waiting")
     return { ...(typeof phrase === "string" || !out ? {} : { signal: phrase.signal }), words }
   })
 }
+
+/**
+ * The whole of it as one sentence, with what each mark means once it's drawn:
+ * "It rests on the first premise (first linked idea), you see." For a surface
+ * whose screen reader hears the paragraph as one, so the marks can't speak.
+ */
+export const spokenCaption = (o: CaptionOptions): string =>
+  captionParts(o)
+    .map(({ signal, words }) => {
+      const text = words.map((word) => word.text).join("")
+      const meaning = signal === undefined ? undefined : describeSignal(signal)
+      if (meaning === undefined) return text
+      const trimmed = text.trimEnd()
+      return `${trimmed} (${meaning})${text.slice(trimmed.length)}`
+    })
+    .join("")
 
 /** True while there are words to come. */
 export const isRevealing = (o: CaptionOptions): boolean =>

@@ -4,10 +4,13 @@ export const overlayCss = `/* ---- overlays ------------------------------------
 .p-scrim[data-starting-style], .p-scrim[data-ending-style] { opacity: 0; }
 .p-float { color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); box-shadow: 0 6px 20px color-mix(in srgb, var(--n-text) 12%, transparent); outline: none; }
 [data-theme="dark"] .p-float { box-shadow: none; }
+@media (prefers-color-scheme: dark) { [data-theme="system"] .p-float { box-shadow: none; } }
 .p-overlay-title:focus { outline: none; }
 .p-dialog-place { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--sp-4); overflow: auto; overscroll-behavior: contain; }
 .p-dialog { display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 460px; padding: var(--sp-6); border-radius: var(--r-3); transition: opacity var(--d-base) var(--ease), transform var(--d-base) var(--ease); }
 .p-dialog[data-starting-style], .p-dialog[data-ending-style] { opacity: 0; transform: translateY(6px); }
+/* A body with nothing to see, such as only words for screen readers, leaves no gap. */
+.p-dialog-body:not(:has(:not(.p-stack, .p-row, .p-sr))) { position: absolute; }
 .p-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); margin-top: var(--sp-3); }
 .p-sheet { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: 92dvh; color: var(--n-text); background: var(--n-surface); border-radius: var(--r-3) var(--r-3) 0 0; outline: none; transform: translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px))); transition: transform var(--d-base) var(--ease); }
 .p-sheet[data-sizes] { height: 92dvh; }

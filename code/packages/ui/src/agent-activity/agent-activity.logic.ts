@@ -20,3 +20,6 @@ export interface AgentActivityOptions {
 
 export const activityWords = ({ agent, course }: AgentActivityOptions): string =>
   `${agentNames[agent]} is teaching ${course} now`
+
+/** The link's name says what it opens, since a page may list more than one. */
+export const watchLabel = ({ course }: AgentActivityOptions): string => `Watch ${course}`

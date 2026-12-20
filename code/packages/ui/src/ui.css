@@ -21,13 +21,18 @@
 .c-item {
   position: relative;
 }
-.c-item > .p-node {
+/* Room for the menu button, whatever the thing is: a node, a line of text, a box. */
+.c-item > :first-child {
   padding-right: calc(var(--sp-4) + 36px);
 }
 .c-item-menu {
   position: absolute;
   top: var(--sp-1);
   right: var(--sp-1);
+}
+/* An accepted node's check sits on its corner, so the button moves down past it. */
+.c-item:has(> .p-node[data-state="agree"]) > .c-item-menu {
+  top: calc(var(--sp-2) + 4px);
 }
 .c-item-menu .p-press {
   background: var(--n-surface);
@@ -64,7 +69,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  height: 32px;
+  height: var(--touch);
   padding: 0;
   background: none;
   border: 0;
@@ -107,7 +112,7 @@
   width: 100%;
 }
 .c-page-words {
-  max-width: 36em;
+  max-width: var(--measure);
 }
 .c-page-action {
   margin-top: var(--sp-3);
@@ -156,6 +161,10 @@
 }
 .c-list-end:last-child {
   justify-self: end;
+}
+/* Each end in its own column, counted from the right, so a row with fewer still lines up. */
+.c-list[data-ends] > li > .c-list-end {
+  grid-column: var(--at, auto);
 }
 /* The link covers its row, so all of it can be pressed. */
 .c-list-link {
@@ -239,6 +248,10 @@
 }
 
 @media (hover: none) {
+  /* An accepted node's check sits on its corner, so the button moves down past it. */
+  .c-item:has(> .p-node[data-state="agree"]) > .c-item-menu {
+    top: calc(var(--sp-2) + 4px);
+  }
   .c-item-menu .p-press {
     opacity: 1;
   }
@@ -254,9 +267,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .c-list[data-ends] .c-list-words {
-    grid-row: 1 / span 4;
+    grid-row: 1 / span var(--ends, 1);
   }
-  .c-list-end {
+  .c-list[data-ends] > li > .c-list-end {
     grid-column: 2;
     justify-self: end;
   }

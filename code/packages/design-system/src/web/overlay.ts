@@ -1,22 +1,32 @@
 /** What opens over the page, on the kit: focus, Escape, presses outside, and the page behind going quiet. */
-import { View } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import { Schema } from "effect"
+import { UiSchema, View } from "effect/ui"
+import { Html, HtmlSubscription } from "effect/ui/html"
 import { Dialog as KitDialog, Drawer, Popover } from "effect/ui/kit"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
 import { Pressable } from "./action.ts"
 import { text } from "./text.ts"
 
-/** Asks before going on. Put Cancel first: focus starts on the first thing in it that can be pressed. */
+/**
+ * Asks before going on. Focus starts on `cancel`, drawn first, even when the
+ * content can take focus too. Without one it starts on the first thing that
+ * can be pressed, so put Cancel first in `actions`.
+ */
 export const Dialog = <M>(
   h: Html.H<M>,
   o: DialogOptions<M>,
   content: View.Content<M, never>,
   actions: ReadonlyArray<View.Content<M, never>>
-) =>
-  KitDialog(h, {
+) => {
+  const locked = o.locked === true
+  return KitDialog(h, {
     key: o.key,
-    props: { open: o.open },
-    onEmit: { RequestedOpen: () => undefined, RequestedClose: () => o.onClose, Settled: () => undefined },
+    props: { open: o.open, disablePointerDismissal: locked },
+    onEmit: {
+      RequestedOpen: () => undefined,
+      RequestedClose: () => (locked ? undefined : o.onClose),
+      Settled: () => undefined
+    },
     view: (dialog) =>
       dialog
         .portal(h.div)
@@ -29,12 +39,20 @@ export const Dialog = <M>(
                 .popup(h.div.class("p-float p-dialog"))
                 .children(
                   dialog.title(text(h.h2, { role: "subheading" })).children(o.title),
-                  h.div.children(content),
-                  h.div.class("p-dialog-actions").children(actions)
+                  o.description !== undefined &&
+                    dialog.description(text(h.p, { tone: "quiet" })).children(o.description),
+                  h.div.class("p-dialog-body").children(content),
+                  h.div
+                    .class("p-dialog-actions")
+                    .children(
+                      o.cancel !== undefined && dialog.initialFocus(Pressable(h, o.cancel).key("cancel")),
+                      actions
+                    )
                 )
             )
         ) ?? View.text("")
   })
+}
 
 /** A title that takes focus as its overlay opens, so reading starts at the top and not at a button. */
 const titleOf = <M>(h: Html.H<M>, role: "subheading" | "label") =>
@@ -42,12 +60,36 @@ const titleOf = <M>(h: Html.H<M>, role: "subheading" | "label") =>
 
 const MEDIUM = 0.55
 
-/** More, from the foot of a small window or beside the page in a wide one. */
-export const Sheet = <M>(h: Html.H<M>, o: SheetOptions<M>, content: View.Content<M, never>) => {
-  const beside = o.beside === true
+/** A window this wide leaves room for the page beside a 440 px sheet. */
+const ROOM_BESIDE = "(min-width: 900px)"
+
+const RoomMessage = UiSchema.TaggedEnum({ Changed: { wide: Schema.Boolean } })
+
+/**
+ * Whether the window has room beside the page. Wide until the browser says,
+ * since the server can't know: a sheet is closed when a page first draws.
+ */
+const Room = Html.component({ name: "SheetRoom", model: Schema.Boolean, message: RoomMessage }).make({
+  init: () => true,
+  update: { Changed: (_, { wide }) => wide },
+  subscriptions: () => [HtmlSubscription.onMediaQuery(ROOM_BESIDE, (wide) => RoomMessage.Changed({ wide }))],
+  parts: (_, wide) => ({ wide })
+})
+
+/**
+ * More, from the foot of a small window or beside the page in a wide one. A
+ * `beside` sheet in a narrow window comes from the foot too, over a scrim
+ * that keeps focus in it, since there's no page left beside it to use.
+ */
+export const Sheet = <M>(h: Html.H<M>, o: SheetOptions<M>, content: View.Content<M, never>) =>
+  o.beside === true
+    ? Room(h, { key: o.key, view: (room) => Drawn(h, "sheet", o, room.wide, content) })
+    : Drawn(h, o.key, o, false, content)
+
+const Drawn = <M>(h: Html.H<M>, key: string, o: SheetOptions<M>, beside: boolean, content: View.Content<M, never>) => {
   const sizes = beside ? undefined : o.sizes
   return Drawer(h, {
-    key: o.key,
+    key,
     props: {
       open: o.open,
       modal: !beside,
@@ -112,7 +154,8 @@ export const Peek = <M>(h: Html.H<M>, o: PeekOptions<M>, content: View.Content<M
             peek.popup(h.div.class("p-float p-peek")).children(
               h.div.class("p-peek-bar").children(
                 peek.initialFocus(peek.title(titleOf(h, "label"))).children(o.title),
-                o.hover !== true &&
+                // Opened by a mouse resting on it, it closes as the mouse leaves. A press, a key or a finger needs Close.
+                peek.openReason !== "trigger-hover" &&
                   Pressable(h, {
                     label: "Close",
                     icon: "close",

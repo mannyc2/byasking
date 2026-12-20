@@ -14,9 +14,9 @@ export const MissingEvidence = <M>(h: Html.H<M>, o: MissingEvidenceOptions) =>
   Stack(h, { gap: 3 }).children(
     Text(h, { role: "label" }).children(missingWords(o)),
     h.ul.class("c-evidence").children(
-      o.requirements.map(({ met, words }) =>
+      o.requirements.map(({ met, words }, i) =>
         h.li
-          .key(words)
+          .key(`${i}:${words}`)
           .attr("data-met", met ? "" : undefined)
           .children(
             h.span

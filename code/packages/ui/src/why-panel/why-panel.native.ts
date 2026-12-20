@@ -23,9 +23,9 @@ const body = <M>(h: Native.Tags<M>, content: WhyContent<M>) => {
         content.evidence.length > 0 &&
           Stack(h, { gap: 3 }).children(
             Text(h, { role: "label" }).children(EVIDENCE_TITLE),
-            content.evidence.map(({ from, quote }) =>
+            content.evidence.map(({ from, quote }, i) =>
               Stack(h, { gap: 1 })
-                .key(quote)
+                .key(`${i}:${quote}`)
                 .children(
                   Text(h, { role: "reading" }).children(quoted(quote)),
                   Text(h, { role: "small", tone: "muted" }).children(from)

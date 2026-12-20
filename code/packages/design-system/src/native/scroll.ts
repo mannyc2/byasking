@@ -32,4 +32,7 @@ export const Announcer = Native.component({
 
 /** A change only VoiceOver reads. */
 export const Announce = <M>(h: Native.Tags<M>, o: AnnounceOptions) =>
-  Announcer(kitHelper(h), { props: { text: o.text, urgent: o.urgent ?? false } })
+  Announcer(kitHelper(h), {
+    ...(o.key === undefined ? {} : { key: o.key }),
+    props: { text: o.text, urgent: o.urgent ?? false }
+  })

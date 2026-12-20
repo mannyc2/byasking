@@ -43,10 +43,47 @@ export const LinePlot = <M>(h: Native.Tags<M>, o: LinePlotOptions) => {
   const height = o.height ?? PLOT_HEIGHT
   const across = (x: number) => fractionOf(x, o.x.from, o.x.to)
   const top = (y: number) => (1 - fractionOf(y, o.y.from, o.y.to)) * height
+  // Until its first layout the area is 0 wide, and everything placed across it would pile up at the left.
+  const placed = (width: number) => [
+    o.now !== undefined &&
+      h.view.key("now").style({
+        position: "absolute",
+        left: across(o.now.at) * width,
+        top: 0,
+        bottom: 0,
+        width: 1,
+        backgroundColor: color.text
+      }),
+    o.now !== undefined &&
+      h.view
+        .key("now-label")
+        .style({ ...hang(across(o.now.at) * width, across(o.now.at)), top: -FOOT })
+        .children(h.text.style({ ...small, color: color.text }).children(o.now.label)),
+    ...strokes(
+      h,
+      o.points.map(({ x, y }) => ({ left: across(x) * width, top: top(y) })),
+      { color: color.text, thickness: 2 }
+    ),
+    ...(o.marks ?? []).map((mark, i) => {
+      const edge = mark.attention === true ? hue.attention.line : color.text
+      return h.view.key(`mark-${i}`).style({
+        position: "absolute",
+        left: across(mark.x) * width - DOT / 2,
+        top: top(mark.y) - DOT / 2,
+        width: DOT,
+        height: DOT,
+        borderRadius: DOT / 2,
+        borderWidth: 2,
+        borderColor: edge,
+        // A ring stays open with the highlighter on, as it does on the web.
+        backgroundColor: mark.form === "ring" ? color.surface : edge
+      })
+    })
+  ]
   const area = (width: number) =>
     h.view.style({ height, borderBottomWidth: 1, borderBottomColor: ink.grid }).children(
       o.target !== undefined &&
-        h.view.style({
+        h.view.key("target").style({
           position: "absolute",
           left: 0,
           right: 0,
@@ -54,38 +91,7 @@ export const LinePlot = <M>(h: Native.Tags<M>, o: LinePlotOptions) => {
           height: 1,
           backgroundColor: color.lineStrong
         }),
-      o.now !== undefined &&
-        h.view.style({
-          position: "absolute",
-          left: across(o.now.at) * width,
-          top: 0,
-          bottom: 0,
-          width: 1,
-          backgroundColor: color.text
-        }),
-      o.now !== undefined &&
-        h.view
-          .style({ ...hang(across(o.now.at) * width, across(o.now.at)), top: -FOOT })
-          .children(h.text.style({ ...small, color: color.text }).children(o.now.label)),
-      ...strokes(
-        h,
-        o.points.map(({ x, y }) => ({ left: across(x) * width, top: top(y) })),
-        { color: color.text, thickness: 2 }
-      ),
-      (o.marks ?? []).map((mark, i) => {
-        const edge = mark.attention === true ? hue.attention.line : color.text
-        return h.view.key(`mark-${i}`).style({
-          position: "absolute",
-          left: across(mark.x) * width - DOT / 2,
-          top: top(mark.y) - DOT / 2,
-          width: DOT,
-          height: DOT,
-          borderRadius: DOT / 2,
-          borderWidth: 2,
-          borderColor: edge,
-          backgroundColor: mark.form === "ring" ? color.surface : edge
-        })
-      })
+      width > 0 && placed(width)
     )
   return h.view
     .props({ accessible: true, role: "img", accessibilityLabel: o.label })
@@ -97,12 +103,13 @@ export const LinePlot = <M>(h: Native.Tags<M>, o: LinePlotOptions) => {
             area(width),
             o.ticks !== undefined &&
               h.view.style({ height: FOOT }).children(
-                o.ticks.map(({ at, label }) =>
-                  h.view
-                    .key(label)
-                    .style({ ...hang(across(at) * width, across(at)), top: space[1] })
-                    .children(h.text.style(small).children(label))
-                )
+                width > 0 &&
+                  o.ticks.map(({ at, label }, i) =>
+                    h.view
+                      .key(`${i}:${label}`)
+                      .style({ ...hang(across(at) * width, across(at)), top: space[1] })
+                      .children(h.text.style(small).children(label))
+                  )
               )
           )
       }),
@@ -126,7 +133,12 @@ export const BarPlot = <M>(h: Native.Tags<M>, o: BarPlotOptions<M>) => {
         : KitPressable(h, { onPress: onPick(bar.key), props: { pressedStyle } }).prop("role", "button")
     return base
       .key(bar.key)
-      .props({ accessible: true, accessibilityLabel: bar.words, accessibilityState: { selected: picked } })
+      .props({
+        accessible: true,
+        accessibilityLabel: bar.words,
+        // Only a bar that can be pressed can be the one picked.
+        accessibilityState: onPick === undefined ? undefined : { selected: picked }
+      })
       .style({ flexGrow: 1, flexShrink: 1, flexBasis: 0 })
       .children(
         h.view

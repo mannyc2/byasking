@@ -11,5 +11,11 @@ export const glyph = <M>(h: Native.Tags<M>, name: IconName, tint: Native.Color, 
     props: { name: icons[name].symbol, size: Math.round(type[role][0] * iconSizeRatio), tint }
   })
 
+/** With a `label` VoiceOver reads it as a picture; without one it's left out, like the words beside it say it. */
 export const Icon = <M>(h: Native.Tags<M>, o: IconOptions) =>
-  glyph(h, o.name, toneColor[o.tone ?? "default"], o.role).prop("accessibilityLabel", o.label)
+  glyph(h, o.name, toneColor[o.tone ?? "default"], o.role).props({
+    accessible: o.label !== undefined,
+    accessibilityLabel: o.label,
+    role: o.label === undefined ? undefined : "img",
+    accessibilityElementsHidden: o.label === undefined
+  })

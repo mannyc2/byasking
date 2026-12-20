@@ -5,9 +5,42 @@ import { Field, Input } from "effect/ui/kit"
 import type { FieldOptions, TextFieldOptions } from "../options/action.ts"
 import { glyph } from "./icon.ts"
 import { stack } from "./layout.ts"
-import { Text } from "./text.ts"
 
 export type FieldParts = Component.Headless.Parts<typeof Field>
+
+/** Kit Field props that say the same as the options. A field that can't be used shows no error. */
+const fieldProps = (o: FieldOptions) => ({
+  invalid: o.error !== undefined && o.disabled !== true,
+  described: o.hint !== undefined && o.error === undefined,
+  disabled: o.disabled ?? false
+})
+
+const frame = <M>(
+  h: Html.H<M>,
+  o: FieldOptions,
+  name: "label" | "legend",
+  control: (field: FieldParts) => View.Content<M, never>
+) =>
+  Field(h, {
+    key: o.key,
+    props: fieldProps(o),
+    view: (field) => {
+      const look = o.hideLabel === true ? "p-sr" : "p-text"
+      return field
+        .root(stack(h.div, { gap: 2 }))
+        .children(
+          (name === "label"
+            ? field.label(h.label.class(look).attr("data-role", "label"))
+            : field.legend(h.div.class(look).attr("data-role", "label"))
+          ).children(o.label),
+          control(field),
+          o.hint !== undefined &&
+            o.error === undefined &&
+            field.description(h.div.class("p-field-words")).children(o.hint),
+          field.error(h.div.class("p-field-words").attr("data-error", ""))?.children(glyph(h, "notice"), o.error)
+        )
+    }
+  })
 
 /**
  * A control inside the kit Field, which ties the label, the hint and the
@@ -15,39 +48,15 @@ export type FieldParts = Component.Headless.Parts<typeof Field>
  * the Field's parts.
  */
 export const FieldFrame = <M>(h: Html.H<M>, o: FieldOptions, control: (field: FieldParts) => View.Content<M, never>) =>
-  Field(h, {
-    key: o.key,
-    props: {
-      invalid: o.error !== undefined,
-      described: o.hint !== undefined && o.error === undefined,
-      disabled: o.disabled ?? false
-    },
-    view: (field) =>
-      field
-        .root(stack(h.div, { gap: 2 }))
-        .children(
-          field
-            .label(h.label.class(o.hideLabel === true ? "p-sr" : "p-text").attr("data-role", "label"))
-            .children(o.label),
-          control(field),
-          o.hint !== undefined &&
-            o.error === undefined &&
-            field.description(h.div.class("p-field-words")).children(o.hint),
-          field.error(h.div.class("p-field-words").attr("data-error", ""))?.children(glyph(h, "notice"), o.error)
-        )
-  })
+  frame(h, o, "label", control)
 
-/** The same frame for a group of controls, which carries the label as its own name. */
-export const GroupFrame = <M>(h: Html.H<M>, o: FieldOptions, control: View.Content<M, never>) =>
-  stack(h.div, { gap: 2 })
-    .key(o.key)
-    .children(
-      o.hideLabel !== true && Text(h, { role: "label" }).attr("aria-hidden", "true").children(o.label),
-      control,
-      o.error !== undefined
-        ? h.div.class("p-field-words").attrs({ "data-error": "", role: "alert" }).children(glyph(h, "notice"), o.error)
-        : o.hint !== undefined && h.div.class("p-field-words").children(o.hint)
-    )
+/**
+ * The same frame for a group of controls. `control` draws the group with
+ * `field.group` and each control in it with `field.member`, so the label
+ * names the group and every member points at the hint or the error.
+ */
+export const GroupFrame = <M>(h: Html.H<M>, o: FieldOptions, control: (field: FieldParts) => View.Content<M, never>) =>
+  frame(h, o, "legend", control)
 
 /** A labelled text input. */
 export const TextField = <M>(h: Html.H<M>, o: TextFieldOptions<M>) =>

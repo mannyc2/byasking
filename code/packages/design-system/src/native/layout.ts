@@ -28,6 +28,8 @@ export interface Decorator<O> {
   <B extends ElWithChildren>(el: View.Shorthand<B>, o?: O): B
   <B extends El>(el: B, o?: O): B
 }
+// SAFETY: `f` only chains attributes or styles, which return the builder they were called on, so the caller's own
+// builder type comes back. The shorthand overload holds because a shorthand is a callable builder.
 export const decorator = <O>(f: (el: El, o: O | undefined) => El): Decorator<O> => f as unknown as Decorator<O>
 
 const alignItems = {
