@@ -9,7 +9,9 @@
     "./options": "./src/options/index.ts",
     "./web": "./src/web/index.ts",
     "./native": "./src/native/index.ts",
+    "./native/extra": "./src/native/entryExtra.ts",
     "./native/theme": "./src/native/theme.ts",
+    "./tui": "./src/tui/index.ts",
     "./tokens": "./src/tokens.ts",
     "./contrast": "./src/contrast.ts",
     "./tutor.css": "./css/tutor.css",
@@ -22,6 +24,8 @@
   },
   "dependencies": {
     "@effect/ui-native": "4.2.1",
+    "@effect/ui-opentui": "4.2.1",
+    "@opentui/core": "0.9.19",
     "effect": "4.2.1"
   }
 }

@@ -35,6 +35,7 @@
           "effect/LayerMap",
           "@effect/vitest",
           "@effect/ai-anthropic",
+          "@effect/platform-node",
           "@effect/sql-d1",
           "@effect/sql-sqlite-node",
           "effect/ByteSize",
@@ -48,6 +49,7 @@
           "effect/ui",
           "@effect/ui-devtools",
           "@effect/ui-native",
+          "@effect/ui-opentui",
           "@effect-diagram/board",
           "effect-diagram"
         ],

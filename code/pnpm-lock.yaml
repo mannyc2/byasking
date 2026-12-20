@@ -77,6 +77,9 @@ importers:
       '@tutor/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@tutor/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@tutor/capability':
         specifier: workspace:*
         version: link:../../packages/capability
@@ -95,6 +98,9 @@ importers:
       '@tutor/learner-store':
         specifier: workspace:*
         version: link:../../packages/learner-store
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@tutor/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
@@ -107,6 +113,54 @@ importers:
       better-auth:
         specifier: 1.7.30
         version: 1.7.30(drizzle-kit@1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)))(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
+  apps/e2e:
+    dependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@tutor/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@tutor/api':
+        specifier: workspace:*
+        version: link:../api
+      '@tutor/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
+      '@tutor/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../../packages/capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tutor/course':
+        specifier: workspace:*
+        version: link:../../packages/course
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@tutor/learner-store':
+        specifier: workspace:*
+        version: link:../../packages/learner-store
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
+      '@tutor/scheduler':
+        specifier: workspace:*
+        version: link:../../packages/scheduler
+      drizzle-orm:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -143,6 +197,9 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@tutor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -171,6 +228,72 @@ importers:
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@types/node@26.6.12)(effect@4.2.1)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))(@effect/platform-bun@4.2.1(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1))(effect@4.2.1)(react-devtools-core@6.1.5)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))(ws@8.23.3)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
+  apps/ios:
+    dependencies:
+      '@effect/ui-native':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../../packages/capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
+  apps/tui:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@effect/ui-opentui':
+        specifier: 4.2.1
+        version: 4.2.1(@opentui/core@0.9.19(typescript@5.9.3))(effect@4.2.1)
+      '@opentui/core':
+        specifier: 0.9.19
+        version: 0.9.19(typescript@5.9.3)
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../../packages/capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -225,6 +348,9 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../../packages/media
       '@tutor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -244,15 +370,24 @@ importers:
       '@effect/ai-anthropic':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
+      '@tutor/billing':
+        specifier: workspace:*
+        version: link:../billing
       '@tutor/capability':
         specifier: workspace:*
         version: link:../capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../media
       '@tutor/scheduler':
         specifier: workspace:*
         version: link:../scheduler
@@ -289,6 +424,34 @@ importers:
       better-auth:
         specifier: 1.7.30
         version: 1.7.30(drizzle-kit@1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)))(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))
+      drizzle-orm:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      drizzle-kit:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))
+
+  packages/billing:
+    dependencies:
+      '@effect/sql-d1':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)
@@ -362,6 +525,9 @@ importers:
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
@@ -384,6 +550,12 @@ importers:
       '@effect/ui-native':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@effect/ui-opentui':
+        specifier: 4.2.1
+        version: 4.2.1(@opentui/core@0.9.19(typescript@5.9.3))(effect@4.2.1)
+      '@opentui/core':
+        specifier: 0.9.19
+        version: 0.9.19(typescript@5.9.3)
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -489,6 +661,21 @@ importers:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))
 
+  packages/media:
+    dependencies:
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
   packages/scheduler:
     dependencies:
       '@tutor/domain':
@@ -524,6 +711,12 @@ importers:
       '@effect/ui-native':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
+      '@effect/ui-opentui':
+        specifier: 4.2.1
+        version: 4.2.1(@opentui/core@0.9.19(typescript@5.9.3))(effect@4.2.1)
+      '@opentui/core':
+        specifier: 0.9.19
+        version: 0.9.19(typescript@5.9.3)
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../design-system
@@ -533,6 +726,9 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
+      '@tutor/media':
+        specifier: workspace:*
+        version: link:../media
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -1191,6 +1387,12 @@ packages:
       vite:
         optional: true
 
+  '@effect/ui-opentui@4.2.1':
+    resolution: {integrity: sha512-prCXi9uo31nhtmv1+5KQ3iCVs2e0sVfYLH0zrZjuVGdwj6UaEropGGoU3SAr7SsoFMuiIvuAg3kC7iLWBsLxeA==}
+    peerDependencies:
+      '@opentui/core': ^0.9.9
+      effect: ^4.2.1
+
   '@effect/vitest@4.2.1':
     resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
     peerDependencies:
@@ -1540,6 +1742,52 @@ packages:
   '@noble/hashes@2.5.0':
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
+
+  '@opentui/core-darwin-arm64@0.9.19':
+    resolution: {integrity: sha512-zZeFFeKE/eVoZXYNw1ZYJqqhUVjt4k+ezYs/0u9Kn/Y7XaVNSVg6qjTbJiRgxrkpjx4qbrLO7/xTL7Vb9I7ffQ==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@opentui/core-darwin-x64@0.9.19':
+    resolution: {integrity: sha512-nHuvYVbJcPCKnNgVA5GF8KNan4/nKpEbC69O0hPY/BuKLqX5DN1NSkwDF1XBRqtZJhhKkI8Nn3fOkssn5t8xGw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@opentui/core-linux-arm64-musl@0.9.19':
+    resolution: {integrity: sha512-t1v16u3hKOWSoXaQfBiC2BhHwszYGEvkL/CTNASV/X1pfptcP2zI3+p7f9TCUX+PvI4B/9pYAL7gQZoWh824Og==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@opentui/core-linux-arm64@0.9.19':
+    resolution: {integrity: sha512-6dIkho+tmej88ukVvG0q64AUyOM9r2rLh9sVy8h/bBuveYg5M4M4hnDHx0N9/0mDTFgbvmYnG1AY4h4uNsOWKw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@opentui/core-linux-x64-musl@0.9.19':
+    resolution: {integrity: sha512-4ySPz7wrqM5YVUj5koXjvlEyzwpAR4OPPImFcaDgd4PHiEoO8pY0uhLbFCzzH2rHH922gu8KMYsTfBtabeMhCQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@opentui/core-linux-x64@0.9.19':
+    resolution: {integrity: sha512-kxhmaB5uCINksms0RGM0vNlRe77IEqaLKx4hxJewgrZW+1X/b4Kd7J++M3OreBDBSRNwdRSdwiGf3iH5D3JSnw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@opentui/core-win32-arm64@0.9.19':
+    resolution: {integrity: sha512-PshBOjIeVGG1WGq7GuegZaR/QDBAgQkrxNbzEFz3lCGB0r+zEuHCYUicxNpER6WClz+OeNpWGLiL/5LYNz5QrA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@opentui/core-win32-x64@0.9.19':
+    resolution: {integrity: sha512-pTYNc174qJ/C5tj/7SlZyIRVHaW7w7Ii786+OCnnUJZcyPbP8fBu7OAsvNmHd+mHM3KYcwaAkwHju5qCE35jEw==}
+    cpu: [x64]
+    os: [win32]
+
+  '@opentui/core@0.9.19':
+    resolution: {integrity: sha512-XVQYdAZbydaaeROy8Esr0JzfuPDBq90/Cf5xswbh5vd9zFy+gFasMRQpsp3s0z6I5mL91AZ/XCj0TFm8SgaUww==}
+    engines: {bun: '>=1.3.14', node: '>=26.4.0'}
+    peerDependencies:
+      web-tree-sitter: 0.25.10
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -2290,6 +2538,11 @@ packages:
   buffer-from@1.1.2:
     resolution: {integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==}
 
+  bun-ffi-structs@0.3.1:
+    resolution: {integrity: sha512-3gM7PpVWLyrwxWjcilSiGuhWanhZivvo6l0u573NziPH6f/gwk6McbaYgn7oJWov6pKGRTDbrg94W5DcJsKTtQ==}
+    peerDependencies:
+      typescript: ^5
+
   camelcase@6.3.0:
     resolution: {integrity: sha512-Gmy6FhYlCY7uOElZUSbxo2UCDH8owEk996gkbrpsgGtrJLM3J7jGxl9Ic7Qwwj4ivOE5AWZWRMecDdF7hqGjFA==}
     engines: {node: '>=10'}
@@ -2401,6 +2654,10 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  diff@9.0.0:
+    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
+    engines: {node: '>=0.3.1'}
 
   drizzle-kit@1.0.0-rc.5:
     resolution: {integrity: sha512-8glQN7iFK3e1aOIoRit1NtslcsqE/rnlqNw/1jUC5Ph4RFVh/E5Jricxd6Nu2ugj2HlFZlZ6O4006AwqJ9e24g==}
@@ -4134,6 +4391,11 @@ snapshots:
       sucrase: 3.35.1
       vite: 8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
 
+  '@effect/ui-opentui@4.2.1(@opentui/core@0.9.19(typescript@5.9.3))(effect@4.2.1)':
+    dependencies:
+      '@opentui/core': 0.9.19(typescript@5.9.3)
+      effect: 4.2.1
+
   '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)))':
     dependencies:
       effect: 4.2.1
@@ -4370,6 +4632,47 @@ snapshots:
   '@noble/ciphers@2.5.0': {}
 
   '@noble/hashes@2.5.0': {}
+
+  '@opentui/core-darwin-arm64@0.9.19':
+    optional: true
+
+  '@opentui/core-darwin-x64@0.9.19':
+    optional: true
+
+  '@opentui/core-linux-arm64-musl@0.9.19':
+    optional: true
+
+  '@opentui/core-linux-arm64@0.9.19':
+    optional: true
+
+  '@opentui/core-linux-x64-musl@0.9.19':
+    optional: true
+
+  '@opentui/core-linux-x64@0.9.19':
+    optional: true
+
+  '@opentui/core-win32-arm64@0.9.19':
+    optional: true
+
+  '@opentui/core-win32-x64@0.9.19':
+    optional: true
+
+  '@opentui/core@0.9.19(typescript@5.9.3)':
+    dependencies:
+      bun-ffi-structs: 0.3.1(typescript@5.9.3)
+      diff: 9.0.0
+      string-width: 7.2.0
+    optionalDependencies:
+      '@opentui/core-darwin-arm64': 0.9.19
+      '@opentui/core-darwin-x64': 0.9.19
+      '@opentui/core-linux-arm64': 0.9.19
+      '@opentui/core-linux-arm64-musl': 0.9.19
+      '@opentui/core-linux-x64': 0.9.19
+      '@opentui/core-linux-x64-musl': 0.9.19
+      '@opentui/core-win32-arm64': 0.9.19
+      '@opentui/core-win32-x64': 0.9.19
+    transitivePeerDependencies:
+      - typescript
 
   '@oxc-project/types@0.156.0': {}
 
@@ -4846,6 +5149,10 @@ snapshots:
 
   buffer-from@1.1.2: {}
 
+  bun-ffi-structs@0.3.1(typescript@5.9.3):
+    dependencies:
+      typescript: 5.9.3
+
   camelcase@6.3.0: {}
 
   caniuse-lite@1.0.30001835: {}
@@ -4929,6 +5236,8 @@ snapshots:
   destroy@1.2.0: {}
 
   detect-libc@2.1.2: {}
+
+  diff@9.0.0: {}
 
   drizzle-kit@1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)):
     optionalDependencies:

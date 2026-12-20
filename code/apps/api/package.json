@@ -13,11 +13,13 @@
   "dependencies": {
     "effect": "4.2.1",
     "@tutor/agent": "workspace:*",
+    "@tutor/billing": "workspace:*",
     "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/course": "workspace:*",
     "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
+    "@tutor/media": "workspace:*",
     "@tutor/scheduler": "workspace:*",
     "@tutor/learner-store": "workspace:*",
     "@tutor/auth": "workspace:*",

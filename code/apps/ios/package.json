@@ -1,0 +1,24 @@
+{
+  "name": "@tutor/ios",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@effect/ui-native": "4.2.1",
+    "@tutor/capability": "workspace:*",
+    "@tutor/core": "workspace:*",
+    "@tutor/design-system": "workspace:*",
+    "@tutor/diagram": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "@tutor/media": "workspace:*",
+    "@tutor/ui": "workspace:*",
+    "effect": "4.2.1"
+  }
+}

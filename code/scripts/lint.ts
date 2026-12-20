@@ -26,14 +26,24 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/domain": [],
   "@tutor/design-system": [],
   "@tutor/diagram": ["@tutor/domain", "@tutor/design-system"],
-  "@tutor/ui": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram"],
+  "@tutor/media": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram"],
+  "@tutor/ui": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram", "@tutor/media"],
   "@tutor/scheduler": ["@tutor/domain"],
   "@tutor/capability": ["@tutor/domain"],
   "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler", "@tutor/diagram"],
   "@tutor/learner-store": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler", "@tutor/diagram"],
   "@tutor/auth": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
-  "@tutor/course": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
-  "@tutor/agent": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler", "@tutor/diagram"],
+  "@tutor/course": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/diagram"],
+  "@tutor/billing": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
+  "@tutor/agent": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/core",
+    "@tutor/scheduler",
+    "@tutor/diagram",
+    "@tutor/billing",
+    "@tutor/media"
+  ],
   "@tutor/api": [
     "@tutor/domain",
     "@tutor/capability",
@@ -42,8 +52,10 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
     "@tutor/learner-store",
     "@tutor/auth",
     "@tutor/course",
+    "@tutor/billing",
     "@tutor/agent",
     "@tutor/diagram",
+    "@tutor/media",
     "@tutor/ui"
   ],
   "@tutor/web": [
@@ -52,9 +64,42 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
     "@tutor/core",
     "@tutor/design-system",
     "@tutor/diagram",
+    "@tutor/media",
     "@tutor/ui"
   ],
-  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram", "@tutor/ui"],
+  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram", "@tutor/media", "@tutor/ui"],
+  "@tutor/tui": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/core",
+    "@tutor/design-system",
+    "@tutor/diagram",
+    "@tutor/media",
+    "@tutor/ui"
+  ],
+  "@tutor/ios": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/core",
+    "@tutor/design-system",
+    "@tutor/diagram",
+    "@tutor/media",
+    "@tutor/ui"
+  ],
+  "@tutor/e2e": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/scheduler",
+    "@tutor/core",
+    "@tutor/learner-store",
+    "@tutor/auth",
+    "@tutor/course",
+    "@tutor/billing",
+    "@tutor/agent",
+    "@tutor/diagram",
+    "@tutor/media",
+    "@tutor/api"
+  ],
   "@tutor/infra": ["@tutor/api", "@tutor/web"]
 }
 
@@ -76,11 +121,11 @@ const SURFACE_NAMESPACES = new Set(["HttpApiEndpoint", "HttpApiBuilder"])
 
 /** Server-only imports the browser build must never pull in. */
 const SERVER_ONLY =
-  /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/platform-(node|bun)|@effect\/sql-|better-auth|@better-auth\/|effect\/sql|drizzle-|@tutor\/(learner-store|auth|api|infra))/
+  /^(node:|cloudflare:|alchemy|@alchemy\.run\/|@cloudflare\/|@effect\/platform-(node|bun)|@effect\/sql-|better-auth|@better-auth\/|effect\/sql|drizzle-|@tutor\/(learner-store|auth|billing|api|infra|e2e))/
 
 /** Hosts: a component's `*.logic.ts` and the primitives' options import none, so every host can draw them. */
 const HOST_IMPORT =
-  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system\/(web|native|tui)($|\/)|@tutor\/diagram\/web($|\/)|@effect-diagram\/board\/(ui|BoardView)($|\/)|effect-diagram\/(ui|BoardView)($|\/))/
+  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system\/(web|native|tui)($|\/)|@tutor\/diagram\/web($|\/)|@tutor\/media\/web($|\/)|@effect-diagram\/board\/(ui|BoardView)($|\/)|effect-diagram\/(ui|BoardView)($|\/))/
 
 const isShared = (file: string) =>
   file.endsWith(".logic.ts") || file.includes(`design-system${sep}src${sep}options${sep}`)
@@ -91,6 +136,8 @@ const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
 const isVisibleTextFile = (file: string) =>
   (file.includes(`apps${sep}web${sep}src${sep}`) && !file.endsWith("forward.ts")) ||
   file.includes(`apps${sep}gallery${sep}src${sep}`) ||
+  file.includes(`apps${sep}tui${sep}src${sep}`) ||
+  file.includes(`apps${sep}ios${sep}src${sep}`) ||
   file.includes(`packages${sep}ui${sep}src${sep}`) ||
   file.endsWith(`apps${sep}api${sep}src${sep}pages.ts`)
 
@@ -149,8 +196,10 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     const browser =
       (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
       pkg === "@tutor/gallery" ||
+      pkg === "@tutor/ios" ||
       pkg === "@tutor/ui" ||
       pkg === "@tutor/diagram" ||
+      pkg === "@tutor/media" ||
       (pkg === "@tutor/design-system" && !file.endsWith("build-css.ts"))
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)

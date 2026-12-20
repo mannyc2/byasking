@@ -21,6 +21,7 @@
     "@tutor/design-system": "workspace:*",
     "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
+    "@tutor/media": "workspace:*",
     "@tutor/ui": "workspace:*",
     "effect": "4.2.1"
   },
