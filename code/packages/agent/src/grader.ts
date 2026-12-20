@@ -11,6 +11,7 @@ import {
   type SkillId
 } from "@tutor/domain"
 import { GradeUnavailable, type GradeProblem } from "./errors.ts"
+import { metered, UsageMeter } from "./usage.ts"
 
 /** Bumped whenever the grading instructions change, so a stored grade says which ones it was made under. */
 export const GRADE_PROMPT_VERSION = "2026-12-19.1"
@@ -125,19 +126,22 @@ export class DecisionGrader extends Context.Service<
     Effect.gen(function* () {
       const model = yield* LanguageModel.LanguageModel
       const name = Option.getOrElse(yield* Effect.serviceOption(Model.ModelName), () => "unknown")
+      const counted = metered(yield* UsageMeter, "grader")
       const unavailable = (problem: GradeProblem) => new GradeUnavailable({ problem })
 
       const grade = Effect.fn("DecisionGrader.grade")(
         function* (request: GradeRequest) {
-          const response = yield* model.generateObject({
-            objectName: "grade",
-            schema: DecisionGrade,
-            allowEmpty: true,
-            prompt: [
-              { role: "system", content: SYSTEM },
-              { role: "user", content: userText(request) }
-            ]
-          })
+          const response = yield* model
+            .generateObject({
+              objectName: "grade",
+              schema: DecisionGrade,
+              allowEmpty: true,
+              prompt: [
+                { role: "system", content: SYSTEM },
+                { role: "user", content: userText(request) }
+              ]
+            })
+            .pipe(counted)
           if (response.finishReason === "content-filter") return yield* unavailable("refused")
           if (response.finishReason === "length") return yield* unavailable("invalid_output")
           if (Option.isNone(response.value)) return yield* unavailable("invalid_output")

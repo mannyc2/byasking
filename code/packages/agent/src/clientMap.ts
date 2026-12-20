@@ -15,8 +15,10 @@ export interface AgentSettingsShape {
 
 export const defaultAgentSettings: AgentSettingsShape = {
   model: "claude-haiku-5-5",
-  maxTokens: 2048,
-  maxSteps: 6,
+  // A diagram or a beat is written out whole in one call, so a reply needs room for one.
+  maxTokens: 4096,
+  // Enough to look for a saved beat, check a drawing, show it, grade the answer and reply.
+  maxSteps: 8,
   beats: true
 }
 
