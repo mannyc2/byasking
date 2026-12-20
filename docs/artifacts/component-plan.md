@@ -331,7 +331,7 @@ SteerMenu holds the learner's ways to steer that SKILL.md already names: "Harder
 | Passage | Root, Unit, Ref, Phrase, Highlight, Note | extent: excerpt, full | Reading, Selecting, Selected | `text` (reading role), `Mark`, `selectable`, `signal` (own), ItemMenu |
 | Timeline | Root, Point, Label, Range | axis: horizontal, vertical | Each point Idle or signalled | `Track`, `Point`, `signal`, `Time` |
 | CodeWalk | Root, Line, Token, Note, Edit | mode: read, edit | Focusing, Editing, Submitted | `Code`, `CodeLine`, `Token`, `TextField` (multiline) |
-| DiagramScene | Root, Board, Outline | none | Loading, Ready, CheckFailed | `Graph` (effect-diagram's Board was the plan, and can replace it once released), `signal`, `Disclosure` |
+| DiagramScene | Root, Board, Outline | none | Loading, Ready, CheckFailed | On the web, effect-diagram 3.0.0: `DiagramView` for a drawing and `BoardView` for a live board. `Graph` stands in when it can't draw, and while a part can be pressed. iOS has `Graph`, or the outline for a type `Graph` can't draw. `signal`, `Disclosure` |
 | ArtifactScene | Root, Block, Loading, Failed | size: inline, full | Loading, Ready, Answered, Failed | Each block drawn with the surface's own component (Passage, ChoiceAnswer, `Plot`, CodeWalk and others), `skeleton`, `Announce` |
 
 On the terminal, ArgumentMap draws as an indented tree, Passage as reflowed text with its marks, DiagramScene as its outline, and ArtifactScene draws its blocks with terminal components, charts and diagrams as text. An artifact is a list of our own blocks: an agent can't send HTML, and there is no frame to put it in (decision 32).

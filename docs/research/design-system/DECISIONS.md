@@ -52,7 +52,7 @@ The changes v0.3 asked of the two design docs were merged on 2026-12-15, and its
 - **The session:** no docked rail, captions and answers on the stage, and a light stage are decisions 4 and 11. Citations (`Citation`), the sources sheet (`SourcesSheet`) and the session's keys are built.
 - **What a scene carries:** signals on its parts, the learner's own nodes, a stated guess with its alternatives, and a "why" for each thing the tutor made, are in the [system design](../../artifacts/system-design.md#beats-and-the-stage).
 - **Artifacts in a frame** are gone, and with them the injected `tutor-artifact.css`: pictures are our own drawings (decision 32).
-- **Edges for any diagram** are part of `Graph` (decision 28). `effect-diagram` is vendored in `code/vendor/effect-diagram` until its next release, and nothing draws with it yet.
+- **Edges for any diagram** are part of `Graph` (decision 28). The stage's larger diagrams are drawn by `effect-diagram` 3.0.0 from npm, in `tutorLook`: our neutrals, type and corners, with the Okabe–Ito hues kept for signals. A signal has the form it has elsewhere (decisions 3, 18 and 19), except that conflict's strike slants, so it crosses a label on two lines.
 - **Type and colour** are the picks kept on 2026-12-12 (decision 6).
 
 New questions go to the owner and come back here as a numbered decision.

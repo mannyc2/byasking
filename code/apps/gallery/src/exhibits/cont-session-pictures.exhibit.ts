@@ -8,7 +8,7 @@ import type {
   DiagramState
 } from "@tutor/ui/session-stage/logic"
 import * as Ios from "@tutor/ui/session-stage/native"
-import { ArtifactScene, DiagramScene } from "@tutor/ui/session-stage/web"
+import { ArtifactScene, DiagramScene, type DiagramSceneWebOptions } from "@tutor/ui/session-stage/web"
 import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
 import { menuOf, pickAxis, pickedIn, picking, SESSION_SURFACES } from "./cont-session-samples.exhibit.ts"
 
@@ -54,6 +54,14 @@ const diagramSample = <M>(ctx: RenderContext<M>): DiagramSceneOptions<M> => ({
   onToggleOutline: (open) => ctx.onSync({ variants: { ...ctx.variants, outline: open ? "open" : "closed" } })
 })
 
+/** Both ways to draw it. A part with a menu needs our graph, so the menus go with it. */
+const diagramOnWeb = <M>(ctx: RenderContext<M>): DiagramSceneWebOptions<M> => {
+  const sample = diagramSample(ctx)
+  return variantValue(ctx.variants, "renderer", "effect-diagram") === "graph"
+    ? { ...sample, renderer: "graph" }
+    : { ...sample, menu: undefined }
+}
+
 export const diagramSceneExhibit = defineExhibit({
   id: "diagram-scene",
   title: "Diagram scene",
@@ -64,6 +72,15 @@ export const diagramSceneExhibit = defineExhibit({
     'DiagramScene(h, { key: "diagram", label, diagram: { _tag: "Ready", diagram }, outlineOpen, onToggleOutline })'
   ],
   variants: [
+    {
+      key: "renderer",
+      label: "Drawn by",
+      defaultValue: "effect-diagram",
+      options: [
+        { value: "effect-diagram", label: "Effect Diagram v3" },
+        { value: "graph", label: "Graph fallback" }
+      ]
+    },
     {
       key: "outline",
       label: "In words",
@@ -77,13 +94,17 @@ export const diagramSceneExhibit = defineExhibit({
   ],
   states: [
     { id: "ready", label: "Ready", description: "The tutor points at one step, so the rest steps back." },
-    { id: "answering", label: "Answering", description: "Every box can be pressed as an answer." },
+    {
+      id: "answering",
+      label: "Answering",
+      description: "Every box can be pressed as an answer, so it's our own graph."
+    },
     { id: "loading", label: "Loading", description: "It holds the space." },
     { id: "check-failed", label: "Check failed", description: "The words take the drawing's place." }
   ],
   surfaces: SESSION_SURFACES,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => DiagramScene(h, diagramSample(ctx)),
+  renderWeb: (h, ctx) => DiagramScene(h, diagramOnWeb(ctx)),
   renderNative: (h, ctx) => Ios.DiagramScene(h, diagramSample(ctx))
 })
 

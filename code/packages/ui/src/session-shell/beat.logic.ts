@@ -6,6 +6,7 @@
  * (decision 32).
  */
 import { Signal, type TokenKind } from "@tutor/design-system/options"
+import { DiagramProblem, DiagramSource, DiagramTypeName } from "@tutor/diagram/types"
 import { Schema, Struct } from "effect"
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -119,7 +120,13 @@ export const DiagramModel = Schema.TaggedStruct("Diagram", {
   edges: Schema.Array(SceneEdge.mapFields(Struct.omit(["signal"]))),
   outline: Schema.Array(Schema.Struct({ text: Schema.String, depth: Count })),
   /** By a node's id, or an edge's. */
-  signals: Schema.Record(Schema.String, Signal)
+  signals: Schema.Record(Schema.String, Signal),
+  /** Which of effect-diagram's types it is, so a host knows before it reads `spec`. */
+  diagramType: Schema.optionalKey(DiagramTypeName),
+  /** What effect-diagram draws. Left out, it's a flowchart of `nodes` and `edges`, which stay the picture where it can't. */
+  spec: Schema.optionalKey(DiagramSource),
+  /** What the check found, for when it fails. */
+  problems: Schema.optionalKey(Schema.Array(DiagramProblem))
 })
 export type DiagramModel = typeof DiagramModel.Type
 

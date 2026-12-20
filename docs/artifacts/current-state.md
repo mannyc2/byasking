@@ -4,7 +4,7 @@ Last updated Dec 19, 2026
 
 ## Where things stand
 
-The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo with eight packages, four apps and a vendored `effect-diagram`, all on Effect 4.2.1. The backend works end to end in tests: an agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. The web app has its first four pages, and the components for the rest are built for the web and iOS.
+The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo with eleven packages and four apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. The backend works end to end in tests: an agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. The web app has its first four pages, and the components for the rest are built for the web and iOS.
 
 Wave 2 is closing. Eight lanes worked side by side: four fixed what an audit of v3 found, and four built the remaining components. All eight have committed on their own branches, and none is merged yet. Wave 3 merges them and puts the components on screens.
 
@@ -23,7 +23,9 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 still nee
 | Web app | `apps/web` | Today, Course, Session and Settings. The session page shows who is teaching and the skills moving, not the stage yet |
 | Design system | `packages/design-system` | Tokens, and the primitives on the web and iOS. Five fields, such as the date and file pickers, are web only so far |
 | Components | `packages/ui` | 81 of the plan's 90, counting the Wave 2 branches: 79 on the web and iOS, and two emails. [The plan](component-plan.md#components-built-so-far-2026-12-19) lists them, and the nine that aren't separate components |
-| Gallery | `apps/gallery` | 46 exhibits on the main line and about 50 more on the Wave 2 branches. Every iOS frame draws the real iOS view; terminal frames are mock-ups |
+| Diagrams | `packages/diagram` | The types every package shares for a diagram: its source, its problems and what the learner does on a board. `DiagramScene` in `packages/ui` draws them |
+| Scaffolds | `packages/course`, `packages/agent` | Empty packages, ready for Wave 3 |
+| Gallery | `apps/gallery` | 113 exhibits. Every iOS frame draws the real iOS view; terminal frames are mock-ups |
 | Infrastructure | `apps/infra` | One Alchemy stack: one hostname per stage, email sending, queues, alerts |
 
 Not built: the shared course catalogue, corpora and search, saved beats, tools that show a picture, our own hosted agent, FSRS-6, account deletion, a page to make a personal token, and the terminal app.
@@ -65,7 +67,7 @@ Every version is pinned exactly. Effect and its packages, and Alchemy and its pa
 | Web sign-in | Better Auth magic links | better-auth 1.7.30 | The Alchemy wrapper is beta |
 | Email | Cloudflare Email Sending | A Cloudflare service | Public beta; needs the Workers Paid plan to reach any address |
 | OAuth for agents | `@cloudflare/workers-oauth-provider` | 1.4.2 | Stable, but it doesn't enforce scopes, so we do |
-| Diagrams | `effect-diagram`, vendored from its `v2/phases` branch | 0.1.0-v2phases.150bfa5 | Pre-release; nothing draws with it yet |
+| Diagrams | `@effect-diagram/*` from npm, behind `@tutor/diagram` | 3.0.0 | Released; its `Board` is still marked experimental. `DiagramScene` draws with it on the web |
 | Checks | TypeScript, `@effect/tsgo`, Oxlint, oxfmt, Vitest, Turborepo | 5.9.3, 0.78.3, 1.98.0, 0.83.0, 5.1.2, 2.11.16 | Stable |
 | Runtime types | `@cloudflare/workers-types` | 5.20261202.1 | Stable |
 
@@ -107,7 +109,7 @@ These are agreed and the code builds on them; newest first. Where a later one re
 | Course owners see counts only (enrolled, active this week, finished), never a learner's answers or levels | The owner's reply in the main chat | 2026-12-16 |
 | The catalogue starts with public-domain translations that have standard reference units, such as Jowett's Plato with Stephanus numbers | The owner's reply in the main chat | 2026-12-16 |
 | Move every Effect package from 4.2.0 to 4.2.1 | The owner's comment on this doc's open questions | 2026-12-15 |
-| Build against effect-diagram's coming release. Code started first, so its build is vendored until then | The owner's comment on this doc's open questions | 2026-12-15 |
+| Build against effect-diagram's coming release. Code started first, so its build was vendored until 3.0.0 came out on npm | The owner's comment on this doc's open questions | 2026-12-15 |
 | Code morph is built in Effect UI, not as a React island | The owner's comment on this doc's open questions | 2026-12-15 |
 | Beats can be made by our own model or by a learner's connected agent through MCP | The owner's comment on this doc's open questions | 2026-12-15 |
 | claude.ai works in the first release, so OAuth with CIMD and DCR moves into M0 | The owner's comment on this doc's open questions | 2026-12-15 |

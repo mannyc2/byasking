@@ -76,6 +76,7 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   "session-timeline": () => import("./cont-session-scenes.exhibit.ts").then((m) => m.timelineExhibit),
   "code-walk-scene": () => import("./cont-session-scenes.exhibit.ts").then((m) => m.codeWalkSceneExhibit),
   "diagram-scene": () => import("./cont-session-pictures.exhibit.ts").then((m) => m.diagramSceneExhibit),
+  "effect-diagram-v3": () => import("./effect-diagram-v3.exhibit.ts").then((m) => m.effectDiagramExhibit),
   "artifact-scene": () => import("./cont-session-pictures.exhibit.ts").then((m) => m.artifactSceneExhibit),
   "choice-answer": () => import("./cont-session-answers.exhibit.ts").then((m) => m.choiceAnswerExhibit),
   "confidence-picker": () => import("./cont-session-answers.exhibit.ts").then((m) => m.confidencePickerExhibit),

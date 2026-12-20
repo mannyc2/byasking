@@ -6,11 +6,13 @@ import { PartsGraph } from "../stage/stage.native.ts"
 import {
   DIAGRAM_FAILED,
   DIAGRAM_HEIGHT,
+  diagramFailureSummary,
   diagramGraph,
   diagramOutline,
   type DiagramSceneOptions,
   outlineDisclosure,
-  type OutlineLine
+  type OutlineLine,
+  problemLines
 } from "./diagram-scene.logic.ts"
 
 const Outline = <M>(h: Native.Tags<M>, lines: ReadonlyArray<OutlineLine>): Native.NoTextInput<M, never> =>
@@ -37,14 +39,27 @@ export const DiagramScene = <M>(h: Native.Tags<M>, o: DiagramSceneOptions<M>) =>
         keyed(`${o.key}:loading`, Announce(h, { text: `Loading ${o.label}` })),
         Skeleton(h, { height: DIAGRAM_HEIGHT })
       )
-    case "CheckFailed":
+    case "CheckFailed": {
+      const problems = problemLines(state.diagram)
       return root
-        .props({ role: "group", accessibilityLabel: o.label })
-        .children(Text(h, { tone: "quiet" }).children(DIAGRAM_FAILED), Outline(h, diagramOutline(state.diagram)))
-    case "Ready":
-      return root.children(
-        PartsGraph(h, diagramGraph(state.diagram, o)),
-        Disclosure(h, outlineDisclosure(o), Outline(h, diagramOutline(state.diagram)))
-      )
+        .props({ role: "group", accessibilityLabel: o.label, accessibilityHint: diagramFailureSummary(state) })
+        .children(
+          Text(h, { tone: "quiet" }).children(DIAGRAM_FAILED),
+          problems.length > 0 &&
+            Stack(h, { gap: 1 }).children(
+              problems.map((problem, i) =>
+                Text(h, { role: "small", tone: "muted" }).key(`problem-${i}`).children(problem)
+              )
+            ),
+          Outline(h, diagramOutline(state.diagram))
+        )
+    }
+    case "Ready": {
+      const outline = Outline(h, diagramOutline(state.diagram))
+      // Only our nodes and edges have an iOS drawing. A diagram of another type is in words until it has one.
+      return state.diagram.nodes.length === 0
+        ? root.children(Text(h, { tone: "quiet" }).children(DIAGRAM_FAILED), outline)
+        : root.children(PartsGraph(h, diagramGraph(state.diagram, o)), Disclosure(h, outlineDisclosure(o), outline))
+    }
   }
 }
