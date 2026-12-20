@@ -1,143 +1,1295 @@
 /*
- * The landing page at /welcome. It has no shell, so it draws its own frame: a bar, one column, a foot. Colour, type
- * and the components' looks come from tutor.css and @tutor/ui; this only lays the page out. Hue stays for signals.
+ * The landing page at /welcome. It has no shell, so it draws its own frame: a bar that stays, a split first screen with
+ * a stage to press, the lesson, an ink band for the ways in, and the trust and pricing cards. Colour, type and the
+ * components' looks come from tutor.css and @tutor/ui. Hue stays for signals: the only hues here tie words to shapes.
  */
 
 .l-page {
+  --l-shadow-sm: var(--sh-sm, 0 1px 2px color-mix(in srgb, var(--n-text) 7%, transparent));
+  --l-shadow-md: var(--sh-md, 0 12px 32px -12px color-mix(in srgb, var(--n-text) 16%, transparent));
+  --l-shadow-stage: var(
+    --sh-stage,
+    0 40px 80px -40px color-mix(in srgb, var(--n-text) 28%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--n-text) 10%, transparent)
+  );
+  --l-dot-grid: radial-gradient(color-mix(in srgb, var(--n-text) 13%, transparent) 1px, transparent 1.3px);
   min-height: 100vh;
   background: var(--n-ground);
   color: var(--n-text);
 }
 
-.l-bar,
-.l-main,
-.l-foot {
+.l-wrap {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1120px;
+  max-width: var(--page-max, 1120px);
   margin-inline: auto;
   padding-inline: var(--sp-6);
 }
 
+/* ---- the bar ---- */
 .l-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--n-ground) 78%, transparent);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border-bottom: 1px solid color-mix(in srgb, var(--n-line) 70%, transparent);
+}
+.l-bar-inner {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  padding-block: var(--sp-5);
+  gap: var(--sp-6);
+  max-width: var(--page-max, 1120px);
+  margin-inline: auto;
+  padding: var(--sp-3) var(--sp-6);
+}
+.l-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--n-text);
+  text-decoration: none;
+}
+.l-brand-name {
+  letter-spacing: -0.01em;
+}
+.l-brand-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.l-brand-first {
+  fill: var(--n-surface);
+  stroke: var(--n-action);
+  stroke-width: 2;
+}
+.l-brand-tilted {
+  fill: var(--sig-link1-fill);
+  stroke: var(--sig-link1-line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.l-brand-diagonal {
+  stroke: var(--n-action);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.l-sections {
+  margin-left: auto;
+}
+.l-sections ul {
+  display: flex;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l-section-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: 999px;
+  font: var(--t-label);
+  color: var(--n-text-quiet);
+  text-decoration: none;
+  transition:
+    color var(--d-quick) var(--ease),
+    background-color var(--d-quick) var(--ease);
+}
+.l-section-link:hover {
+  color: var(--n-text);
+  background: color-mix(in srgb, var(--n-text) 6%, transparent);
 }
 
+/* ---- the first screen ---- */
 .l-main {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-16);
-  padding-bottom: var(--sp-16);
+  padding-bottom: 0;
 }
-
 /* Focus is moved here only to take the page to a section. The keyboard's own focus keeps its ring. */
 .l-main:focus:not(:focus-visible),
-.l-section:focus:not(:focus-visible) {
+.l-section:focus:not(:focus-visible),
+.l-band:focus:not(:focus-visible) {
   outline: none;
 }
-
 .l-hero {
-  max-width: 46rem;
-  padding-top: var(--sp-12);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-12);
+  align-items: center;
+  padding-block: var(--sp-12) var(--sp-16);
 }
-
-/* The one place the title is set larger than the scale's, so the page reads as a front page and not a screen. */
-.l-hero h1 {
-  font-size: clamp(40px, 7vw, 68px);
-  line-height: 1.04;
+@media (min-width: 1000px) {
+  .l-hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+    gap: var(--sp-12);
+    min-height: min(680px, calc(100vh - 120px));
+    padding-block: var(--sp-8) var(--sp-12);
+  }
 }
-
-.l-lede {
-  max-width: 38rem;
+.l-hero-words {
+  min-width: 0;
+}
+.l-page h1.l-hero-title {
+  margin: 0;
+  font-size: clamp(46px, 6.2vw, 74px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.l-hero-em {
+  font-family: var(--font-reading);
+  font-style: italic;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--sig-link1-line);
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.12em;
+}
+.l-page p.l-lede {
+  max-width: 34rem;
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--n-text-quiet);
+}
+.l-ctas {
+  padding-top: var(--sp-1);
+}
+.l-capabilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  background: var(--n-line);
+  overflow: hidden;
+}
+.l-capability {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--n-surface);
+}
+.l-capability-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.l-glyph {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.l-capability .l-glyph {
+  margin-top: 1px;
   color: var(--n-text-quiet);
 }
 
+/* ---- the stage card on the first screen ---- */
+.l-stage-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: calc(var(--r-3) + 4px);
+  box-shadow: var(--l-shadow-stage);
+  overflow: hidden;
+}
+.l-stage-chrome,
+.l-shot-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--n-line);
+}
+.l-stage-title,
+.l-shot-title {
+  flex: 1;
+  min-width: 0;
+  font: var(--t-small);
+  font-weight: 500;
+  color: var(--n-text-muted);
+}
+.l-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+.l-dots > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--n-line);
+  box-shadow: inset 0 0 0 1px var(--n-line-strong);
+  opacity: 0.7;
+}
+.l-stage-body {
+  padding: var(--sp-4) var(--sp-6) var(--sp-6);
+  background-color: var(--n-surface);
+  background-image: var(--l-dot-grid);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+/* The modes are tabs set in a row of pills, inside the card. */
+.l-stage-body .p-tab-list {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--n-line);
+  border-radius: 999px;
+  background: var(--n-sunken);
+}
+.l-stage-body .p-tab {
+  min-height: 34px;
+  padding: 0 var(--sp-4);
+  border-radius: 999px;
+  transition:
+    color var(--d-quick) var(--ease),
+    background-color var(--d-quick) var(--ease);
+}
+.l-stage-body .p-tab[data-active] {
+  color: var(--n-text);
+  background: var(--n-surface);
+  box-shadow:
+    0 0 0 1px var(--n-line-strong),
+    var(--l-shadow-sm);
+}
+.l-mode {
+  min-height: 360px;
+  justify-content: center;
+  animation: l-rise var(--d-scene) var(--ease) both;
+}
+.l-page .l-hero-caption {
+  margin: 0;
+  max-width: 32rem;
+  align-self: center;
+  text-align: center;
+  font: var(--t-reading);
+  font-size: 19px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.l-hero-caption button.p-mark {
+  font: inherit;
+  padding: 0 2px;
+  border: 0;
+  cursor: pointer;
+}
+.l-hero-caption button.p-mark[aria-pressed="true"] {
+  background: var(--hue-fill);
+}
+
+/* Geometry: the drawing and its words light each other. */
+.l-geo-frame {
+  display: flex;
+  justify-content: center;
+}
+.l-geo {
+  width: min(100%, 300px);
+  height: auto;
+  overflow: visible;
+}
+.l-geo-grid line {
+  stroke: var(--ink-grid);
+  stroke-width: 1;
+}
+.l-geo-first {
+  fill: color-mix(in srgb, var(--n-text) 5%, var(--n-surface));
+  stroke: var(--n-text);
+  stroke-width: 1.5;
+}
+.l-geo-label,
+.l-geo-area {
+  font: 600 15px var(--font-ui);
+  fill: var(--n-text-quiet);
+}
+.l-geo-part {
+  cursor: pointer;
+}
+.l-geo-tilt {
+  fill: var(--sig-link2-fill);
+  fill-opacity: 0.45;
+  stroke: var(--sig-link2-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition:
+    fill-opacity var(--d-reveal) var(--ease),
+    stroke-width var(--d-reveal) var(--ease);
+}
+.l-geo-area {
+  opacity: 0;
+  fill: var(--sig-link2-text);
+  font-size: 22px;
+  transition: opacity var(--d-reveal) var(--ease);
+}
+.l-geo-diag {
+  stroke: var(--sig-link1-line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: l-draw 900ms var(--ease) both;
+  transition: stroke-width var(--d-reveal) var(--ease);
+}
+.l-geo-end {
+  fill: var(--sig-link1-line);
+  opacity: 0;
+  transition: opacity var(--d-reveal) var(--ease);
+}
+.l-geo[data-lit="diagonal"] .l-geo-diag {
+  stroke-width: 5;
+}
+.l-geo[data-lit="diagonal"] .l-geo-end {
+  opacity: 1;
+}
+.l-geo[data-lit="diagonal"] .l-geo-tilt {
+  fill-opacity: 0.2;
+}
+.l-geo[data-lit="tilted"] .l-geo-tilt {
+  fill-opacity: 0.85;
+  stroke-width: 3;
+}
+.l-geo[data-lit="tilted"] .l-geo-area {
+  opacity: 1;
+}
+
+/* Code morph: the step's lines stand out, and a change of step slides them in. */
+.l-mode .p-code {
+  background: color-mix(in srgb, var(--n-sunken) 88%, transparent);
+  box-shadow: inset 0 0 0 1px var(--n-line);
+}
+.l-mode .p-code-line {
+  transition:
+    background-color var(--d-reveal) var(--ease),
+    opacity var(--d-reveal) var(--ease),
+    box-shadow var(--d-reveal) var(--ease);
+}
+.l-steps-row {
+  justify-content: center;
+}
+
+/* The argument map: two premises joined to what they're said to show. */
+.l-arg-premises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+.l-arg .p-join {
+  margin-bottom: var(--sp-4);
+}
+.l-arg-conclusion {
+  display: flex;
+  justify-content: center;
+}
+.l-arg-conclusion .p-node {
+  width: auto;
+  max-width: 100%;
+  text-align: center;
+}
+.l-mode [data-asked] {
+  animation: l-rise var(--d-reveal) var(--ease) both;
+}
+
+/* ---- sections ---- */
 .l-section {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-6);
-  scroll-margin-top: var(--sp-6);
+  gap: var(--sp-8);
+  padding-block: var(--sp-16);
+  scroll-margin-top: 64px;
+}
+.l-section-head {
+  max-width: 44rem;
+}
+.l-page .l-section-head h2 {
+  font-size: clamp(30px, 3.4vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
 
-/* The stage beside the record on a wide window, the record under it on a narrow one. */
+/* ---- the lesson ---- */
 .l-sandbox {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-6);
   align-items: start;
 }
-
 @media (min-width: 960px) {
   .l-sandbox {
-    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
   }
-
   .l-record {
     position: sticky;
-    top: var(--sp-6);
+    top: 84px;
   }
 }
-
+.l-sandbox > .p-scene {
+  box-shadow: var(--l-shadow-md);
+}
 .l-figure {
+  --ed-canvas: transparent;
   margin: 0;
   display: flex;
   justify-content: center;
 }
-
 .l-figure svg {
-  max-width: 100%;
+  width: min(100%, 540px);
   height: auto;
 }
-
-/* A way in reads at the width of a paragraph, and its code below it at the width of its longest line. */
-.l-guide {
-  max-width: 46rem;
+/* What the beat adds rises in; the marks keep their places. */
+.l-figure svg [data-state] {
+  animation: l-fade var(--d-scene) var(--ease) both;
+  transition:
+    opacity var(--d-reveal) var(--ease),
+    stroke-width var(--d-reveal) var(--ease);
 }
-
-#connect .p-code {
-  max-width: 46rem;
+.l-tiles {
+  gap: var(--sp-3);
 }
-
-.l-steps,
-.l-includes {
-  margin: 0;
-  padding-left: 1.4em;
+.l-tile.p-node {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 64px;
+  font-weight: 500;
+  box-shadow: var(--l-shadow-sm);
+  transition:
+    transform var(--d-quick) var(--ease),
+    box-shadow var(--d-quick) var(--ease),
+    border-color var(--d-quick) var(--ease);
+}
+.l-tile.p-node:hover {
+  transform: translateY(-2px);
+  border-color: var(--n-text);
+  box-shadow: var(--l-shadow-md);
+}
+.l-tile.p-node:active {
+  transform: translateY(0);
+  box-shadow: var(--l-shadow-sm);
+}
+.l-tile-hint {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  overflow: visible;
+}
+.l-tile-shape {
+  fill: none;
+  stroke: var(--n-text-quiet);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.l-tile-first {
+  fill: var(--sig-link1-fill);
+  stroke: var(--sig-link1-line);
+  stroke-width: 1.5;
+}
+.l-tile[data-state="own"] .l-tile-shape {
+  stroke: var(--sig-own-line);
+  stroke-dasharray: 3 2;
+}
+
+/* The record: a card of its own, with what was kept laid out once the diagonal is found. */
+.l-record {
+  padding: var(--sp-5);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--l-shadow-md);
+}
+.l-record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--n-line);
+}
+.l-record[data-done] {
+  border-color: var(--n-line-strong);
+}
+.l-schedule {
+  display: grid;
+  gap: var(--sp-2);
+}
+.l-schedule-track {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: center;
+  height: 18px;
+  background: linear-gradient(var(--n-line), var(--n-line)) center / 100% 1px no-repeat;
+}
+.l-schedule-day {
+  justify-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--n-line-strong);
+}
+.l-schedule-day[data-mark="today"] {
+  width: 10px;
+  height: 10px;
+  background: var(--n-text);
+}
+.l-schedule-day[data-mark="review"] {
+  width: 14px;
+  height: 14px;
+  background: var(--sig-agree-fill);
+  box-shadow: 0 0 0 2px var(--sig-agree-line);
+  animation: l-fade var(--d-scene) var(--ease) both;
+}
+.l-schedule-words {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font: var(--t-small);
+  color: var(--n-text-muted);
+}
+.l-schedule-review {
+  position: absolute;
+  left: calc((100% - 100% / 8) * var(--at) + 100% / 16);
+  transform: translateX(-50%);
+  color: var(--n-text);
+  font-weight: 500;
+}
+
+/* ---- the ink band: the ways in ---- */
+.l-band {
+  /* Set again here, so the dots and shadows are drawn in the band's own dark scheme. */
+  --l-dot-grid: radial-gradient(color-mix(in srgb, var(--n-text) 10%, transparent) 1px, transparent 1.3px);
+  --l-shadow-stage: 0 40px 80px -40px color-mix(in srgb, var(--n-sunken) 90%, transparent);
+  padding-block: var(--sp-16);
+  background:
+    var(--l-dot-grid) 0 0 / 24px 24px,
+    var(--n-sunken);
+  color: var(--n-text);
+  border-block: 1px solid var(--n-line);
+  scroll-margin-top: 48px;
+}
+.l-surface {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-10);
+  align-items: start;
+  padding-top: var(--sp-4);
+  animation: l-rise var(--d-reveal) var(--ease) both;
+}
+@media (min-width: 1000px) {
+  .l-surface {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .l-surface-shot {
+    position: sticky;
+    top: 84px;
+  }
+}
+.l-guide {
+  min-width: 0;
+}
+.l-page p.l-guide-lead {
+  font-size: 19px;
+}
+.l-steps {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l-steps > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+.l-step-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font: 600 12px/1 var(--font-ui);
+  color: var(--n-text);
+  box-shadow: inset 0 0 0 1px var(--n-line-strong);
+  transform: translateY(-1px);
+}
+/* The band is the sunken tone, so what's copied out of it sits up on the surface. */
+.l-band .p-code,
+.l-band .p-command {
+  max-width: 100%;
+  background: var(--n-surface);
+  box-shadow: inset 0 0 0 1px var(--n-line);
+}
+/* An empty line of code keeps its height, so its number doesn't sit on the next one's. */
+.l-page .p-code-line {
+  min-height: 1lh;
+}
+
+/* A picture of a screen. */
+.l-shot {
+  display: grid;
+  gap: var(--sp-4);
+  justify-items: center;
+}
+.l-term,
+.l-browser,
+.l-connector {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--l-shadow-stage);
+  overflow: hidden;
+}
+.l-term {
+  background: var(--n-surface);
+  font: var(--t-code);
+  font-size: 13px;
+}
+.l-term-body {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+}
+.l-term-ask {
+  display: flex;
+  gap: var(--sp-2);
+  color: var(--n-text);
+}
+.l-term-prompt {
+  color: var(--n-text-muted);
+}
+.l-term-call {
+  display: grid;
+  gap: 2px;
+}
+.l-term-call b {
+  font-weight: 700;
+}
+.l-term-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: var(--sp-2);
+  border-radius: 50%;
+  background: var(--n-text);
+  vertical-align: 1px;
+}
+.l-term-args {
+  margin-left: var(--sp-2);
+  color: var(--n-text-muted);
+}
+.l-term-result {
+  padding-left: calc(7px + var(--sp-2));
+  color: var(--n-text-quiet);
+}
+.l-term-result::before {
+  content: "\2514\2500 ";
+  color: var(--n-text-waiting);
+}
+.l-caret {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background: var(--n-text);
+  animation: l-blink 1.1s steps(1) infinite;
+}
+
+/* What a tool call puts up: the stage, small and live, under the session that called it. */
+.l-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line-strong);
+  border-radius: var(--r-3);
+  box-shadow: var(--l-shadow-md);
+}
+.l-badge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(-1 * var(--sp-4) - 1px);
+  height: var(--sp-4);
+  border-left: 1px dotted var(--n-line-strong);
+}
+.l-badge-words {
+  display: grid;
+  gap: var(--sp-1);
+  font: var(--t-small);
+  color: var(--n-text);
+}
+.l-mini-figure {
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+.l-mini-grid {
+  fill: none;
+  stroke: var(--ink-grid);
+}
+.l-mini-first {
+  fill: var(--n-surface);
+  stroke: var(--n-text);
+  stroke-width: 1.2;
+}
+.l-mini-tilted {
+  fill: var(--sig-link2-fill);
+  fill-opacity: 0.7;
+  stroke: var(--sig-link2-line);
+  stroke-width: 1.5;
+}
+.l-mini-diagonal {
+  stroke: var(--sig-link1-line);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+/* claude.ai's connector. */
+.l-connector {
+  display: grid;
+}
+.l-connector-head {
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--n-line);
+}
+.l-connector-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+}
+.l-connector-row .l-brand-mark {
+  width: 36px;
+  height: 36px;
+}
+.l-connector-name {
+  flex: 1;
+  display: grid;
+  font: var(--t-small);
+  color: var(--n-text-muted);
+}
+.l-connector-name b {
+  font: var(--t-label);
+  color: var(--n-text);
+}
+.l-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 4px var(--sp-3) 4px var(--sp-2);
+  font: var(--t-small);
+  font-weight: 500;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--n-line-strong);
+}
+.l-chip .l-glyph,
+.l-connector-scopes .l-glyph {
+  width: 16px;
+  height: 16px;
+}
+.l-connector-scopes {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  list-style: none;
+  font: var(--t-small);
+  color: var(--n-text-quiet);
+  border-top: 1px solid var(--n-line);
+}
+.l-connector-scopes li {
+  display: flex;
+  align-items: center;
   gap: var(--sp-2);
 }
 
-.l-plan {
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--n-line-strong);
+/* A session in a browser tab. */
+.l-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--n-sunken);
+  border-bottom: 1px solid var(--n-line);
+}
+.l-address {
+  flex: 1;
+  padding: 4px var(--sp-3);
+  font: var(--t-small);
+  color: var(--n-text-muted);
+  background: var(--n-surface);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--n-line);
+}
+.l-browser-stage {
+  display: grid;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  background-image: var(--l-dot-grid);
+  background-size: 18px 18px;
+}
+.l-browser-split {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.l-mini-code {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-2) 0;
+  font: var(--t-code);
+  font-size: 12.5px;
+  background: var(--n-sunken);
+  border-radius: var(--r-2);
+}
+.l-mini-line {
+  padding: 1px var(--sp-3);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.45;
+}
+.l-mini-line[data-on] {
+  opacity: 1;
+  background: var(--sig-link1-fill);
+  box-shadow: inset 3px 0 0 var(--sig-link1-line);
+}
+.l-mini-num {
+  display: inline-block;
+  width: 2ch;
+  margin-right: var(--sp-2);
+  color: var(--n-text-muted);
+}
+.l-browser-stage .l-mini-figure {
+  width: 72px;
+  height: 72px;
+}
+.l-browser-keys {
+  display: inline-flex;
+  align-items: center;
+}
+.l-browser-caption {
+  margin: 0;
+  text-align: center;
+  font: var(--t-reading);
+  font-weight: 600;
+}
+.l-browser-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-3);
+  font: var(--t-small);
+  color: var(--n-text-muted);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line-strong);
+  border-radius: var(--r-2);
 }
 
+/* byasking, as OpenTUI lays it out: a bordered box with its title in the border, and keys along the foot. */
+.l-tui {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+.l-tui-box {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--n-line-strong);
+  border-radius: 2px;
+}
+.l-tui-legend {
+  position: absolute;
+  top: -0.75em;
+  left: var(--sp-3);
+  padding: 0 var(--sp-2);
+  background: var(--n-surface);
+  font-weight: 700;
+}
+.l-tui-lead {
+  color: var(--n-text-quiet);
+}
+.l-tui-rows {
+  display: grid;
+}
+.l-tui-row {
+  display: grid;
+  grid-template-columns: 1.5ch minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--sp-2);
+  padding: 2px var(--sp-1);
+  color: var(--n-text-quiet);
+}
+.l-tui-row > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.l-tui-row[data-on] {
+  color: var(--n-on-action);
+  background: var(--n-action);
+}
+.l-tui-start {
+  display: flex;
+}
+.l-tui-button {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--n-text);
+}
+.l-tui-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  color: var(--n-text-muted);
+}
+.l-tui-keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The iPhone app's Today, in a phone's frame. */
+.l-phone {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 300px;
+  max-width: 100%;
+  min-height: 560px;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--n-surface);
+  border-radius: 48px;
+  box-shadow:
+    0 0 0 9px color-mix(in srgb, var(--n-text) 14%, var(--n-sunken)),
+    0 0 0 10px var(--n-line-strong),
+    var(--l-shadow-stage);
+  font-family: var(--font-ui);
+}
+.l-phone-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 18px 0;
+  font: 600 14px var(--font-ui);
+}
+.l-phone-island {
+  width: 92px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--n-text);
+}
+.l-phone-battery {
+  width: 24px;
+  height: 11px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--n-text);
+  background: linear-gradient(var(--n-text), var(--n-text)) 2px 2px / 15px 7px no-repeat;
+}
+.l-phone-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-3) var(--sp-3);
+}
+.l-phone-title {
+  font: 700 32px/1.1 var(--font-ui);
+  letter-spacing: -0.02em;
+}
+.l-phone-sub {
+  font: var(--t-small);
+  color: var(--n-text-muted);
+}
+.l-phone-list {
+  display: grid;
+  background: var(--n-sunken);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.l-phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  font: var(--t-small);
+}
+.l-phone-row + .l-phone-row {
+  border-top: 1px solid var(--n-line);
+}
+.l-phone-row div {
+  display: grid;
+}
+.l-phone-row div span,
+.l-phone-due {
+  color: var(--n-text-muted);
+}
+.l-phone-start {
+  margin-top: auto;
+  padding: var(--sp-3);
+  text-align: center;
+  font: var(--t-label);
+  color: var(--n-on-action);
+  background: var(--n-action);
+  border-radius: 14px;
+}
+.l-phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: var(--sp-2) 0 var(--sp-1);
+  border-top: 1px solid var(--n-line);
+  font: 500 10px var(--font-ui);
+  color: var(--n-text-muted);
+  text-align: center;
+}
+.l-phone-tabs > span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.l-phone-tab-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.l-phone-tabs > span[data-on] {
+  color: var(--n-text);
+}
+.l-phone-tabs > span[data-on] .l-phone-tab-dot {
+  background: currentColor;
+}
+
+/* ---- trust and pricing ---- */
+.l-diagram-frame {
+  padding: var(--sp-3);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: calc(var(--r-3) + 4px);
+  box-shadow: var(--l-shadow-md);
+  background-image: var(--l-dot-grid);
+  background-size: 20px 20px;
+}
+.l-diagram-frame .p-scene {
+  border: 0;
+  background: transparent;
+  min-height: 0;
+}
+.l-pledges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l-pledge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--l-shadow-sm);
+  transition:
+    transform var(--d-quick) var(--ease),
+    box-shadow var(--d-quick) var(--ease);
+}
+.l-pledge:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--l-shadow-md);
+}
+.l-pledge-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--sp-2);
+  border-radius: var(--r-2);
+  background: var(--n-sunken);
+  box-shadow: inset 0 0 0 1px var(--n-line);
+}
+.l-residency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+  padding: var(--sp-5) var(--sp-6);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line-strong);
+  border-radius: var(--r-3);
+}
+.l-residency > :first-child {
+  flex: 1 1 18rem;
+}
+.l-pricing {
+  scroll-margin-top: 84px;
+}
+.l-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--sp-6);
+}
+.l-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: calc(var(--r-3) + 4px);
+  box-shadow: var(--l-shadow-sm);
+}
+/* What's paid for is set apart by an ink edge all round, and nothing louder. */
+.l-plan[data-plan="hosted"] {
+  border-color: var(--n-text);
+  box-shadow:
+    inset 0 0 0 1px var(--n-text),
+    var(--l-shadow-md);
+}
+.l-plan-price {
+  color: var(--n-text-quiet);
+}
+.l-includes {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.l-includes > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+.l-includes .l-glyph {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  stroke-width: 2;
+}
+.l-plan-action {
+  margin-top: auto;
+  padding-top: var(--sp-2);
+}
+
+/* ---- the foot ---- */
 .l-foot {
+  border-top: 1px solid var(--n-line);
+}
+.l-foot-inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
   padding-block: var(--sp-8);
-  border-top: 1px solid var(--n-line);
+}
+.l-foot-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.l-foot-brand .l-brand-mark {
+  width: 20px;
+  height: 20px;
 }
 
+/* ---- motion: rises and draws, with no overshoot, and none at all when asked ---- */
+@keyframes l-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes l-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes l-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes l-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-page *,
+  .l-page *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- a phone's width ---- */
+@media (max-width: 760px) {
+  .l-sections {
+    display: none;
+  }
+  .l-bar-inner {
+    justify-content: space-between;
+  }
+}
 @media (max-width: 640px) {
-  .l-bar,
-  .l-main,
-  .l-foot {
+  .l-wrap,
+  .l-bar-inner {
     padding-inline: var(--sp-4);
   }
-
-  .l-main {
-    gap: var(--sp-12);
-  }
-
   .l-hero {
-    padding-top: var(--sp-6);
+    gap: var(--sp-8);
+    padding-block: var(--sp-8) var(--sp-12);
+  }
+  .l-stage-body {
+    padding: var(--sp-3) var(--sp-4) var(--sp-5);
+  }
+  .l-stage-body .p-tab {
+    padding: 0 var(--sp-3);
+  }
+  .l-mode {
+    min-height: 0;
+  }
+  .l-arg-premises {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .l-arg .p-join {
+    display: none;
+  }
+  .l-section {
+    padding-block: var(--sp-12);
+  }
+  .l-band {
+    padding-block: var(--sp-12);
+  }
+  .l-capabilities {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

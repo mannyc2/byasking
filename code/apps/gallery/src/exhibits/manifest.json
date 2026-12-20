@@ -5661,5 +5661,307 @@
     ],
     "surfaces": ["web-desktop", "web-phone", "ios"],
     "defaultViewport": "phone"
+  },
+  {
+    "id": "code-morph",
+    "title": "CodeMorph",
+    "group": "Session",
+    "kind": "component",
+    "summary": "Code that changes a step at a time. Lines slide to their new places, and the learner can fill in a blank.",
+    "code": ["CodeMorph(h, { key, spec, at, onStep, onPick, onAnswer })"],
+    "variants": [
+      {
+        "key": "lesson",
+        "label": "Lesson",
+        "options": [
+          {
+            "value": "python",
+            "label": "Python"
+          },
+          {
+            "value": "typescript",
+            "label": "TypeScript"
+          },
+          {
+            "value": "sql",
+            "label": "SQL"
+          }
+        ],
+        "defaultValue": "python"
+      },
+      {
+        "key": "marks",
+        "label": "Changes",
+        "options": [
+          {
+            "value": "on",
+            "label": "Marked"
+          },
+          {
+            "value": "off",
+            "label": "Not marked"
+          }
+        ],
+        "defaultValue": "on"
+      }
+    ],
+    "states": [
+      {
+        "id": "open",
+        "label": "First step",
+        "description": "The lines the step is about stand out. The others step back."
+      },
+      {
+        "id": "changed",
+        "label": "Next step",
+        "description": "What's new, changed or moved has a mark beside its number."
+      },
+      {
+        "id": "picked",
+        "label": "Line picked",
+        "description": "One line has the learner's ring. Up and down move it."
+      },
+      {
+        "id": "wrong",
+        "label": "Not quite",
+        "description": "A hint in words. Nothing the learner wrote is struck out."
+      },
+      {
+        "id": "right",
+        "label": "That's right",
+        "description": "The blank has a ring, and the check is said in words too."
+      },
+      {
+        "id": "still",
+        "label": "Less motion",
+        "description": "The next step is there at once, with the same marks."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "narration-bar",
+    "title": "NarrationBar",
+    "group": "Session",
+    "kind": "component",
+    "summary": "The tutor's words as they're said, on the clock that moves the stage. With no voice they come as text.",
+    "code": ["NarrationBar(h, { key, timeline, track, onMove })", "NarratedMorph(h, { key, spec, track })"],
+    "variants": [
+      {
+        "key": "stage",
+        "label": "Stage",
+        "options": [
+          {
+            "value": "code",
+            "label": "With code"
+          },
+          {
+            "value": "alone",
+            "label": "By itself"
+          }
+        ],
+        "defaultValue": "code"
+      },
+      {
+        "key": "voice",
+        "label": "Voice",
+        "options": [
+          {
+            "value": "text",
+            "label": "Text only"
+          },
+          {
+            "value": "voice",
+            "label": "With sound"
+          }
+        ],
+        "defaultValue": "text"
+      },
+      {
+        "key": "lesson",
+        "label": "Lesson",
+        "options": [
+          {
+            "value": "python",
+            "label": "Python"
+          },
+          {
+            "value": "typescript",
+            "label": "TypeScript"
+          },
+          {
+            "value": "sql",
+            "label": "SQL"
+          }
+        ],
+        "defaultValue": "python"
+      }
+    ],
+    "states": [
+      {
+        "id": "ready",
+        "label": "Ready",
+        "description": "The first caption is there to read before anything plays."
+      },
+      {
+        "id": "playing",
+        "label": "Playing",
+        "description": "The word being said has ink behind it. The rest are faint."
+      },
+      {
+        "id": "paused",
+        "label": "Paused",
+        "description": "The words and the code stay where they were."
+      },
+      {
+        "id": "ended",
+        "label": "Ended",
+        "description": "The last caption stays, and play starts it again."
+      },
+      {
+        "id": "still",
+        "label": "Less motion",
+        "description": "Each caption is there whole, with its step of the code."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "selectable",
+    "title": "Selectable",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A text to pick a stretch from, a unit at a time or from one unit to another. What's picked has one 2px ink ring around all of it.",
+    "code": ["Selectable(h, { key, label: \"Passage from Meno\", refs, selected, onSelect }, (ref) => drawUnit(ref))"],
+    "variants": [
+      {
+        "key": "span",
+        "label": "Picked",
+        "options": [
+          {
+            "value": "several",
+            "label": "Several units"
+          },
+          {
+            "value": "one",
+            "label": "One unit"
+          }
+        ],
+        "defaultValue": "several"
+      }
+    ],
+    "states": [
+      {
+        "id": "default",
+        "label": "Default",
+        "description": "Nothing picked. A press picks a unit."
+      },
+      {
+        "id": "selected",
+        "label": "Selected",
+        "description": "A stretch picked: one ring around it, with no edge inside."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "What was picked stays shown, and presses do nothing."
+      },
+      {
+        "id": "focus-ring",
+        "label": "Focus ring",
+        "description": "The keyboard's place, on the first unit."
+      },
+      {
+        "id": "signal",
+        "label": "Signal",
+        "description": "Words tied to the picture keep their hues inside the ring."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "desktop",
+    "variantState": "selected"
+  },
+  {
+    "id": "drag-area",
+    "title": "DragArea",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Things to move between places, by a pointer, a finger, a press at each end or the keyboard. The page owns the order and hears of a move once it's done.",
+    "code": [
+      "DragArea(h, { key, places, onMove }, (dragging) =>",
+      "  places.map((place) => dropTarget(dragging, place.id, Stack(h)).children(",
+      "    place.items.map(({ id, label }) => draggable(dragging, id, Node(h, { label }))))))"
+    ],
+    "variants": [
+      {
+        "key": "axis",
+        "label": "Axis",
+        "options": [
+          {
+            "value": "vertical",
+            "label": "Down the page"
+          },
+          {
+            "value": "horizontal",
+            "label": "Across"
+          }
+        ],
+        "defaultValue": "vertical"
+      }
+    ],
+    "states": [
+      {
+        "id": "idle",
+        "label": "Idle",
+        "description": "Everything where it starts, and the slot empty."
+      },
+      {
+        "id": "dragging",
+        "label": "Dragging",
+        "description": "The diagonal held, with a ring and a gap around it."
+      },
+      {
+        "id": "over-target",
+        "label": "Over target",
+        "description": "Held over the slot, which takes an ink ring."
+      },
+      {
+        "id": "dropped",
+        "label": "Dropped",
+        "description": "The diagonal in the slot, and the move told to the page."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "code-line-editable",
+    "title": "CodeLine, editable",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A line of code the learner changes in place: a field with the line's text, named by its number. Return sends it, and Escape (a button on iOS) puts it back.",
+    "code": ["CodeLine(h, { number: 4, editable: { value, onUpdate, onSubmit, onCancel } })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "guess",
+        "label": "The guess",
+        "description": "The line as given, struck as a conflict."
+      },
+      {
+        "id": "typing",
+        "label": "Typing",
+        "description": "Changed partway, with no signal yet."
+      },
+      {
+        "id": "fixed",
+        "label": "Fixed",
+        "description": "Sent and agreed, and the other lines step back."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "desktop"
   }
 ]

@@ -2,13 +2,15 @@
 import { Code, CodeLine, Command, Facts, Heading, Stack, Tabs, Text } from "@tutor/design-system/web"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { BrowserShot, ClaudeAiShot, ClaudeCodeShot } from "./previewsAgent.ts"
+import { IphoneShot, TerminalShot } from "./previewsDevice.ts"
 import {
   guideFor,
+  hostOf,
   mcpAddress,
   type Surface,
   SURFACE_TABS,
   type SurfaceGuide,
-  TERMINAL_TODAY,
   terminalSignIn,
   tokenConfig
 } from "./surfaces.logic.ts"
@@ -32,8 +34,8 @@ const lines = <M>(h: Html.H<M>, label: string, texts: ReadonlyArray<string>) =>
     )
   )
 
-/** What a surface shows beside its steps, besides the one thing to copy. */
-const beside = <M>(h: Html.H<M>, o: ConnectShowcaseOptions<M>): View.Content<M, never> | null => {
+/** What a surface adds under its steps: the config for a token, or what the terminal prints to sign in. */
+const more = <M>(h: Html.H<M>, o: ConnectShowcaseOptions<M>): View.Content<M, never> | null => {
   switch (o.surface) {
     case "claude-code":
       return Stack(h, { gap: 2 }).children(
@@ -41,23 +43,46 @@ const beside = <M>(h: Html.H<M>, o: ConnectShowcaseOptions<M>): View.Content<M, 
         lines(h, "Claude Code's config, with a token", tokenConfig(mcpAddress(o.origin)))
       )
     case "terminal":
-      return Stack(h, { gap: 4 }).children(
-        lines(h, "The terminal app signing in", terminalSignIn(o.origin)),
-        lines(h, "The terminal app's first screen", TERMINAL_TODAY)
-      )
+      return lines(h, "The terminal app signing in", terminalSignIn(o.origin))
     default:
       return null
   }
 }
 
-/** The steps, then what to copy and the facts, then what a surface shows beside: one column, so code is never cut. */
+/** The surface itself, as a picture of its screen. */
+const shot = <M>(h: Html.H<M>, o: ConnectShowcaseOptions<M>) => {
+  switch (o.surface) {
+    case "claude-code":
+      return ClaudeCodeShot(h)
+    case "claude-ai":
+      return ClaudeAiShot(h)
+    case "terminal":
+      return TerminalShot(h)
+    case "ios":
+      return IphoneShot(h)
+    case "browser":
+      return BrowserShot(h, hostOf(o.origin))
+  }
+}
+
+/** The steps, what to copy and the facts on one side; the surface's screen on the other. */
 const panel = <M>(h: Html.H<M>, guide: SurfaceGuide, o: ConnectShowcaseOptions<M>) =>
-  Stack(h, { gap: 6 }).children(
-    Stack(h, { gap: 4 })
+  h.div.class("l-surface").children(
+    Stack(h, { gap: 5 })
       .class("l-guide")
       .children(
-        Text(h, { role: "reading" }).children(guide.lead),
-        h.ol.class("l-steps").children(guide.steps.map((step, i) => h.li.key(`${i}`).children(Text(h).children(step)))),
+        Text(h, { role: "reading" }).class("l-guide-lead").children(guide.lead),
+        h.ol.class("l-steps").children(
+          guide.steps.map((step, i) =>
+            h.li.key(`${i}`).children(
+              h.span
+                .class("l-step-n")
+                .attr("aria-hidden", "true")
+                .children(String(i + 1)),
+              Text(h).children(step)
+            )
+          )
+        ),
         guide.copy !== undefined &&
           Command(h, {
             label: guide.copy.label,
@@ -65,17 +90,22 @@ const panel = <M>(h: Html.H<M>, guide: SurfaceGuide, o: ConnectShowcaseOptions<M
             copied: o.copied === guide.copy.text,
             onCopy: o.onCopy(guide.copy.text)
           }),
-        Facts(h, { layout: "rows" }, guide.facts)
+        Facts(h, { layout: "rows" }, guide.facts),
+        more(h, o)
       ),
-    beside(h, o)
+    h.div.class("l-surface-shot").children(shot(h, o))
   )
 
 export const ConnectShowcase = <M>(h: Html.H<M>, o: ConnectShowcaseOptions<M>) =>
-  Stack(h, { gap: 6 }).children(
-    Heading(h, 2).children("One store, wherever you learn"),
-    Text(h, { role: "reading", tone: "quiet" }).children(
-      "Whichever agent or screen you use, each check, level and review lands in the same place, and it's yours alone."
-    ),
+  Stack(h, { gap: 8 }).children(
+    Stack(h, { gap: 3 })
+      .class("l-section-head")
+      .children(
+        Heading(h, 2).children("One store, wherever you learn"),
+        Text(h, { role: "reading", tone: "quiet" }).children(
+          "Whichever agent or screen you use, each check, level and review lands in the same place, and it's yours alone."
+        )
+      ),
     Tabs(
       h,
       { key: "surfaces", label: "Ways to learn", value: o.surface, tabs: SURFACE_TABS, onPick: o.onPick },

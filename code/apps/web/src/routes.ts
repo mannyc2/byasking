@@ -26,9 +26,14 @@ export const SettingsTab = Schema.Literals([
   "delete",
   "nudges",
   "appearance",
-  "key"
+  "key",
+  "billing"
 ])
 export type SettingsTab = typeof SettingsTab.Type
+
+/** Where an account's data is kept: `g` wherever is nearest, `e` only in the EU. As `@tutor/core` has it. */
+export const Jurisdiction = Schema.Literals(["g", "e"])
+export type Jurisdiction = typeof Jurisdiction.Type
 
 /** What History shows: everything, only sessions, or only checks with one grade. */
 export const HistoryKind = Schema.Literals(["all", "sessions", "correct", "partial", "wrong"])
@@ -60,8 +65,20 @@ export const AppRoute = Route.union(
     StudioCourse: Route.make("/studio/:courseId", { params: { courseId: CourseParam } }),
     /** The public front door: what the tutor is, and a lesson to try with no account. */
     Landing: Route.make("/welcome"),
-    /** The API Worker's page. The app only passes through it, with a full page load. */
-    SignIn: Route.make("/sign-in", { search: { return_to: Schema.optional(Schema.String) } }),
+    /**
+     * Where a terminal's sign-in is let in: `byasking login` prints a code, and this page sends it. The server's own
+     * link to it names the code `code`; a link written by hand may say `user_code`.
+     */
+    Device: Route.make("/device", {
+      search: { user_code: Schema.optional(Schema.String), code: Schema.optional(Schema.String) }
+    }),
+    /**
+     * The API Worker's page. The app only passes through it, with a full page load. `jurisdiction` asks for the
+     * learner's data to be kept in the EU (`e`) rather than wherever is nearest (`g`, the default).
+     */
+    SignIn: Route.make("/sign-in", {
+      search: { return_to: Schema.optional(Schema.String), jurisdiction: Schema.optional(Jurisdiction) }
+    }),
     NotFound: Route.make("/*")
   },
   // Links made before the session page moved still open it.
@@ -73,5 +90,8 @@ export const AppRoute = Route.union(
 )
 export type AppRoute = typeof AppRoute.Type
 
-/** Where sign-in sends the learner back to: the page they're on. */
-export const signInHref = (returnTo: string) => AppRoute.SignIn.href({ search: { return_to: returnTo } })
+/** Where sign-in sends the learner back to: the page they're on. Only the EU is named: everywhere else is the default. */
+export const signInHref = (returnTo: string, jurisdiction: Jurisdiction = "g") =>
+  AppRoute.SignIn.href({
+    search: { return_to: returnTo, jurisdiction: jurisdiction === "e" ? jurisdiction : undefined }
+  })

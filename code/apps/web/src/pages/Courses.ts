@@ -1,4 +1,4 @@
-import { Pressable, Stack } from "@tutor/design-system/web"
+import { NavLink, Pressable, Stack } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { type CourseResult, StartCourseState } from "@tutor/ui/corpus/logic"
 import { CourseBrowser, CourseCard, StartCourse } from "@tutor/ui/corpus/web"
@@ -120,7 +120,18 @@ export const CoursesPage = CoursesDefinition.make({
           h,
           { title: "Your courses" },
           Stack(h, { gap: 4 }).children(
-            ownCards(own).map(({ key, ...card }) => h.div.key(key).children(CourseCard(h, { ...card, layout: "row" })))
+            ownCards(own).map(({ key, ...card }) =>
+              h.div
+                .key(key)
+                .class("w-own")
+                .children(
+                  CourseCard(h, { ...card, layout: "row" }),
+                  NavLink(h, {
+                    label: "Edit in Studio",
+                    href: AppRoute.StudioCourse.href({ params: { courseId: CourseId.make(key) } })
+                  }).attr("aria-label", `Edit ${card.title} in Studio`)
+                )
+            )
           )
         ),
       Section(

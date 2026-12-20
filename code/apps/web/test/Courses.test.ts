@@ -29,6 +29,9 @@ describe("Courses", () => {
       yield* play.expect(heading("Courses")).toExist()
       yield* play.expect(heading("Your courses")).toExist()
       yield* play.expect(Locator.text("1 review due")).toExist()
+      // Each of the learner's own courses opens in the studio too.
+      yield* play.expect(link("Edit Logic in Studio")).toHaveAttributes({ href: "/studio/logic" })
+      yield* play.expect(link("Edit Geometry in Studio")).toHaveAttributes({ href: "/studio/geometry" })
       expect(separatorsIn(play.root.text())).toEqual([])
       yield* play.expect(heading("No public courses yet")).toExist()
       yield* play.type(HtmlLocator.label("Find a course"), "geo")

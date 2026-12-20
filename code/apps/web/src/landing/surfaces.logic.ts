@@ -133,13 +133,3 @@ export const terminalSignIn = (origin: string): ReadonlyArray<string> => [
   "",
   "Waiting for the code"
 ]
-
-/** Its first screen once signed in. Each key is in its own place, beside what it does. */
-export const TERMINAL_TODAY: ReadonlyArray<string> = [
-  "Today",
-  "2 reviews are due, and 1 is overdue.",
-  "",
-  "[Enter]  Start review",
-  "[c]      Courses",
-  "[?]      Keys"
-]

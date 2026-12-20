@@ -16,6 +16,15 @@ export const jsonCall = <A, I>(
 ): Effect.Effect<A, ApiFailed, HttpClient.HttpClient> =>
   call(request).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)), asApiFailed)
 
+/** A text answer as it came, such as a file to save. */
+export const textCall = (
+  request: HttpClientRequest.HttpClientRequest
+): Effect.Effect<string, ApiFailed, HttpClient.HttpClient> =>
+  call(request).pipe(
+    Effect.flatMap((response) => response.text),
+    asApiFailed
+  )
+
 /** A call whose answer says nothing beyond its status. */
 export const voidCall = (
   request: HttpClientRequest.HttpClientRequest

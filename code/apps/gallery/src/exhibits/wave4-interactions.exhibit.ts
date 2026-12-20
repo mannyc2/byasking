@@ -13,12 +13,6 @@ import * as Web from "@tutor/design-system/web"
 import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
 
 const surfaces: ["web-desktop", "web-phone", "ios"] = ["web-desktop", "web-phone", "ios"]
-/**
- * Where the gallery shows a primitive whose iOS view its browser preview can't draw yet: DragArea's native view is a
- * headless kit component, which `NativeView` doesn't run, and an editable line's field asks for `spellCheck`, which
- * `nativeStyle.ts` doesn't take. Their `renderNative` is the real iOS view, ready for the preview once it can.
- */
-const webSurfaces: ["web-desktop", "web-phone"] = ["web-desktop", "web-phone"]
 
 /** A variant axis from its options, the first of them the default. */
 const axis = (key: string, label: string, options: Readonly<Record<string, string>>) => ({
@@ -184,7 +178,7 @@ export const dragAreaExhibit = defineExhibit({
     { id: "over-target", label: "Over target", description: "Held over the slot, which takes an ink ring." },
     { id: "dropped", label: "Dropped", description: "The diagonal in the slot, and the move told to the page." }
   ],
-  surfaces: webSurfaces,
+  surfaces,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) =>
     Web.DragArea(h, dragOptions(ctx), (dragging) =>
@@ -267,7 +261,7 @@ export const editableCodeLineExhibit = defineExhibit({
     { id: "typing", label: "Typing", description: "Changed partway, with no signal yet." },
     { id: "fixed", label: "Fixed", description: "Sent and agreed, and the other lines step back." }
   ],
-  surfaces: webSurfaces,
+  surfaces,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) =>
     Web.Code(h, "Doubling a square").children(

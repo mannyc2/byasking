@@ -1,4 +1,4 @@
-import { ChoiceGroup, Stack } from "@tutor/design-system/web"
+import { ChoiceGroup, NavLink, Stack } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/web"
 import { EmptyState, Section } from "@tutor/ui/web"
@@ -82,6 +82,8 @@ export const CoursePage = CourseDefinition.make({
             back,
             onStart: CourseMessage.PressedStart()
           }),
+          // Every course listed here is the learner's own, so each can be changed in the studio.
+          NavLink(h, { label: "Edit in Studio", href: AppRoute.StudioCourse.href({ params: { courseId } }) }),
           Section(
             h,
             { title: "Skills" },

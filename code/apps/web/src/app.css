@@ -25,3 +25,109 @@
   --d-reveal: 320ms;
   --d-scene: 480ms;
 }
+
+/* ---- Settings > Plan & billing ---- */
+.st-plan {
+  display: grid;
+  gap: var(--sp-3);
+  justify-items: start;
+  padding: var(--sp-6);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  background: var(--n-surface);
+  box-shadow: var(--sh-sm, 0 1px 2px color-mix(in srgb, var(--n-text) 6%, transparent));
+}
+/* What's paid for has an ink edge all round, and nothing louder. */
+.st-plan[data-plan="pro"] {
+  border-color: var(--n-text);
+  box-shadow:
+    inset 0 0 0 1px var(--n-text),
+    var(--sh-md, 0 12px 32px -12px color-mix(in srgb, var(--n-text) 14%, transparent));
+}
+.st-plan-badge {
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--n-line-strong);
+  border-radius: 999px;
+}
+.st-budget {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--n-line);
+}
+.st-spend {
+  display: grid;
+  gap: var(--sp-2);
+  max-width: 520px;
+}
+.st-spend-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--n-sunken);
+  box-shadow: inset 0 0 0 1px var(--n-line);
+}
+.st-spend-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--n-text);
+  transition: width var(--d-reveal) var(--ease);
+}
+/* Past the notch the fill is striped, so the warning shows without a hue. */
+.st-spend[data-standing="warning"] .st-spend-fill,
+.st-spend[data-standing="spent"] .st-spend-fill {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--n-text) 0 6px,
+    color-mix(in srgb, var(--n-text) 72%, var(--n-surface)) 6px 9px
+  );
+}
+.st-spend-notch {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--n-surface);
+  box-shadow: 0 0 0 1px var(--n-line-strong);
+}
+.st-spend-scale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font: var(--t-small);
+  color: var(--n-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.st-spend-warn {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.st-usage {
+  width: 100%;
+  max-width: 640px;
+  border-collapse: collapse;
+  font: var(--t-body);
+  font-variant-numeric: tabular-nums;
+}
+.st-usage th,
+.st-usage td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--n-line);
+  text-align: right;
+}
+.st-usage th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.st-usage thead th {
+  font: var(--t-label);
+  color: var(--n-text-quiet);
+}
+
+/* A course of the learner's own, with the way into the studio under its card. */
+.w-own {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}

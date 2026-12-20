@@ -1,7 +1,7 @@
 /** The lesson's record beside the stage: the level it moves, and once it's done, what the tutor would keep. */
 import { levelMeanings } from "@tutor/domain"
 import { Facts, Heading, NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/web"
-import { LevelMeter } from "@tutor/ui/web"
+import { LevelMeter, LiveDot } from "@tutor/ui/web"
 import type { Html } from "effect/ui/html"
 import { LEVEL_AFTER, LEVEL_BEFORE, type Outcome, reviewWords, SKILL } from "./sandbox.logic.ts"
 
@@ -19,9 +19,34 @@ const ratedWords: Readonly<Record<Outcome["rating"], string>> = {
   easy: "Easy"
 }
 
+/** The days ahead, with today and the day FSRS-6 sets for the first review. Its words are in the facts above it. */
+const Schedule = <M>(h: Html.H<M>, days: number) =>
+  h.div
+    .class("l-schedule")
+    .attrs({ "aria-hidden": "true", "data-days": String(days) })
+    .children(
+      h.div.class("l-schedule-track").children(
+        Array.from({ length: 8 }, (_, day) =>
+          h.span
+            .key(`${day}`)
+            .class("l-schedule-day")
+            .attr("data-mark", day === 0 ? "today" : day === days ? "review" : undefined)
+        )
+      ),
+      h.div.class("l-schedule-words").children(
+        h.span.children("Today"),
+        h.span
+          .class("l-schedule-review")
+          .style({ "--at": String(days / 7) })
+          .children("Review"),
+        h.span.children("A week")
+      )
+    )
+
 const kept = <M>(h: Html.H<M>, outcome: Outcome, o: RecordOptions<M>) =>
   Stack(h, { gap: 4 }).children(
     Heading(h, 3).children("What the tutor would keep"),
+    Schedule(h, outcome.reviewDays),
     Facts(h, { layout: "rows" }, [
       { label: "The check", value: outcome.prompted ? "Correct, after being asked again" : "Correct" },
       { label: "How the server rates it", value: ratedWords[outcome.rating] },
@@ -45,8 +70,14 @@ const kept = <M>(h: Html.H<M>, outcome: Outcome, o: RecordOptions<M>) =>
 export const LessonRecord = <M>(h: Html.H<M>, o: RecordOptions<M>) =>
   Stack(h, { gap: 6 })
     .class("l-record")
-    .attrs({ role: "region", "aria-label": "Your record" })
+    .attrs({ role: "region", "aria-label": "Your record", "data-done": o.outcome === undefined ? undefined : "" })
     .children(
+      h.div
+        .class("l-record-head")
+        .children(
+          Text(h, { role: "label" }).children("Live mastery record"),
+          LiveDot(h, { words: o.outcome === undefined ? "Listening" : "Updated" })
+        ),
       LevelMeter(h, {
         skill: SKILL,
         level: o.outcome === undefined ? LEVEL_BEFORE : LEVEL_AFTER,

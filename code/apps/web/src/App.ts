@@ -25,6 +25,7 @@ const HistoryPage = Component.lazy("HistoryPage", () => import("./pages/History.
 const ReaderPage = Component.lazy("ReaderPage", () => import("./pages/Reader.ts").then((m) => m.ReaderPage))
 const Settings = Component.lazy("Settings", () => import("./pages/Settings.ts").then((m) => m.Settings))
 const StudioPage = Component.lazy("StudioPage", () => import("./pages/Studio.ts").then((m) => m.StudioPage))
+const DevicePage = Component.lazy("DevicePage", () => import("./pages/Device.ts").then((m) => m.DevicePage))
 const LandingPage = Component.lazy("LandingPage", () => import("./pages/Landing.ts").then((m) => m.LandingPage))
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -174,6 +175,7 @@ export const App = Html.component({
         StudioCourse: ({ params }) => StudioPage(h, { key, props: params, fallback }),
         Landing: () =>
           LandingPage(h, { key: "landing", props: { signedIn: typeof email === "string", now }, fallback }),
+        Device: ({ search }) => DevicePage(h, { key: "device", props: search, fallback }),
         SignIn: () => Loading(h, "Taking you to sign in."),
         NotFound: () => NotFound(h, { key: "not-found" })
       })

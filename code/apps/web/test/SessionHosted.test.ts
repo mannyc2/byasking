@@ -351,6 +351,7 @@ describe("the month's budget", () => {
       const line = says$("You've used 83% of this month's budget for the hosted tutor.")
       s.next(RunTurn, spent("warning", 83)).expect(line).toExist()
       s.expect(link("Use your own model key")).toHaveAttribute("href", "/settings?tab=key")
+      s.expect(link("See your plan")).toHaveAttribute("href", "/settings?tab=billing")
       s.expect(Locator.text("1 January 2027")).toExist()
       s.click(button("Close")).expect(line).toBeAbsent()
       // The same news again stays away. Running out altogether is other news.

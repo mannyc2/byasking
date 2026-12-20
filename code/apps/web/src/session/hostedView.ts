@@ -41,6 +41,7 @@ export const TeacherTabs = (h: H, { teacher }: SessionModel, panel: Content): Co
     )
 
 const keyHref = AppRoute.Settings.href({ search: { tab: "key" } })
+const billingHref = AppRoute.Settings.href({ search: { tab: "billing" } })
 
 /** How much of the month's budget is gone, in a line over the stage, with the way to go on without it. */
 const SpendNotice = (h: H, { level, percentUsed, resetsAt }: Spend, now: DateTime.Zoned | null): Content =>
@@ -54,6 +55,7 @@ const SpendNotice = (h: H, { level, percentUsed, resetsAt }: Spend, now: DateTim
         now !== null && [" It starts over on ", Time(h, { at: resetsAt, now, form: "date", role: "small" }), "."]
       ),
       NavLink(h, { label: "Use your own model key", href: keyHref }),
+      NavLink(h, { label: "See your plan", href: billingHref }),
       Pressable(h, {
         label: "Close",
         icon: "close",

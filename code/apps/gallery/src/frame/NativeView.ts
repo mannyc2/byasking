@@ -10,6 +10,7 @@ import { identity, Predicate } from "effect"
 import { Component, type Router, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { MeasuredFrame } from "./MeasuredFrame.ts"
+import { HeadlessPreview, isHeaded, isPressedByPart, withPartPresses } from "./nativeHeadless.ts"
 import { controls, type NativeElement, notStyle, sent, wordsOf } from "./nativeControls.ts"
 import { cssFromNative } from "./nativeStyle.ts"
 
@@ -117,11 +118,8 @@ const isStateful = (u: unknown): u is Stateful => Component.isComponent(u)
 const previews = new WeakMap<Stateful, ReturnType<typeof previewOf>>()
 
 /** The components our views have inside them. Some only the phone can run, and those draw nothing or a stand-in. */
-const drawComponent = <M>(
-  h: Html.H<M>,
-  { component, key, onEmit, props, view }: View.Child<M, Router.Router>,
-  at: string
-): View.Content<M, never> => {
+const drawComponent = <M>(h: Html.H<M>, child: View.Child<M, Router.Router>, at: string): View.Content<M, never> => {
+  const { component, key, onEmit, props, view } = child
   const definition = Predicate.hasProperty(component, "definition") ? component.definition : undefined
   const name = Predicate.hasProperty(definition, "name") ? definition.name : undefined
   if (name === "Announcer" && Predicate.hasProperty(props, "text")) {
@@ -137,6 +135,10 @@ const drawComponent = <M>(
   }
   // Nothing here counts down, so a toast stays up to be looked at.
   if (name === "Countdown") return View.text("")
+  if (isHeaded(component)) {
+    // lint-allow separator: a key for the drawing's parts, and never shown
+    return HeadlessPreview(h, component, child, (node) => draw(h, node, false, `${at}-${name}`))
+  }
   if (!isStateful(component)) throw new Error(`The iOS preview can't run ${String(name)}.`)
   const preview = previews.get(component) ?? previewOf(component)
   previews.set(component, preview)
@@ -179,14 +181,15 @@ const draw = <M>(
   // The kit's link says nothing here of where it goes: it asks the app's router, which a preview doesn't have. The
   // keyboard still stops at it, as VoiceOver does.
   const isLink = role === "link" && press === undefined
-  const base =
-    press !== undefined
-      ? h.button.attr("type", "button").on("click", press)
-      : isLink
-        ? h.a.attr("tabindex", "0")
-        : insideText
-          ? h.span
-          : h.div
+  // A place to put things takes a press and holds buttons of its own, so it can't be one.
+  const isButton = press !== undefined || (isPressedByPart(node) && role !== "group")
+  const base = isButton
+    ? withPartPresses(node, h.button.attr("type", "button").on("click", press ?? (() => undefined)))
+    : isLink
+      ? h.a.attr("tabindex", "0")
+      : insideText
+        ? h.span
+        : h.div
   const pressed = pressedOpacity(node)
   const selected = flagOf(accessibilityState, "selected")
   const checked = flagOf(accessibilityState, "checked")
@@ -196,17 +199,14 @@ const draw = <M>(
     .key(key)
     .class("g-native", isText && "g-native-text", node.tag === "scroll" && "g-native-scroll")
     .class(node.props["numberOfLines"] === 1 && "g-native-line")
-    .attr("role", press === undefined ? roles.get(role) : pressedRoles.get(role))
-    .attr(
-      "aria-label",
-      press === undefined && role === undefined ? undefined : wordsOf(node.props["accessibilityLabel"])
-    )
+    .attr("role", isButton ? pressedRoles.get(role) : roles.get(role))
+    .attr("aria-label", !isButton && role === undefined ? undefined : wordsOf(node.props["accessibilityLabel"]))
     .attr(valued.has(role) ? "aria-valuetext" : "aria-description", wordsOf(value ?? node.props["accessibilityHint"]))
     .attr("aria-checked", checked === undefined ? undefined : checked ? "true" : "false")
     .attr("aria-expanded", expanded === undefined ? undefined : expanded ? "true" : "false")
     .attr("aria-hidden", node.props["accessibilityElementsHidden"] === true ? "true" : undefined)
     .attr("aria-disabled", flagOf(accessibilityState, "disabled") === true ? "true" : undefined)
-    .attrs(selectedAttrs(role, press !== undefined, selected))
+    .attrs(selectedAttrs(role, isButton, selected))
     .style({ ...cssFromNative(node.props, notStyle), ...(pressed === undefined ? {} : { "--pressed": pressed }) })
   if (node.tag !== "scroll") return view.children(children)
   const content = {
