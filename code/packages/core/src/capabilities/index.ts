@@ -4,7 +4,7 @@ import { configureByoKey, ByoKey } from "./byoKey.ts"
 import { Checks, recordCheck, voidCheck } from "./checks.ts"
 import { Courses, createCourse, deleteCourse, getCourse, listCourses } from "./courses.ts"
 import { exportMyData, MyData } from "./data.ts"
-import { cancelJob, getJob, importSession, Jobs, submitImport } from "./jobs.ts"
+import { cancelJob, FollowJobs, getJob, ImportSession, importSession, SubmitImport, submitImport } from "./jobs.ts"
 import { Levels, requestLevelChange } from "./levels.ts"
 import { getDueReviews, getSkillHistory, Reviews } from "./reviews.ts"
 import { endSession, Sessions, startSession } from "./sessions.ts"
@@ -57,16 +57,14 @@ export const apiContracts = {
   transcripts: [ingestTurns]
 } as const
 
+/** What both surfaces serve. */
+const Shared = Layer.mergeAll(WhoAmI, Courses, Reviews, Sessions, Checks, Levels, FollowJobs, MyData)
+
+/** The capabilities behind `toolContracts`, and no more. */
+export const McpCapabilities = Layer.mergeAll(Shared, ImportSession, ByoKey)
+
+/** The capabilities behind `apiContracts`, and no more. */
+export const HttpCapabilities = Layer.mergeAll(Shared, SubmitImport, Transcripts)
+
 /** Every capability, implemented over the ports. Each surface brings its own request services. */
-export const Capabilities = Layer.mergeAll(
-  WhoAmI,
-  Courses,
-  Reviews,
-  Sessions,
-  Checks,
-  Levels,
-  Jobs,
-  Transcripts,
-  MyData,
-  ByoKey
-)
+export const Capabilities = Layer.mergeAll(McpCapabilities, HttpCapabilities)

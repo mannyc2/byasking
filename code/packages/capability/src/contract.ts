@@ -1,9 +1,10 @@
-import { Context, Effect, Layer, type Schema } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
+import * as McpSchema from "effect/ai/McpSchema"
 import * as Prompt from "effect/ai/Prompt"
-import { type EndpointOf, endpointOf, type HttpRoute, type InputSchema } from "./endpoint.ts"
+import { type EndpointOf, endpointOf, type HttpRoute, inputPart, type InputSchema } from "./endpoint.ts"
 import { implement } from "./implement.ts"
 import type { Scope } from "./scope.ts"
-import { type FailureOf, toolOf } from "./tool.ts"
+import { toolOf } from "./tool.ts"
 
 /** Any service's key. Keys are invariant in both parameters, so nothing narrower holds them all. */
 // oxlint-disable-next-line typescript/no-explicit-any -- invariant, as above
@@ -33,16 +34,7 @@ export interface McpSurface<O extends Schema.Top, Exposed extends boolean, Elici
   readonly visibleWhen?: ((surface: Surface) => boolean) | undefined
 }
 
-export interface ContractSpec<
-  I extends InputSchema,
-  O extends Schema.Top,
-  E extends ReadonlyArray<Schema.Top>,
-  D extends ReadonlyArray<AnyKey>,
-  Http extends HttpRoute | undefined,
-  Exposed extends boolean,
-  Elicits extends boolean,
-  Surface
-> {
+interface Spec<I extends InputSchema, O extends Schema.Top, E, D, Http extends HttpRoute | undefined> {
   readonly description: string
   readonly scope: Scope
   readonly input: I
@@ -53,8 +45,22 @@ export interface ContractSpec<
   /** Services that differ per request, such as the caller. Each surface provides them after it authenticates. */
   readonly dependencies: D
   readonly http?: Http | undefined
-  readonly mcp?: McpSurface<O, Exposed, Elicits, Surface> | undefined
 }
+
+/** A contract's schemas and surfaces. One that is a tool says how, so `mcp` is there whenever `exposed` is true. */
+export type ContractSpec<
+  I extends InputSchema,
+  O extends Schema.Top,
+  E extends ReadonlyArray<Schema.Top>,
+  D extends ReadonlyArray<AnyKey>,
+  Http extends HttpRoute | undefined,
+  Exposed extends boolean,
+  Elicits extends boolean,
+  Surface
+> = Spec<I, O, E, D, Http> &
+  (Exposed extends true
+    ? { readonly mcp: McpSurface<O, Exposed, Elicits, Surface> }
+    : { readonly mcp?: McpSurface<O, Exposed, Elicits, Surface> | undefined })
 
 /** The service identifier of one capability, told apart by name. */
 export interface CapabilityId<Name extends string> {
@@ -62,9 +68,45 @@ export interface CapabilityId<Name extends string> {
   readonly capability: Name
 }
 
+/** `InputRequired`, for a contract that may stop to ask the learner something. */
+type Paused<Elicits extends boolean> = Elicits extends true ? McpSchema.InputRequired : never
+
+/** Where an HTTP request carries a contract's input: in the one part its route reads. */
+export interface HttpRequestInput<A> {
+  readonly payload?: A | undefined
+  readonly params?: A | undefined
+  readonly query?: A | undefined
+}
+
+/** A contract answering its HTTP endpoint. */
+export type HttpAnswer<In, A, E, R> = (request: HttpRequestInput<In>) => Effect.Effect<A, E, R>
+
+// Over HTTP the learner is signed in to our own pages, so there is no client to pause and ask.
+const pausedOverHttp = (name: string) => new Error(`${name} paused for input, which HTTP has no way to answer`)
+const isInputRequired = Schema.is(McpSchema.InputRequired)
+
+// The signature says what a route carries; the body reads it. A route that reads no input carries none, which is
+// NoInput's empty record, and every other route carries the input in the part `inputPart` names.
+function inputOf<In>(request: HttpRequestInput<In>, part: ReturnType<typeof inputPart>): In
+function inputOf(request: HttpRequestInput<unknown>, part: ReturnType<typeof inputPart>) {
+  return request[part] ?? {}
+}
+
+/** Runs a capability for its endpoint. A pause for input is a bug there: HTTP has no one to ask. */
+const answerOverHttp =
+  <In, A, E, R>(
+    name: string,
+    http: HttpRoute | undefined,
+    run: (input: In) => Effect.Effect<A, E | McpSchema.InputRequired, R>
+  ): HttpAnswer<In, A, E, R> =>
+  (request) =>
+    run(inputOf(request, http === undefined ? "payload" : inputPart(http))).pipe(
+      Effect.catchIf(isInputRequired, () => Effect.die(pausedOverHttp(name)))
+    )
+
 /**
  * One capability: a service whose value runs it, with the one schema source every surface is projected from as
- * statics. `tool` and `endpoint` are the projections; `layer` gives it an implementation.
+ * statics. `tool`, `endpoint` and `answer` are the projections; `layer` gives it an implementation.
  */
 export const defineContract = <
   const Name extends string,
@@ -80,16 +122,23 @@ export const defineContract = <
   name: Name,
   spec: ContractSpec<I, O, E, D, Http, Exposed, Elicits, Surface>
 ) => {
-  type Run = (
-    input: I["Type"]
-  ) => Effect.Effect<O["Type"], FailureOf<E, Elicits>["Type"], Context.Service.Identifier<D[number]>>
+  type Dependencies = Context.Service.Identifier<D[number]>
+  type Run = (input: I["Type"]) => Effect.Effect<O["Type"], E[number]["Type"] | Paused<Elicits>, Dependencies>
 
-  return class extends Context.Service<CapabilityId<Name>, Run>()(`tutor/capability/${name}`) {
+  return class extends Context.Service<CapabilityId<Name>, Run>()(`@tutor/capability/contract/${name}`) {
     static readonly contractName = name
     static readonly spec = spec
     static readonly tool = toolOf(name, spec)
     static readonly service: Effect.Effect<Run, never, CapabilityId<Name>> = Effect.service(this)
     static readonly endpoint: EndpointOf<Name, I, O, E, Http> = endpointOf(name, spec)
+    /** Answers the contract's endpoint: its input from where the route puts it, its declared failures as themselves. */
+    static readonly answer: Effect.Effect<
+      HttpAnswer<I["Type"], O["Type"], E[number]["Type"], Dependencies>,
+      never,
+      CapabilityId<Name>
+    > = Effect.map(this.service, (run) =>
+      answerOverHttp<I["Type"], O["Type"], E[number]["Type"], Dependencies>(name, spec.http, run)
+    )
     /** Implements the capability. Every call runs watched, whatever surface it came through. */
     static readonly layer = <EX = never, RX = never>(
       handler: Run | Effect.Effect<Run, EX, RX>

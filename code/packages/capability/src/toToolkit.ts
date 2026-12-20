@@ -6,7 +6,7 @@ import type { Implementations, Runnable } from "./contract.ts"
 /** A contract that is an MCP tool. */
 export interface ToolContract extends Runnable {
   readonly tool: Tool.Any
-  readonly spec: Runnable["spec"] & { readonly mcp?: { readonly exposed: true } | undefined }
+  readonly spec: Runnable["spec"] & { readonly mcp: { readonly exposed: true } }
 }
 
 /** MCP tools from contracts, with a layer that answers each one by running its capability. */

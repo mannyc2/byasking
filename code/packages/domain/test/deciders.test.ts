@@ -103,8 +103,22 @@ describe("decideLevelChange", () => {
     )
     expect(failureOf(decideLevelChange(earned, { ...change, to: level(3) }))).toMatchObject({
       _tag: "LevelChangeNotEarned",
-      missing: ["one level at a time: ask for 1"]
+      missing: ["ask for level 1"],
+      blocked: "skips_a_level"
     })
+  })
+  it("says how to go on, whatever holds a raise back", () => {
+    const notYet = failureOf(decideLevelChange(ready, change))
+    expect(notYet).toMatchObject({ blocked: "checks_missing" })
+    expect(notYet.message).toContain("Fix: record those checks with record_check")
+    const skipped = failureOf(decideLevelChange(earned, { ...change, to: level(3) }))
+    expect(skipped.message).toContain("Fix: ask for level 1 first")
+    expect(skipped.message).not.toContain("record_check")
+    const noRaises = { readyLevel: level(0), raises: [] }
+    const top = failureOf(decideLevelChange(earned, change, noRaises))
+    expect(top).toMatchObject({ blocked: "at_top", missing: ["level 0 is the top"] })
+    expect(top.message).toContain("Fix: leave the level as it is")
+    expect(top.message).not.toContain("record_check")
   })
   it("refuses a level the caller read too long ago", () => {
     expect(failureOf(decideLevelChange(ready, { ...change, expectedLevel: level(2) }))).toMatchObject({

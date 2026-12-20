@@ -3,6 +3,7 @@ import { defineContract, modelText } from "@tutor/capability"
 import { CourseId, EventId, JobId } from "@tutor/domain"
 import { Declared, writeRefusals } from "../declared.ts"
 import { ExternalSessionId, JobRunner, JobView, StartJobRequest } from "../ports/JobRunner.ts"
+import { LearnerStore } from "../ports/LearnerStore.ts"
 import { TranscriptStore } from "../ports/TranscriptStore.ts"
 import { sentTurnFields, storedTurns } from "./transcripts.ts"
 
@@ -52,7 +53,8 @@ export const importSession = defineContract("import_session", {
   mcp: { exposed: true, toModelOutput: jobText }
 })
 
-/** A whole transcript in one request: stored, then read by the same job as import_session. */
+/** A whole transcript in one request: stored, then read by the same job as import_session. The course is looked up
+ * first, so turns for a course the learner hasn't got are never stored. */
 export const submitImport = defineContract("submit_import", {
   description: "Send a past conversation's transcript and start recording the checks in it.",
   scope: "tutor:write",
@@ -60,23 +62,31 @@ export const submitImport = defineContract("submit_import", {
   output: JobView,
   errors: [Declared.UnknownCourse, ...writeRefusals],
   annotations: { title: "Submit an import", readOnly: false, destructive: false, idempotent: true },
-  dependencies: [JobRunner, TranscriptStore],
+  dependencies: [JobRunner, LearnerStore, TranscriptStore],
   http: { method: "POST", path: "/api/imports" }
 })
 
 const startImport = (request: Omit<Extract<StartJobRequest, { readonly _tag: "ImportSession" }>, "_tag">) =>
   JobRunner.use((jobs) => jobs.start(StartJobRequest.cases.ImportSession.make(request)))
 
-export const Jobs = Layer.mergeAll(
+/** Following and stopping jobs, on every surface. */
+export const FollowJobs = Layer.mergeAll(
   getJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.get(jobId))),
-  cancelJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.cancel(jobId))),
-  importSession.layer((input) => startImport(input).pipe(Effect.unwrapReason("WriteRefused"))),
-  submitImport.layer((input) =>
-    Effect.gen(function* () {
-      const { courseId, eventId, externalSessionId } = input
-      const transcripts = yield* TranscriptStore
-      yield* transcripts.appendTurns(storedTurns(input))
-      return yield* startImport({ eventId, courseId, externalSessionId })
-    }).pipe(Effect.unwrapReason("WriteRefused"))
-  )
+  cancelJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.cancel(jobId)))
+)
+
+/** An import from a transcript the server already has: an MCP tool. */
+export const ImportSession = importSession.layer((input) =>
+  startImport(input).pipe(Effect.unwrapReason("WriteRefused"))
+)
+
+/** An import with its transcript in the request: an HTTP endpoint. */
+export const SubmitImport = submitImport.layer((input) =>
+  Effect.gen(function* () {
+    const { courseId, eventId, externalSessionId } = input
+    const transcripts = yield* TranscriptStore
+    yield* LearnerStore.use((store) => store.getCourse({ courseId }))
+    yield* transcripts.appendTurns(storedTurns(input))
+    return yield* startImport({ eventId, courseId, externalSessionId })
+  }).pipe(Effect.unwrapReason("WriteRefused"))
 )

@@ -97,7 +97,7 @@ describe("a tutoring session", () => {
       const { call } = yield* tutoring
       const first = yield* call("record_check", { ...check, eventId: uuid(3), misconceptions: ["mixes_up_or"] })
       expect(text(first)).toBe(
-        "Recorded. Level 0. For level 1: 1 more correct check. Next review 1970-01-02. Open misconceptions: mixes_up_or."
+        "Recorded. Level 0. For level 1: 1 more correct check. Next review 1970-01-02T00:00:00.000Z. Open misconceptions: mixes_up_or."
       )
       expect(first.structuredContent).toEqual({
         skillId: "tables",
@@ -113,7 +113,7 @@ describe("a tutoring session", () => {
         resolvedMisconceptions: ["mixes_up_or"]
       })
       expect(text(second)).toBe(
-        "Recorded. Level 0. Level 1 is earned: call request_level_change. Next review 1970-01-02."
+        "Recorded. Level 0. Level 1 is earned: call request_level_change. Next review 1970-01-02T00:00:00.000Z."
       )
       const raised = yield* call("request_level_change", {
         eventId: uuid(5),
@@ -251,6 +251,26 @@ describe("asking the learner", () => {
     }).pipe(Effect.scoped)
   )
 
+  it.effect("asks again when a yes was given for another delete of the same course", () =>
+    Effect.gen(function* () {
+      const { answer } = yield* asked
+      yield* paused(answer({ action: "accept", content: { confirm: true } }, undefined, { eventId: uuid(11) }))
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("answers a delete sent again after it went through, without asking, and only that one", () =>
+    Effect.gen(function* () {
+      const { answer, call } = yield* asked
+      yield* answer({ action: "accept", content: { confirm: true } })
+      const again = yield* call("delete_course", args)
+      expect(again.structuredContent).toEqual({ outcome: "deleted" })
+      expect(tagOf(yield* call("delete_course", { ...args, eventId: uuid(11) }))).toEqual({
+        kind: "failure",
+        tag: "UnknownCourse"
+      })
+    }).pipe(Effect.scoped)
+  )
+
   it.effect("sends the learner to a page for a key, and never offers a form for it", () =>
     Effect.gen(function* () {
       const { client, call } = yield* tutoring
@@ -279,6 +299,7 @@ describe("the skill", () => {
       const { messages } = yield* client.getPrompt({ name: "tutor" })
       expect(JSON.stringify(messages)).toContain("You teach by asking.")
       expect(JSON.stringify(messages)).not.toContain("name: socratic-tutor")
+      expect(messages[0]?.content).toMatchObject({ type: "text", text: expect.stringMatching(/^# Socratic tutor\n/) })
     }).pipe(Effect.scoped)
   )
 })

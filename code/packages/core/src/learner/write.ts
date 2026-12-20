@@ -27,17 +27,7 @@ import type { EndSession, SessionEndedView, SessionStartedView, StartSession } f
 import type { Grade } from "../ports/Grader.ts"
 import { LearnerChange, type LearnerDecision, type LearnerSnapshot } from "../ports/LearnerStore.ts"
 import type { SkillStanding } from "../views.ts"
-import {
-  activeSessions,
-  courseOf,
-  focusOf,
-  isPast,
-  latest,
-  nextToTeach,
-  plannedReviews,
-  standing,
-  today
-} from "./read.ts"
+import { activeSessions, courseOf, focusOf, isPast, latest, nextToTeach, plannedReviews, standing } from "./read.ts"
 
 // What each write decides, and how it answers once its change is in. The domain's deciders make the rules; these put
 // a tool's input in front of them and a tool's answer behind them.
@@ -51,11 +41,11 @@ const append = <A>(events: ReadonlyArray<TutorEvent>, reply: LearnerDecision<A>[
 const otherAgentOn = (snapshot: LearnerSnapshot, courseId: CourseId): Agent | null =>
   activeSessions(snapshot, courseId).find(({ actor }) => actor.tokenId !== snapshot.actor.tokenId)?.actor.agent ?? null
 
-const recorded = (skill: SkillState, after: LearnerSnapshot, rules: MasteryRules): CheckRecordedView => ({
+const recorded = (skill: SkillState, rules: MasteryRules): CheckRecordedView => ({
   ...standing(skill),
   ...(skill.level >= rules.raises.length
     ? { raiseEligible: false, missing: [] }
-    : Result.match(assessRaise(skill, today(after), rules), {
+    : Result.match(assessRaise(skill, rules), {
         onFailure: (missing) => ({ raiseEligible: false, missing }),
         onSuccess: () => ({ raiseEligible: true, missing: [] })
       }))
@@ -138,7 +128,7 @@ export const recordCheck = (input: RecordCheck, grade: Grade, rules: MasteryRule
       grader: grade.grader
     })
     const skill = yield* sessionSkill(before.projection, input.sessionId, input.skillId)
-    return append(events, (after) => recorded(latest(after, skill), after, rules))
+    return append(events, (after) => recorded(latest(after, skill), rules))
   })
 
 export const voidCheck =
@@ -157,7 +147,7 @@ export const voidCheck =
 export const requestLevelChange = (input: RequestLevelChange, rules: MasteryRules) => (before: LearnerSnapshot) =>
   Result.gen(function* () {
     const { expectedLevel, sessionId: session, skillId, to } = input
-    const command = { session, skillId, expectedLevel, to, today: today(before) }
+    const command = { session, skillId, expectedLevel, to }
     const events = yield* decideLevelChange(before.projection, command, rules)
     const skill = yield* sessionSkill(before.projection, session, skillId)
     return append(events, (after): LevelView => {

@@ -25,6 +25,10 @@ describe("skill maps", () => {
     ["a skill that needs itself", [seed("a", "a")]]
   ])("reports %s", (_, skills) => expect(validateSkillMap(skills)).not.toEqual([]))
 
+  it("reports a prerequisite listed twice for the same skill", () => {
+    expect(validateSkillMap([seed("a"), seed("b", "a", "a")])).toEqual(["skill b lists a twice"])
+  })
+
   it.prop("orders every valid map with prerequisites first", [ValidMap], ([skills]) => {
     expect(validateSkillMap(skills)).toEqual([])
     const order = inPrerequisiteOrder(skills)

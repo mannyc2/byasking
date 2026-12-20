@@ -14,7 +14,7 @@ export const TranscriptTurn = Schema.Struct({
   role: Schema.Literals(["learner", "tutor"]),
   text: TurnText,
   /** The client that sent it, such as a Claude Code hook. */
-  source: Schema.String.check(Schema.isMaxLength(100)),
+  source: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
   occurredAt: Instant
 })
 export type TranscriptTurn = typeof TranscriptTurn.Type

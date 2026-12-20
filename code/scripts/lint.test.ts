@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { specRules } from "../oxlint.config.ts"
-import { lintRepo, lintSource } from "./lint.ts"
+import { leavesPackage, lintRepo, lintSource } from "./lint.ts"
 
 const rules = (file: string, pkg: string, text: string) => lintSource(file, pkg, text).map((f) => f.rule)
 
@@ -13,6 +13,18 @@ describe("repo lint", () => {
     expect(rules("packages/core/src/a.ts", "@tutor/core", `import { x } from "../../auth/src/a.ts"`)).toEqual([
       "no-cross-layer-imports"
     ])
+  })
+  it("tells a relative import that leaves its package from one that only climbs inside it", () => {
+    expect(
+      rules("packages/core/src/capabilities/deep/a.ts", "@tutor/core", `import { x } from "../../views.ts"`)
+    ).toEqual([])
+    expect(rules("packages/core/vite.config.ts", "@tutor/core", `import { x } from "../domain/src/a.ts"`)).toEqual([
+      "no-cross-layer-imports"
+    ])
+    expect(leavesPackage("apps/web/src/a.ts", "./b.ts")).toBe(false)
+    expect(leavesPackage("apps/web/src/a.ts", "../index.html")).toBe(false)
+    expect(leavesPackage("apps/web/src/a.ts", "../../web-old/src/b.ts")).toBe(true)
+    expect(leavesPackage("apps/web/src/a.ts", "../../../packages/ui/src/b.ts")).toBe(true)
   })
 
   it("keeps adapters out of the pure core", () => {

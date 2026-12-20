@@ -6,6 +6,7 @@ import {
   type EventRecord,
   findSkill,
   isDue,
+  JobId,
   type LearnerProjection,
   nextSkill,
   project,
@@ -142,6 +143,24 @@ describe("project", () => {
     const plain = record(4, check({ checkId: uuid(2) }), day(2, 21))
     const p = project([record(1, enrolled), record(2, started), late, plain], rules)
     expect(skill(p).evidence.map((e) => e.day)).toEqual(["2026-12-03", "2026-12-02"])
+  })
+
+  it("folds a check from before the learner enrolled, such as an imported one, into the skill", () => {
+    const imported = check({ misconceptions: ["mixes_up_or"], grader: { _tag: "Import", jobId: JobId.make("job_1") } })
+    const p = project([record(1, enrolled, day(5)), record(2, started, day(5)), record(3, imported, day(1))], rules)
+    expect(skill(p)).toMatchObject({
+      evidence: [{ kind: "practice", outcome: "correct", day: "2026-12-01", at: day(1) }],
+      card: { step: 0, due: DateTime.add(day(1), { days: 1 }) },
+      misconceptions: ["mixes_up_or"],
+      lastEvidenceAt: day(1),
+      version: 3
+    })
+  })
+
+  it("keeps a skill's version at the last seq to touch it, when a late check folds in before an earlier one", () => {
+    const records = [record(1, enrolled, day(5)), record(2, started, day(5)), record(3, check(), day(6))]
+    const p = project([...records, record(4, check({ outcome: "wrong" }), day(1))], rules)
+    expect(skill(p).version).toBe(4)
   })
 
   it("ignores events for a course it has never seen", () => {

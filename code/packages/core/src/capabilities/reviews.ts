@@ -3,7 +3,7 @@ import { defineContract } from "@tutor/capability"
 import { CourseId, SkillId } from "@tutor/domain"
 import { Declared } from "../declared.ts"
 import { LearnerStore } from "../ports/LearnerStore.ts"
-import { DueReviews, SkillHistory } from "../views.ts"
+import { DATA_NOTE, DueReviews, SkillHistory } from "../views.ts"
 
 const upTo = (maximum: number) => Schema.Int.check(Schema.isBetween({ minimum: 1, maximum }))
 
@@ -16,7 +16,7 @@ export type GetDueReviews = typeof GetDueReviews.Type
 export const getDueReviews = defineContract("get_due_reviews", {
   description:
     "Skills due for review now, then the rest due today, oldest first, and when the next review comes after those " +
-    "due now. Leave courseId out for every course.",
+    `due now. Leave courseId out for every course. ${DATA_NOTE}`,
   scope: "tutor:read",
   input: GetDueReviews,
   output: DueReviews,
@@ -31,14 +31,14 @@ export const GetSkillHistory = Schema.Struct({
   courseId: CourseId,
   skillId: SkillId,
   limit: Schema.optional(upTo(50)),
-  before: Schema.optional(Schema.Int)
+  before: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
 })
 export type GetSkillHistory = typeof GetSkillHistory.Type
 
 export const getSkillHistory = defineContract("get_skill_history", {
   description:
     "A skill's checks and level changes, newest first, a page at a time. Send nextBefore as before for the " +
-    "next page of checks.",
+    `next page of checks. ${DATA_NOTE}`,
   scope: "tutor:read",
   input: GetSkillHistory,
   output: SkillHistory,

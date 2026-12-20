@@ -1,7 +1,7 @@
 import { Effect, Layer } from "effect"
 import * as McpServer from "effect/ai/McpServer"
 import { toToolkit } from "@tutor/capability"
-import { Capabilities, toolContracts } from "./capabilities/index.ts"
+import { McpCapabilities, toolContracts } from "./capabilities/index.ts"
 import { SKILL_MD, SKILL_URI } from "./skill.ts"
 import { gateVisibility, SurfaceMiddleware } from "./surface.ts"
 
@@ -13,7 +13,8 @@ export const GateVisibility = gateVisibility(toolContracts)
 /** Every tool call passes here: the surface is read first, then the gate decides. */
 export const McpGate = GateVisibility.combine(SurfaceMiddleware)
 
-const skillBody = SKILL_MD.replace(/^---[\s\S]*?---\n/, "")
+// The blank lines after the front matter go too, so the prompt opens on its heading.
+const skillBody = SKILL_MD.replace(/^---[\s\S]*?---\n+/, "")
 
 /**
  * Everything the MCP server registers: the tools, the skill, and the same words as a prompt for clients without
@@ -23,7 +24,7 @@ export const TutorRegistrations = Layer.mergeAll(
   McpServer.toolkit(TutorTools.toolkit).pipe(
     Layer.provide(McpGate.layer),
     Layer.provide(TutorTools.layer),
-    Layer.provide(Capabilities)
+    Layer.provide(McpCapabilities)
   ),
   McpServer.skill({ uri: SKILL_URI, files: { "SKILL.md": SKILL_MD } }),
   McpServer.prompt({

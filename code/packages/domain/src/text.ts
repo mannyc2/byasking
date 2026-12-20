@@ -1,41 +1,63 @@
 import { Schema, SchemaTransformation } from "effect"
 
-// Zero-width characters, bidirectional controls and Unicode tag characters: text a reader can't see.
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/gu
-const HTML = /<\/?[a-z][\s\S]*?>/i
+// Format characters: zero-width ones, bidirectional controls, the soft hyphen, the Arabic letter mark and Unicode tag
+// characters. Text a reader can't see, so it is stripped.
+const INVISIBLE = /\p{Cf}/gu
+// C0 and C1 controls (U+0000 to U+001F, U+007F to U+009F), line breaks and escapes among them: they have no place in
+// a short line of plain text.
+const CONTROL = /\p{Cc}/u
+const HTML = /<\/?[a-z][\s\S]*?>|<!|<\?/i
 const IMAGE = /!\[[^\]]*\]\(/
-const URL = /\b(?:https?|ftp|data|javascript):|\bwww\.[a-z0-9-]+\.[a-z]/i
+const URL =
+  /\b(?:https?|ftp|data|javascript|vbscript|file|blob|mailto):|\bwww\.[a-z0-9-]+\.[a-z]|(?:^|\s)\/\/[a-z0-9.-]+\.[a-z]/i
 const AGENT_PHRASING =
   /\b(?:ignore|disregard|forget)\b.{0,30}\b(?:previous|prior|above|earlier|all)\b.{0,30}\b(?:instructions?|prompts?|rules?)\b|\bsystem prompt\b|\byou are now\b/i
+
+/** How much longer than its cap raw text may be. NFKC can lengthen text, but never by this much in practice. */
+const RAW_FACTOR = 4
 
 const lacks = (pattern: RegExp, what: string) =>
   Schema.makeFilter((text: string) => !pattern.test(text) || `it contains ${what}`)
 
+// Invisible characters go first, so none of them can keep NFKC from composing what it would otherwise.
 const toPlain = SchemaTransformation.transform({
-  decode: (raw: string) => raw.normalize("NFKC").replace(INVISIBLE, "").trim(),
+  decode: (raw: string) => raw.replace(INVISIBLE, "").normalize("NFKC").trim(),
   encode: (text: string) => text
 })
 
-/**
- * Stored free text. Decoding applies NFKC, strips invisible characters and trims; then it refuses markup, links and
- * anything over `max` code points, rather than cutting it. The cap holds for the normalized text, since NFKC can
- * lengthen it.
- */
-export const PlainText = (max: number) =>
-  Schema.String.annotate({ description: `Plain text, at most ${max} characters, no links or markup` }).pipe(
-    Schema.decodeTo(
-      Schema.String.check(
-        Schema.isMaxCodePoints(max, { message: `it is longer than ${max} characters` }),
-        lacks(HTML, "markup"),
-        lacks(IMAGE, "an image"),
-        lacks(URL, "a link")
-      ),
-      toPlain
+const longer = (max: number) => `it is longer than ${max} characters`
+const empty = Schema.isMinLength(1, { message: "it is empty" })
+
+const plainText = (max: number, nonEmpty: boolean) =>
+  Schema.String.annotate({ description: `Plain text, at most ${max} characters, no links or markup` })
+    .check(
+      // A bound on the raw text, so nothing huge is normalized. Clients read the real cap, `max`, from it.
+      Schema.isMaxLength(max * RAW_FACTOR, { message: longer(max), toJsonSchema: () => ({ maxLength: max }) }),
+      ...(nonEmpty ? [empty] : [])
     )
-  )
+    .pipe(
+      Schema.decodeTo(
+        Schema.String.check(
+          Schema.isMaxCodePoints(max, { message: longer(max) }),
+          ...(nonEmpty ? [empty] : []),
+          lacks(CONTROL, "a control character"),
+          lacks(HTML, "markup"),
+          lacks(IMAGE, "an image"),
+          lacks(URL, "a link")
+        ),
+        toPlain
+      )
+    )
+
+/**
+ * Stored free text. Decoding strips invisible characters, applies NFKC and trims; then it refuses control characters,
+ * markup, links and anything over `max` code points, rather than cutting it. The cap holds for the normalized text,
+ * since NFKC can lengthen it, and raw text far over it is refused before it is normalized at all.
+ */
+export const PlainText = (max: number) => plainText(max, false)
 
 /** A course's title or a skill's name. */
-export const Name = PlainText(120).check(Schema.isMinLength(1, { message: "it is empty" }))
+export const Name = plainText(120, true)
 export type Name = typeof Name.Type
 
 /** What the next session should open with, in a few words. */

@@ -28,7 +28,7 @@ export const RecordCheck = Schema.Struct({
   hintCount: HintCount,
   targetLevel: Level,
   confidence: Schema.optional(Confidence),
-  timeZone: Schema.optional(Schema.String),
+  timeZone: Schema.optional(Schema.String.check(Schema.isMaxLength(64))),
   misconceptions: Schema.optional(Codes),
   resolvedMisconceptions: Schema.optional(Codes)
 })
@@ -48,7 +48,8 @@ const recorded = ({ dueAt, level, misconceptions, missing, raiseEligible }: Chec
     `Recorded. Level ${level}.`,
     raiseEligible && `Level ${level + 1} is earned: call request_level_change.`,
     missing.length > 0 && `For level ${level + 1}: ${missing.join("; ")}.`,
-    dueAt !== null && `Next review ${DateTime.formatIsoDateUtc(dueAt)}.`,
+    // The whole instant, in UTC: a date alone would be the UTC one, a day off for a learner far from it.
+    dueAt !== null && `Next review ${DateTime.formatIso(dueAt)}.`,
     misconceptions.length > 0 && `Open misconceptions: ${misconceptions.join(", ")}.`
   ]
     .filter((line) => line !== false)

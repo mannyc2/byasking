@@ -5,7 +5,10 @@ import { type CheckKind, type Confidence, Level, type Outcome, type Rating } fro
 export interface RaiseRule {
   readonly correct: number
   readonly unprompted: number
-  /** At least one correct check from a day other than today. */
+  /**
+   * Correct checks on at least two local days, the first and the last at least `OTHER_DAY_HOURS` apart. The gap keeps
+   * a midnight, or a check dated in another time zone, from passing for a second day.
+   */
   readonly otherDay: boolean
   /** Kinds that must each have a correct check. */
   readonly kinds: ReadonlyArray<CheckKind>
@@ -33,7 +36,7 @@ export const defaultMasteryRules: MasteryRules = {
 }
 
 /** The rules in force. A Reference, so nothing has to provide it and an experiment can swap it. */
-export const MasteryPolicy = Context.Reference<MasteryRules>("tutor/domain/MasteryPolicy", {
+export const MasteryPolicy = Context.Reference<MasteryRules>("@tutor/domain/policy/MasteryPolicy", {
   defaultValue: () => defaultMasteryRules
 })
 
@@ -43,15 +46,26 @@ export interface Evidence {
   readonly prompted: boolean
   /** yyyy-mm-dd in the learner's local time zone */
   readonly day: string
+  /** When the check happened. */
+  readonly at: DateTime.Utc
 }
 
+/** How far apart a skill's first and last correct checks have to be to count as two days' use. */
+const OTHER_DAY_HOURS = 12
+
 const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
+
+/** Whether correct checks show use on two days: two local dates, and real time between the first and the last. */
+const onTwoDays = (correct: ReadonlyArray<Evidence>): boolean => {
+  if (new Set(correct.map((e) => e.day)).size < 2) return false
+  const times = correct.map((e) => DateTime.toEpochMillis(e.at))
+  return Math.max(...times) - Math.min(...times) >= OTHER_DAY_HOURS * 3_600_000
+}
 
 /** The next level when its raise is earned; otherwise what is still missing, in words. */
 export const canRaise = (
   from: Level,
   evidence: ReadonlyArray<Evidence>,
-  today: string,
   rules: MasteryRules = defaultMasteryRules
 ): Result.Result<Level, ReadonlyArray<string>> => {
   const rule = rules.raises[from]
@@ -63,7 +77,9 @@ export const canRaise = (
   if (unprompted.length < rule.unprompted) {
     missing.push(counted(rule.unprompted - unprompted.length, "more unprompted correct check"))
   }
-  if (rule.otherDay && !correct.some((e) => e.day !== today)) missing.push("a correct check on a different day")
+  if (rule.otherDay && !onTwoDays(correct)) {
+    missing.push(`a correct check on a later day, at least ${OTHER_DAY_HOURS} hours after the first`)
+  }
   for (const kind of rule.kinds) {
     if (!correct.some((e) => e.kind === kind)) missing.push(`a correct ${kind} check`)
   }

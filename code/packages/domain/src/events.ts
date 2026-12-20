@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { CheckKind, Confidence, Grader, HintCount, Level, Outcome } from "./check.ts"
 import { Actor, CourseId, CourseVersion, DiagramId, EventId, SessionHandle, SkillId } from "./ids.ts"
-import { MisconceptionCode, ShortPlan } from "./text.ts"
+import { MisconceptionCode } from "./text.ts"
 
 export const SkillSeed = Schema.Struct({
   id: SkillId,
@@ -24,7 +24,9 @@ export const TutorEvent = Schema.TaggedUnion({
     session: SessionHandle,
     courseId: CourseId,
     focusNext: Schema.NullOr(SkillId),
-    nextStep: Schema.NullOr(ShortPlan)
+    // Plain String, not ShortPlan: what was stored once must replay even if the rules for new text grow stricter.
+    // end_session decodes its input as ShortPlan before any event is made.
+    nextStep: Schema.NullOr(Schema.String)
   },
   CheckRecorded: {
     checkId: EventId,

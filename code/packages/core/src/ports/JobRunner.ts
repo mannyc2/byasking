@@ -14,7 +14,8 @@ import { Instant } from "../views.ts"
 export const JobStatus = Schema.Literals(["working", "input_required", "completed", "failed", "cancelled"])
 export type JobStatus = typeof JobStatus.Type
 
-export const JobProgress = Schema.Struct({ done: Schema.Finite, total: Schema.NullOr(Schema.Finite) })
+const Tally = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+export const JobProgress = Schema.Struct({ done: Tally, total: Schema.NullOr(Tally) })
 export type JobProgress = typeof JobProgress.Type
 
 export const JobView = Schema.Struct({

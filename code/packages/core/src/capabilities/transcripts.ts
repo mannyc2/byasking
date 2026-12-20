@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect"
 import { defineContract } from "@tutor/capability"
 import { CourseId, SessionHandle } from "@tutor/domain"
-import { Declared } from "../declared.ts"
+import { writeRefusals } from "../declared.ts"
 import { TranscriptStore, TranscriptTurn } from "../ports/TranscriptStore.ts"
 
 const { externalSessionId, occurredAt, role, source, text, turnId } = TranscriptTurn.fields
@@ -38,7 +38,7 @@ export const ingestTurns = defineContract("ingest_turns", {
   scope: "tutor:write",
   input: IngestTurns,
   output: Schema.Struct({ stored: Schema.Int }),
-  errors: [Declared.IdempotencyConflict, Declared.RateLimited, Declared.QuotaExceeded],
+  errors: [...writeRefusals],
   annotations: { title: "Store transcript turns", readOnly: false, destructive: false, idempotent: true },
   dependencies: [TranscriptStore],
   http: { method: "POST", path: "/api/transcripts/turns" }

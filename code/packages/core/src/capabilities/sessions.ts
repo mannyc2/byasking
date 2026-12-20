@@ -13,8 +13,8 @@ export const SessionStartedView = Schema.Struct({
   dueReviews: Schema.Array(DueReview),
   /** The skill the last session left as the focus, or else the next one to teach. */
   focus: Schema.NullOr(NextSkill),
-  /** What the last session left to open with. */
-  nextStep: Schema.NullOr(ShortPlan),
+  /** What the last session left to open with. Read back as stored, so text kept under older rules still shows. */
+  nextStep: Schema.NullOr(Schema.String),
   openMisconceptions: Schema.Array(Schema.Struct({ skillId: SkillId, code: MisconceptionCode })),
   /** Another agent that was tutoring this course a moment ago. */
   otherAgent: Schema.NullOr(Agent)
@@ -66,7 +66,7 @@ export const endSession = defineContract("end_session", {
           ? `Session ended. Reviews due now: ${dueReviews}.`
           : nextDueAt === null
             ? "Session ended. No reviews are planned yet."
-            : `Session ended. Next review: ${DateTime.formatIsoDateUtc(nextDueAt)}.`
+            : `Session ended. Next review: ${DateTime.formatIso(nextDueAt)}.`
       )
   }
 })

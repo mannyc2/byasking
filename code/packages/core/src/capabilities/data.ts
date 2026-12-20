@@ -2,9 +2,10 @@ import { Schema } from "effect"
 import { defineContract, modelText } from "@tutor/capability"
 import { EventRecord } from "@tutor/domain"
 import { LearnerStore } from "../ports/LearnerStore.ts"
+import { DATA_NOTE } from "../views.ts"
 
 export const ExportMyData = Schema.Struct({
-  afterSeq: Schema.optional(Schema.Int),
+  afterSeq: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })))
 })
 export type ExportMyData = typeof ExportMyData.Type
@@ -19,7 +20,7 @@ export type DataPage = typeof DataPage.Type
 export const exportMyData = defineContract("export_my_data", {
   description:
     "Everything recorded about this learner, oldest first, a page at a time. Send nextAfterSeq as afterSeq " +
-    "for the next page.",
+    `for the next page. ${DATA_NOTE}`,
   scope: "tutor:manage",
   input: ExportMyData,
   output: DataPage,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, Schema } from "effect"
-import { AnalyticsFact, CohortId, EventRecord, toAnalyticsFact, TutorEvent } from "../src/index.ts"
+import { AnalyticsFact, CohortId, EventRecord, Grader, JobId, toAnalyticsFact, TutorEvent } from "../src/index.ts"
 import { check, record } from "./fixtures.ts"
 
 const cohort = CohortId.make("c_1")
@@ -11,11 +11,24 @@ const marked = (event: TutorEvent): TutorEvent => {
     session: marker,
     courseId: marker,
     skillId: marker,
+    diagramId: marker,
     title: marker,
     nextStep: marker,
-    focusNext: marker
+    focusNext: marker,
+    picked: [marker],
+    timeZone: marker
   }
-  return Object.assign({}, event, Object.fromEntries(Object.entries(text).filter(([k]) => k in event)))
+  const grader =
+    "grader" in event
+      ? {
+          grader: Grader.match(event.grader, {
+            Agent: (agent) => agent,
+            Decision: (decision) => ({ ...decision, model: marker }),
+            Import: (job) => ({ ...job, jobId: JobId.make(marker) })
+          })
+        }
+      : {}
+  return Object.assign({}, event, Object.fromEntries(Object.entries(text).filter(([k]) => k in event)), grader)
 }
 
 describe("toAnalyticsFact", () => {

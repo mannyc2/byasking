@@ -5,7 +5,7 @@ import type { CheckRecorded, EventRecord, SkillSeed, TutorEvent } from "./events
 import { type Actor, type CourseId, type CourseVersion, type SessionHandle, type SkillId, SkillKey } from "./ids.ts"
 import { canRaise, defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
 import { inPrerequisiteOrder } from "./skillMap.ts"
-import type { MisconceptionCode, ShortPlan } from "./text.ts"
+import type { MisconceptionCode } from "./text.ts"
 
 export interface RuleSet {
   readonly schedule: ScheduleNext
@@ -37,7 +37,7 @@ export interface CourseState {
   readonly version: CourseVersion
   readonly skillOrder: ReadonlyArray<SkillId>
   /** What the last session to end left for the next one. */
-  readonly lastNextStep: ShortPlan | null
+  readonly lastNextStep: string | null
   readonly lastFocusNext: SkillId | null
 }
 
@@ -63,7 +63,7 @@ export const emptyProjection: LearnerProjection = {
 }
 
 /** Raised when the fold changes, so stored projections are rebuilt from the events. */
-export const PROJECTION_VERSION = 1
+export const PROJECTION_VERSION = 2
 
 const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
   courseId,
@@ -83,6 +83,9 @@ const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillS
 const updateMisconceptions = (open: ReadonlyArray<MisconceptionCode>, check: CheckRecorded) =>
   Arr.dedupe([...open, ...check.misconceptions]).filter((code) => !check.resolvedMisconceptions.includes(code))
 
+/** A skill's version only goes up: a late check folded in its place, before later ones, still counts as the latest. */
+const touched = (skill: SkillState, record: EventRecord) => Math.max(skill.version, record.seq)
+
 const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord, rules: RuleSet): SkillState => {
   const day = localDay(record.occurredAt, check.timeZone ?? rules.defaultTimeZone)
   const rate = rating(check, skill.level)
@@ -93,10 +96,13 @@ const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord
     ...skill,
     card: moves ? rules.schedule(skill.card, rate, record.occurredAt) : skill.card,
     lastRatedDay: moves ? day : skill.lastRatedDay,
-    evidence: [...skill.evidence, { kind: check.kind, outcome: check.outcome, prompted: check.prompted, day }],
+    evidence: [
+      ...skill.evidence,
+      { kind: check.kind, outcome: check.outcome, prompted: check.prompted, day, at: record.occurredAt }
+    ],
     lastEvidenceAt: record.occurredAt,
     misconceptions: updateMisconceptions(skill.misconceptions, check),
-    version: record.seq
+    version: touched(skill, record)
   }
 }
 
@@ -175,29 +181,38 @@ const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
               touchSession(e.session),
               onSkill(e, (skill, record) => applyCheck(skill, e, record, rules))
             ),
-      CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: record.seq })),
+      CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: touched(skill, record) })),
       LevelChanged: (e): Step =>
-        onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: record.seq })),
+        onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: touched(skill, record) })),
       DiagramShown: (e): Step => touchSession(e.session),
       DiagramPatched: (e): Step => touchSession(e.session),
       BoardActionRecorded: (e): Step => touchSession(e.session)
     })
   )
 
-/** Fold order: when it happened, then seq. Any arrival order gives the same state. */
-const byOccurrence = Order.combine(
-  Order.mapInput(Order.Number, (r: EventRecord) => DateTime.toEpochMillis(r.occurredAt)),
-  Order.mapInput(Order.Number, (r: EventRecord) => r.seq)
-)
+const bySeq = Order.mapInput(Order.Number, (r: EventRecord) => r.seq)
+
+/**
+ * Fold order: every enrolment first, by seq, so each skill is there before anything happens to it; then everything
+ * else by when it happened, then seq. Any arrival order gives the same state.
+ */
+const foldOrder = Order.combineAll([
+  Order.mapInput(Order.Boolean, (r: EventRecord) => r.event._tag !== "Enrolled"),
+  Order.mapInput(Order.Number, (r: EventRecord) =>
+    r.event._tag === "Enrolled" ? 0 : DateTime.toEpochMillis(r.occurredAt)
+  ),
+  bySeq
+])
 
 /**
  * Replays a learner's events. Pure: no clock, no side effects.
- * A late check with an earlier occurredAt lands in its place, so the skill re-projects as if it came in order.
+ * A late check with an earlier occurredAt lands in its place, so the skill re-projects as if it came in order. That
+ * holds for a check imported from before the learner enrolled, too: the enrolment is folded first.
  */
 export const project = (records: ReadonlyArray<EventRecord>, rules: RuleSet): LearnerProjection => {
   const voided = new Set(records.flatMap((r) => (r.event._tag === "CheckVoided" ? [r.event.checkId] : [])))
   const step = stepFor(rules, voided)
-  return Arr.sort(records, byOccurrence).reduce((state, record) => step(record.event)(state, record), emptyProjection)
+  return Arr.sort(records, foldOrder).reduce((state, record) => step(record.event)(state, record), emptyProjection)
 }
 
 export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: SkillId): Option.Option<SkillState> =>
@@ -207,12 +222,11 @@ export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: Ski
 export const courseSkills = (p: LearnerProjection, course: CourseState): ReadonlyArray<SkillState> =>
   Arr.getSomes(course.skillOrder.map((id) => findSkill(p, course.courseId, id)))
 
-/** Whether a raise is earned now, and what's missing if not. */
+/** Whether a raise is earned, and what's missing if not. It rests on the skill's evidence alone, never on the clock. */
 export const assessRaise = (
   skill: SkillState,
-  today: string,
   rules: MasteryRules = defaultMasteryRules
-): Result.Result<Level, ReadonlyArray<string>> => canRaise(skill.level, skill.evidence, today, rules)
+): Result.Result<Level, ReadonlyArray<string>> => canRaise(skill.level, skill.evidence, rules)
 
 export const isDue = (skill: SkillState, now: DateTime.Utc): boolean =>
   skill.card.due !== null && !DateTime.isGreaterThan(skill.card.due, now)

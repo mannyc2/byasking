@@ -52,7 +52,7 @@ export type EndpointOf<
   : undefined
 
 /** The scope an endpoint needs, on its annotations. One that never says needs the widest. */
-export const EndpointScope = Context.Reference<Scope>("tutor/capability/EndpointScope", {
+export const EndpointScope = Context.Reference<Scope>("@tutor/capability/endpoint/EndpointScope", {
   defaultValue: () => "tutor:manage"
 })
 

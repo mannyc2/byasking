@@ -87,22 +87,34 @@ const activeAgent = (snapshot: LearnerSnapshot, courseId: CourseId): Agent | nul
 /** Where the log last touched a course's skills. Making it counts, so a new course is the latest until another is taught. */
 const lastTouched = (skills: ReadonlyArray<SkillState>) => Math.max(0, ...skills.map(({ version }) => version))
 
+interface Listed {
+  readonly course: CourseState
+  readonly skills: ReadonlyArray<SkillState>
+}
+
+/** The last one taught first; courses touched at the same seq by courseId, so the list never follows the hashing. */
+const byLastTaught = Order.combine(
+  Order.flip(Order.mapInput(Order.Number, ({ skills }: Listed) => lastTouched(skills))),
+  Order.mapInput(Order.String, ({ course }: Listed) => course.courseId)
+)
+
 /** Every course, the last one taught first. */
 export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): CourseList => ({
-  courses: Array.from(HashMap.values(snapshot.projection.courses), (course) => ({
-    course,
-    skills: courseSkills(snapshot.projection, course)
+  courses: Arr.sort(
+    Array.from(HashMap.values(snapshot.projection.courses), (course): Listed => ({
+      course,
+      skills: courseSkills(snapshot.projection, course)
+    })),
+    byLastTaught
+  ).map(({ course: { courseId, title, version }, skills }) => ({
+    courseId,
+    title,
+    version,
+    skills: skills.length,
+    due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
+    nextSkill: nextToTeach(snapshot, courseId, rules),
+    activeAgent: activeAgent(snapshot, courseId)
   }))
-    .sort((a, b) => lastTouched(b.skills) - lastTouched(a.skills))
-    .map(({ course: { courseId, title, version }, skills }) => ({
-      courseId,
-      title,
-      version,
-      skills: skills.length,
-      due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
-      nextSkill: nextToTeach(snapshot, courseId, rules),
-      activeAgent: activeAgent(snapshot, courseId)
-    }))
 })
 
 export const viewCourse = (snapshot: LearnerSnapshot, course: CourseState, rules: MasteryRules): CourseView => ({

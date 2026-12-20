@@ -12,7 +12,7 @@
  */
 import ts from "typescript"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
-import { join, relative, sep } from "node:path"
+import { join, posix, relative, sep } from "node:path"
 
 export interface Finding {
   readonly rule: string
@@ -91,6 +91,18 @@ const isElementKey = (node: ts.Node) =>
 /** A path such as `/captures/${a}/${b}.png`. */
 const isPath = (node: ts.TemplateExpression) => /^\/\S+$/.test(node.head.text)
 
+/**
+ * Whether a relative import resolves outside the package its file is in. `file` is relative to the repo root, so the
+ * package is its first two segments, such as `packages/core`. Depth alone can't tell: `../../views.ts` may stay inside
+ * a deep folder, and `../domain` leaves from a file at the package root.
+ */
+export const leavesPackage = (file: string, specifier: string): boolean => {
+  const path = file.split(sep).join("/")
+  const root = path.split("/").slice(0, 2).join("/")
+  const target = posix.normalize(posix.join(posix.dirname(path), specifier))
+  return target !== root && !target.startsWith(`${root}/`)
+}
+
 export const lintSource = (file: string, pkg: string, text: string): ReadonlyArray<Finding> => {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const findings: Array<Finding> = []
@@ -110,7 +122,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
     if (target && target !== pkg && !(LAYERS[pkg] ?? []).includes(target)) {
       report("no-cross-layer-imports", node, `${pkg} may not import ${target}.`)
     }
-    if (specifier.startsWith(".") && /(^|\/)\.\.\/\.\.\//.test(specifier)) {
+    if (specifier.startsWith(".") && leavesPackage(file, specifier)) {
       report(
         "no-cross-layer-imports",
         node,

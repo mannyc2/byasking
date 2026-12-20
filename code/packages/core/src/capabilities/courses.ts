@@ -13,7 +13,7 @@ export type CourseList = typeof CourseList.Type
 export const listCourses = defineContract("list_courses", {
   description:
     "The courses this learner is enrolled in, the last one taught first, with how many skills are due, the next " +
-    "skill to teach, and the agent tutoring it now.",
+    `skill to teach, and the agent tutoring it now. ${DATA_NOTE}`,
   scope: "tutor:read",
   input: NoInput,
   output: CourseList,
@@ -44,7 +44,7 @@ export const getCourse = defineContract("get_course", {
 const NewSkill = Schema.Struct({
   id: SkillId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/u)),
   name: Name,
-  prerequisites: Schema.Array(SkillId),
+  prerequisites: Schema.Array(SkillId).check(Schema.isMaxLength(50)),
   placement: Schema.optional(Level)
 })
 
@@ -67,7 +67,7 @@ export const createCourse = defineContract("create_course", {
   description:
     "Create a private course from a skill map and enrol the learner in it. Skills list their prerequisites " +
     "by id and must not form a cycle. placement sets a starting level from a diagnostic. Send a new eventId; " +
-    "reuse it only when retrying.",
+    `reuse it only when retrying. ${DATA_NOTE}`,
   scope: "tutor:write",
   input: CreateCourse,
   output: CourseCreated,
@@ -113,19 +113,21 @@ export const Courses = Layer.mergeAll(
     Effect.gen(function* () {
       const store = yield* LearnerStore
       const interaction = yield* ClientInteraction
-      const { title } = yield* store.getCourse(input)
+      const remove = Effect.as(store.deleteCourse(input), { outcome: "deleted" } as const)
+      const course = yield* store.getCourse(input).pipe(Effect.catchTag("UnknownCourse", () => Effect.succeed(null)))
+      // Gone already. A retry of the delete that removed it gets its answer back from the store, which keeps it by
+      // eventId, so nobody is asked about a course that no longer exists; any other call fails there UnknownCourse.
+      if (course === null) return yield* remove
       const answer = yield* interaction.askForm({
         key: "confirm",
-        message: `Delete the course "${title}" and everything recorded in it? This can't be undone.`,
-        state: input.courseId,
+        message: `Delete the course "${course.title}" and everything recorded in it? This can't be undone.`,
+        // A yes counts for this course and this eventId only: not for another course, nor for a later delete.
+        state: `${input.courseId}\n${input.eventId}`,
         schema: Confirmation,
         firstParty: { confirm: true }
       })
       return yield* ElicitOutcome.$match(answer, {
-        Accepted: ({ value }) =>
-          value.confirm
-            ? Effect.as(store.deleteCourse(input), { outcome: "deleted" } as const)
-            : Effect.succeed({ outcome: "declined" } as const),
+        Accepted: ({ value }) => (value.confirm ? remove : Effect.succeed({ outcome: "declined" } as const)),
         Declined: () => Effect.succeed({ outcome: "declined" } as const),
         Cancelled: () => Effect.succeed({ outcome: "cancelled" } as const)
       })

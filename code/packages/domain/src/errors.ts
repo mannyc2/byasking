@@ -35,16 +35,29 @@ export class UnknownCheck extends Schema.TaggedError<UnknownCheck, { readonly br
   }
 }
 
+/** What keeps a raise back: checks it still needs, a jump past the next level, or no level above to go to. */
+export const RaiseBlocked = Schema.Literals(["checks_missing", "skips_a_level", "at_top"])
+export type RaiseBlocked = typeof RaiseBlocked.Type
+
 export class LevelChangeNotEarned extends Schema.TaggedError<LevelChangeNotEarned, { readonly brand: unique symbol }>()(
   "LevelChangeNotEarned",
   {
     skillId: SkillId,
-    missing: Schema.Array(Schema.String)
+    missing: Schema.Array(Schema.String),
+    blocked: RaiseBlocked
   }
 ) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
-    return `The raise isn't earned yet. Still missing: ${this.missing.join("; ")}. Fix: record those checks with record_check, then ask again.`
+    const missing = this.missing.join("; ")
+    switch (this.blocked) {
+      case "skips_a_level":
+        return `That raise skips a level. A raise goes one level at a time. Fix: ${missing} first, then ask for each level after it.`
+      case "at_top":
+        return `The skill can't go higher: ${missing}. There is no level above it to earn. Fix: leave the level as it is, or lower it when answers show a gap.`
+      case "checks_missing":
+        return `The raise isn't earned yet. Still missing: ${missing}. Fix: record those checks with record_check, then ask again.`
+    }
   }
 }
 
@@ -96,8 +109,11 @@ export class TextRejected extends Schema.TaggedError<TextRejected, { readonly br
   }
 }
 
+/** A count or a wait: a whole number, never below zero. */
+const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+
 export class RateLimited extends Schema.TaggedError<RateLimited, { readonly brand: unique symbol }>()("RateLimited", {
-  retryInSeconds: Schema.Int
+  retryInSeconds: Count
 }) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
@@ -109,7 +125,7 @@ export class QuotaExceeded extends Schema.TaggedError<QuotaExceeded, { readonly 
   "QuotaExceeded",
   {
     quota: Schema.String,
-    limit: Schema.Int
+    limit: Count
   }
 ) {
   readonly [ErrorReporter.ignore] = true
@@ -149,7 +165,7 @@ export class InvalidSkillMap extends Schema.TaggedError<InvalidSkillMap, { reado
 ) {
   readonly [ErrorReporter.ignore] = true
   override get message() {
-    return `The skill map isn't valid: ${this.problems.join("; ")}. Skills need unique ids and prerequisites that exist, with no cycles. Fix: correct the map and send it again with a new eventId.`
+    return `The skill map isn't valid: ${this.problems.join("; ")}. Skills need unique ids and prerequisites that exist, each listed once, with no cycles. Fix: correct the map and send it again with a new eventId.`
   }
 }
 

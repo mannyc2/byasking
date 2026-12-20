@@ -1,4 +1,4 @@
-import { Context, Effect, Option, Schema } from "effect"
+import { Context, Effect, Option, Predicate, Schema } from "effect"
 import { McpRequestContext } from "effect/ai/McpSchema"
 import * as McpServer from "effect/ai/McpServer"
 import { covers, type Scope } from "@tutor/capability"
@@ -36,7 +36,11 @@ const AppsCapability = Schema.Struct({
 
 export const parseSurface = (request: McpRequestContext["Service"]): SurfaceCapabilities => {
   const { elicitation, extensions = {} } = request.clientCapabilities
-  const declares = (name: string) => `io.modelcontextprotocol/${name}` in extensions
+  // A key sent as null, undefined or false declares nothing: only a value says the client has the extension.
+  const declares = (name: string) => {
+    const value = extensions[`io.modelcontextprotocol/${name}`]
+    return Predicate.isNotNullish(value) && value !== false
+  }
   const apps = Schema.decodeUnknownOption(AppsCapability)(extensions["io.modelcontextprotocol/ui"]).pipe(
     Option.getOrElse((): typeof AppsCapability.Type => ({}))
   )

@@ -7,7 +7,7 @@ import type { AnyContract } from "./contract.ts"
  */
 export const CallWatch = Context.Reference<{
   readonly around: <A, E, R>(contract: AnyContract, run: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
-}>("tutor/capability/CallWatch", { defaultValue: () => ({ around: (_, run) => run }) })
+}>("@tutor/capability/watch/CallWatch", { defaultValue: () => ({ around: (_, run) => run }) })
 
 export const capabilityCalls = Metric.counter("tutor_capability_calls_total", {
   description: "Capability calls, by capability and outcome",

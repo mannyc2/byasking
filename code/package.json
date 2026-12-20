@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "effect-tsgo patch --no-typescript --oxlint",
     "typecheck": "turbo run typecheck && tsc -p scripts",
-    "test": "turbo run test && vitest run scripts",
+    "test": "turbo run test && vitest run scripts/",
     "lint": "pnpm run lint:arch && pnpm run lint:oxlint",
     "lint:arch": "node --experimental-strip-types --no-warnings scripts/lint.ts",
     "lint:oxlint": "effect-tsgo oxlint --type-aware",

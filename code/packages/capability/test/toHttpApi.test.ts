@@ -1,12 +1,13 @@
 import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
 import { DateTime, Effect, Exit, Layer } from "effect"
 import { HttpClientRequest, HttpRouter, HttpServer, HttpServerRequest } from "effect/http"
-import { HttpApiBuilder, HttpApiTest, OpenApi } from "effect/http-api"
-import { type Failure, type Input, type Output, serveHttpApi } from "../src/index.ts"
+import { type HttpApi, HttpApiBuilder, HttpApiTest, OpenApi } from "effect/http-api"
+import { type Failure, type Input, type Output, type ServedGroups, serveHttpApi } from "../src/index.ts"
 import {
   Api,
   Authorize,
   Caller,
+  countJobs,
   DecodeErrors,
   groups,
   type Missing,
@@ -14,6 +15,8 @@ import {
   question,
   type readNote
 } from "./fixtures.ts"
+
+type GroupsOf<A> = A extends HttpApi.HttpApi<string, infer Groups> ? Groups : never
 
 const as = (name: string) =>
   HttpRouter.middleware<{ provides: Caller }>()((effect) => Effect.provideService(effect, Caller, { name }))
@@ -48,6 +51,11 @@ describe("toHttpApi", () => {
     expectTypeOf<Input<typeof readNote>>().toEqualTypeOf<{ readonly id: string }>()
     expectTypeOf<Output<typeof readNote>["at"]>().toEqualTypeOf<DateTime.Utc>()
     expectTypeOf<Failure<typeof readNote>>().toEqualTypeOf<Missing>()
+  })
+  it("serves a group only with contracts named after its endpoints", () => {
+    type Served = ServedGroups<GroupsOf<typeof Api>>
+    expectTypeOf(groups).toExtend<Served>()
+    expectTypeOf({ ...groups, read: [countJobs] } as const).not.toExtend<Served>()
   })
 })
 

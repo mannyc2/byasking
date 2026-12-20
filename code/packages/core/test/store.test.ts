@@ -25,14 +25,12 @@ import { emptyMemory, memoryTx } from "./memoryStore.ts"
 import { course, everything, newCourse, principal, proofs, tables, uuid } from "./world.ts"
 
 /** One learner's data, opened as any of their agents. */
-const learner = Effect.map(
-  Ref.make(emptyMemory),
-  (memory) => (caller: Principal) =>
-    Effect.map(
-      Layer.build(LearnerStoreLive.pipe(Layer.provide(Layer.succeed(LearnerTx, memoryTx(memory, caller))))),
-      (services) => Effect.provideContext(LearnerStore, services)
-    ).pipe(Effect.flatten)
-)
+const learnerIn = (memory: Ref.Ref<typeof emptyMemory>) => (caller: Principal) =>
+  Effect.map(
+    Layer.build(LearnerStoreLive.pipe(Layer.provide(Layer.succeed(LearnerTx, memoryTx(memory, caller))))),
+    (services) => Effect.provideContext(LearnerStore, services)
+  ).pipe(Effect.flatten)
+const learner = Effect.map(Ref.make(emptyMemory), learnerIn)
 
 const agentSaid: Grade = { outcome: "correct", grader: { _tag: "Agent" } }
 const sessionId = SessionHandle.make(`s_${uuid(2)}`)
@@ -144,6 +142,18 @@ describe("due reviews", () => {
       expect((yield* store.listCourses).courses).toMatchObject([{ due: 1 }])
     }).pipe(Effect.scoped)
   )
+
+  it.effect("names the next review still to come while others are due now", () =>
+    Effect.gen(function* () {
+      const { store } = yield* tutoring
+      const first = (yield* store.recordCheck(check(3), agentSaid)).dueAt ?? (yield* Effect.die("no review"))
+      yield* TestClock.setTime(DateTime.toEpochMillis(first) + 60_000)
+      const { dueAt } = yield* store.recordCheck(check(4, { skillId: proofs }), agentSaid)
+      const next = dueAt ?? (yield* Effect.die("no review"))
+      expect(yield* store.getDueReviews({})).toMatchObject({ dueNow: [{ skillId: tables }], nextDueAt: next })
+      expect(DateTime.isGreaterThan(next, first)).toBe(true)
+    }).pipe(Effect.scoped)
+  )
 })
 
 describe("the list of courses", () => {
@@ -172,6 +182,26 @@ describe("the list of courses", () => {
         { activeAgent: null, courseId: course },
         { activeAgent: null, courseId: other }
       ])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("lists courses last touched at the same seq by courseId, whatever order they were made in", () =>
+    Effect.gen(function* () {
+      const ids = ["zeta", "mu", "alpha", "omega", "beta"].map((id) => CourseId.make(id))
+      const memory = yield* Ref.make(emptyMemory)
+      const store = yield* learnerIn(memory)(everything)
+      yield* Effect.forEach(ids, (courseId, n) =>
+        store.createCourse(
+          CreateCourse.make({
+            eventId: uuid(20 + n),
+            courseId,
+            title: "Logic",
+            skills: [{ id: tables, name: "Truth tables", prerequisites: [] }]
+          })
+        )
+      )
+      yield* Ref.update(memory, (saved) => ({ ...saved, records: saved.records.map((r) => ({ ...r, seq: 1 })) }))
+      expect((yield* store.listCourses).courses.map(({ courseId }) => courseId)).toEqual(ids.toSorted())
     }).pipe(Effect.scoped)
   )
 })

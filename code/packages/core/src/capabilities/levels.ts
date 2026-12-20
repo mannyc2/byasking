@@ -3,7 +3,7 @@ import { defineContract, modelText } from "@tutor/capability"
 import { EventId, Level, SessionHandle, SkillId } from "@tutor/domain"
 import { Declared, writeRefusals } from "../declared.ts"
 import { LearnerStore } from "../ports/LearnerStore.ts"
-import { Instant, NextSkill } from "../views.ts"
+import { DATA_NOTE, Instant, NextSkill } from "../views.ts"
 
 export const RequestLevelChange = Schema.Struct({
   eventId: EventId,
@@ -25,7 +25,7 @@ export const requestLevelChange = defineContract("request_level_change", {
   description:
     "Move a skill up one level once it's earned, or down any amount. expectedLevel is the level you last " +
     "saw; if it changed since, nothing happens and you get the current one. A raise that isn't earned yet says " +
-    "what's missing.",
+    `what's missing. ${DATA_NOTE}`,
   scope: "tutor:write",
   input: RequestLevelChange,
   output: LevelView,

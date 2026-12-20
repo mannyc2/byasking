@@ -28,6 +28,8 @@ describe("toToolkit", () => {
         inputSchema: { type: "object", required: ["id"] }
       })
       expect(tools[2]?.inputSchema).toMatchObject({ type: "object" })
+      // A tool with no _meta of its own lists without one, rather than with an empty one.
+      expect(tools[2]).not.toHaveProperty("_meta")
       expect(tools[1]?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })
     }).pipe(Effect.scoped)
   )

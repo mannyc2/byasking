@@ -44,6 +44,17 @@ describe("parseSurface", () => {
       events: false
     })
   })
+  it("counts an extension sent as null, undefined or false as left out", () => {
+    const surface = surfaceOf({
+      extensions: {
+        "io.modelcontextprotocol/ui": false,
+        "io.modelcontextprotocol/tasks": null,
+        "io.modelcontextprotocol/skills": undefined,
+        "io.modelcontextprotocol/files": {}
+      }
+    })
+    expect(surface).toMatchObject({ mcpApps: { supported: false }, tasks: false, skills: false, files: true })
+  })
   it("keeps apps on for a client that describes them oddly", () => {
     expect(surfaceOf({ extensions: { "io.modelcontextprotocol/ui": { displayModes: "inline" } } }).mcpApps).toEqual({
       supported: true,

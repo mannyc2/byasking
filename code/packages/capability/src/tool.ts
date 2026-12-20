@@ -53,8 +53,8 @@ export const toolOf = <
 >(
   name: Name,
   spec: ToolSpec<I, O, E, D, Elicits>
-) =>
-  Tool.make(name, {
+) => {
+  const tool = Tool.make(name, {
     description: spec.description,
     parameters: spec.input,
     success: spec.output,
@@ -67,4 +67,7 @@ export const toolOf = <
     .annotate(Tool.Destructive, spec.annotations.destructive ?? false)
     .annotate(Tool.Idempotent, spec.annotations.idempotent ?? false)
     .annotate(Tool.OpenWorld, spec.annotations.openWorld ?? false)
-    .annotate(Tool.Meta, { ...spec.mcp?.meta })
+  // Only a tool with something to say gets `_meta`, so the others list without an empty one.
+  const meta = spec.mcp?.meta
+  return meta === undefined ? tool : tool.annotate(Tool.Meta, meta)
+}

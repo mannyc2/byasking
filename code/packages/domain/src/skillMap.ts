@@ -3,7 +3,7 @@ import type { SkillSeed } from "./events.ts"
 import type { SkillId } from "./ids.ts"
 
 /**
- * Checks a course's skill map: unique ids, prerequisites inside the map, no cycles.
+ * Checks a course's skill map: unique ids, prerequisites inside the map and each named once, no cycles.
  * Returns the problems, empty when the map is fine.
  */
 export const validateSkillMap = (skills: ReadonlyArray<SkillSeed>): ReadonlyArray<string> => {
@@ -15,7 +15,10 @@ export const validateSkillMap = (skills: ReadonlyArray<SkillSeed>): ReadonlyArra
     ids.add(s.id)
   }
   for (const s of skills) {
+    const named = new Set<string>()
     for (const p of s.prerequisites) {
+      if (named.has(p)) problems.push(`skill ${s.id} lists ${p} twice`)
+      named.add(p)
       if (!ids.has(p)) problems.push(`skill ${s.id} needs ${p}, which isn't in the map`)
       if (p === s.id) problems.push(`skill ${s.id} needs itself`)
     }

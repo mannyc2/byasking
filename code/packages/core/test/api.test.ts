@@ -7,8 +7,8 @@ import * as JsonSchema from "effect/JsonSchema"
 import { SkillId } from "@tutor/domain"
 import {
   apiContracts,
-  Capabilities,
   ClientInteraction,
+  HttpCapabilities,
   type Principal,
   toolContracts,
   TutorApi,
@@ -28,7 +28,7 @@ const serverFor = (caller: Principal) => {
     )
   )
   return TutorApiHandlers.pipe(
-    Layer.provide(Capabilities),
+    Layer.provide(HttpCapabilities),
     Layer.provide(AppServices),
     Layer.provideMerge(PerRequest.layer),
     Layer.provideMerge(HttpServer.layerServices)
@@ -128,6 +128,14 @@ layer(serverFor(everything))("TutorApi", (it) => {
       const turns = { externalSessionId: "chat-1", source: "claude-code-hook", turns: [turn] }
       expect(yield* send("POST", "/api/transcripts/turns", turns)).toEqual({ status: 200, body: { stored: 1 } })
       expect(yield* send("POST", "/api/transcripts/turns", turns)).toEqual({ status: 200, body: { stored: 0 } })
+      const elsewhere = { ...turns, externalSessionId: "chat-2" }
+      expect(yield* send("POST", "/api/imports", { ...elsewhere, eventId: uuid(21), courseId: "nope" })).toEqual({
+        status: 404,
+        body: { _tag: "UnknownCourse", courseId: "nope" }
+      })
+      // Refused before anything was stored: these turns are still new.
+      expect(yield* send("POST", "/api/transcripts/turns", elsewhere)).toEqual({ status: 200, body: { stored: 1 } })
+      expect((yield* send("POST", "/api/courses", { ...newCourse, eventId: uuid(22) })).status).toBe(200)
       const submitted = yield* send("POST", "/api/imports", { ...turns, eventId: uuid(20), courseId: "logic" })
       expect(submitted).toMatchObject({ status: 200, body: { kind: "ImportSession", status: "working" } })
       const job = yield* jobs.get_job({ params: { jobId: submitted.body.jobId } })

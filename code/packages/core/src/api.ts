@@ -18,7 +18,7 @@ export const rejected = ({ issue }: Schema.SchemaError): TextRejected => {
 }
 
 /** Answers a request that doesn't decode as `TextRejected`, 422, naming the field. */
-export class DecodeErrors extends HttpApiMiddleware.Service<DecodeErrors>()("tutor/core/DecodeErrors", {
+export class DecodeErrors extends HttpApiMiddleware.Service<DecodeErrors>()("@tutor/core/api/DecodeErrors", {
   error: Declared.TextRejected
 }) {
   static readonly layer = HttpApiMiddleware.layerSchemaErrorTransform(
@@ -30,7 +30,7 @@ export class DecodeErrors extends HttpApiMiddleware.Service<DecodeErrors>()("tut
 
 /** Holds HTTP callers to the same scopes as MCP ones. */
 export class RequireScope extends HttpApiMiddleware.Service<RequireScope, { requires: CurrentPrincipal }>()(
-  "tutor/core/RequireScope",
+  "@tutor/core/api/RequireScope",
   { error: Declared.ScopeMissing }
 ) {
   static readonly layer = Layer.succeed(RequireScope, (answer, { endpoint }) =>

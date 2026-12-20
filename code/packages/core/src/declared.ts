@@ -34,7 +34,8 @@ export const Declared = {
   InvalidSkillMap: Domain.InvalidSkillMap.pipe(unprocessable),
   ElicitationUnsupported: Domain.ElicitationUnsupported.pipe(unprocessable),
   RateLimited: Domain.RateLimited.pipe(HttpApiSchema.status(429)),
-  QuotaExceeded: Domain.QuotaExceeded.pipe(HttpApiSchema.status(507)),
+  // 403, not 507: the learner's plan refuses more, the server isn't out of room.
+  QuotaExceeded: Domain.QuotaExceeded.pipe(HttpApiSchema.status(403)),
   ScopeMissing: ScopeMissing.pipe(HttpApiSchema.status(403))
 } as const
 
