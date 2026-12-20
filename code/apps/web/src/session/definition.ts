@@ -5,24 +5,36 @@ import { Html } from "effect/ui/html"
 import { AsyncResult } from "effect/reactivity"
 import { Confidence, CourseId, EventId, Level, SkillId } from "@tutor/domain"
 import { BeatId, NodeId, SteerSignal } from "@tutor/domain/beat"
+import { TurnEvent } from "./agentStream.ts"
 import { DrawBoard } from "./Board.ts"
+import { Hosted, nothingYet, settled, Teacher } from "./hosted.ts"
 import { boardSpec } from "./showing.ts"
 import { SessionLive } from "./SessionLive.ts"
 
 /** What the learner is about to send. Several of these can go together, and any one is enough. */
 export const Draft = Schema.Struct({
   text: Schema.String,
-  /** The part of the stage they pressed, or the block their choice is in. */
-  picked: Schema.NullOr(NodeId),
+  /** The part of the stage they pressed, or the block their choice is in. In a diagram of another type, its key. */
+  picked: Schema.NullOr(Schema.String),
   choice: Schema.NullOr(Schema.String),
   span: Schema.NullOr(Schema.Struct({ startRef: NodeId, endRef: NodeId })),
   sure: Schema.Union([Confidence, Schema.Literals(["asking", "skipped"])]),
   /** Their own node that these words take the place of. */
-  replaces: Schema.NullOr(NodeId)
+  replaces: Schema.NullOr(NodeId),
+  /** What they moved on the live board, in the board's own words. Only our own tutor is told. */
+  moves: Schema.Array(Schema.String)
 })
 export type Draft = typeof Draft.Type
 
-export const emptyDraft: Draft = { text: "", picked: null, choice: null, span: null, sure: "asking", replaces: null }
+export const emptyDraft: Draft = {
+  text: "",
+  picked: null,
+  choice: null,
+  span: null,
+  sure: "asking",
+  replaces: null,
+  moves: []
+}
 
 /** What's open over the page. One at a time. */
 export const Panel = UiSchema.TaggedEnum({
@@ -33,10 +45,15 @@ export const Panel = UiSchema.TaggedEnum({
 })
 export type Panel = typeof Panel.Type
 
+/** What the tutor's guess goes by in a menu or a panel, since it has no part of its own on the stage. */
+export const GUESS = "tutor's guess"
+
 /** A level that moved while the page was open. It's said in full once, and then in a line. */
 const News = Schema.Struct({ skill: Schema.String, from: Level, to: Level, settled: Schema.Boolean })
 
 export const SessionModel = Schema.Struct({
+  teacher: Teacher,
+  hosted: Hosted,
   /** The latest beat the page has heard of. `null` while there's none. */
   beatId: Schema.NullOr(BeatId),
   /** The earlier beat the learner went back to. `null` while they're at the latest. */
@@ -59,6 +76,8 @@ export const SessionModel = Schema.Struct({
   reading: Schema.NullOr(Schema.String),
   panel: Schema.NullOr(Panel),
   outline: Schema.Boolean,
+  /** The diagram is on a live board, to zoom and move. */
+  exploring: Schema.Boolean,
   levels: Schema.Record(SkillId, Level),
   news: Schema.NullOr(News),
   /** The socket has opened once, so a page without one has lost it. */
@@ -72,6 +91,8 @@ export const SessionModel = Schema.Struct({
 export type SessionModel = typeof SessionModel.Type
 
 export const freshModel: SessionModel = {
+  teacher: "watch",
+  hosted: nothingYet,
   beatId: null,
   viewing: null,
   revealed: 0,
@@ -86,6 +107,7 @@ export const freshModel: SessionModel = {
   reading: null,
   panel: null,
   outline: false,
+  exploring: false,
   levels: {},
   news: null,
   reached: false,
@@ -114,8 +136,9 @@ export const SessionMessage = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
   ClearedPick: {},
   PressedSend: {},
-  AnswerArrived: { beatId: BeatId, text: Schema.String },
-  AnswerFailed: { eventId: EventId, status: Schema.Int },
+  /** `next` is what our own tutor is told once the answer is in. `null` when an agent of the learner's reads it. */
+  AnswerArrived: { beatId: BeatId, text: Schema.String, next: Schema.NullOr(Schema.String) },
+  AnswerFailed: { eventId: EventId, status: Schema.Int, next: Schema.NullOr(Schema.String) },
   ChangedReading: { value: Schema.String },
   PickedAction: { part: Schema.String, action: Schema.Literals(["why", "not-meant", "edit", "passage", "remove"]) },
   Steered: { signal: SteerSignal },
@@ -123,15 +146,39 @@ export const SessionMessage = UiSchema.TaggedEnum({
   CallArrived: {},
   CallFailed: { doing: Schema.Literals(["steer", "remove"]) },
   Toggled: { panel: Panel, open: Schema.Boolean },
-  ToggledOutline: { open: Schema.Boolean }
+  ToggledOutline: { open: Schema.Boolean },
+  ToggledBoard: { open: Schema.Boolean },
+  MovedPart: { words: Schema.String },
+  PickedTeacher: { teacher: Teacher },
+  /** Starts a lesson with our own tutor without saying what it's to be about. */
+  StartedLesson: {},
+  TurnTold: { event: TurnEvent },
+  TurnLost: { status: Schema.Int },
+  StoppedTurn: {},
+  /** Sends what the last turn was sent again, after one that failed or was lost. */
+  SentAgain: {},
+  ClosedSpend: {}
 })
 export type SessionMessage = typeof SessionMessage.Type
+
+/**
+ * What Back and a reload bring back. A request the page left behind isn't running any more: an answer on its way counts
+ * as not sent, and a turn as lost, so both can be sent again.
+ */
+const kept = (model: SessionModel): SessionModel => ({
+  ...model,
+  sending: false,
+  panel: null,
+  exploring: false,
+  hosted: settled(model.hosted)
+})
 
 export const SessionDefinition = Html.component({
   name: "SessionPage",
   props: Schema.Struct({ courseId: CourseId }),
   model: SessionModel,
   message: SessionMessage,
+  restore: kept,
   queries: {
     live: {
       query: SessionLive,

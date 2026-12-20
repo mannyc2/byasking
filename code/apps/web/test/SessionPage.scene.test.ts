@@ -8,9 +8,10 @@ import { CourseView } from "@tutor/core/views"
 import { CourseId, EventId, Level } from "@tutor/domain"
 import { SessionPageNoDeps } from "../src/pages/Session.ts"
 import { ApiFailed } from "../src/services/apiClient.ts"
-import { BoardUndrawn, draw } from "../src/session/Board.ts"
+import { BoardUndrawn } from "../src/session/Board.ts"
 import { AnswerNotSent, SendAnswer } from "../src/session/commands.ts"
 import { SessionMessage } from "../src/session/definition.ts"
+import { draw } from "../src/session/drawing.ts"
 import { emptyStage } from "../src/session/SessionFeed.ts"
 import type { LiveCourse } from "../src/session/SessionLive.ts"
 import { logic } from "./support/api.ts"
@@ -166,7 +167,10 @@ describe("a lesson on the page", () => {
     Effect.gen(function* () {
       const s = yield* opened(seen(lesson([beat(1)])))
       const steer = button("Steer the tutor")
+      s.expect(Locator.text("Say it again")).toExist()
       s.fire(steer, "focusin", { within: false }).fireDocument("keydown", key(" ")).expectIgnored()
+      // Its hint goes quiet but keeps its place, so what's being pressed doesn't move.
+      s.expect(Locator.inside(Locator.attr("aria-hidden", "true"), Locator.className("c-keys"))).toExist()
       s.fire(steer, "focusout", { within: false, disabled: false })
         .fireDocument("keydown", key(" "))
         .expectDefaultPrevented()

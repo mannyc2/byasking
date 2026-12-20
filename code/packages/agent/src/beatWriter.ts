@@ -8,6 +8,7 @@ import { type AiError, LanguageModel } from "effect/ai"
 import { HostedBeat } from "./beat.ts"
 import { beatProblems } from "./beatRules.ts"
 import { BeatRejected } from "./errors.ts"
+import { metered, UsageMeter } from "./usage.ts"
 
 export const BEAT_TIMEOUT = Duration.seconds(30)
 
@@ -62,19 +63,22 @@ export class BeatWriter extends Context.Service<
     BeatWriter,
     Effect.gen(function* () {
       const model = yield* LanguageModel.LanguageModel
+      const counted = metered(yield* UsageMeter, "beat_writer")
       const rejected = (...problems: ReadonlyArray<string>) => new BeatRejected({ problems })
 
       const write = Effect.fn("BeatWriter.write")(
         function* (request: BeatRequest) {
-          const response = yield* model.generateObject({
-            objectName: "beat",
-            schema: HostedBeat,
-            allowEmpty: true,
-            prompt: [
-              { role: "system", content: SYSTEM },
-              { role: "user", content: userText(request) }
-            ]
-          })
+          const response = yield* model
+            .generateObject({
+              objectName: "beat",
+              schema: HostedBeat,
+              allowEmpty: true,
+              prompt: [
+                { role: "system", content: SYSTEM },
+                { role: "user", content: userText(request) }
+              ]
+            })
+            .pipe(counted)
           if (response.finishReason === "content-filter") return yield* rejected("the model declined to draw it")
           if (response.finishReason === "length") return yield* rejected("the scene was cut off")
           if (Option.isNone(response.value)) return yield* rejected("the model drew nothing")

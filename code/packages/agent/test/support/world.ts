@@ -6,6 +6,7 @@ import { course, newCourse, principal, requestServices, uuid } from "../../../co
 
 export { course, uuid }
 export const tables = SkillId.make("tables")
+export const proofs = SkillId.make("proofs")
 export const caller = principal(["tutor:read", "tutor:write"])
 
 /** The services a request brings, and the core capabilities to set the world up with. */

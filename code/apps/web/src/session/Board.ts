@@ -1,23 +1,16 @@
-/** Draws a diagram beat with effect-diagram, in the design system's colours, with its parts still there to press. */
-import { Responsive } from "@effect-diagram/board/ui"
-import * as Diagram from "@effect-diagram/core/Diagram"
-import * as Look from "@effect-diagram/scene/Look"
+/** A diagram beat as a drawing: what to draw, what comes back, and the query that keeps it. */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
-import { drawable } from "@effect-diagram/types/types/flowchart/draw"
-import type { Flowchart } from "@effect-diagram/types/types/flowchart/model"
+import { DiagramTypeName } from "@tutor/diagram/types"
 import { DiagramBoard } from "@tutor/domain/beat"
-import { hasSignal, type Signal, signalHue } from "@tutor/design-system/options"
-import { Row, Stack } from "@tutor/design-system/web"
-import { DiagramModel, edgeId, type StageContext, stageView } from "@tutor/ui/session-stage/logic"
-import { ItemMenu } from "@tutor/ui/web"
+import { DiagramModel } from "@tutor/ui/session-stage/logic"
 import { Duration, Effect, Schema } from "effect"
-import { Query, type View } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import { Query } from "effect/ui"
 
 /** One drawing of a beat's diagram: what's in it by now, and the room there is. */
 export const BoardSpec = Schema.Struct({
   beat: Schema.String,
+  /** Its own nodes and edges, or with a `spec` any of the 33 types, Mermaid text or a compact diagram. */
   diagram: DiagramModel,
   board: Schema.optionalKey(DiagramBoard),
   /** What carries no signal steps back, while something does. */
@@ -32,101 +25,30 @@ export class BoardUndrawn extends Schema.TaggedError<BoardUndrawn, { readonly br
   { problem: Schema.String }
 ) {}
 
-const SceneSchema = Schema.declare(Scene.isScene)
+/** A part of the drawing that can be pressed, and where it is on it. */
+export const BoardPart = Schema.Struct({
+  /** What an answer calls it: a node's own id, or in a diagram of another type its key, such as `steps/ask`. */
+  id: Schema.String,
+  text: Schema.String,
+  place: Schema.Struct({ x: Schema.Finite, y: Schema.Finite, width: Schema.Finite, height: Schema.Finite })
+})
+export type BoardPart = typeof BoardPart.Type
+
 export const Board = Schema.Struct({
   /** The beat it's of. The last drawing stays up while the next is made, and it may be another beat's. */
   beat: Schema.String,
-  scene: SceneSchema
+  scene: Schema.declare(Scene.isScene),
+  parts: Schema.Array(BoardPart),
+  /** What was drawn, sound and checked, so it can be opened on a live board. */
+  type: DiagramTypeName,
+  model: Schema.Unknown
 })
 export type Board = typeof Board.Type
 
-/** The design system's colours by their variables, so a drawing follows the theme without being drawn again. */
-const look = Look.merge(Look.standard, {
-  name: "tutor",
-  light: {
-    canvas: "var(--n-surface)",
-    surface: "var(--n-surface)",
-    subtle: "var(--n-sunken)",
-    border: "var(--n-line-strong)",
-    edge: "var(--n-text-quiet)",
-    strong: "var(--n-text)",
-    text: "var(--n-text)",
-    text2: "var(--n-text-quiet)"
-  }
-})
-
-const DIMMED = 0.35
-
-/** A marked part takes its signal's hue, and one the learner added is dashed and never filled (decisions 19 and 23). */
-const signalStyle = (signal: Signal | undefined): Look.Style | undefined => {
-  const hue = signalHue(signal)
-  if (hue === undefined) return undefined
-  const stroke = `var(--sig-${hue}-line)`
-  return hue === "own"
-    ? { stroke, strokeWidth: 2, dash: [6, 4] }
-    : { stroke, strokeWidth: 2, fill: `var(--sig-${hue}-fill)` }
-}
-
-const rulesFor = ({ diagram: { edges, nodes, signals }, dims }: BoardSpec): ReadonlyArray<Look.Rule> => {
-  const parts = [
-    ...nodes.map(({ id, madeBy }) => ({
-      collection: "nodes",
-      key: id,
-      signal: madeBy === "learner" ? { state: "own" as const } : signals[id]
-    })),
-    ...edges.map((edge) => ({ collection: "edges", key: `${edge.from}->${edge.to}`, signal: signals[edgeId(edge)] }))
-  ]
-  const focused = dims && hasSignal(parts)
-  return parts.flatMap(({ collection, key, signal }) => {
-    const set = signalStyle(signal) ?? (focused ? { opacity: DIMMED } : undefined)
-    if (set === undefined) return []
-    // A line has no inside to fill.
-    const { fill: _, ...line } = set
-    return [Look.rule({ collection, ids: [key] }, collection === "edges" ? line : set)]
-  })
-}
-
-/** Top to bottom, and so on, as a flowchart says it. */
-const directions = { down: "TB", up: "BT", right: "LR", left: "RL" } as const
-
-const modelOf = (spec: BoardSpec): Flowchart => {
-  const { board, diagram } = spec
-  const groups = board?.groups ?? []
-  return {
-    title: diagram.label,
-    layout: { direction: directions[board?.direction ?? "down"] },
-    look: { rules: rulesFor(spec) },
-    nodes: diagram.nodes.map(({ id, text }) => {
-      const shape = board?.shapes?.[id]
-      const group = groups.find(({ nodes }) => nodes.some((node) => node === id))
-      return {
-        id,
-        label: text,
-        ...(shape === undefined ? {} : { shape }),
-        ...(group === undefined ? {} : { group: group.id })
-      }
-    }),
-    edges: diagram.edges.map(({ against, from, to }) => ({
-      from,
-      to,
-      ...(against === true ? { head: "cross" as const } : {})
-    })),
-    groups: groups.map(({ id, label }) => ({ id, label }))
-  }
-}
-
-export const draw = (spec: BoardSpec): Effect.Effect<Board, BoardUndrawn, Text.TextMetrics> =>
-  Diagram.draw(drawable, modelOf(spec), { look, width: spec.width }).pipe(
-    Effect.mapError(({ message }) => new BoardUndrawn({ problem: message })),
-    Effect.flatMap(({ problems, scene }) => {
-      const broken = problems.find(({ severity }) => severity === "error")
-      return broken === undefined
-        ? Effect.succeed({ beat: spec.beat, scene })
-        : Effect.fail(new BoardUndrawn({ problem: broken.message }))
-    })
-  )
-
-/** A drawing, kept for as long as the page: the same diagram in the same room always draws the same. */
+/**
+ * A drawing, kept for as long as the page: the same diagram in the same room always draws the same. The engine brings
+ * all 33 types with it, so it loads with the first diagram and a lesson without one never waits for it.
+ */
 export class DrawBoard extends Query.Service<DrawBoard>()("tutor/web/DrawBoard", {
   args: BoardSpec,
   success: Board,
@@ -134,78 +56,12 @@ export class DrawBoard extends Query.Service<DrawBoard>()("tutor/web/DrawBoard",
   staleTime: Duration.infinity
 }) {
   static readonly layer = this.toLayer((spec) =>
-    Effect.provideService(draw(spec), Text.TextMetrics, Text.metricsBuiltin)
-  )
-}
-
-interface BoardOptions<M> extends StageContext<M> {
-  /** Stable, and unique in the component that draws it. */
-  readonly key: string
-  readonly board: Board
-  /** What's drawn, which is what can be pressed. */
-  readonly diagram: DiagramModel
-}
-
-/** Where a part sits, as shares of the drawing, so it stays over the part at any size. */
-const placeOf = (scene: Scene.Scene, id: string) => {
-  const { height, width, x, y } = Scene.boundsOf(scene, [`nodes/${id}`])
-  const share = (part: number, whole: number) => `${((part / whole) * 100).toFixed(3)}%`
-  return {
-    position: "absolute" as const,
-    left: share(x, scene.width),
-    top: share(y, scene.height),
-    width: share(width, scene.width),
-    height: share(height, scene.height),
-    borderRadius: "var(--r-2)"
-  }
-}
-
-/**
- * The drawing, and while an answer is wanted a button over each of its parts. A part's menu has no room on the drawing,
- * so it comes under it for the part that's picked.
- */
-export const BoardView = <M>(
-  h: Html.H<M>,
-  { board: { scene }, diagram, key, ...stage }: BoardOptions<M>
-): View.Content<M, never> => {
-  const view = stageView(key, stage, [])
-  const parts = diagram.nodes.map((node) => view.part(node))
-  const picked = parts.find(({ node }) => node.selected === true)
-  const ring = { boxShadow: "0 0 0 3px var(--n-surface), 0 0 0 5px var(--n-text)" }
-  return Stack(h, { gap: 3 }).children(
-    h.div
-      .key(`${key}:board`)
-      // The drawing takes the width it's given and has none of its own, so this has to give it one.
-      .style({
-        position: "relative",
-        width: "100%",
-        maxWidth: `${scene.width * scene.fit.scale}px`,
-        margin: "0 auto"
-      })
-      .children(
-        Responsive(h, [{ from: 0, scene }], { label: diagram.label }),
-        parts.map(({ id, node }) =>
-          node.onPress === undefined
-            ? node.selected === true && h.div.key(id).style({ ...placeOf(scene, id), ...ring })
-            : h.button
-                .key(id)
-                .attrs({
-                  type: "button",
-                  "aria-label": node.label,
-                  "aria-pressed": node.selected === true ? "true" : "false"
-                })
-                .style({
-                  ...placeOf(scene, id),
-                  ...(node.selected === true ? ring : {}),
-                  background: "none",
-                  border: "0",
-                  padding: "0",
-                  cursor: "pointer"
-                })
-                .on("click", node.onPress)
-        )
-      ),
-    picked?.menu !== undefined &&
-      ItemMenu(h, picked.menu, Row(h, { justify: "center" }).children(picked.menu.name)).key(`${key}:picked`)
+    Effect.tryPromise({
+      try: () => import("./drawing.ts"),
+      catch: () => new BoardUndrawn({ problem: "the page couldn't load what draws it" })
+    }).pipe(
+      Effect.flatMap(({ draw }) => draw(spec)),
+      Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
+    )
   )
 }

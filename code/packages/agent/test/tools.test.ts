@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { toolContracts } from "@tutor/core"
-import { agentContracts, agentTools, isHostable } from "../src/tools.ts"
+import { agentContracts, agentTools, isHostable, RECOVERABLE, talkTools } from "../src/tools.ts"
 
 const names = Object.keys(agentTools.tools).sort()
 const manage = ["configure_byo_key", "delete_course", "export_my_data", "void_check"]
@@ -8,6 +8,36 @@ const manage = ["configure_byo_key", "delete_course", "export_my_data", "void_ch
 describe("agentTools", () => {
   it("is exactly the hosted read and write tools", () => {
     expect(names).toEqual([
+      "cancel_job",
+      "check_diagram",
+      "create_course",
+      "end_session",
+      "find_beats",
+      "get_course",
+      "get_diagram",
+      "get_due_reviews",
+      "get_job",
+      "get_passage",
+      "get_skill_history",
+      "guide_diagram",
+      "import_session",
+      "list_courses",
+      "patch_diagram",
+      "read_answer",
+      "record_answer",
+      "record_board_action",
+      "request_level_change",
+      "search_corpus",
+      "show_beat",
+      "show_diagram",
+      "start_session",
+      "update_stage",
+      "whoami"
+    ])
+  })
+
+  it("is only the learner's record where there is no stage to draw on", () => {
+    expect(Object.keys(talkTools.tools).sort()).toEqual([
       "cancel_job",
       "create_course",
       "end_session",
@@ -22,6 +52,12 @@ describe("agentTools", () => {
       "start_session",
       "whoami"
     ])
+  })
+
+  it("never lets the model talk its way around a check or a level that wasn't recorded", () => {
+    for (const name of ["record_answer", "request_level_change", "start_session"]) {
+      expect(RECOVERABLE.has(name)).toBe(false)
+    }
   })
 
   it("never holds a manage tool", () => {

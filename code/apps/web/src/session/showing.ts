@@ -2,10 +2,11 @@
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import type { Agent } from "@tutor/domain"
-import { sceneAt, type Scene, sessionStage, type SessionState } from "@tutor/ui/session-stage/logic"
+import { sceneAt, type Scene, sessionStage, type SessionState, type TutorWait } from "@tutor/ui/session-stage/logic"
 import type { BoardSpec } from "./Board.ts"
-import { type OnStage, onStage } from "./beats.ts"
+import { type OnStage, onStage, type StoredOnStage } from "./beats.ts"
 import type { SessionModel } from "./definition.ts"
+import { taught } from "./hostedStage.ts"
 import type { LiveCourse } from "./SessionLive.ts"
 
 /** Where the session is, by the shell's own names, without what its buttons do. */
@@ -19,13 +20,21 @@ export interface Showing {
   readonly count: number
   readonly on: OnStage
   readonly standing: Standing
+  /** How the wait is going, while the tutor has the answer. */
+  readonly wait: TutorWait
+  /** The tutor's words are still coming in, so there's no pace to keep and nothing to answer yet. */
+  readonly streaming: boolean
   /** How many words are out. `undefined` once all of them are. */
   readonly revealed: number | undefined
   /** The scene with what the words have changed on it so far. */
   readonly scene: Scene
 }
 
-const standingOf = (model: SessionModel, { connected, stage }: LiveCourse, { source, words }: OnStage): Standing => {
+const standingOf = (
+  model: SessionModel,
+  { connected, stage }: LiveCourse,
+  { source, words }: StoredOnStage
+): Standing => {
   if (model.viewing !== null) return "Replaying"
   if (model.reached && !connected) return "Offline"
   if (model.answered || stage.pendingAnswer?.beatId === source.beatId) return "AwaitingTutor"
@@ -34,8 +43,8 @@ const standingOf = (model: SessionModel, { connected, stage }: LiveCourse, { sou
   return source.ask === null ? "Playing" : "AwaitingAnswer"
 }
 
-/** What's on the stage. Nothing, while the course's session hasn't shown anything yet or is over. */
-export const showing = (model: SessionModel, live: LiveCourse): Showing | undefined => {
+/** What an agent of the learner's has on the stage. */
+const watched = (model: SessionModel, live: LiveCourse): Showing | undefined => {
   const { course, stage } = live
   const latest = stage.beats.length - 1
   const viewed = model.viewing === null ? -1 : stage.beats.findIndex(({ beatId }) => beatId === model.viewing)
@@ -52,10 +61,23 @@ export const showing = (model: SessionModel, live: LiveCourse): Showing | undefi
     count: stage.beats.length,
     on,
     standing,
+    // With no agent there any more, nobody is thinking about it.
+    wait: course.activeAgent === null ? "lost" : model.slow ? "slow" : "waiting",
+    streaming: false,
     revealed,
     scene: sceneAt(on.beat, revealed)
   }
 }
+
+/**
+ * What's on the stage, whoever teaches. Nothing, while an agent's session hasn't shown anything yet or is over, or
+ * before our own tutor's first turn.
+ */
+export const showing = (model: SessionModel, live: LiveCourse): Showing | undefined =>
+  model.teacher === "here" ? taught(model, live) : watched(model, live)
+
+export const shownIn = (model: SessionModel, live: AsyncResult.AsyncResult<LiveCourse, unknown>): Showing | undefined =>
+  Option.getOrUndefined(Option.map(AsyncResult.value(live), (now) => showing(model, now)))
 
 /** The column's width less its padding, and a phone's. */
 const ROOM = { wide: 680, narrow: 340 }
@@ -65,10 +87,10 @@ export const boardSpec = (
   model: SessionModel,
   live: AsyncResult.AsyncResult<LiveCourse, unknown>
 ): BoardSpec | undefined => {
-  const shown = Option.getOrUndefined(Option.map(AsyncResult.value(live), (now) => showing(model, now)))
+  const shown = shownIn(model, live)
   if (shown === undefined || shown.scene._tag !== "Diagram") return undefined
   const { on, scene, standing } = shown
-  const board = on.source.scene._tag === "Diagram" ? on.source.scene.board : undefined
+  const board = on.source?.scene._tag === "Diagram" ? on.source.scene.board : undefined
   const stage = stageOf(standing)
   return {
     beat: on.beat.id,

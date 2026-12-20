@@ -1,6 +1,6 @@
 /** The session page while there's a lesson on it. */
-import type { AsyncResult } from "effect/reactivity"
-import { DateTime } from "effect"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { Shortcut } from "@tutor/design-system/options"
@@ -8,28 +8,33 @@ import { Row, Stack, Text } from "@tutor/design-system/web"
 import type { SteerSignal } from "@tutor/domain/beat"
 import type { AnswerBarOptions, CitationOptions } from "@tutor/ui/logic"
 import type { SessionState, Steer } from "@tutor/ui/session-stage/logic"
-import { ChoiceAnswer, ConfidencePicker, LevelChange, SessionShell } from "@tutor/ui/session-stage/web"
-import { Citation, LiveDot, WhyPanel } from "@tutor/ui/web"
-import { nameOf, partsOf } from "./beats.ts"
+import { ChoiceAnswer, ConfidencePicker, KeyHints, LevelChange, SessionShell } from "@tutor/ui/session-stage/web"
+import { captionText } from "@tutor/ui/logic"
+import { Citation, LiveDot } from "@tutor/ui/web"
+import { isAnswer, selectionOf } from "./answer.ts"
 import type { Board } from "./Board.ts"
 import { Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
 import { SceneView } from "./scene.ts"
 import type { Showing } from "./showing.ts"
-import { isAnswer } from "./update.ts"
+import { whyPanel } from "./why.ts"
 
 type M = Message
 type H = Html.H<M>
 type Content = View.Content<M, never>
 
-const stateOf = (model: SessionModel, { live, standing }: Showing): SessionState<M> => {
+const stateOf = (model: SessionModel, { standing, wait }: Showing): SessionState<M> => {
   switch (standing) {
     case "Replaying":
       return { _tag: "Replaying", onReturn: Message.Returned() }
     case "Paused":
       return { _tag: "Paused", onResume: Message.PressedPlay() }
     case "AwaitingTutor":
-      // With no agent there any more, nobody is thinking about it.
-      return { _tag: standing, wait: live.course.activeAgent === null ? "lost" : model.slow ? "slow" : "waiting" }
+      return {
+        _tag: standing,
+        wait,
+        // Only our own tutor can be asked again from here.
+        ...(model.teacher === "here" ? { action: { does: "retry" as const, onPress: Message.SentAgain() } } : {})
+      }
     default:
       return { _tag: standing }
   }
@@ -37,9 +42,9 @@ const stateOf = (model: SessionModel, { live, standing }: Showing): SessionState
 
 /** The keys that do something right now, which is also the list the page shows. */
 export const keysFor = (model: SessionModel, shown: Showing): ReadonlyArray<Shortcut<M>> => {
-  const { count, index, revealed, standing } = shown
+  const { count, index, revealed, standing, streaming } = shown
   const replaying = standing === "Replaying"
-  const speaks = standing === "Playing" || standing === "Paused" || standing === "AwaitingAnswer"
+  const speaks = !streaming && (standing === "Playing" || standing === "Paused" || standing === "AwaitingAnswer")
   const play = revealed === undefined ? "Say it again" : model.paused ? "Go on" : "Pause"
   return [
     ...(speaks && !model.onControl ? [{ key: " ", label: play, onPress: Message.PressedPlay() }] : []),
@@ -56,15 +61,20 @@ export const keysFor = (model: SessionModel, shown: Showing): ReadonlyArray<Shor
   ]
 }
 
-const selectionOf = ({ draft }: SessionModel, { on }: Showing): string | undefined => {
-  const { choice, picked, span } = draft
-  if (span !== null) return span.startRef === span.endRef ? span.startRef : `${span.startRef} to ${span.endRef}`
-  if (picked === null) return undefined
-  const { scene } = on.source
-  const blocks = scene._tag === "ArtifactBlocks" ? scene.blocks : []
-  const block = blocks.find(({ id }) => id === picked)
-  const label = block?._tag === "Choice" ? block.choices.find(({ value }) => value === choice)?.label : undefined
-  return label ?? nameOf(on, picked)
+/**
+ * The line of key hints loses its only one while a control has the keyboard. Its room is kept, or the page would get
+ * shorter as a button is pressed, and the button would move from under the pointer.
+ */
+const keptRoom = (h: H, model: SessionModel, shown: Showing): Content | false => {
+  if (!model.wide || keysFor(model, shown).length > 0) return false
+  const keys = keysFor({ ...model, onControl: false }, shown)
+  return (
+    keys.length > 0 &&
+    h.div
+      .attr("aria-hidden", "true")
+      .style({ visibility: "hidden" })
+      .children(KeyHints(h, { form: "inline", keys }))
+  )
 }
 
 const placeholders = {
@@ -74,19 +84,20 @@ const placeholders = {
   none: "Say something back"
 }
 
-const answerBar = (model: SessionModel, shown: Showing): AnswerBarOptions<M> => {
-  const { ask, scene } = shown.on.source
-  const selection = selectionOf(model, shown)
+const answerBar = (model: SessionModel, shown: Showing, board: Board | undefined): AnswerBarOptions<M> => {
+  const { ask, scene } = shown.on.beat
+  const selection = selectionOf(model.draft, shown.on, board)
   return {
     key: "answer",
     label: "Your answer",
     placeholder:
       placeholders[
-        ask === null ? "none" : scene._tag === "Passage" ? "Passage" : ask._tag === "Stage" ? "Stage" : "Words"
+        ask === undefined ? "none" : scene._tag === "Passage" ? "Passage" : ask._tag === "Stage" ? "Stage" : "Words"
       ],
     value: model.draft.text,
     selection: selection === undefined ? undefined : { text: selection, onClear: Message.ClearedPick() },
-    sending: model.sending,
+    // One message at a time: what's typed meanwhile waits for the tutor to finish.
+    sending: model.sending || shown.streaming,
     error: model.error ?? undefined,
     onUpdate: (text) => Message.Typed({ text }),
     onSubmit: Message.PressedSend()
@@ -95,25 +106,28 @@ const answerBar = (model: SessionModel, shown: Showing): AnswerBarOptions<M> => 
 
 /** The question's choices, and how sure the learner is once they have an answer. */
 const choices = (h: H, model: SessionModel, { live, on, standing }: Showing): Content => {
-  const { ask } = on.source
+  const { ask } = on.beat
+  // Only a stored question has more to say about its choices.
+  const asked = on.source?.ask?._tag === "Choice" ? on.source.ask.choices : undefined
   const { draft, error, sending } = model
-  const sent = standing === "AwaitingTutor" ? live.stage.pendingAnswer?.pickedChoice : undefined
+  const sent =
+    standing === "AwaitingTutor" && on.source !== undefined ? live.stage.pendingAnswer?.pickedChoice : undefined
   const value = sent ?? draft.choice
   const { sure } = draft
   return Stack(h, { gap: 4 }).children(
     ask?._tag === "Choice" &&
       ChoiceAnswer(h, {
         key: "choice",
-        label: ask.says.text,
+        label: captionText({ says: ask.says }),
         hideLabel: true,
-        form: ask.choices.some(({ detail }) => detail !== undefined) ? "list" : "onStage",
-        choices: ask.choices,
+        form: asked?.some(({ detail }) => detail !== undefined) === true ? "list" : "onStage",
+        choices: asked ?? ask.choices,
         state:
           value === null ? { _tag: "Idle" } : { _tag: sending || sent !== undefined ? "Submitted" : "Picked", value },
         onPick: (picked) => Message.PickedChoice({ block: null, value: picked }),
         onSubmit: Message.PressedSend()
       }),
-    ask !== null &&
+    ask !== undefined &&
       !sending &&
       sure !== "skipped" &&
       isAnswer(draft) &&
@@ -136,36 +150,12 @@ const steered: Record<SteerSignal, string> = {
 }
 
 const citations = ({ panel }: SessionModel, { on }: Showing): ReadonlyArray<CitationOptions<M>> =>
-  on.source.citations.map((citation, index) => ({
+  (on.source?.citations ?? []).map((citation, index) => ({
     ...citation,
     key: `source:${index}`,
     open: panel?._tag === "Source" && panel.index === index,
     onToggle: (open) => Message.Toggled({ panel: Panel.Source({ index }), open })
   }))
-
-/** Why the tutor put something on the stage, from the part's own menu (decision 13). */
-const whyPanel = (h: H, model: SessionModel, { agent, on }: Showing): Content => {
-  const { now, panel } = model
-  const id = panel?._tag === "Why" ? panel.part : undefined
-  const part = partsOf(on.source.scene).find((each) => each.id === id)
-  const { citations: sources, createdAt } = on.source
-  return WhyPanel(h, {
-    key: "why",
-    open: part !== undefined,
-    onClose: Message.Toggled({ panel: Panel.Why({ part: id ?? "" }), open: false }),
-    content:
-      part === undefined || now === null
-        ? { _tag: "Loading" }
-        : {
-            _tag: "Ready",
-            claim: part.why ?? "The tutor didn't give a reason.",
-            evidence: sources.flatMap(({ passage, title }) =>
-              passage === undefined ? [] : [{ quote: passage, from: title }]
-            ),
-            made: { by: agent, at: DateTime.toUtc(createdAt), now }
-          }
-  })
-}
 
 const levelChange = (h: H, { news }: SessionModel): Content =>
   LevelChange(h, {
@@ -185,7 +175,9 @@ export const LessonView = (
 ): Content => {
   const { agent, count, index, live, on, revealed, scene, standing } = shown
   const [source, ...more] = citations(model, shown)
-  const { steer } = live.stage
+  // Our own tutor answers a steer straight away, so there's nothing to say that it was heard.
+  const steer = model.teacher === "here" || standing === "Replaying" ? null : live.stage.steer
+  const drawn = Option.getOrUndefined(AsyncResult.value(board))
   return Stack(h, { gap: 4 })
     .on("focusin", () => Message.MovedFocus({ onControl: true }))
     .on("focusout", ({ within }) => (within ? undefined : Message.MovedFocus({ onControl: false })))
@@ -198,22 +190,24 @@ export const LessonView = (
           state: stateOf(model, shown),
           agent,
           bar: {
-            title: on.source.title,
+            title: on.title,
             source,
-            steer: {
-              key: "steer",
-              open: model.panel?._tag === "Steer",
-              onEmit: (event) =>
-                event._tag === "ToggledSteer"
-                  ? Message.Toggled({ panel: Panel.Steer(), open: event.open })
-                  : Message.Steered({ signal: steers[event.steer] })
-            }
+            steer: shown.streaming
+              ? undefined
+              : {
+                  key: "steer",
+                  open: model.panel?._tag === "Steer",
+                  onEmit: (event) =>
+                    event._tag === "ToggledSteer"
+                      ? Message.Toggled({ panel: Panel.Steer(), open: event.open })
+                      : Message.Steered({ signal: steers[event.steer] })
+                }
           },
           label: scene.label,
           beat: on.beat,
           revealed,
           steps: { count, current: index, onStep: (step) => Message.WentTo({ index: step }) },
-          answer: answerBar(model, shown),
+          answer: answerBar(model, shown, drawn),
           keys: keysFor(model, shown)
         },
         {
@@ -222,10 +216,11 @@ export const LessonView = (
           choices: choices(h, model, shown)
         }
       ),
+      keptRoom(h, model, shown),
       more.length > 0 && Row(h, { gap: 3, wrap: true }).children(more.map((cited) => Citation(h, cited))),
       Text(h, { role: "small", tone: "quiet" })
         .attr("role", "status")
-        .children(standing !== "Replaying" && steer !== null ? steered[steer.signal] : ""),
+        .children(steer === null ? "" : steered[steer.signal]),
       model.notice !== null && Text(h).attr("role", "alert").children(model.notice),
       whyPanel(h, model, shown)
     )
