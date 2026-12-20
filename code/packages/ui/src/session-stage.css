@@ -1,0 +1,240 @@
+/* The session's own styles, on top of `tutor.css` and `ui.css`. Colours come only from the tokens. */
+
+/* Room for the menu in the corner, where the thing it belongs to is words and not a node. */
+.c-item > :is(.c-tl-words, .c-codewalk-note, .c-lvlchg, .c-sum) {
+  min-height: 36px;
+  padding-right: calc(36px + var(--sp-2));
+}
+
+/* ---- the page ---- */
+.c-sess {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.c-sess-title {
+  flex: 1;
+  min-width: 0;
+}
+.c-sess-captions {
+  min-height: 84px;
+  justify-content: center;
+}
+.c-sess-change {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.c-sess-answer {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.c-sess-summary {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.c-sess:not([data-layout="desktop"]) .c-sess-captions {
+  min-height: 0;
+}
+.c-sess:not([data-layout="desktop"]) .c-caption {
+  font-size: 17px;
+}
+/* On a phone the stage takes the height that's left, so the captions sit at its foot, over the answer. */
+.c-sess[data-layout="phone"],
+.c-sess[data-layout="phone"] > .c-stage {
+  flex: 1 1 auto;
+}
+
+/* ---- the stage ---- */
+.c-stage > .p-scene-body {
+  transition: opacity var(--d-reveal) var(--ease);
+}
+.c-stage[data-stage="held"] > .p-scene-body {
+  opacity: var(--o-dimmed);
+}
+
+/* In a graph, a part with a menu or an example under it fills its cell, as a bare node does. */
+.c-part {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---- argument map ---- */
+.c-arg-premises {
+  display: grid;
+  grid-template-columns: repeat(var(--premises), minmax(0, 1fr));
+  align-items: start;
+  gap: var(--sp-4);
+}
+/* The bracket's ends meet the middle of the outer columns, gaps counted. */
+.c-arg > .c-arg-join {
+  margin: var(--sp-3) calc((100% - (var(--count) - 1) * var(--sp-4)) / var(--count) / 2) var(--sp-4);
+}
+/* Over a single column the bracket has no width, so one of its sides and its stem make one line. */
+.c-arg-join[data-one] {
+  border-right: 0;
+}
+.c-arg-join[data-one]::after {
+  left: -1px;
+}
+.c-arg-conclusion > * {
+  width: fit-content;
+  min-width: min(280px, 100%);
+  max-width: 100%;
+  margin: 0 auto;
+}
+.c-arg-conclusion .p-node {
+  text-align: center;
+}
+
+/* ---- timeline ---- */
+.c-tl-point {
+  transition: opacity var(--d-reveal) var(--ease);
+}
+.c-tl-point[data-dimmed] {
+  opacity: var(--o-dimmed);
+}
+/* From the edge of this dot to the edge of the next, over the line. */
+.c-tl-point[data-range]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: calc(-1 * var(--sp-3));
+  left: 15px;
+  height: 5px;
+  background: var(--sig-attention-line);
+}
+.c-tl-point[data-range][data-axis="vertical"]::after {
+  top: 15px;
+  right: auto;
+  bottom: calc(-1 * var(--sp-3));
+  left: 5px;
+  width: 5px;
+  height: auto;
+}
+
+/* ---- code ---- */
+.c-codewalk-pick,
+.c-codewalk-picked {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-1);
+}
+.c-codewalk-pick {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.c-codewalk-pick:hover {
+  box-shadow: inset 0 0 0 1px var(--n-line-strong);
+}
+.c-codewalk-pick[aria-pressed="true"],
+.c-codewalk-picked {
+  box-shadow: inset 0 0 0 2px var(--n-text);
+}
+.c-codewalk-edit .p-input {
+  font: var(--t-code);
+  white-space: pre;
+  overflow-x: auto;
+  background: var(--n-sunken);
+}
+
+/* ---- diagram ---- */
+.c-diag-outline {
+  margin: 0;
+  padding-left: 1.2em;
+  font: var(--t-body);
+  color: var(--n-text);
+}
+.c-diag-outline > li {
+  padding: 2px 0;
+}
+.c-diag-board {
+  position: relative;
+  min-height: 240px;
+}
+
+/* ---- artifact ---- */
+.c-art-words {
+  max-width: 36em;
+}
+
+/* ---- answers ---- */
+.c-choice-nodes {
+  display: grid;
+  gap: var(--sp-3);
+}
+.c-choice-nodes[data-form="onStage"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+
+/* ---- keys ---- */
+.c-keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-keys-table {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+  margin: 0;
+}
+.c-keys-table > div {
+  display: contents;
+}
+.c-keys-table dd {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .c-arg-premises {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+  }
+  /* What's under a premise steps in, so it doesn't read as the next one. */
+  .c-arg-under {
+    margin-left: var(--sp-5);
+  }
+  .c-arg > .c-arg-join {
+    margin-right: 50%;
+    margin-left: 50%;
+    border-right: 0;
+  }
+  .c-arg-join::after {
+    left: -1px;
+  }
+  .c-arg-conclusion > * {
+    width: 100%;
+  }
+
+  /* There's no room side by side, so a horizontal line of points runs down. */
+  .c-tl {
+    grid-auto-flow: row;
+    grid-auto-rows: auto;
+  }
+  .c-tl::before {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 7px;
+    border-top: 0;
+    border-left: 1px solid var(--n-line-strong);
+  }
+  .c-tl-point {
+    padding: 0 0 0 var(--sp-8);
+  }
+  .c-tl-point[data-range]::after {
+    top: 15px;
+    right: auto;
+    bottom: calc(-1 * var(--sp-3));
+    left: 5px;
+    width: 5px;
+    height: auto;
+  }
+}
