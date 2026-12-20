@@ -24,6 +24,8 @@ const SessionPage = Component.lazy("SessionPage", () => import("./pages/Session.
 const HistoryPage = Component.lazy("HistoryPage", () => import("./pages/History.ts").then((m) => m.HistoryPage))
 const ReaderPage = Component.lazy("ReaderPage", () => import("./pages/Reader.ts").then((m) => m.ReaderPage))
 const Settings = Component.lazy("Settings", () => import("./pages/Settings.ts").then((m) => m.Settings))
+const StudioPage = Component.lazy("StudioPage", () => import("./pages/Studio.ts").then((m) => m.StudioPage))
+const LandingPage = Component.lazy("LandingPage", () => import("./pages/Landing.ts").then((m) => m.LandingPage))
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -64,6 +66,9 @@ const section = (route: AppRoute) => {
       return "history"
     case "Settings":
       return "settings"
+    case "Studio":
+    case "StudioCourse":
+      return "studio"
     default:
       return "today"
   }
@@ -165,9 +170,15 @@ export const App = Html.component({
         History: ({ search }) => HistoryPage(h, { key: "history", props: { ...search, now, narrow }, fallback }),
         Reader: ({ params, search }) => ReaderPage(h, { key, props: { ...params, ...search, narrow }, fallback }),
         Settings: ({ search }) => Settings(h, { key: "settings", props: { ...search, now, narrow }, fallback }),
+        Studio: () => StudioPage(h, { key, props: {}, fallback }),
+        StudioCourse: ({ params }) => StudioPage(h, { key, props: params, fallback }),
+        Landing: () =>
+          LandingPage(h, { key: "landing", props: { signedIn: typeof email === "string", now }, fallback }),
         SignIn: () => Loading(h, "Taking you to sign in."),
         NotFound: () => NotFound(h, { key: "not-found" })
       })
+      // The front door draws its own page: no nav to a visitor's empty pages, and no banner asking them to sign in.
+      if (route._tag === "Landing") return page(main)
       return AppShell(
         h,
         {
@@ -185,6 +196,7 @@ export const App = Html.component({
                 counted: "due"
               },
               { key: "courses", label: "Courses", href: AppRoute.Courses.href(), current: here === "courses" },
+              { key: "studio", label: "Studio", href: AppRoute.Studio.href(), current: here === "studio" },
               { key: "history", label: "History", href: AppRoute.History.href(), current: here === "history" },
               {
                 key: "settings",

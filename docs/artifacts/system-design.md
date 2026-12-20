@@ -1,16 +1,16 @@
 # Socratic tutor: system design
 
-Last updated Dec 19, 2026
+Last updated Dec 20, 2026
 
-> **Status.** The v3 rebuild is the code in `code/`. [Socratic Tutor v3: canonical architecture](v3-architecture.md) is the record of how it runs: packages, tokens, tables, queues, lint rules. Where the two differ, that page wins. This page is the wider design: why the system has this shape, the parts v3 has built, and the parts still to build (courses as a shared catalogue, corpora, saved beats, FSRS-6, our own hosted agent). Each section says which of its parts are built. What is in progress is in [current state](current-state.md).
+> **Status.** The v3 rebuild is the code in `code/`. [Socratic Tutor v3: canonical architecture](v3-architecture.md) is the record of how it runs: packages, tokens, tables, queues, lint rules. Where the two differ, that page wins. This page is the wider design: why the system has this shape, the parts v3 has built, and the parts still to build. Wave 3 and the Effect Diagram 3 lanes built the shared catalogue, corpora, the live stage, FSRS-6 and our own hosted agent; [Wave 4](#wave-4) builds the terminal and iOS apps, code morph and narration, the course studio, billing and the public landing page. Each section says which of its parts are built. What is in progress is in [current state](current-state.md).
 
 ## Summary
 
-A hosted Socratic tutor. Each learner's skill maps, evidence and review schedule live in their own Durable Object on Cloudflare; courses, their source texts and saved beats will live in a shared catalogue. The tutor is a frontend that any agent can drive: the agent decides what to teach and talks with the learner, and the server keeps the record. Three ways in, all through the same contracts:
+A hosted Socratic tutor. Each learner's skill maps, evidence and review schedule live in their own Durable Object on Cloudflare; courses, their source texts and saved beats live in a shared catalogue. The tutor is a frontend that any agent can drive: the agent decides what to teach and talks with the learner, and the server keeps the record. Three ways in, all through the same contracts:
 
 - **The learner's own agent** (Claude Code, claude.ai, Cursor) over MCP, with OAuth or a personal token. Built.
-- **The Effect UI web app**, where a learner sees what is due, follows a session live and, later, corrects their data. Today, Course, Session and Settings are built; the session page shows the skills moving, not the stage yet.
-- **Our own hosted agent**, optional, for learners without one. It drives the same session page. Designed, not built.
+- **The Effect UI web app**, where a learner sees what is due, follows a session live on its stage, reads the sources and corrects their data. Every page is built, and `/welcome` gives a visitor a lesson to try with no account. The terminal app and the iOS app come in Wave 4, on the same contracts.
+- **Our own hosted agent**, optional, for learners without one. It drives the same session page. Built in Wave 3 with a learner's own key; the Hosted plan that runs it for them comes with billing in Wave 4.
 
 The code is Effect 4.2.1 throughout, the frontend is Effect UI on the web and on iOS, the infrastructure is one Alchemy stack, and the contract, error-text and boundary patterns come from Ratstack, copied rather than depended on. The screens follow the design system ([DECISIONS.md](../research/design-system/DECISIONS.md), decisions 1 to 33): there is no chat panel of ours, the tutor's words are captions on the stage, pictures are our own drawings, and colour carries only signals. The server enforces the level rules and the review schedule; the agent teaches, and an answer is graded by the agent's own report, or later by a structured rating from our model, through a `Grader` service. Levels and reviews never come from a model.
 
@@ -28,9 +28,9 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 - **`OAuthStore`**, one Durable Object class with SQLite storage. The object named `oauth` holds every OAuth client, grant and token, through a KV-shaped adapter passed to the library as `OAUTH_KV`. A second object, `notifications`, holds webhook endpoints and which reminders were sent. It can be split by key prefix later if one object's throughput becomes the limit (settled 2026-12-16).
 - **`/api/*`, the web API.** An `HttpApi` projected from the same contracts, with cookie sessions, plus three routes that aren't tutoring tools: `/api/me`, `/api/agents` and the live socket `/api/live?course=<id>`.
 - **Learner Durable Object, one per learner.** The only place learner data lives: events, levels, sessions, personal tokens, settings, jobs, transcripts and an outbox. One writer per learner, so writes are serialized for free.
-- **Global D1, a directory.** `learners`, `learner_alarms` and `tombstones`, beside Better Auth's tables. No tokens, no time zones and no learning data. The course catalogue joins it in M3.
-- **Course content, in M3.** R2 holds source texts and saved beat bodies, keyed by SHA-256; a Vectorize index holds chunk embeddings. An ingestion queue splits each added source along its reference units and embeds the chunks with Workers AI. None of this is deployed by the stack yet.
-- **Background work.** Each learner's object sets its own alarm for the next due review and drains its outbox to two queues, each with a dead-letter queue: notifications (a signed webhook, or email through Cloudflare Email Sending) and pseudonymous analytics facts (NDJSON in R2). An hourly sweep for lost alarms and the account-deletion Workflow are designed, not built.
+- **Global D1, a directory.** `learners`, `learner_alarms` and `tombstones`, beside Better Auth's tables. No tokens, no time zones and no learning data. The course catalogue sits beside it, through `packages/course/src/db` (Wave 3).
+- **Course content.** R2 holds source texts and saved beat bodies, keyed by SHA-256; a Vectorize index holds chunk embeddings. An ingestion queue splits each added source along its reference units and embeds the chunks with Workers AI. The code is in `packages/course` (Wave 3), and the stack's Vectorize index and ingestion queue come with the Wave 4 operations lane.
+- **Background work.** Each learner's object sets its own alarm for the next due review and drains its outbox to two queues, each with a dead-letter queue: notifications (a signed webhook, or email through Cloudflare Email Sending) and pseudonymous analytics facts (NDJSON in R2). An hourly sweep for lost alarms and account deletion are built (`apps/api/src/background/`, Wave 3).
 
 **One `record_check`, end to end:**
 
@@ -41,14 +41,14 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 5. The handler calls the learner's object. In one synchronous transaction: idempotency lookup, exact rate limit, decide, append `CheckRecorded`, update the projection, queue the outbox rows.
 6. The result carries the new level and due date, and whether a raise is earned or what is still missing. Any open session page hears `ProjectionChanged` over its live socket and reads the course again.
 
-**One beat, end to end** (the stage's design; the tools aren't in v3 yet):
+**One beat, end to end** (built in Wave 3):
 
 1. The agent calls `find_beats` with the course and skill. A saved beat that fits comes back by id; otherwise the agent writes a new one, or asks our model to make one.
 2. The agent calls `show_beat`. The server checks the beat against its Schema, the course's skill map and the corpus: every citation such as `[[Meno 82b]]` must resolve, and each tutor-made item needs its "why". A beat that fails comes back as an `isError` result that says what to fix.
 3. The learner's object stores the picture with a revision and appends `DiagramShown`. The session page hears of it over the live socket, and a client that supports MCP Apps shows the same beat in the chat.
 4. The stage plays the beat: its captions in turn, with cues that mark or add a part as each word is reached.
 5. The learner answers by pressing a part of the picture, choosing an option or typing. A press is appended as `BoardActionRecorded`, and what they wrote joins the map as an `own` node.
-6. The agent judges the answer and calls `record_check` as above. How it hears of an answer given on the page is settled when this is built; polling with `read_answer` was removed in v3 and won't come back.
+6. The agent reads the answer with `read_answer`, which answers at once and never holds a request, judges it, and calls `record_check` as above. The page sends it with the HTTP-only `submit_answer`.
 
 ## Stack
 
@@ -57,20 +57,21 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 | Language | Effect 4.2.1, every `@effect/*` at the same exact version | Core stable; `http`, `http-api`, `ai`, `sql` and `ui` are unstable or experimental namespaces, allowed one by one in `tsconfig.base.json` | Services and Layers for every dependency, Schema at every boundary, tagged errors in every signature, `Effect.fn` spans |
 | MCP server | `effect/ai` `McpServer.layerHttpRequestScoped`, protocol `2026-07-28` only | Unstable | Toolkit registration, visibility per scope and per client, Skills extension, prompt fallback, elicitation by a signed round trip |
 | Contracts | `packages/capability`, after Ratstack's, with a `scope` on each contract | Ours | `defineContract` per tool, projected by `toToolkit` and `toHttpApi` |
-| Frontend | Effect UI from effect 4.2.1 (`effect/ui`, `effect/ui/html`, `effect/ui/kit`), `@effect/ui-native` 4.2.1 for iOS, `@effect/ui-devtools` 4.2.1 in dev | Experimental namespace, on npm with `effect` | `Html.component`, queries, the router, the kit, `@tutor/design-system` and `@tutor/ui` |
+| Frontend | Effect UI from effect 4.2.1 (`effect/ui`, `effect/ui/html`, `effect/ui/kit`), `@effect/ui-native` 4.2.1 on react-native 0.88.1 for iOS, `@effect/ui-devtools` 4.2.1 in dev | Experimental namespace, on npm with `effect` | `Html.component`, queries, the router, the kit, `@tutor/design-system` and `@tutor/ui` |
+| Terminal | `@effect/ui-opentui` 4.2.1 on `@opentui/core` 0.9.19 | Experimental | The terminal app, `@tutor/tui`, signing in by device code (Wave 4) |
 | Frontend hosting | `Cloudflare.Website.EffectUI` on the site's hostname | New in Alchemy beta.88 | Client-rendered, with `forward.ts` as its Worker entry; server rendering later |
 | Infrastructure | Alchemy 2.0.0-beta.88 with `@alchemy.run/cloudflare` and `@alchemy.run/better-auth` at the same version | Beta, breaking changes most releases | One stack: two Workers, the two object classes, D1, queues, R2, the Turnstile widget, the signing keys, email sending, alerts |
 | Learner store | Durable Object with SQLite, through Drizzle 1.0.0-rc.5 | Durable Objects GA; Drizzle a release candidate | One object per learner; migrations generated by `drizzle-kit` and applied when an object wakes |
 | Global store | Cloudflare D1 through Drizzle's Effect driver | GA; atomic `batch` only, no interactive transactions; read replicas in beta | The directory and Better Auth's tables; the course catalogue from M3 |
 | Web sign-in | Better Auth 1.7.30 through `@alchemy.run/better-auth`, magic links | Wrapper is beta | Cookie sessions on the site's hostname, Turnstile on sign-in |
 | OAuth for agents | `@cloudflare/workers-oauth-provider` 1.4.2 | Stable; advertises scopes but doesn't enforce them | CIMD, DCR, refresh rotation; grants in the `OAuthStore` Durable Object; scopes checked in our middleware |
-| Scheduler | A ladder of 1, 3, 7, 14, 30 and 60 days, behind `ReviewScheduler` | Ours | FSRS-6 through ts-fsrs joins as a second Layer in M4; ts-fsrs isn't a dependency yet |
-| Hosted agent | `@effect/ai-anthropic` with `Chat` and the same Toolkit | Unstable namespace; not a dependency yet | Bring-your-own key first; drives the session page and makes beats on request |
+| Scheduler | FSRS-6 through ts-fsrs 5.4.2, behind `ReviewScheduler`, beside the ladder of 1, 3, 7, 14, 30 and 60 days | Stable | 0.9 retention, a 365-day cap, no fuzz and no short-term steps, so a replay gives the same cards |
+| Hosted agent | `@effect/ai-anthropic` with `Chat` and the same Toolkit, in `@tutor/agent` | Unstable namespace | Built: the learner's own key first; it drives the session page and makes beats on request. The Hosted plan comes with `@tutor/billing` |
 | Email | Cloudflare Email Sending, with the site's hostname onboarded by `Cloudflare.Email.SendingSubdomain` | Public beta since 2026-04-16; mail to any address needs the Workers Paid plan | Magic links and review reminders |
 | Diagrams | `@effect-diagram/*` 3.0.0 from npm, behind `@tutor/diagram`, for the stage's diagrams; the design system's `Graph` for our own maps | Released; its `Board` and Effect UI views are marked experimental | `DiagramScene` draws any of its 33 types or Mermaid on the web, in a look made from our tokens. Skill maps, argument maps and iOS use `Graph`, coloured from the signal tokens |
-| Code on the stage | Our own code morph renderer over the design system's `Code`, `CodeLine` and `Token` | Ours; the morph is M5 | Lines with stable ids, slot values per step, tokens made on the server, a keyed diff with a CSS transition |
+| Code on the stage | Our own code morph renderer over the design system's `Code`, `CodeLine` and `Token`, in `@tutor/media` | Ours; the morph and narration are Wave 4 | Lines with stable ids, slot values per step, tokens made on the server, a keyed diff with a CSS transition |
 | Design system | `packages/design-system` (tokens and primitives) and `packages/ui` (components), each with a web and an iOS view | Ours | Every screen; [component plan](component-plan.md) and [component gallery](component-gallery.md) |
-| Corpus search | D1 full-text search plus Vectorize | GA; not built yet | `search_corpus`, `get_passage`, checking citations in beats |
+| Corpus search | D1 full-text search plus Vectorize, in `@tutor/course` | GA; search and citation checks built, embeddings in Wave 4 | `search_corpus`, `get_passage`, checking citations in beats |
 
 Why a Durable Object per learner: the data is megabytes per learner, nearly every query is about one learner, and there are two to five writers. One object gives a single writer for the cross-course review queue and rate limits, structural isolation, EU storage by jurisdiction and cheap deletes. Limits are 10 GB per object and 8 MB per row, so nothing needs splitting per course. Postgres stays a one-Layer fallback behind `LearnerStore`; cross-learner analytics are a one-way pseudonymous export.
 
@@ -94,27 +95,33 @@ code/
         OAuthStore.do.ts the OAuth and webhook store
         resources.ts     D1, the queues, the analytics bucket and the failures dataset
         site.ts          every address, from TUTOR_DOMAIN and the stage
-    web/                 the Effect UI app: pages, queries, the live session, forward.ts
+    web/                 the Effect UI app: pages, queries, the live session, the landing page, forward.ts
     gallery/             every component in every state, on web, phone, MCP and iOS
+    tui/                 the terminal app on OpenTUI (Wave 4)
+    ios/                 the iOS app on @effect/ui-native (Wave 4)
+    e2e/                 end-to-end tests across the Worker and its stores (Wave 4)
     infra/               alchemy.run.ts: the stack
   packages/
     domain/              ids, text codecs, errors, events, deciders, policy, the projection fold (pure)
-    scheduler/           ReviewScheduler and its ladder
+    scheduler/           ReviewScheduler: FSRS-6 and the ladder
     capability/          defineContract, toToolkit, toHttpApi, CallWatch
     core/                principal, surface, ports, capabilities (the contracts and handlers), SKILL.md, mcp.ts, api.ts
     learner-store/       the Learner object: schema, repositories, RPC, live socket; drizzle/ migrations
     auth/                stp_ tokens and the D1 directory; drizzle/ migrations
-    design-system/       tokens, and each primitive's options with its web and iOS view
-    diagram/             the types a diagram is sent, checked and stored as, over effect-diagram
-    ui/                  the components screens are made of: one logic file and two views each
-    course/, agent/      scaffolds for M3
+    design-system/       tokens, and each primitive's options with its web, iOS and terminal views
+    diagram/             effect-diagram 3: the look, engine, story, board, web views and agent verbs
+    media/               code morph and narration on one clock (Wave 4)
+    ui/                  the components screens are made of: one logic file and a view per surface
+    course/              shared courses, the catalogue, corpora, search, citations and seeds
+    agent/               the hosted agent, BeatWriter, the Decision grader, the FSRS-6 mastery engine
+    billing/             plans, budgets and payments for the Hosted plan (Wave 4)
   scripts/
     lint.ts              the repo's boundaries, and the separator rule
     write-generated.ts   writes skills/socratic-tutor/SKILL.md from packages/core/src/skill.ts
   skills/socratic-tutor/SKILL.md
 ```
 
-Planned: `packages/course` (the catalogue, corpus search, ingestion and beat checks, M3) and `packages/agent` (the hosted agent, `BeatWriter` and the `Grader`'s Decision layer, M3), which are empty scaffolds so far, and `apps/cli` (the web API from a terminal), which isn't in the repo yet.
+Thirteen packages and seven apps in all. `packages/course` and `packages/agent` were filled in Wave 3. `packages/media`, `packages/billing`, `apps/tui`, `apps/ios` and `apps/e2e` are Wave 4's: scaffolded, registered in the lint layers, and filled by their lanes. The terminal app replaces the `apps/cli` once planned.
 
 ### What may import what
 
@@ -309,23 +316,23 @@ Level rules, the rating map, the deciders and the projection are pure functions 
 
 ### Scheduler
 
-`ReviewScheduler.next(card, rating, now)` is pure and takes the time, so the object's projection can call it inside a transaction (settled 2026-12-16). The ladder is built. FSRS-6 joins as a second Layer in M4, chosen by the same `SCHEDULER` config:
+`ReviewScheduler.next(card, rating, now)` is pure and takes the time, so the object's projection can call it inside a transaction (settled 2026-12-16). The ladder and FSRS-6 are both built, chosen by the same `SCHEDULER` config. FSRS-6 runs on ts-fsrs 5.4.2 with its default weights, 0.9 retention, a 365-day cap, fuzz off and short-term steps off, so a new card's first review comes 1, 2, 3 or 8 days later for again, hard, good or easy. The landing page's lesson shows the same numbers. The sketch it grew from:
 
 ```ts
-// packages/scheduler/src/ReviewScheduler.ts (sketch for M4, over ts-fsrs 5.x)
+// packages/scheduler/src/ReviewScheduler.ts (the M4 sketch, over ts-fsrs 5.x)
 static readonly fsrs6 = Layer.sync(ReviewScheduler, () => {
   const f = fsrs(generatorParameters({ request_retention: 0.9, maximum_interval: 365, enable_fuzz: true }))
   return ReviewScheduler.of({ kind: "fsrs6", next: (card, rate, now) => fromFsrs(f.next(toFsrs(card), DateTime.toDate(now), ratingOf[rate]).card) })
 })
 ```
 
-FSRS fuzz must give the same answer on replay, or projections won't rebuild identically. If ts-fsrs doesn't seed it from the card and date, turn fuzz off.
+FSRS fuzz must give the same answer on replay, or projections won't rebuild identically, so it is off.
 
 Key tests: any arrival order of the same events gives the same state, a correct review never moves a due date earlier, and a wrong one never lengthens an interval.
 
 ### Grading
 
-Grading is a `Grader` service: one interface, with the implementation picked by a layer (settled 2026-12-17). Tracking stays pure rules. `canRaise`, the rating map and the scheduler take the graded outcome and never call a model, so levels and reviews replay the same way every time. The port and its `reported` layer are in `packages/core/src/ports/Grader.ts`; the Decision layer is a sketch.
+Grading is a `Grader` service: one interface, with the implementation picked by a layer (settled 2026-12-17). Tracking stays pure rules. `canRaise`, the rating map and the scheduler take the graded outcome and never call a model, so levels and reviews replay the same way every time. The port and its `reported` layer are in `packages/core/src/ports/Grader.ts`; the Decision layer is in `packages/agent/src/grader.ts` (Wave 3).
 
 ```ts
 // packages/agent/src/GraderDecision.ts (sketch for M3): one structured call to our model
@@ -706,16 +713,19 @@ The server's rules stay the only authority: a learner who presses "I know this, 
 
 | Page | Shows | State |
 | --- | --- | --- |
+| Landing (`/welcome`) | What the tutor is, a 60-second lesson from the Meno anyone can try with no account, the ways in (Claude Code, claude.ai, the terminal, the iPhone, the browser), and where a learner's data lives | Built in Wave 4. It is drawn without the app's shell, and nothing on it is sent or saved |
 | Today | Who is teaching now, how many reviews are due with the oldest three, your courses, and a way to connect an agent (decision 33) | Built, with `TodayScreen` from `@tutor/ui` |
-| Course | The skill map with levels, due dates and misconceptions; later its sources and pinned version | A list is built; `CourseHeader` and `SkillMap` are in the `cont/dashboard-ui` lane |
-| Session | One course as it is taught, live | Built: who is teaching and the skills moving. The stage's components are in the `cont/session-stage` lane |
-| Settings | Account and how to connect an agent; later tokens, connected agents, export, deletion, nudges, appearance, the learner's own model key | The first two are built; the rest are in the `cont/account-auth-ui` lane |
-| Skill, History | Level and what's missing, the retention curve, every check with who wrote it | Components in the `cont/dashboard-ui` lane; no page yet |
-| Discover, Reader, Start a course | Shared courses, a source at full length, a new course | Components in `@tutor/ui`; they need M3's catalogue |
+| Courses, Course | The catalogue with your courses, and one course's skill map with levels, due dates and misconceptions | Built in Wave 3 |
+| Session | One course as it is taught, live, on its stage | Built in Wave 3; our own agent on the stage comes with the Hosted plan in Wave 4 |
+| Skill, History | Level and what's missing, the retention curve, every check with who wrote it | Built in Wave 3 |
+| Reader | A source at full length, by its reference units | Built in Wave 3 |
+| Settings | Profile, tokens, connected agents, export, deletion, nudges, appearance, the learner's own model key | Built in Wave 3; a billing tab comes with the Hosted plan |
+| Studio (`/studio`) | A course's skill map and texts, to make and edit | Routed, with a stub page that the Wave 4 studio lane fills |
+| Device (`/device`) | Where a signed-in learner types the code a terminal shows | Not built, and no lane owns it yet. The API sends learners there |
 
 Every stored string from an agent renders as plain text with its provenance: who wrote it and when, on two short lines rather than joined by a separator.
 
-Our own static pages (marketing, help, an installable SKILL.md page) are Markdown files compiled at build time with `MarkdownVite`, so no Markdown parser ships to the browser (settled 2026-12-16). None exist yet.
+Our own static pages (help, an installable SKILL.md page) are Markdown files compiled at build time with `MarkdownVite`, so no Markdown parser ships to the browser (settled 2026-12-16). None exist yet. The front door is not one of them: `/welcome` is an Effect UI page, so its lesson can run the real components.
 
 ### The session page's stage
 
@@ -742,7 +752,7 @@ If Effect UI ever has to go, the typed client, the Schemas, the contracts and ev
 
 ### The hosted agent
 
-Designed for M3, with nothing built. For learners without their own agent, our hosted agent runs Claude on our side with SKILL.md as the system prompt and the same Toolkit. It drives the session page just as an outside agent would, and writes beats with `BeatWriter`, so it can't do anything a learner's own agent couldn't.
+Built in Wave 3 (`packages/agent`): the agent, `BeatWriter`, the Decision grader and the FSRS-6 mastery engine, with a learner's own key. The Hosted plan, where we pay for the model within a budget shown before each session, comes with billing in Wave 4. For learners without their own agent, our hosted agent runs Claude on our side with SKILL.md as the system prompt and the same Toolkit. It drives the session page just as an outside agent would, and writes beats with `BeatWriter`, so it can't do anything a learner's own agent couldn't.
 
 ```ts
 // packages/agent/src/TutorAgent.ts (trimmed sketch)
@@ -829,14 +839,30 @@ The v3 rebuild changed the order: one clean backend first, then the components f
 
 1. **M0, the core, with claude.ai.** Built in v3: the Worker, the Learner object with events and projections, read and write tools over courses, the ladder, SKILL.md from the server, OAuth 2.1 with CIMD, DCR and the consent page, magic-link sign-in, and the stack. Missing: a page to make a personal token. Done when a course started in Claude Code resumes in a fresh chat two days later with reviews due, a claude.ai connector signed in through OAuth carries on the same course, and a repeated `event_id` records one check.
 2. **M1, any agent.** Built: the manage tools, paged export, alarms, reminders by webhook and email. To come: the fresh sign-in for manage actions, an export to download, the deletion Workflow, the sweep for lost alarms. Done when an export downloads and an account can be deleted from Settings.
-3. **M2, the web app and the stage.** Built: Today, Course, Session and Settings in their first form, and the live socket. In Wave 2: every component the remaining pages and the stage need. To come: the screens in Wave 3, the tools that show a picture, and the MCP App inline. Done when an agent in Claude Code shows a beat on the open Session page, the learner answers there, and the agent records the check.
+3. **M2, the web app and the stage.** Built: every page, the live socket and the stage, with `show_beat`, `update_stage` and `read_answer` (Wave 3), and the public landing page (Wave 4). To come: the MCP App inline. Done when an agent in Claude Code shows a beat on the open Session page, the learner answers there, and the agent records the check.
 4. **M3, courses and beats.** Courses with versions, enrolments and copying; corpora with `add_source`, search and citations; Passage scenes; the first public-domain texts; sharing by link or in public, with counts for owners; saved beats and `find_beats`; the paid plan that covers our model's beats; our hosted agent, which grades answers through the `Grader`'s Decision layer, with `BeatWriter`. The components and the citation checker are built. Done when a second learner enrols in a shared course and gets a saved beat with no model call.
-5. **M4, smarter tutoring.** FSRS-6, demotion by the server, the delayed final, BKT as advisory.
-6. **M5, extras.** The code morph, narration, server rendering if worth it, and the terminal app. iOS moved out of here and now comes with each component.
+5. **M4, smarter tutoring.** FSRS-6 and demotion by the server are built (Wave 3). To come: the delayed final, BKT as advisory.
+6. **M5, extras.** The code morph, narration and the terminal app are Wave 4's; server rendering if worth it. iOS moved out of here and now comes with each component, and the iOS app itself is Wave 4's too.
+
+### Wave 4
+
+Seven lanes, each on its own branch from the Wave 4 scaffold, each owning its files outright. [Current state](current-state.md#wave-4-by-lane) tracks them.
+
+| Lane | Delivers | Done when |
+| --- | --- | --- |
+| Integration, end to end and operations | The core's last contracts, the learner store and the Worker wired together, workflows, the Alchemy stack, CI, and `@tutor/e2e` | The end-to-end suite runs the first milestone against the Worker, and v3 deploys to `dev` |
+| Terminal app | `byasking`, the terminal app on OpenTUI, signed in by device code, with the components' terminal views | A learner signs in from a terminal and works through due reviews there |
+| iOS app | The iOS app on `@effect/ui-native`, signed in by a deep link | The same course and reviews open on an iPhone |
+| Code morph and narration | `@tutor/media`: code that changes in place step by step, and narration on the same clock | A beat with code plays its morph and narration in step, on the web and iOS |
+| Studio and corpora | The course studio at `/studio`, more seeds, ingest and embeddings | An owner makes a course with a skill map and a text, and learners can start it |
+| Billing and the hosted stage | `@tutor/billing`, the Hosted plan, our agent on the session page | A learner with no agent of their own takes a session within their budget |
+| Landing, showcase and docs | The public landing page with its lesson, the Studio and Landing routes, the gallery's interaction exhibits, and these docs | A visitor tries the lesson with no account, and the docs match the code |
+
+Left for after Wave 4: the `/device` page the terminal's sign-in needs, a choice of the EU at sign-up (every learner is placed in the global jurisdiction today), the MCP App inline, the delayed final and BKT.
 
 ## Open decisions
 
-One is open: how an agent hears of an answer given on the page, now that `read_answer` polling is gone. It is settled with the tools that show a picture.
+None is open on the design. How an agent hears of an answer given on the page was settled in Wave 3: the page sends it with `submit_answer`, and the agent reads it with `read_answer`, which answers at once, with `answered: false` while the learner is still thinking, and never holds a request.
 
 Settled on 2026-12-15: claude.ai works in the first release, so OAuth is in M0; one Durable Object per learner, with Postgres as the fallback; beats come from our own model or the learner's agent; the frontend is Effect UI with our own code morph; and the Diagram scene waits for `effect-diagram`'s release. (It came out as 3.0.0. `DiagramScene` draws with it on the web, and with our own `Graph` on iOS.)
 
@@ -850,7 +876,6 @@ Settled on 2026-12-19: the [v3 architecture](v3-architecture.md), with MCP `2026
 
 - Which MCP protocol versions claude.ai, ChatGPT and Cursor send today, since v3 answers only `2026-07-28`.
 - A claude.ai connector signing in through OAuth on a deployed v3 stage, and the live socket's WebSocket upgrade through the site's hostname.
-- Whether ts-fsrs fuzz is deterministic for the same card and date.
 - Durable Object pricing and the free-plan storage figure, which disagree between Cloudflare pages.
 - How claude.ai shows an MCP App: inline size, fullscreen, and whether it reloads between beats.
 - Whether Alchemy's local dev runs Vectorize, or dev stages need a shared remote index.

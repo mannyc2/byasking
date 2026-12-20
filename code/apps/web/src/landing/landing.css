@@ -1,0 +1,143 @@
+/*
+ * The landing page at /welcome. It has no shell, so it draws its own frame: a bar, one column, a foot. Colour, type
+ * and the components' looks come from tutor.css and @tutor/ui; this only lays the page out. Hue stays for signals.
+ */
+
+.l-page {
+  min-height: 100vh;
+  background: var(--n-ground);
+  color: var(--n-text);
+}
+
+.l-bar,
+.l-main,
+.l-foot {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: var(--sp-6);
+}
+
+.l-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-block: var(--sp-5);
+}
+
+.l-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-16);
+  padding-bottom: var(--sp-16);
+}
+
+/* Focus is moved here only to take the page to a section. The keyboard's own focus keeps its ring. */
+.l-main:focus:not(:focus-visible),
+.l-section:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.l-hero {
+  max-width: 46rem;
+  padding-top: var(--sp-12);
+}
+
+/* The one place the title is set larger than the scale's, so the page reads as a front page and not a screen. */
+.l-hero h1 {
+  font-size: clamp(40px, 7vw, 68px);
+  line-height: 1.04;
+}
+
+.l-lede {
+  max-width: 38rem;
+  color: var(--n-text-quiet);
+}
+
+.l-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  scroll-margin-top: var(--sp-6);
+}
+
+/* The stage beside the record on a wide window, the record under it on a narrow one. */
+.l-sandbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .l-sandbox {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+
+  .l-record {
+    position: sticky;
+    top: var(--sp-6);
+  }
+}
+
+.l-figure {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.l-figure svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* A way in reads at the width of a paragraph, and its code below it at the width of its longest line. */
+.l-guide {
+  max-width: 46rem;
+}
+
+#connect .p-code {
+  max-width: 46rem;
+}
+
+.l-steps,
+.l-includes {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.l-plan {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--n-line-strong);
+}
+
+.l-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-block: var(--sp-8);
+  border-top: 1px solid var(--n-line);
+}
+
+@media (max-width: 640px) {
+  .l-bar,
+  .l-main,
+  .l-foot {
+    padding-inline: var(--sp-4);
+  }
+
+  .l-main {
+    gap: var(--sp-12);
+  }
+
+  .l-hero {
+    padding-top: var(--sp-6);
+  }
+}
