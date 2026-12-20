@@ -243,6 +243,53 @@ describe("the hosted tutor on the phone", () => {
     )
   )
 
+  it.effect("draws a diagram beat as parts to press, sends the one picked, and opens its outline in words", () => {
+    const diagram = {
+      _tag: "Diagram",
+      label: "How a check moves a level",
+      nodes: [
+        { id: "check", text: "A check", madeBy: "source" },
+        { id: "level", text: "The level", madeBy: "source" }
+      ],
+      edges: [{ from: "check", to: "level", words: "raises" }],
+      outline: [
+        { text: "A check", depth: 0 },
+        { text: "raises the level", depth: 1 }
+      ],
+      signals: {}
+    }
+    return lesson(({ play, store, tell }) =>
+      Effect.gen(function* () {
+        const stateOf = (name: string) => {
+          const node = play.root.get(named(name))
+          return node._tag === "Text" ? undefined : node.props["accessibilityState"]
+        }
+        yield* tell(store.showBeat(shows(1, "Check and level", { scene: diagram })))
+        yield* said(play)
+        yield* play.expect(named("How a check moves a level")).toExist()
+        // The outline is shut until asked for, and says it is.
+        yield* play.expect(Locator.text("raises the level")).toBeAbsent()
+        expect(stateOf("In words")).toEqual({ expanded: false })
+        yield* play.fire(named("In words"), "press", { x: 0, y: 0 })
+        yield* play.expect(Locator.text("raises the level")).toExist()
+        expect(stateOf("In words")).toEqual({ expanded: true })
+
+        yield* play.fire(named("The level"), "press", { x: 0, y: 0 })
+        expect(stateOf("The level")).toEqual({ selected: true })
+        yield* play.fire(named("A check"), "press", { x: 0, y: 0 })
+        expect(stateOf("A check")).toEqual({ selected: true })
+        expect(stateOf("The level")).toEqual({ selected: false })
+        yield* play.fire(bar, "input", { value: "The check does" })
+        yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+        yield* play.expect(saying("Cursor is thinking")).toExist()
+        expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({
+          pickedNodeId: "check",
+          text: "The check does"
+        })
+      })
+    )
+  })
+
   it.effect("gives the words back when a turn fails", () =>
     lesson(
       ({ play }) =>
@@ -291,6 +338,8 @@ describe("the end of a session on the phone", () => {
     lesson(({ play, state, store, tell }) =>
       Effect.gen(function* () {
         yield* tell(store.showBeat(shows(1, "The square")))
+        yield* play.expect(Locator.text("The square")).toExist()
+        // The server shows no beats once it closes: the summary is from what the screen saw.
         state.closed = true
         state.course = geometry("cursor", 4)
         yield* tell(Effect.void)
@@ -298,6 +347,17 @@ describe("the end of a session on the phone", () => {
         yield* play.expect(Locator.text("You worked on Area.")).toExist()
         yield* play.expect(Locator.text("Levels that changed")).toExist()
         yield* play.expect(named("Done")).toExist()
+      })
+    )
+  )
+
+  it.effect("says the session ended with nothing to sum up when it closed before any beat", () =>
+    lesson(({ play, state, tell }) =>
+      Effect.gen(function* () {
+        state.closed = true
+        yield* tell(Effect.void)
+        yield* TestClock.adjust("1 minute")
+        yield* play.expect(Locator.text("The session ended before anything was shown.")).toExist()
       })
     )
   )

@@ -8,6 +8,7 @@ import { AppState } from "@effect/ui-native/kit"
 import { DateTime, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 import type { Socket } from "effect/socket"
+import type { AudioPlayer } from "@tutor/media"
 import { RouterStack } from "effect/ui"
 import { IosApp } from "./App.ts"
 import { DEEP_LINK_PREFIXES, IosRoute } from "./routes.ts"
@@ -28,6 +29,8 @@ export type Platform = {
   readonly haptics: Layer.Layer<Haptics>
   /** How the live connection is opened. */
   readonly sockets: Layer.Layer<Socket.WebSocketConstructor>
+  /** What plays the tutor's voice: the linked native module, the silent clock, or a test's log. */
+  readonly audio: Layer.Layer<AudioPlayer>
 }
 
 /**
@@ -36,7 +39,14 @@ export type Platform = {
  */
 export const layerServices = (platform: Platform) => {
   const auth = Auth.layer.pipe(Layer.provide(TokenVault.layer), Layer.provide(platform.vault))
-  const shared = Layer.mergeAll(auth, Network.layer, platform.preferences, platform.haptics, platform.sockets)
+  const shared = Layer.mergeAll(
+    auth,
+    Network.layer,
+    platform.preferences,
+    platform.haptics,
+    platform.sockets,
+    platform.audio
+  )
   const http = layerAuthenticated(platform.http).pipe(Layer.provideMerge(shared))
   return Layer.mergeAll(
     Outbox.layer.pipe(Layer.provideMerge(http)),

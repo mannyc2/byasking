@@ -329,3 +329,31 @@ export const sharedCourse = {
   publishedAt: at,
   mine: false
 }
+
+/** Claude on the web, let in through a browser. */
+export const grant = {
+  grantId: "grant-1",
+  agent: "claude_ai",
+  host: "claude.ai",
+  scopes: ["tutor:read"],
+  lastUsedAt: at
+}
+
+/** A Pro plan a third of the way through December's budget. Money is in micro-cents. */
+export const plan = {
+  plan: "pro",
+  status: "active",
+  currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+  cancelAtPeriodEnd: false,
+  manageable: true,
+  period: { monthKey: "2026-12", startsAt: "2026-12-01T00:00:00.000Z", endsAt: "2027-01-01T00:00:00.000Z" },
+  spend: {
+    monthKey: "2026-12",
+    usedMicroCents: 150_000_000,
+    capMicroCents: 500_000_000,
+    percentUsed: 30,
+    warningAt80: false,
+    exhausted: false,
+    byoActive: false
+  }
+}

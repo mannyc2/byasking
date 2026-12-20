@@ -6,7 +6,7 @@ import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { UiSchema } from "effect/ui"
 import { TurnEvent } from "../../services/hostedTutor.ts"
-import { SessionLive } from "../../services/live.ts"
+import { type LiveCourse, SessionLive } from "../../services/live.ts"
 
 /** What the learner is about to send. Several of these can go together, and any one is enough. */
 export const Draft = Schema.Struct({
@@ -22,6 +22,33 @@ export const Draft = Schema.Struct({
 export type Draft = typeof Draft.Type
 
 export const emptyDraft: Draft = { text: "", picked: null, choice: null, span: null, sure: "asking", replaces: null }
+
+/**
+ * What the session came to while the screen watched it: the server shows no beats once a session closes, so the
+ * summary at the end is made from this.
+ */
+export const Ran = Schema.Struct({
+  skills: Schema.Array(SkillId),
+  /** Beats answered: each but the last one asked, and the last if its answer is in. */
+  checks: Schema.Int,
+  firstAt: Schema.DateTimeUtc,
+  lastAt: Schema.DateTimeUtc
+})
+export type Ran = typeof Ran.Type
+
+/** The session so far, from the beats the stage shows, or what was kept of them once it closed and shows none. */
+export const ranOf = (ran: Ran | null, { beats, pendingAnswer }: LiveCourse["stage"]): Ran | null => {
+  const first = beats[0]
+  const last = beats.at(-1)
+  if (first === undefined || last === undefined) return ran
+  const asked = beats.slice(0, -1).filter(({ ask }) => ask !== null).length
+  return {
+    skills: [...new Set(beats.map(({ skillId }) => skillId))],
+    checks: asked + (pendingAnswer === null ? 0 : 1),
+    firstAt: first.createdAt,
+    lastAt: last.createdAt
+  }
+}
 
 /** What's open over the screen. One at a time. */
 export const Panel = UiSchema.TaggedEnum({
@@ -88,6 +115,7 @@ export const SessionModel = Schema.Struct({
   reached: Schema.Boolean,
   /** A session was open while the screen was, so one with none now has ended. */
   open: Schema.Boolean,
+  ran: Schema.NullOr(Ran),
   turn: Schema.NullOr(Turn),
   /** The learner's time, in the phone's zone. `null` until the first tick. */
   now: Schema.NullOr(Schema.DateTimeZoned)
@@ -115,6 +143,7 @@ export const freshModel: SessionModel = {
   news: null,
   reached: false,
   open: false,
+  ran: null,
   turn: null,
   now: null
 }

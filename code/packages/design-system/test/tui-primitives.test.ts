@@ -6,6 +6,7 @@ import { UiSchema, type View } from "effect/ui"
 import { Locator, TestHost } from "effect/ui/testing"
 import { type Signal, State } from "../src/options/index.ts"
 import * as Tui from "../src/tui/index.ts"
+import { ansi256 } from "../src/tui/theme.ts"
 import { dark, light } from "../src/tokens.ts"
 
 const Sent = UiSchema.TaggedEnum({
@@ -61,6 +62,26 @@ describe("a terminal's colours", () => {
     const all = Tui.paletteOf("light", "truecolor")
     expect(Object.keys(few.colors)).toEqual(Object.keys(all.colors))
     expect(few.colors).not.toEqual(all.colors)
+  })
+
+  it.each(["light", "dark"] as const)("have every %s role from tokens.ts, at every depth", (name) => {
+    const theme = name === "light" ? light : dark
+    for (const depth of ["truecolor", "ansi256", "mono"] as const) {
+      const { colors } = Tui.paletteOf(name, depth)
+      for (const [role, hex] of Object.entries(theme.neutral)) {
+        if (role !== "scrim") expect(colors[`@${role}`]?.hex).toBe(hex)
+      }
+      for (const [kind, parts] of Object.entries(theme.signal)) {
+        for (const [part, hex] of Object.entries(parts)) {
+          // With no colour a hue is ink on the recessed grey, and its glyph says which it is.
+          const plain = part === "fill" ? theme.neutral.sunken : theme.neutral.text
+          expect(colors[`@${kind}.${part}`]?.hex).toBe(depth === "mono" ? plain : hex)
+        }
+      }
+      for (const { hex, index } of Object.values(colors)) {
+        expect(index).toBe(depth === "truecolor" ? undefined : ansi256(hex))
+      }
+    }
   })
 })
 

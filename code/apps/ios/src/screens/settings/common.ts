@@ -23,7 +23,8 @@ export const GROUPS: ReadonlyArray<{ readonly title: string; readonly items: Rea
       { tab: "profile", label: "Profile", symbol: "person.crop.circle" },
       { tab: "agents", label: "Connected agents", symbol: "link" },
       { tab: "tokens", label: "Tokens", symbol: "key.horizontal" },
-      { tab: "key", label: "Tutor key", symbol: "key.viewfinder" }
+      { tab: "key", label: "Tutor key", symbol: "key.viewfinder" },
+      { tab: "plan", label: "Plan and usage", symbol: "creditcard" }
     ]
   },
   {

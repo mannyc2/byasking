@@ -1,6 +1,7 @@
 /** The agents that can reach the learner's courses, and a way to cut one off. */
 import { Native } from "@effect/ui-native"
-import type { AgentGrant } from "@tutor/ui/account/logic"
+import { Stack, Text } from "@tutor/design-system/native"
+import { type AgentGrant, agentName } from "@tutor/ui/account/logic"
 import { ConnectedAgents } from "@tutor/ui/account/native"
 import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -37,6 +38,18 @@ const grantsOf = (
     lastUsed: lastUsedAt,
     state: revoked.includes(grantId) ? "Revoked" : revoking.includes(grantId) ? "Revoking" : "Active"
   }))
+
+/** The agents the server knows reach the courses, before it can say which grant lets each in. */
+const KnownAgents = <M>(h: Native.Tags<M>, known: ReadonlyArray<AgentGrant["agent"]>) =>
+  Stack(h, { gap: 3 }).children(
+    known.length === 0
+      ? Text(h, { tone: "quiet" }).children("No agents connected.")
+      : Stack(h, { gap: 2 }).children(...known.map((agent) => Text(h, {}).key(agent).children(agentName({ agent })))),
+    known.length > 0 &&
+      Text(h, { role: "small", tone: "muted" }).children(
+        "Access can't be revoked from the phone yet. Revoke it on the web, in Settings, under Connected agents."
+      )
+  )
 
 export const AgentsSection = Native.component({
   name: "AgentsSection",
@@ -97,14 +110,9 @@ export const AgentsSection = Native.component({
         onRetry: AgentsMessage.PressedRetry(),
         missing: "Access"
       } as const
-      // Until the server lists grants, the agents it knows of show without a way to revoke them.
+      // Until the server lists grants, the agents it knows of show with no way to revoke them: there is no grant to name.
       if (AsyncResult.isFailure(grants) && isNotThereYet(grants.cause)) {
-        return Loaded(h, agents, retry, ({ agents: known }) =>
-          ConnectedAgents(h, {
-            ...controls,
-            grants: known.map((agent) => ({ key: agent, agent, host: "", scopes: [], lastUsed: null, state: "Active" }))
-          })
-        )
+        return Loaded(h, agents, retry, ({ agents: known }) => KnownAgents(h, known))
       }
       return Loaded(h, grants, retry, (list) =>
         ConnectedAgents(h, { ...controls, grants: grantsOf(list, model.revoking, model.revoked) })

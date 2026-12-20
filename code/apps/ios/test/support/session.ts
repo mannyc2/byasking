@@ -9,6 +9,7 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { Locator, Play, TestHost } from "effect/ui/testing"
 import { layerServices } from "../../src/main.ts"
 import { SessionScreen } from "../../src/screens/SessionScreen.ts"
+import { AudioLog } from "../../src/services/audio.ts"
 import { HapticLog } from "../../src/services/haptics.ts"
 import { Preferences, SecureStore } from "../../src/services/storage.ts"
 import { fakeSockets, type FakeSocket, TOKEN } from "./phone.ts"
@@ -92,7 +93,8 @@ export const tutorApi = Effect.gen(function* () {
     requests: [] as Array<{ readonly path: string; readonly method: string; readonly headers: Record<string, string> }>
   }
   const stage = Effect.map(Effect.orDie(store.courseStage({ courseId })), (now) =>
-    json(CourseStage, state.closed ? { ...now, sessionId: null } : now)
+    // As the server does: a closed session shows no beats.
+    json(CourseStage, state.closed ? { ...now, sessionId: null, beats: [] } : now)
   )
   const answer = (path: string, method: string, body: string | undefined): Reply => {
     switch (path) {
@@ -151,9 +153,10 @@ export const onPhone = (http: Layer.Layer<HttpClient.HttpClient>, dialled?: (soc
     vault: SecureStore.layerMemory({ bearer: TOKEN }),
     preferences: Preferences.layerMemory(),
     haptics: HapticLog.layer,
-    sockets
+    sockets,
+    audio: AudioLog.layer
   })
-  const layer = Layer.mergeAll(services, HapticLog.layer).pipe(
+  const layer = Layer.mergeAll(services, HapticLog.layer, AudioLog.layer).pipe(
     Layer.provideMerge(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
   )
   return { layer, sockets: opened }

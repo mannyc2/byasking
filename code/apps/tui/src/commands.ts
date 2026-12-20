@@ -9,14 +9,19 @@ import { TutorTuiApi } from "./api.ts"
 import { Auth, CredentialStore } from "./auth.ts"
 import { APP_NAME, Server } from "./config.ts"
 import type { ApiFailed } from "./http.ts"
+import { THEMES, type Theme } from "./look.ts"
 import { TuiRoute } from "./routes.ts"
 
 export const VERSION = "0.1.0"
 
-/** Opens the app at an address of its own. It's apart, so the other commands never load a terminal renderer. */
-export class Launcher extends Context.Service<Launcher, { readonly open: (url: string) => Effect.Effect<void> }>()(
-  "@tutor/tui/commands/Launcher"
-) {}
+/**
+ * Opens the app at an address of its own, in `theme` if one was asked for. It's apart, so the other commands never
+ * load a terminal renderer.
+ */
+export class Launcher extends Context.Service<
+  Launcher,
+  { readonly open: (url: string, theme?: Theme) => Effect.Effect<void> }
+>()("@tutor/tui/commands/Launcher") {}
 
 /** A command that can't do its job. The message says what to do, and the command exits with 1. */
 export class CommandFailed extends Schema.TaggedError<CommandFailed, { readonly brand: unique symbol }>()(
@@ -65,7 +70,14 @@ const printed = <A, I>(schema: Schema.Codec<A, I>, value: A) =>
     Console.log(JSON.stringify(encoded, null, 2))
   )
 
-const open = (url: string) => Effect.flatMap(Launcher, (launcher) => launcher.open(url))
+/** A theme for this run only. The one picked in Settings is kept for the next. */
+const theme = Flag.Literals("theme", THEMES).pipe(
+  Flag.withDescription("Light, dark, or system to follow the terminal, for this run only"),
+  Flag.optional
+)
+
+const open = (url: string, picked: Option.Option<Theme>) =>
+  Effect.flatMap(Launcher, (launcher) => launcher.open(url, Option.getOrUndefined(picked)))
 
 const login = Command.make(
   "login",
@@ -207,8 +219,11 @@ const courses = Command.make(
 
 const start = Command.make(
   "start",
-  { courseId: Argument.String("courseId").pipe(Argument.withDescription(`An id from ${APP_NAME} courses`)) },
-  Effect.fn(function* ({ courseId }) {
+  {
+    courseId: Argument.String("courseId").pipe(Argument.withDescription(`An id from ${APP_NAME} courses`)),
+    theme
+  },
+  Effect.fn(function* ({ courseId, theme: picked }) {
     const list = yield* asLearner((api) => api.courses)
     const course = list.courses.find((each) => each.courseId === courseId)
     if (course === undefined) {
@@ -216,7 +231,7 @@ const start = Command.make(
         message: `You have no course with the id ${courseId}. Run ${APP_NAME} courses to see yours.`
       })
     }
-    yield* open(TuiRoute.Session.href({ params: { courseId: course.courseId } }))
+    yield* open(TuiRoute.Session.href({ params: { courseId: course.courseId } }), picked)
   })
 ).pipe(
   Command.withDescription("Open a course's session"),
@@ -226,13 +241,14 @@ const start = Command.make(
 /** With nothing after it, the app opens: on Today, or on signing in when nobody is. */
 export const byasking = Command.make(
   APP_NAME,
-  {},
-  Effect.fn(function* () {
+  { theme },
+  Effect.fn(function* ({ theme: picked }) {
     const { source } = yield* Auth
-    yield* open((yield* source) === "none" ? TuiRoute.Login.href() : TuiRoute.Today.href())
+    yield* open((yield* source) === "none" ? TuiRoute.Login.href() : TuiRoute.Today.href(), picked)
   })
 ).pipe(
   Command.withDescription("Your tutor in the terminal"),
+  Command.withExamples([{ command: `${APP_NAME} --theme dark`, description: "Open the app in the dark theme" }]),
   Command.withSubcommands([login, logout, status, due, courses, start])
 )
 

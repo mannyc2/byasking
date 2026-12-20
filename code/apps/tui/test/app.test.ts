@@ -229,7 +229,7 @@ describe("The words on every screen", () => {
     ["/reader/meno/meno-text?ref=80d"],
     ["/sessions/meno"],
     ["/sessions/meno", lesson],
-    ...["profile", "agents", "tokens", "key", "nudges", "appearance", "export", "delete"].map((tab) => [
+    ...["profile", "agents", "tokens", "key", "plan", "nudges", "appearance", "export", "delete"].map((tab) => [
       `/settings?tab=${tab}`
     ])
   ] as ReadonlyArray<readonly [string, Record<string, Answer>?]>

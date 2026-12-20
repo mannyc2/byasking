@@ -12,6 +12,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, RouterStack, Subscription, UiSchema } from "effect/ui"
 import { goBack, SwitchTab } from "./navigation.ts"
 import { IosRoute, isPublic, returnRoute, signInRoute, Tab, tabOf, tabRoot } from "./routes.ts"
+import { AgeGateLive, Attest } from "./services/ageGate.ts"
 import { AppearanceLive, RestoreLook } from "./services/appearance.ts"
 import { Auth, AuthState, Network, networkChanges } from "./services/auth.ts"
 import { PlayHaptic } from "./services/haptics.ts"
@@ -105,8 +106,10 @@ export const IosApp = Native.component({
           const held = gate(state, top)
           return held === undefined || $.model.gating ? next : next.evolve({ gating: true }).run(held)
         }
+        // Signed in just now, not found signed in at launch: the server hears the age the gate was answered with.
+        const told = $.model.auth?._tag === "SignedOut" ? next.run(Attest.make().pipe(Command.asNoop)) : next
         // In again: back to where sign-in was asked for.
-        return top._tag === "SignIn" ? next.run(resetTo(returnRoute(top.search.return_to))) : next
+        return top._tag === "SignIn" ? told.run(resetTo(returnRoute(top.search.return_to))) : told
       },
       NetworkChanged: ($, { online }) => {
         const next = $.evolve({ online })
@@ -195,5 +198,7 @@ export const IosApp = Native.component({
     }
   })
   .pipe(
-    Component.provide(Layer.mergeAll(SwitchTab.layer, PlayHaptic.layer, FlushOutbox.layer, AppearanceLive, ReadsLive))
+    Component.provide(
+      Layer.mergeAll(SwitchTab.layer, PlayHaptic.layer, FlushOutbox.layer, AppearanceLive, ReadsLive, AgeGateLive)
+    )
   )

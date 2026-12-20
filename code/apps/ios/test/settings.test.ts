@@ -1,52 +1,26 @@
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
-import { IosRoute, type SettingsTab } from "../src/routes.ts"
+import type { SettingsTab } from "../src/routes.ts"
 import { Look, LOOK_KEY } from "../src/services/appearance.ts"
 import { Preferences } from "../src/services/storage.ts"
-import { button, named, openApp, phone, tab, TOKEN } from "./support/phone.ts"
-import { EMAIL, onTop, SECRET, settingsServer } from "./support/settings.ts"
-
-type Server = ReturnType<typeof settingsServer>
-type Opened = {
-  readonly play: Effect.Success<typeof openApp>
-  readonly device: TestDevice.TestDevice
-  readonly api: ReturnType<typeof phone>["api"]
-}
-
-const tap = { x: 0, y: 0 }
-
-/** Signed in, on Settings' list, through its tab. */
-const inSettings = <A, E, R>(server: Server, body: (opened: Opened) => Effect.Effect<A, E, R>) => {
-  const { api, layer } = phone({ answer: server.answer, token: TOKEN })
-  return Effect.gen(function* () {
-    const play = yield* openApp
-    yield* play.fire(tab("Settings"), "press", tap)
-    yield* play.expect(button("Profile")).toExist()
-    const device = yield* TestDevice.TestDevice
-    return yield* body({ play, device, api })
-  }).pipe(Effect.scoped, Effect.provide(layer))
-}
-
-const top = ({ play }: Opened) => play.root.model()?.stack.at(-1)?.route
-
-const sectionRoute = (tabName?: SettingsTab) =>
-  IosRoute.Settings({ search: tabName === undefined ? {} : { tab: tabName } })
-
-/** From the list into a section by its row. */
-const open = (opened: Opened, label: string) => opened.play.fire(button(label), "press", tap)
-
-const bodies = (opened: Opened, method: string, path: string) =>
-  opened.api
-    .sent(path)
-    .flatMap((sent) => (sent.method === method && sent.body !== undefined ? [JSON.parse(sent.body)] : []))
-
-const calls = (opened: Opened, method: string, path: string) =>
-  opened.api.sent(path).filter((sent) => sent.method === method).length
+import { type Answer, button, named, tab } from "./support/phone.ts"
+import {
+  bodies,
+  calls,
+  EMAIL,
+  inSettings,
+  onTop,
+  open,
+  SECRET,
+  sectionRoute,
+  settingsServer,
+  tap,
+  top
+} from "./support/settings.ts"
 
 describe("SettingsScreen", () => {
-  it.live("lists the eight sections, and opens each on its own screen with Back to the list", () =>
+  it.live("lists the nine sections, and opens each on its own screen with Back to the list", () =>
     inSettings(settingsServer(), (opened) =>
       Effect.gen(function* () {
         const { play } = opened
@@ -55,6 +29,7 @@ describe("SettingsScreen", () => {
           ["Connected agents", "agents", button("Revoke")],
           ["Tokens", "tokens", button("Make token")],
           ["Tutor key", "key", button("Save key")],
+          ["Plan and usage", "plan", button("Manage billing on the web")],
           ["Nudges", "nudges", named("Remind me about reviews")],
           ["Appearance", "appearance", named("Reading pace")],
           ["Export your data", "export", button("Prepare an export")],
@@ -168,13 +143,15 @@ describe("SettingsScreen", () => {
     )
   })
 
-  it.live("asks in an alert before deleting: Cancel keeps the account, Delete schedules it and signs out", () => {
+  it.live("asks in an alert before deleting, keeps the learner in for the 7 days, and cancels the deletion", () => {
     const server = settingsServer()
     return inSettings(server, (opened) =>
       Effect.gen(function* () {
         const { device, play } = opened
         yield* open(opened, "Delete your account")
         yield* play.fire(button("Delete account"), "press", tap)
+        const asked = device.log().filter((entry) => JSON.stringify(entry).includes("Delete your account?"))
+        expect(JSON.stringify(asked)).toContain("You can cancel here until")
         device.answerAlert("Cancel")
         yield* TestHost.settle
         expect(calls(opened, "POST", "/api/account/delete")).toBe(0)
@@ -182,11 +159,33 @@ describe("SettingsScreen", () => {
 
         yield* play.fire(button("Delete account"), "press", tap)
         device.answerAlert("Delete account")
-        yield* play.expect(tab("Settings")).toBeAbsent()
+        yield* play.expect(button("Cancel deletion")).toExist()
         expect(calls(opened, "POST", "/api/account/delete")).toBe(1)
-        expect(calls(opened, "POST", "/auth/sign-out")).toBe(1)
         expect(server.state.account.status).toBe("deleting")
-        expect(top(opened)?._tag).toBe("SignIn")
+        // Still signed in, on the same screen, with the day it goes.
+        expect(calls(opened, "POST", "/auth/sign-out")).toBe(0)
+        expect(top(opened)).toEqual(sectionRoute("delete"))
+        yield* play.expect(tab("Settings")).toExist()
+        yield* play.expect(Locator.text("Your account will be deleted on", { exact: false })).toExist()
+        yield* play.expect(button("Delete account")).toBeAbsent()
+
+        yield* play.fire(button("Cancel deletion"), "press", tap)
+        yield* play.expect(Locator.text("Deletion cancelled. Your account stays as it is.")).toExist()
+        expect(calls(opened, "POST", "/api/account/delete/undo")).toBe(1)
+        expect(server.state.account.status).toBe("active")
+      })
+    )
+  })
+
+  it.live("shows the deletion already scheduled, with Cancel deletion, on signing in during the 7 days", () => {
+    const server = settingsServer()
+    server.state.account = { status: "deleting", deleteAfter: "2026-12-27T09:00:00.000Z" }
+    return inSettings(server, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        yield* open(opened, "Delete your account")
+        yield* play.expect(Locator.text("Your account will be deleted on", { exact: false })).toExist()
+        yield* play.expect(button("Cancel deletion")).toExist()
       })
     )
   })
@@ -247,6 +246,58 @@ describe("SettingsScreen", () => {
       })
     )
   })
+
+  it.live("shows a revoke working with its dialog open, says why one failed, and revokes on another try", () => {
+    const server = settingsServer()
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let tries = 0
+    const answer = (url: URL, method: string, body: string | undefined): Answer => {
+      if (method !== "DELETE" || url.pathname !== "/api/grants/grant_cursor") return server.answer(url, method, body)
+      tries += 1
+      const down = () => Response.json({ error: "unavailable" }, { status: 500 })
+      return tries === 1 ? Effect.promise(() => held.then(down)) : server.answer(url, method, body)
+    }
+    return inSettings({ answer }, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        yield* open(opened, "Connected agents")
+        yield* play.expect(Locator.text("Cursor")).toExist()
+        yield* play.fire(button("Revoke"), "press", tap)
+        yield* play.expect(Locator.text("It can't record checks and sessions")).toExist()
+        yield* play.fire(button("Revoke access"), "press", tap)
+        // Working: the dialog stays, and neither of its buttons sends anything.
+        yield* play.expect(button("Revoking")).toExist()
+        yield* play.expect(button("Revoke access")).toBeAbsent()
+        release()
+        yield* play.expect(Locator.text("Access didn't save. Try again.")).toExist()
+        yield* play.expect(button("Revoke access")).toExist()
+        expect(server.state.grants).toHaveLength(1)
+        yield* play.fire(button("Revoke access"), "press", tap)
+        yield* play.expect(button("Revoke access")).toBeAbsent()
+        yield* play.expect(Locator.text("No agents connected")).toExist()
+        expect(tries).toBe(2)
+        expect(server.state.grants).toEqual([])
+      })
+    )
+  })
+
+  it.live("lists the agents it knows with no way to revoke one while the server has no grants", () =>
+    inSettings(settingsServer({ grants: false }), (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        yield* open(opened, "Connected agents")
+        yield* play.expect(Locator.text("Cursor")).toExist()
+        yield* play
+          .expect(Locator.text("Revoke it on the web, in Settings, under Connected agents", { exact: false }))
+          .toExist()
+        yield* play.expect(button("Revoke")).toBeAbsent()
+        expect(opened.api.requests.filter(({ method }) => method === "DELETE")).toEqual([])
+      })
+    )
+  )
 
   it.live("prepares an export and hands it to the share sheet", () =>
     inSettings(settingsServer(), (opened) =>

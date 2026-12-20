@@ -1,10 +1,11 @@
-/** The outside world on a computer: the network, the config directory, the clock's zone and random ids. */
+/** The outside world on a computer: the network, the config directory, the clock's zone, random ids and a browser. */
 // One module at a time: the package's index also loads its Redis client, which isn't installed.
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as NodeSocket from "@effect/platform-node/NodeSocket"
 import { DateTime, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { FetchHttpClient } from "effect/http"
+import { Browser } from "./browser.ts"
 import { KeptFiles, Server } from "./config.ts"
 import { Exports } from "./exportData.ts"
 
@@ -16,5 +17,6 @@ export const PlatformLive = Layer.mergeAll(
   DateTime.layerCurrentZoneLocal,
   Server.layer,
   KeptFiles.layer,
-  Exports.layer
+  Exports.layer,
+  Browser.layer
 ).pipe(Layer.provideMerge(NodeServices.layer))

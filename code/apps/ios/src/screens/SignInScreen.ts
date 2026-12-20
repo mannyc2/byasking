@@ -8,7 +8,9 @@ import { Native } from "@effect/ui-native"
 import { Share } from "@effect/ui-native/kit"
 import { checkAge } from "@tutor/ui/account/logic"
 import { DateTime, Redacted, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { Command, Component } from "effect/ui"
+import { AgeGateLive, GetAgeAnswer, KeepAgeAnswer } from "../services/ageGate.ts"
 import { PlayHaptic } from "../services/haptics.ts"
 import { PollDeviceCode, RequestLink, SignInLive, StartDeviceCode, UseToken } from "../services/signIn.ts"
 import type { DeviceGrant, LinkOutcome } from "../services/signIn.ts"
@@ -21,6 +23,7 @@ const started = (): SignInModel => ({
   step: "age",
   birth: "",
   age: { _tag: "Asking" },
+  kept: "none",
   email: "",
   link: { _tag: "Idle" },
   waiting: { _tag: "Waiting" },
@@ -53,7 +56,14 @@ export const SignInScreen = Native.component({
     now: Schema.NullOr(Schema.DateTimeZoned)
   }),
   model: SignInModel,
-  message: SignInMessage
+  message: SignInMessage,
+  queries: {
+    known: {
+      query: GetAgeAnswer,
+      args: () => ({}),
+      onChange: (known) => (AsyncResult.isSuccess(known) && known.value !== null ? SignInMessage.KnewAge() : undefined)
+    }
+  }
 })
   .make({
     init: started,
@@ -70,9 +80,17 @@ export const SignInScreen = Native.component({
           case "Blocked":
             return $.evolve({ age: { _tag: "Blocked" } })
           case "Passed":
-            return $.evolve({ age: { _tag: "Passed" }, step: "email" })
+            return $.evolve({ age: { _tag: "Passed" }, step: "email" }).run(
+              KeepAgeAnswer.make({ birth: $.model.birth }).pipe(Command.asNoop)
+            )
         }
       },
+      // This device passed the gate before: no need to ask again, unless the learner set that answer aside.
+      KnewAge: ($) =>
+        $.model.kept !== "none" || $.model.step !== "age" || $.model.age._tag !== "Asking" || $.model.birth !== ""
+          ? $
+          : $.evolve({ age: { _tag: "Passed" }, step: "email", kept: "used" }),
+      PressedAgeAgain: ($) => $.evolve({ step: "age", age: { _tag: "Asking" }, birth: "", kept: "ignored" }),
       TypedEmail: ($, { email }) =>
         $.evolve({ email, link: $.model.link._tag === "Failed" ? { _tag: "Idle" } : $.model.link }),
       PressedSend: ($) =>
@@ -141,7 +159,7 @@ export const SignInScreen = Native.component({
     },
     view: (h, model) => SignInView(h, model, h.props)
   })
-  .pipe(Component.provide([SignInLive, PlayHaptic.layer]))
+  .pipe(Component.provide([SignInLive, PlayHaptic.layer, AgeGateLive]))
 
 const linkAfter = (outcome: LinkOutcome, retryAt: DateTime.Utc): SignInModel["link"] => {
   switch (outcome._tag) {

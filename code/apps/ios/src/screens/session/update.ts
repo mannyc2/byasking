@@ -15,6 +15,7 @@ import {
   emptyDraft,
   freshModel,
   Panel,
+  ranOf,
   SessionDefinition,
   SessionMessage as Message,
   type SessionModel
@@ -68,6 +69,7 @@ const heard = SessionDefinition.update("Heard", ($) => {
     before: model.before ?? levels,
     reached: model.reached || connected,
     open: model.open || stage.sessionId !== null,
+    ran: ranOf(model.ran, stage),
     news: news ?? model.news
   }
   // A turn still coming in stays. One that's over gives way to the beat it made.

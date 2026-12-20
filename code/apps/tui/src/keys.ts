@@ -12,7 +12,8 @@ export const screenKeys = {
   ],
   Course: [
     { key: "s", label: "Start" },
-    { key: "m", label: "Map or list" }
+    { key: "m", label: "Map or list" },
+    { key: "t", label: "Sources" }
   ],
   Skill: [{ key: RAISE_KEY, label: "Raise the level" }],
   Reader: [
@@ -68,7 +69,8 @@ const inSession: ReadonlyArray<KeyHint> = [
   { key: "j", label: "Just tell me" },
   { key: "c", label: "Change what the tutor took you to mean" },
   { key: "w", label: "Why the tutor thinks so" },
-  { key: "o", label: "A diagram in words" }
+  { key: "o", label: "A diagram in words" },
+  { key: "s", label: "The course's sources, at what's cited" }
 ]
 
 /** Everything that works here, for the card that lists it. In a session, numbers pick a choice first. */

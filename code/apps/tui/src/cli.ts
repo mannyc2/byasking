@@ -9,11 +9,11 @@ import { PlatformLive } from "./platform.ts"
 const LauncherLive = Layer.effect(
   Launcher,
   Effect.map(Effect.context<Layer.Success<typeof PlatformLive>>(), (platform) => ({
-    open: (url) =>
+    open: (url, theme) =>
       Effect.flatMap(
         Effect.promise(() => import("./launch.ts")),
         // It reads the same settings that were read to get here, so there's nothing left in them to refuse.
-        ({ launch }) => Effect.orDie(Effect.provideContext(launch(url), platform))
+        ({ launch }) => Effect.orDie(Effect.provideContext(launch(url, theme), platform))
       )
   }))
 )
