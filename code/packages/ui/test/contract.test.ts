@@ -12,8 +12,9 @@ describe("the components", () => {
 
   it("style every class they use, and use every class they style", () => {
     const views = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".web.ts"))
+    const sheets = readdirSync(src, { encoding: "utf8" }).filter((file) => file.endsWith(".css"))
     const classesIn = (file: string) =>
       readFileSync(new URL(file, src), "utf8").match(/(?<![\w-])c-[a-z]+(?:-[a-z]+)*/g) ?? []
-    expect([...new Set(classesIn("ui.css"))].sort()).toEqual([...new Set(views.flatMap(classesIn))].sort())
+    expect([...new Set(sheets.flatMap(classesIn))].sort()).toEqual([...new Set(views.flatMap(classesIn))].sort())
   })
 })
