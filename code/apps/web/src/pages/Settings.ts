@@ -1,41 +1,97 @@
-import { Heading, stack, Text } from "@tutor/design-system/web"
-import { Layer, Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
-import { Component, Head, UiSchema } from "effect/ui"
+import { Tabs } from "@tutor/design-system/web"
+import { Schema } from "effect"
+import type { HttpClient } from "effect/http"
+import { Command, Head, Router, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AppRoute } from "../routes.ts"
-import { Account } from "../services/Account.ts"
-import { GetMe } from "../services/GetMe.ts"
-import { Failure, Loading, Page, SignInLink } from "./parts.ts"
+import { AppRoute, SettingsTab } from "../routes.ts"
+import { AgentsTab } from "../services/settings/AgentsTab.ts"
+import { AppearanceTab } from "../services/settings/AppearanceTab.ts"
+import { DeleteTab } from "../services/settings/DeleteTab.ts"
+import { ExportTab } from "../services/settings/ExportTab.ts"
+import { KeyTab } from "../services/settings/KeyTab.ts"
+import { NudgesTab } from "../services/settings/NudgesTab.ts"
+import { ProfileTab } from "../services/settings/ProfileTab.ts"
+import { TokensTab } from "../services/settings/TokensTab.ts"
+import { Loading, Screen } from "./parts.ts"
 
-/** Who is signed in, and how an agent connects. */
+const tabs: ReadonlyArray<{ readonly value: SettingsTab; readonly label: string }> = [
+  { value: "profile", label: "Profile" },
+  { value: "agents", label: "Connected agents" },
+  { value: "tokens", label: "Tokens" },
+  { value: "export", label: "Export your data" },
+  { value: "delete", label: "Delete your account" },
+  { value: "nudges", label: "Nudges" },
+  { value: "appearance", label: "Appearance" },
+  { value: "key", label: "Tutor key" }
+]
+
+const titleOf = (tab: SettingsTab) => tabs.find(({ value }) => value === tab)?.label ?? "Settings"
+
+const SettingsMessage = UiSchema.TaggedEnum({ PickedTab: { tab: SettingsTab } })
+
+/**
+ * SAFETY: the tabs read and write through the app's HttpClient, which main.ts provides at the root for every page. The
+ * design system's Tabs takes a panel that needs nothing, so the requirement is dropped here and met by the root.
+ */
+const panel = <M>(content: View.Content<M, HttpClient.HttpClient>) => content as unknown as View.Content<M, never>
+
+/** The learner's settings, a tab each. The tab is in the address, so a link can open any of them. */
 export const Settings = Html.component({
   name: "Settings",
+  props: Schema.Struct({
+    tab: SettingsTab,
+    now: Schema.NullOr(Schema.DateTimeZoned),
+    narrow: Schema.Boolean
+  }),
   model: Schema.Struct({}),
-  message: UiSchema.TaggedEnum({}),
-  queries: { me: { query: GetMe, args: () => ({}) } }
-})
-  .make({
-    init: () => ({}),
-    update: {},
-    head: () => [Head.title("Settings")],
-    view: (h) =>
-      Page(h, "Settings")(
-        stack(h.section, { gap: 2 }).children(
-          Heading(h, 2).children("Account"),
-          AsyncResult.match(h.queries.me, {
-            onInitial: () => Loading(h, "Checking your sign-in."),
-            onFailure: ({ cause }) => Failure(h, { cause, what: "your account", returnTo: AppRoute.Settings.href() }),
-            onSuccess: ({ value: { email } }) =>
-              email === null
-                ? Text(h).children(SignInLink(h, AppRoute.Settings.href()), " to use your courses here.")
-                : [Text(h, { tone: "muted" }).children("Signed in as"), Text(h).children(email)]
-          })
-        ),
-        stack(h.section, { gap: 2 }).children(
-          Heading(h, 2).children("Connect your agent"),
-          Text(h).children("Add this site's address, followed by ", h.code("/mcp"), ", as an MCP server in your agent.")
-        )
+  message: SettingsMessage
+}).make({
+  init: () => ({}),
+  update: {
+    PickedTab: ($, { tab }) =>
+      $.run(Router.replace(AppRoute, AppRoute.Settings({ search: { tab } })).pipe(Command.asNoop))
+  },
+  head: ({ props }) => [Head.title(`${titleOf(props.tab)} settings`)],
+  view: (h) => {
+    const { narrow, now, tab } = h.props
+    if (now === null) return Screen(h, "Settings")(Loading(h, "Loading your settings."))
+    const key = `settings:${tab}`
+    const shown = (() => {
+      switch (tab) {
+        case "profile":
+          return ProfileTab(h, { key, props: { now } })
+        case "agents":
+          return AgentsTab(h, { key, props: { now } })
+        case "tokens":
+          return TokensTab(h, { key, props: { now } })
+        case "export":
+          return ExportTab(h, { key, props: { now } })
+        case "delete":
+          return DeleteTab(h, { key, props: { now } })
+        case "nudges":
+          return NudgesTab(h, { key })
+        case "appearance":
+          return AppearanceTab(h, { key })
+        case "key":
+          return KeyTab(h, { key })
+      }
+    })()
+    return Screen(
+      h,
+      "Settings"
+    )(
+      Tabs(
+        h,
+        {
+          key: "tabs",
+          label: "Settings",
+          value: tab,
+          tabs,
+          vertical: !narrow,
+          onPick: (picked) => SettingsMessage.PickedTab({ tab: picked })
+        },
+        panel(shown)
       )
-  })
-  .pipe(Component.provide(GetMe.layer.pipe(Layer.provide(Account.layerHttp))))
+    )
+  }
+})

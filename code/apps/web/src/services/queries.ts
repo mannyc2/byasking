@@ -1,8 +1,8 @@
 import { Effect, Layer } from "effect"
 import { Query } from "effect/ui"
 import { CourseList } from "@tutor/core/capabilities/courses"
-import { CourseView, DueReviews } from "@tutor/core/views"
-import { CourseId } from "@tutor/domain"
+import { CourseView, DueReviews, SkillHistory } from "@tutor/core/views"
+import { CourseId, SkillId } from "@tutor/domain"
 import { ApiClient, ApiFailed, asApiFailed } from "./apiClient.ts"
 
 export class ListCourses extends Query.Service<ListCourses>()("tutor/web/ListCourses", {
@@ -42,7 +42,30 @@ export class GetCourse extends Query.Service<GetCourse>()("tutor/web/GetCourse",
   )
 }
 
+/** As many checks of one skill as one answer holds. */
+export const MOST_CHECKS = 50
+
+/** One skill's checks and level changes, newest first. */
+export class GetSkillHistory extends Query.Service<GetSkillHistory>()("tutor/web/GetSkillHistory", {
+  args: { courseId: CourseId, skillId: SkillId },
+  success: SkillHistory,
+  error: ApiFailed,
+  staleTime: "10 seconds"
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      ApiClient,
+      (client) =>
+        ({ courseId, skillId }) =>
+          asApiFailed(client.read.get_skill_history({ query: { courseId, skillId, limit: MOST_CHECKS } }))
+    )
+  )
+}
+
 /** Every read the pages make, over the typed client. Only HttpClient is left for the entry module. */
-export const ReadsLive = Layer.mergeAll(ListCourses.layer, GetDueReviews.layer, GetCourse.layer).pipe(
-  Layer.provide(ApiClient.layer)
-)
+export const ReadsLive = Layer.mergeAll(
+  ListCourses.layer,
+  GetDueReviews.layer,
+  GetCourse.layer,
+  GetSkillHistory.layer
+).pipe(Layer.provideMerge(ApiClient.layer))

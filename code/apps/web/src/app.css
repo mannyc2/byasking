@@ -1,29 +1,27 @@
-/* The pages' layout. Colours, type and the primitives' own looks come from tutor.css. */
-.t-app {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: var(--sp-4) var(--sp-5) var(--sp-8);
+/* The app's own layout. Colours, type, the shell and the components' looks come from tutor.css and @tutor/ui. */
+
+/* A line of text stays readable on a wide window. The session's stage takes the whole width. */
+.c-shell:not([data-layout="session"]) .c-shell-main > * {
+  max-width: 960px;
 }
-.t-top {
-  min-height: 56px;
-  margin-bottom: var(--sp-6);
-}
+
+/* The session page's skill list, until it moves onto the stage. */
 .t-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-/* Off the page until the keyboard reaches it. */
-.t-skip {
-  position: absolute;
-  top: var(--sp-2);
-  left: var(--sp-2);
-  z-index: 1;
-  background: var(--n-surface);
+
+/* Settings > Appearance > Motion. "Device" leaves it to prefers-reduced-motion, which tutor.css follows. */
+:root[data-motion="reduce"] {
+  --d-quick: 0ms;
+  --d-base: 0ms;
+  --d-reveal: 0ms;
+  --d-scene: 0ms;
 }
-.t-skip:not(:focus) {
-  clip-path: inset(50%);
-}
-.t-app > main:focus {
-  outline: none;
+:root[data-motion="full"] {
+  --d-quick: 120ms;
+  --d-base: 200ms;
+  --d-reveal: 320ms;
+  --d-scene: 480ms;
 }
