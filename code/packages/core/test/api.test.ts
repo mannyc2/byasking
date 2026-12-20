@@ -103,7 +103,11 @@ layer(serverFor(everything))("TutorApi", (it) => {
       const { sessionId } = yield* write.start_session({ payload: { eventId: uuid(2), courseId: course } })
       const view = yield* read.get_course({ params: { courseId: course } })
       expect(view.skills.map((skill) => skill.skillId)).toEqual(["tables", "proofs"])
-      expect(yield* read.get_due_reviews({ query: { limit: 5 } })).toEqual({ dueNow: [], dueLaterToday: [] })
+      expect(yield* read.get_due_reviews({ query: { limit: 5 } })).toEqual({
+        dueNow: [],
+        dueLaterToday: [],
+        nextDueAt: null
+      })
       expect((yield* read.whoami()).timeZone).toBe("UTC")
       yield* write.end_session({ payload: { eventId: uuid(3), sessionId } })
       expect((yield* manage.export_my_data({ query: {} })).events.map((r) => r.event._tag)).toEqual([

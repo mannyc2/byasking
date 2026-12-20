@@ -115,6 +115,7 @@ const services = (env: Env) =>
       routes: Effect.succeed(HttpServerResponse.empty({ status: 404 }))
     }),
     Layer.mock(OAuthServer, {
+      address: "https://tutor.test/mcp",
       routes: Effect.succeed(HttpServerResponse.empty({ status: 404 })),
       stepUp: () => HttpServerResponse.empty({ status: 403 })
     }),

@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Schema } from "effect"
+import { Array as Arr, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Principal } from "@tutor/core"
 import { LIVE_PRINCIPAL_HEADER } from "@tutor/learner-store/live"
@@ -43,13 +43,40 @@ const live = Effect.gen(function* () {
   return yield* (yield* Learners).live(principal, HttpServerRequest.fromWeb(upgrade))
 })
 
+/**
+ * GET /api/agents: the agents that can reach this learner's courses, the latest let in first, and the address to give
+ * another. An agent gets in by the consent page or with a personal token.
+ */
+const agents = Effect.gen(function* () {
+  if (isCrossSite(yield* HttpServerRequest.HttpServerRequest)) {
+    return problem(403, "cross_origin", "This call didn't come from the tutor's own pages.")
+  }
+  const user = yield* (yield* WebAccounts).currentUser
+  if (Option.isNone(user)) return problem(401, "signed_out", "Sign in to see your agents.")
+  const principal = yield* webPrincipal(user.value)
+  const oauth = yield* OAuthServer
+  const [granted, tokens, now] = yield* Effect.all(
+    [oauth.agentsOf(user.value.id), (yield* Learners).object(principal).listCredentials({}), DateTime.now],
+    { concurrency: "unbounded" }
+  )
+  const held = tokens.flatMap(({ agent, expiresAt }) =>
+    Option.exists(expiresAt, (end) => !DateTime.isGreaterThan(end, now)) ? [] : [agent]
+  )
+  return HttpServerResponse.jsonUnsafe(
+    { agents: Arr.dedupe([...granted, ...held]), address: oauth.address },
+    { headers: { "cache-control": "no-store" } }
+  )
+})
+
 const home = HttpServerResponse.text("Socratic tutor. Connect your agent to /mcp.")
 
 /** The web app's calls that aren't tutoring capabilities, and the OAuth library's own routes for everything else. */
 export const WebRoutes = Layer.mergeAll(
   HttpRouter.add("GET", "/", home),
   HttpRouter.add("GET", "/api/me", me),
-  HttpRouter.add("GET", "/api/live", live).pipe(Layer.provide(DirectoryMiddleware.layer)),
+  Layer.mergeAll(HttpRouter.add("GET", "/api/live", live), HttpRouter.add("GET", "/api/agents", agents)).pipe(
+    Layer.provide(DirectoryMiddleware.layer)
+  ),
   HttpRouter.add("*", "/api/*", problem(404, "not_found", "No such call.")),
   HttpRouter.add(
     "*",

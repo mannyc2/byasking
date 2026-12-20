@@ -11,7 +11,9 @@ export const CourseList = Schema.Struct({ courses: Schema.Array(CourseSummary) }
 export type CourseList = typeof CourseList.Type
 
 export const listCourses = defineContract("list_courses", {
-  description: "The courses this learner is enrolled in, with how many skills are due and the next skill to teach.",
+  description:
+    "The courses this learner is enrolled in, the last one taught first, with how many skills are due, the next " +
+    "skill to teach, and the agent tutoring it now.",
   scope: "tutor:read",
   input: NoInput,
   output: CourseList,

@@ -510,7 +510,7 @@ a.p-press { text-decoration: none; }
 .p-float { color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); box-shadow: 0 6px 20px color-mix(in srgb, var(--n-text) 12%, transparent); outline: none; }
 [data-theme="dark"] .p-float { box-shadow: none; }
 .p-overlay-title:focus { outline: none; }
-.p-dialog-place { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--sp-4); overflow: auto; overscroll-behavior: contain; }
+.p-dialog-place { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--sp-4); overflow: auto; overscroll-behavior: contain; }
 .p-dialog { display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 460px; padding: var(--sp-6); border-radius: var(--r-3); transition: opacity var(--d-base) var(--ease), transform var(--d-base) var(--ease); }
 .p-dialog[data-starting-style], .p-dialog[data-ending-style] { opacity: 0; transform: translateY(6px); }
 .p-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); margin-top: var(--sp-3); }

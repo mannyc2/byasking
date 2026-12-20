@@ -33,7 +33,7 @@ describe("SessionPage", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(SessionPageNoDeps, props)
       s.loaded("live", { course, connected: true })
-        .expect(Locator.text("No session right now. When your agent starts one for this course, it shows here."))
+        .expect(Locator.text("No session right now. Ask your agent to teach this course, and it shows here."))
         .toExist()
         .expect(Locator.text("Live"))
         .toBeAbsent()

@@ -55,8 +55,6 @@ export interface Exhibit {
   readonly renderTerminal?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
   /** The real iOS view, built from the native primitives. */
   readonly renderNative?: (<M>(h: Native.Tags<M>, ctx: RenderContext<M>) => View.Content<M, Router.Router>) | undefined
-  /** A mock-up of the iOS view, drawn with web primitives, until there's a real one. */
-  readonly renderIos?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
 }
 
 /**
@@ -66,7 +64,7 @@ export interface Exhibit {
 export type SurfaceSource = "live" | "native" | "mockup"
 
 export const sourceOf = (exhibit: Exhibit, surface: SurfaceId): SurfaceSource => {
-  if (surface === "ios") return exhibit.renderNative === undefined ? "mockup" : "native"
+  if (surface === "ios") return "native"
   return surface === "terminal" ? "mockup" : "live"
 }
 

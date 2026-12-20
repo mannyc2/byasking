@@ -51,8 +51,8 @@ The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole sessi
 | `coversPage` | Set it for anything that opens over the whole page. Its states then get a frame each on Variants, because two open dialogs can't share a page. |
 | `code` | Optional. The shortest real use of it. |
 | `renderWeb` | Required. Web and MCP both use it. |
-| `renderNative` | The real iOS view, from `@tutor/design-system/native` and `@tutor/ui/native`. Replaces `renderIos`. |
-| `renderTerminal`, `renderIos` | Mock-ups. If `surfaces` lists the terminal it needs `renderTerminal`; if it lists iOS it needs `renderNative` or `renderIos`, never both. |
+| `renderNative` | The real iOS view, from `@tutor/design-system/native` and `@tutor/ui/native`. If `surfaces` lists iOS it needs one. |
+| `renderTerminal` | A mock-up. If `surfaces` lists the terminal it needs one. |
 | `renderMatrix` | Optional. Without it, the Variants sheet is made from `states` and `variants`. |
 
 Rules for the render functions:

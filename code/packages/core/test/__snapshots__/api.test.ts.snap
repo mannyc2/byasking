@@ -783,6 +783,25 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activeAgent": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "claude_code",
+                                  "claude_ai",
+                                  "cursor",
+                                  "chatgpt",
+                                  "web",
+                                  "hosted",
+                                  "other",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
                           "courseId": {
                             "type": "string",
                           },
@@ -841,6 +860,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                           "skills",
                           "due",
                           "nextSkill",
+                          "activeAgent",
                         ],
                         "type": "object",
                       },
@@ -2946,10 +2966,21 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                       },
                       "type": "array",
                     },
+                    "nextDueAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
                   },
                   "required": [
                     "dueNow",
                     "dueLaterToday",
+                    "nextDueAt",
                   ],
                   "type": "object",
                 },
@@ -5085,7 +5116,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
     },
   },
   "get_due_reviews": {
-    "description": "Skills due for review now, then the rest due today, oldest first. Leave courseId out for every course.",
+    "description": "Skills due for review now, then the rest due today, oldest first, and when the next review comes after those due now. Leave courseId out for every course.",
     "input": {
       "definitions": {},
       "dialect": "draft-07",
@@ -5190,10 +5221,21 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
             },
             "type": "array",
           },
+          "nextDueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
         },
         "required": [
           "dueNow",
           "dueLaterToday",
+          "nextDueAt",
         ],
         "type": "object",
       },
@@ -5664,7 +5706,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
     },
   },
   "list_courses": {
-    "description": "The courses this learner is enrolled in, with how many skills are due and the next skill to teach.",
+    "description": "The courses this learner is enrolled in, the last one taught first, with how many skills are due, the next skill to teach, and the agent tutoring it now.",
     "input": {
       "definitions": {},
       "dialect": "draft-07",
@@ -5683,6 +5725,25 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
             "items": {
               "additionalProperties": true,
               "properties": {
+                "activeAgent": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "claude_code",
+                        "claude_ai",
+                        "cursor",
+                        "chatgpt",
+                        "web",
+                        "hosted",
+                        "other",
+                      ],
+                      "type": "string",
+                    },
+                    {
+                      "type": "null",
+                    },
+                  ],
+                },
                 "courseId": {
                   "type": "string",
                 },
@@ -5741,6 +5802,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
                 "skills",
                 "due",
                 "nextSkill",
+                "activeAgent",
               ],
               "type": "object",
             },

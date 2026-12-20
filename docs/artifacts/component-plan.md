@@ -45,7 +45,7 @@ In `code/packages/design-system`, on web and iOS unless noted, each with an exhi
 - **Overlays:** Dialog, Sheet, Peek, Menu and Toast. The plan's `overlay` became these five.
 - **Charts and graph:** LinePlot, BarPlot and Graph. The plan's `Plot` became the first two, and `Edge` is part of `Graph`.
 
-Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them; none has yet). `Embed` waits on whether free-form HTML beats are kept. Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
+Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them; none has yet). `Embed` isn't needed, because pictures in a session are our own drawings (decision 32). Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
 
 ### What stays and what changes
 
@@ -71,7 +71,6 @@ Moved to the components stage, where their first use will shape them: `selectabl
 | `Meter` | A value against a range, continuous or in steps, with its words for screen readers | LevelMeter, CourseProgress, AddSource | Kit Meter and Progress |
 | `Plot` | Small chart parts: frame with scales, line, area, cells, rule and a labelled mark | RetentionCurve, ReviewForecast | `h.svg` paths |
 | `Edge` and `graph` | Connects any two stage nodes, and lays out a small directed graph | ArgumentMap, SkillMap | SVG paths over a layered layout |
-| `Embed` | A sandboxed frame on the artifact origin with the `tutor` bridge for steps and answers | Free-form HTML beats, on the web only and only if they are kept | `iframe sandbox="allow-scripts"` |
 | `selectable` | Lets the learner select a span of text as an answer and reports it by reference | Passage, Reader, PassageNote | Selection ranges mapped to reference units |
 | `draggable` and `dropTarget` | Drag a node to a place or into an order, with a keyboard pick-up and put-down | ArgumentMap, DiagramScene, SkillMap editing | Pointer events plus kit SortableList |
 | `shortcut` and `Kbd` | Declares key bindings in logic so every surface binds the same keys, and shows a key | SessionShell, StepDots, KeyHints, AnswerBar, CommandLine | `HtmlKeyboard` |
@@ -112,7 +111,6 @@ All ten wrap kit components the way `TextField` does: a label always present, er
 | Icon | SVG set | A mapped SF Symbol per icon | One glyph per icon, with a plain-text fallback |
 | Plot | SVG | Native drawing | Braille and block characters |
 | Edge and graph | SVG paths | Native paths | An indented tree with box-drawing lines |
-| Embed | Sandboxed iframe | Not used: artifact blocks draw as native components | Not used: artifact blocks draw as terminal components |
 | Select and drag | Pointer and keyboard | Native text selection and drag | Keyboard only: move a cursor, mark a span, pick up and put down |
 | Shortcut | Keyboard handlers | Hardware keyboard commands | The main way in |
 | Announce | Live region | Accessibility announcement | Status line |
@@ -127,6 +125,7 @@ In `code/packages/ui`, on web and iOS, each with an exhibit in the gallery:
 
 - **Session:** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar.
 - **Every screen:** PageHeader, Section, EmptyState, ErrorState, DataList, LevelMeter, MissingEvidence, Due, Provenance, Citation, WhyPanel and ConfirmDialog.
+- **Today:** TodayScreen, AgentActivity with LiveDot, and ConnectAgent. The web app's page and the gallery draw the same TodayScreen.
 
 Each is one function that takes options, which is the `Default` of rule 1. The parts in the tables below are added when a screen needs another arrangement. Decision 29 in `DECISIONS.md` has the reasons and the other differences.
 
@@ -134,6 +133,7 @@ Not built, and why:
 
 - **CopyField** is the `Command` primitive, and **Notice** is `Notice`, `Band` and `Toast`.
 - **AgentMark** is a name in `agentNames`. A badge can come if a name alone turns out to be hard to spot.
+- **DueReviews** and **CourseProgress** are parts of TodayScreen, since nothing else shows them yet. **ReviewForecast** isn't on Today as agreed (decision 33). **StartCourse** waits for a way to make a course without an agent.
 - **FilterBar** waits for History, **StepUpPrompt** for Settings, and **KeyHints** for the session's own frame. Each has one user so far.
 
 | Component | Parts | Variants | States | Primitives |

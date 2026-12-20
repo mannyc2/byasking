@@ -48,8 +48,7 @@ describe("the gallery's standard", () => {
     expect(new Set(exhibit.states.map(({ id }) => id)).size).toBe(exhibit.states.length)
     for (const axis of exhibit.variants) expect(axis.options.map(({ value }) => value)).toContain(axis.defaultValue)
     expect(exhibit.surfaces.includes("terminal")).toBe(exhibit.renderTerminal !== undefined)
-    const iosViews = [exhibit.renderNative, exhibit.renderIos].filter((render) => render !== undefined)
-    expect(iosViews.length).toBe(exhibit.surfaces.includes("ios") ? 1 : 0)
+    expect(exhibit.surfaces.includes("ios")).toBe(exhibit.renderNative !== undefined)
   })
 
   it.effect.each(EXHIBITS.map((exhibit) => [exhibit.id, exhibit] as const))(

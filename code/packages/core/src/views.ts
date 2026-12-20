@@ -40,7 +40,9 @@ export const CourseSummary = Schema.Struct({
   version: CourseVersion,
   skills: Schema.Int,
   due: Schema.Int,
-  nextSkill: Schema.NullOr(NextSkill)
+  nextSkill: Schema.NullOr(NextSkill),
+  /** The agent tutoring the course right now. */
+  activeAgent: Schema.NullOr(Agent)
 })
 
 export const CourseView = Schema.Struct({
@@ -63,7 +65,12 @@ export const DueReview = Schema.Struct({
 })
 export type DueReview = typeof DueReview.Type
 
-export const DueReviews = Schema.Struct({ dueNow: Schema.Array(DueReview), dueLaterToday: Schema.Array(DueReview) })
+export const DueReviews = Schema.Struct({
+  dueNow: Schema.Array(DueReview),
+  dueLaterToday: Schema.Array(DueReview),
+  /** When the first review that isn't due yet comes up, on any day. */
+  nextDueAt: Schema.NullOr(Instant)
+})
 export type DueReviews = typeof DueReviews.Type
 
 export const CheckView = Schema.Struct({

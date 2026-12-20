@@ -23,7 +23,7 @@
   --d-reveal: 0ms;
   --d-scene: 0ms;
 }
-.g-frame[data-motion="reduce"] .g-live-dot {
+.g-frame[data-motion="reduce"] .c-live-dot {
   animation: none;
 }
 .g-frame[data-parts] [data-part] {
@@ -181,62 +181,9 @@
 .g-session-compact .g-session-captions {
   min-height: 0;
 }
-.g-today {
+.g-page {
   max-width: 760px;
   margin: 0 auto;
-}
-.g-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.g-row-item {
-  min-height: 56px;
-  padding: var(--sp-3) 0;
-  border-top: 1px solid var(--n-line);
-}
-.g-rows-compact .g-row-item {
-  min-height: 36px;
-  padding: var(--sp-2) 0;
-}
-.g-meter {
-  flex: none;
-}
-.g-meter-seg {
-  width: 14px;
-  height: 6px;
-  border: 1px solid var(--n-line-strong);
-  border-radius: var(--r-1);
-}
-.g-meter-on {
-  background: var(--n-action);
-  border-color: var(--n-action);
-}
-/* The web app's live dot (decision 22). */
-.g-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--n-action);
-  animation: g-pulse 1.2s ease-in-out infinite;
-}
-.g-live[data-connecting] .g-live-dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--n-text-muted);
-}
-@keyframes g-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .g-live-dot {
-    animation: none;
-  }
 }
 
 /* ---- terminal: a cell grid, so one size, one weight change and no boxes ---- */
@@ -379,9 +326,6 @@
   flex-direction: column;
   padding: var(--sp-4);
 }
-.g-ios-content {
-  flex: 1;
-}
 
 /* The system's windows. Fixed to the frame, which is the phone. */
 .g-ios-modal {
@@ -430,6 +374,9 @@
 .g-ios-segments > button {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--sp-2);
   font:
     500 13px/1 -apple-system,
@@ -501,11 +448,6 @@ button.g-native[aria-disabled="true"] {
   margin: var(--sp-2) 0;
   border-radius: 3px;
   background: var(--n-text);
-}
-.g-ios .g-ios-primary {
-  width: 100%;
-  min-height: 52px;
-  margin-top: auto;
 }
 
 @media (max-width: 640px) {

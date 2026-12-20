@@ -1,5 +1,6 @@
 import { Array as Arr, DateTime, HashMap, Option, Order, Result } from "effect"
 import {
+  type Agent,
   type CourseId,
   type CourseState,
   courseSkills,
@@ -65,20 +66,6 @@ export const focusOf = (snapshot: LearnerSnapshot, course: CourseState, rules: M
     Option.match({ onNone: () => nextToTeach(snapshot, course.courseId, rules), onSome: briefly })
   )
 
-export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): CourseList => ({
-  courses: Array.from(HashMap.values(snapshot.projection.courses), (course) => {
-    const skills = courseSkills(snapshot.projection, course)
-    return {
-      courseId: course.courseId,
-      title: course.title,
-      version: course.version,
-      skills: skills.length,
-      due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
-      nextSkill: nextToTeach(snapshot, course.courseId, rules)
-    }
-  }).sort((a, b) => (a.courseId < b.courseId ? -1 : 1))
-})
-
 /** An agent counts as still tutoring a course this long after its last call. */
 const LEASE = { minutes: 10 }
 
@@ -93,6 +80,31 @@ export const activeSessions = ({ now, projection }: LearnerSnapshot, courseId: C
     Order.flip(lastSeen)
   )
 
+/** The agent tutoring a course right now. */
+const activeAgent = (snapshot: LearnerSnapshot, courseId: CourseId): Agent | null =>
+  activeSessions(snapshot, courseId)[0]?.actor.agent ?? null
+
+/** Where the log last touched a course's skills. Making it counts, so a new course is the latest until another is taught. */
+const lastTouched = (skills: ReadonlyArray<SkillState>) => Math.max(0, ...skills.map(({ version }) => version))
+
+/** Every course, the last one taught first. */
+export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): CourseList => ({
+  courses: Array.from(HashMap.values(snapshot.projection.courses), (course) => ({
+    course,
+    skills: courseSkills(snapshot.projection, course)
+  }))
+    .sort((a, b) => lastTouched(b.skills) - lastTouched(a.skills))
+    .map(({ course: { courseId, title, version }, skills }) => ({
+      courseId,
+      title,
+      version,
+      skills: skills.length,
+      due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
+      nextSkill: nextToTeach(snapshot, courseId, rules),
+      activeAgent: activeAgent(snapshot, courseId)
+    }))
+})
+
 export const viewCourse = (snapshot: LearnerSnapshot, course: CourseState, rules: MasteryRules): CourseView => ({
   courseId: course.courseId,
   title: course.title,
@@ -103,7 +115,7 @@ export const viewCourse = (snapshot: LearnerSnapshot, course: CourseState, rules
     prerequisites: skill.prerequisites
   })),
   nextSkill: nextToTeach(snapshot, course.courseId, rules),
-  activeAgent: activeSessions(snapshot, course.courseId)[0]?.actor.agent ?? null
+  activeAgent: activeAgent(snapshot, course.courseId)
 })
 
 const byDueDate = Order.mapInput(Order.Number, (review: DueReview) => DateTime.toEpochMillis(review.dueAt))
@@ -131,7 +143,11 @@ export const dueReviews = (
     const now = planned.filter((review) => isPast(snapshot, review))
     const later = planned.slice(now.length)
     const isToday = (review: DueReview) => localDay(review.dueAt, snapshot.settings.timeZone) === today(snapshot)
-    return { dueNow: now.slice(0, limit), dueLaterToday: later.filter(isToday).slice(0, limit) }
+    return {
+      dueNow: now.slice(0, limit),
+      dueLaterToday: later.filter(isToday).slice(0, limit),
+      nextDueAt: later[0]?.dueAt ?? null
+    }
   }
   return courseId === undefined ? Result.succeed(read()) : Result.map(courseOf(snapshot, courseId), read)
 }

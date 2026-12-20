@@ -29,11 +29,8 @@ export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContex
   }
 }
 
-const IosScreen = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContext<M>) => {
-  const native = exhibit.renderNative
-  if (native !== undefined) return NativeView(h, (nativeH) => native(nativeH, ctx))
-  return exhibit.renderIos?.(h, ctx) ?? NotDrawn(h, "iOS")
-}
+const IosScreen = <M>(h: Html.H<M>, { renderNative }: Exhibit, ctx: RenderContext<M>) =>
+  renderNative === undefined ? NotDrawn(h, "iOS") : NativeView(h, (nativeH) => renderNative(nativeH, ctx))
 
 const NotDrawn = <M>(h: Html.H<M>, surface: string) =>
   Text(h, { role: "small", tone: "muted" }).children(`This exhibit has no ${surface} version yet.`)

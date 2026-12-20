@@ -38,16 +38,26 @@ export const fakeApi = (answer: (url: URL) => Response) => {
   return { layer, requests }
 }
 
-/** Answers for a learner with one course, or for a signed-out visitor. */
+/** Answers for a learner with one course and these agents, or for a signed-out visitor. */
 export const answersFor =
-  (email: string | null) =>
+  (email: string | null, agents: ReadonlyArray<string> = ["claude_code"]) =>
   (url: URL): Response => {
     if (url.pathname === "/api/me") return Response.json({ email })
     if (email === null) return Response.json({ error: "signed_out" }, { status: 401 })
     switch (url.pathname) {
       case "/api/courses":
         return Response.json({
-          courses: [{ courseId: "logic", title: "Logic", version: 1, skills: 2, due: 1, nextSkill: logic.nextSkill }]
+          courses: [
+            {
+              courseId: "logic",
+              title: "Logic",
+              version: 1,
+              skills: 2,
+              due: 1,
+              nextSkill: logic.nextSkill,
+              activeAgent: null
+            }
+          ]
         })
       case "/api/courses/logic":
         return Response.json(logic)
@@ -59,8 +69,10 @@ export const answersFor =
           level: 2,
           dueAt: "2026-12-19T08:00:00.000Z"
         }
-        return Response.json({ dueNow: [due], dueLaterToday: [] })
+        return Response.json({ dueNow: [due], dueLaterToday: [], nextDueAt: null })
       }
+      case "/api/agents":
+        return Response.json({ agents, address: "https://tutor.test/mcp" })
       default:
         return Response.json({ _tag: "UnknownCourse", courseId: url.pathname.split("/").at(-1) }, { status: 404 })
     }

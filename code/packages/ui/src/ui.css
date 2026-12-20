@@ -209,6 +209,35 @@
   padding-left: 1.2em;
 }
 
+/* Decision 22: a 6 px ink dot with a 1.2 s pulse, hollow while there is nothing to follow yet. */
+.c-live-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--n-action);
+  animation: live-pulse 1.2s ease-in-out infinite;
+}
+.c-live[data-connecting] .c-live-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--n-text-muted);
+  animation: none;
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-live-dot {
+    animation: none;
+  }
+}
+
+.c-today-start {
+  align-self: flex-start;
+}
+
 @media (hover: none) {
   .c-item-menu .p-press {
     opacity: 1;
@@ -230,5 +259,8 @@
   .c-list-end {
     grid-column: 2;
     justify-self: end;
+  }
+  .c-today-start {
+    align-self: stretch;
   }
 }

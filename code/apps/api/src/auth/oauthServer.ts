@@ -12,7 +12,7 @@ import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SCOPES } from "@tutor/capability"
 import { isPersonalToken } from "@tutor/auth"
 import { Jurisdiction, Principal, type Scope } from "@tutor/core"
-import { LearnerId, TokenId } from "@tutor/domain"
+import { Agent, LearnerId, TokenId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
 import { type KvBackend, kvNamespace } from "../oauthStore.ts"
 import { siteOrigin } from "../site.ts"
@@ -64,6 +64,8 @@ export class OAuthPlatform extends Context.Service<
 export class OAuthServer extends Context.Service<
   OAuthServer,
   {
+    /** Where agents reach the tutor. It is also the resource their tokens are for. */
+    readonly address: string
     /** Token, registration and metadata routes. */
     readonly routes: Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest>
     /** Checks the request's bearer token. A personal token is valid only if the caller has already verified it. */
@@ -86,6 +88,8 @@ export class OAuthServer extends Context.Service<
         readonly props: (client: { readonly id: string; readonly name: string }) => GrantProps
       }
     ) => Effect.Effect<globalThis.Headers, ConsentRefused>
+    /** The agents a user has let in, the latest first. Agents that were let in and have lapsed are gone. */
+    readonly agentsOf: (userId: string) => Effect.Effect<ReadonlyArray<Agent>>
   }
 >()("@tutor/api/auth/oauthServer") {
   /**
@@ -97,7 +101,9 @@ export class OAuthServer extends Context.Service<
     Effect.gen(function* () {
       const { domain, stage } = yield* WorkerConfig
       const { execution, kv } = yield* OAuthPlatform
-      const { authorization, resource } = makeServers(siteOrigin(domain, stage))
+      const origin = siteOrigin(domain, stage)
+      const address = `${origin}/mcp`
+      const { authorization, resource } = makeServers(origin, address)
 
       // The library swallows a failed token check into a 503, so the store reports its own failures. It runs in the
       // calling request's context, which is where that request's reporter and tracer are.
@@ -124,6 +130,7 @@ export class OAuthServer extends Context.Service<
         )
 
       return {
+        address,
         routes: Effect.gen(function* () {
           const request = yield* Effect.orDie(HttpServerRequest.toWeb(yield* HttpServerRequest.HttpServerRequest))
           const isResource = new URL(request.url).pathname.startsWith("/.well-known/oauth-protected-resource")
@@ -184,6 +191,13 @@ export class OAuthServer extends Context.Service<
           )
           approved.headers.set("location", redirectTo)
           return approved.headers
+        }),
+        agentsOf: Effect.fn("OAuthServer.agentsOf")(function* (userId) {
+          const oauth = authorization.getOAuthApi(yield* environment)
+          const { items } = yield* Effect.promise(() => oauth.listUserGrants(userId))
+          return items
+            .toSorted((a, b) => b.createdAt - a.createdAt)
+            .flatMap(({ metadata }) => (isGrantNote(metadata) ? [metadata.agent] : []))
         })
       }
     })
@@ -202,6 +216,8 @@ interface ResourceEnv extends OAuthEnv {
   readonly accept: (grant: Accepted) => void
 }
 
+/** What a grant's metadata says. `approveConsent` writes it, and the library hands it back untyped. */
+const isGrantNote = Schema.is(Schema.Struct({ agent: Agent }))
 const isScope = Schema.is(Schema.Literals(SCOPES))
 const isGrantProps = Schema.is(GrantProps)
 
@@ -215,10 +231,10 @@ const principalOf = ({ auth, props }: Accepted): Principal =>
         scopes: auth.scope.filter(isScope)
       }
 
-const makeServers = (origin: string) => {
+const makeServers = (origin: string, address: string) => {
   const authorization = new OAuthAuthorizationServer<OAuthEnv>({
     issuer: origin,
-    resources: [`${origin}/mcp`],
+    resources: [address],
     scopesSupported: [...SCOPES],
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
@@ -228,7 +244,7 @@ const makeServers = (origin: string) => {
   })
   const resource = new OAuthResourceServer<ResourceEnv, GrantProps | Principal>({
     resourceMetadata: {
-      resource: `${origin}/mcp`,
+      resource: address,
       authorization_servers: [origin],
       bearer_methods_supported: ["header"],
       resource_name: "Socratic tutor"

@@ -12,6 +12,12 @@ export const agentNames: Record<Agent, string> = {
   other: "Your agent"
 }
 
+/** The name in the middle of a sentence: "Claude Code", "your agent". */
+export const agentInside = (agent: Agent): string =>
+  agent === "web" || agent === "hosted" || agent === "other"
+    ? agentNames[agent].charAt(0).toLowerCase() + agentNames[agent].slice(1)
+    : agentNames[agent]
+
 /** Who made something, and when. */
 export interface ProvenanceOptions {
   readonly by: Agent | "learner"

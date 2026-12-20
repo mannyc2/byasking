@@ -1,6 +1,7 @@
-import { row, Span, Text } from "@tutor/design-system/web"
+import { Text } from "@tutor/design-system/web"
 import { type Agent, CourseId } from "@tutor/domain"
 import { agentNames } from "@tutor/ui/logic"
+import { LiveDot } from "@tutor/ui/web"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"
@@ -13,17 +14,11 @@ import { Failure, Loading, Page, SkillList } from "./parts.ts"
 /** Where the session stands, in one line. */
 const standing = (agent: Agent | null) =>
   agent === null
-    ? "No session right now. When your agent starts one for this course, it shows here."
+    ? "No session right now. Ask your agent to teach this course, and it shows here."
     : `${agentNames[agent]} is teaching this course.`
 
-/** Decision 22: a 6 px ink dot that pulses while the page is following the session. */
-const LiveDot = (h: Html.H<never>, connecting: boolean) =>
-  row(h.span.class("t-live"), { gap: 2 })
-    .attr("data-connecting", connecting ? "" : undefined)
-    .children(
-      h.span.class("t-live-dot").attr("aria-hidden", "true"),
-      Span(h, { role: "small", tone: "muted" }).children(connecting ? "Connecting" : "Live")
-    )
+/** Whether the page hears of the session as it goes on. */
+const dot = (connecting: boolean) => ({ words: connecting ? "Connecting" : "Live", connecting })
 
 /** One course while its session goes on. The skills move as the tutor records each check. */
 export const SessionPageNoDeps = Html.component({
@@ -40,12 +35,12 @@ export const SessionPageNoDeps = Html.component({
   ],
   view: (h) =>
     AsyncResult.match(h.queries.live, {
-      onInitial: () => Page(h, "Session")(LiveDot(h, true), Loading(h, "Loading your session.")),
+      onInitial: () => Page(h, "Session")(LiveDot(h, dot(true)), Loading(h, "Loading your session.")),
       onFailure: ({ cause }) =>
         Page(h, "Session")(Failure(h, cause, AppRoute.Session.href({ params: { courseId: h.props.courseId } }))),
       onSuccess: ({ value: { connected, course }, waiting }) =>
         Page(h, course.title)(
-          (!connected || course.activeAgent !== null) && LiveDot(h, waiting || !connected),
+          (!connected || course.activeAgent !== null) && LiveDot(h, dot(waiting || !connected)),
           Text(h, { tone: "quiet" }).attr("role", "status").children(standing(course.activeAgent)),
           SkillList(h, course.skills)
         )

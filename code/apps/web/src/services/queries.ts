@@ -13,13 +13,16 @@ export class ListCourses extends Query.Service<ListCourses>()("tutor/web/ListCou
   static readonly layer = this.toLayer(Effect.map(ApiClient, (client) => () => asApiFailed(client.read.list_courses())))
 }
 
+/** As many due reviews as one answer holds. */
+export const MOST_DUE = 100
+
 export class GetDueReviews extends Query.Service<GetDueReviews>()("tutor/web/GetDueReviews", {
   success: DueReviews,
   error: ApiFailed,
   staleTime: "10 seconds"
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(ApiClient, (client) => () => asApiFailed(client.read.get_due_reviews({ query: {} })))
+    Effect.map(ApiClient, (client) => () => asApiFailed(client.read.get_due_reviews({ query: { limit: MOST_DUE } })))
   )
 }
 

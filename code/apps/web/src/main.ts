@@ -1,6 +1,7 @@
 import "@tutor/design-system/tutor.css"
+import "@tutor/ui/ui.css"
 import "./app.css"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 import * as Socket from "effect/socket/Socket"
 import { Router } from "effect/ui"
@@ -31,6 +32,7 @@ export const Main = Layer.suspend(() => {
   Layer.provide([
     BrowserRouter.layer({ routes: AppRoute }),
     HttpLive,
+    DateTime.layerCurrentZoneLocal,
     Socket.layerWebSocketConstructorGlobal,
     DevToolsLive
   ])

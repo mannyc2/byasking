@@ -1,4 +1,6 @@
 import type { Exhibit, ExhibitGroup } from "../core/exhibit.ts"
+import { agentActivityExhibit } from "./agent-activity.exhibit.ts"
+import { connectAgentExhibit } from "./connect-agent.exhibit.ts"
 import { citationExhibit } from "./citation.exhibit.ts"
 import { confirmDialogExhibit } from "./confirm-dialog.exhibit.ts"
 import { dataListExhibit } from "./data-list.exhibit.ts"
@@ -68,6 +70,8 @@ export const EXHIBITS: ReadonlyArray<Exhibit> = [
   citationExhibit,
   whyPanelExhibit,
   provenanceExhibit,
+  agentActivityExhibit,
+  connectAgentExhibit,
   confirmDialogExhibit,
   pressableExhibit,
   signalExhibit,

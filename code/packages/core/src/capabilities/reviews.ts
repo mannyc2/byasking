@@ -14,7 +14,9 @@ export const GetDueReviews = Schema.Struct({
 export type GetDueReviews = typeof GetDueReviews.Type
 
 export const getDueReviews = defineContract("get_due_reviews", {
-  description: "Skills due for review now, then the rest due today, oldest first. Leave courseId out for every course.",
+  description:
+    "Skills due for review now, then the rest due today, oldest first, and when the next review comes after those " +
+    "due now. Leave courseId out for every course.",
   scope: "tutor:read",
   input: GetDueReviews,
   output: DueReviews,

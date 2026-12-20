@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Effect, Layer, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import {
+  CourseId,
   Level,
   LevelChangeNotEarned,
   MasteryPolicy,
@@ -131,15 +132,46 @@ describe("due reviews", () => {
       const { store } = yield* tutoring
       const { dueAt } = yield* store.recordCheck(check(3), agentSaid)
       const due = dueAt ?? (yield* Effect.die("no review was planned"))
-      expect(yield* store.getDueReviews({})).toEqual({ dueNow: [], dueLaterToday: [] })
+      expect(yield* store.getDueReviews({})).toEqual({ dueNow: [], dueLaterToday: [], nextDueAt: due })
       yield* TestClock.setTime(DateTime.toEpochMillis(due) - 60_000)
       expect(yield* store.getDueReviews({})).toMatchObject({ dueNow: [], dueLaterToday: [{ skillId: tables }] })
       yield* TestClock.adjust("1 minute")
       expect(yield* store.getDueReviews({ courseId: course })).toMatchObject({
         dueNow: [{ skillId: tables }],
-        dueLaterToday: []
+        dueLaterToday: [],
+        nextDueAt: null
       })
       expect((yield* store.listCourses).courses).toMatchObject([{ due: 1 }])
+    }).pipe(Effect.scoped)
+  )
+})
+
+describe("the list of courses", () => {
+  it.effect("puts the last one taught first, and says who is teaching it", () =>
+    Effect.gen(function* () {
+      const { store } = yield* tutoring
+      const other = CourseId.make("ethics")
+      yield* store.createCourse(
+        CreateCourse.make({
+          eventId: uuid(10),
+          courseId: other,
+          title: "Ethics",
+          skills: [{ id: tables, name: "Virtue", prerequisites: [] }]
+        })
+      )
+      const listed = Effect.map(store.listCourses, ({ courses }) =>
+        courses.map(({ activeAgent, courseId }) => ({ activeAgent, courseId }))
+      )
+      expect(yield* listed).toEqual([
+        { activeAgent: null, courseId: other },
+        { activeAgent: "claude_code", courseId: course }
+      ])
+      yield* store.recordCheck(check(3), agentSaid)
+      yield* TestClock.adjust("11 minutes")
+      expect(yield* listed).toEqual([
+        { activeAgent: null, courseId: course },
+        { activeAgent: null, courseId: other }
+      ])
     }).pipe(Effect.scoped)
   )
 })

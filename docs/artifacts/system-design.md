@@ -640,8 +640,8 @@ export const mcpRoute = HttpRouter.add('POST', '/mcp', Effect.gen(function* () {
 | Tool | Scope | Notes |
 | --- | --- | --- |
 | `whoami` | read | Learner, client and scopes |
-| `list_courses`, `get_course` | read | Courses the learner is enrolled in; skill ids, levels, due dates, next skill |
-| `get_due_reviews` | read | Due now, then due today |
+| `list_courses`, `get_course` | read | Courses the learner is enrolled in, the last one taught first; skill ids, levels, due dates, next skill, the agent teaching now |
+| `get_due_reviews` | read | Due now, then due today, and when the next one comes |
 | `get_skill_history` | read | Paged events with summaries |
 | `find_beats` | read | Saved beats for a course and skill |
 | `search_corpus`, `get_passage` | read | Hits from the course's corpus by rank; a passage by its reference |
