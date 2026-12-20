@@ -5,11 +5,13 @@ import { Query } from "effect/ui"
 import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
 import { ApiFailed } from "../src/services/apiClient.ts"
+import { emptyStage } from "../src/session/SessionFeed.ts"
 import { follow } from "../src/session/SessionLive.ts"
 import { logic } from "./support/api.ts"
 
 const courseId = CourseId.make("logic")
 const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(logic)
+const stage = () => Effect.succeed(emptyStage(courseId))
 
 /** A feed from scripts: each course read, and how often each socket spoke, which ends the way that socket closed. */
 const scripted = (reads: Array<number>, sockets: Array<{ readonly says: number; readonly closes: number }>) => {
@@ -19,6 +21,7 @@ const scripted = (reads: Array<number>, sockets: Array<{ readonly says: number; 
     reads: () => read,
     opened: () => opened,
     feed: {
+      stage,
       course: () =>
         Effect.suspend(() => {
           const status = reads[read++] ?? 200
@@ -116,6 +119,7 @@ describe("the live session feed", () => {
       const statuses = [200, 200, 503, 503, 200]
       let read = 0
       const feed = {
+        stage,
         course: () =>
           Effect.suspend(() => {
             const status = statuses[read++] ?? 200

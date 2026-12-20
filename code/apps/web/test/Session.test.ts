@@ -1,11 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { DateTime, Effect, Layer, PubSub, Schema, Stream } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { TestClock } from "effect/testing"
-import { Locator } from "effect/ui/testing"
-import { CourseId } from "@tutor/domain"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { ShowBeat, UpdateStage } from "@tutor/core/capabilities/stage"
+import { StageStore } from "@tutor/core/ports/StageStore"
+import { CourseView } from "@tutor/core/views"
+import { CourseId, SessionHandle, SkillId } from "@tutor/domain"
+import { sessionLayer, SessionPageNoDeps } from "../src/pages/Session.ts"
 import { AppRoute } from "../src/routes.ts"
+import { ApiFailed } from "../src/services/apiClient.ts"
+import { SessionFeed } from "../src/session/SessionFeed.ts"
 import { courses, dueReviews, geometry } from "./support/api.ts"
-import { goTo, heading, morning, open, openApp } from "./support/app.ts"
+import { button, goTo, heading, morning, open, openApp } from "./support/app.ts"
 
 const moved = { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }
 
@@ -48,4 +56,162 @@ describe("a session on the page", () => {
       yield* play.expect(heading("1 review is due")).toExist()
     }).pipe(Effect.provide(layer))
   })
+})
+
+const courseId = CourseId.make("geometry")
+const sessionId = SessionHandle.make("session-1")
+const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(geometry)
+const eventId = (n: number) => `0196f1a4-0000-7000-8000-00000000000${n}`
+const part = (id: string, text: string, over: Record<string, unknown> = {}) => ({ id, text, madeBy: "source", ...over })
+
+/** What a tutor sends with `show_beat`. */
+const shows = (n: number, title: string) =>
+  Schema.decodeUnknownSync(ShowBeat)({
+    eventId: eventId(n),
+    sessionId,
+    skillId: "area",
+    title,
+    scene: {
+      _tag: "ArgumentMap",
+      label: "The doubled square",
+      layout: "converging",
+      premises: [
+        part("p1", "Twice the side"),
+        part("p2", "Four times the area", { madeBy: "tutor", why: "You drew four of them." })
+      ],
+      conclusion: part("c", "So the side isn't doubled")
+    },
+    captions: [{ text: "Look at the square." }],
+    ask: { _tag: "Stage", says: { text: "What breaks?" } },
+    citations: [{ label: "82e", title: "Meno 82e", passage: "And how much is four times four?" }]
+  })
+
+/** The page over a stage that really keeps its beats, with the test as the tutor. */
+const lesson = Effect.gen(function* () {
+  const store = yield* StageStore
+  const moves = yield* PubSub.unbounded<void>()
+  const tell = <A, E>(write: Effect.Effect<A, E>) =>
+    Effect.tap(write, () => PubSub.publish(moves, undefined)).pipe(
+      Effect.mapError(() => new ApiFailed({ status: 409 }))
+    )
+  const feed = Layer.succeed(SessionFeed, {
+    course: () => Effect.succeed(course),
+    stage: (id) => store.courseStage({ courseId: id }),
+    changes: () => Stream.concat(Stream.succeed(undefined), Stream.fromPubSub(moves)),
+    answer: (_, answer) => tell(store.submitAnswer(answer)),
+    steer: (_, steer) => tell(store.steerSession(steer)),
+    removeOwnNode: (_, nodeId) => tell(store.removeOwnNode({ sessionId, nodeId }))
+  })
+  yield* store.showBeat(shows(1, "The square"))
+  // Built in the test's own scope, so the page stays live after it opens.
+  const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, SecureRandom.layerWebCrypto])))
+  const play = yield* HtmlPlay.make(SessionPageNoDeps, { courseId }).pipe(Effect.provide(services))
+  // Seven words at 250 a minute.
+  yield* TestClock.adjust("2 seconds")
+  return { play, store, tell }
+}).pipe(
+  Effect.provide(
+    StageStore.inMemory([{ sessionId, courseId, skills: [SkillId.make("area")] }]).pipe(
+      Layer.merge(TestHost.layer()),
+      Layer.merge(DateTime.layerCurrentZoneNamed("Europe/Athens"))
+    )
+  )
+)
+
+const bar = HtmlLocator.role("textbox", { name: "Your answer" })
+const item = (name: string) => HtmlLocator.role("menuitem", { name })
+
+describe("a lesson from its first beat to the next", () => {
+  it.effect("takes an answer to the tutor, puts it on the map, and moves on with the tutor's next beat", () =>
+    Effect.gen(function* () {
+      const { play, store, tell } = yield* lesson
+      yield* play.expect(heading("The square")).toExist()
+      yield* play.click(button("Twice the side"))
+      yield* play.type(bar, "The area grows faster")
+      yield* play.click(HtmlLocator.role("radio", { name: "High" }))
+      yield* play.click(button("Send"))
+      yield* play.expect(Locator.text("Cursor is thinking")).toExist()
+      expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({
+        pickedNodeId: "p1",
+        text: "The area grows faster",
+        confidence: "high"
+      })
+      // It joins the map as the learner's own, under what they pressed.
+      yield* play.expect(button("Actions for The area grows faster")).toExist()
+
+      yield* tell(store.showBeat(shows(2, "The diagonal")))
+      yield* TestClock.adjust("1 millis")
+      yield* play.expect(heading("The diagonal")).toExist()
+      yield* play.expect(Locator.text("Cursor is thinking")).toBeAbsent()
+      yield* play.expect(bar).toHaveValue("")
+      yield* play.click(button("Step 1 of 2"))
+      yield* play.expect(heading("The square")).toExist()
+      yield* play.press("Escape")
+      yield* play.expect(heading("The diagonal")).toExist()
+    })
+  )
+
+  it.effect("draws what the tutor marks on the beat that's up, without saying it again", () =>
+    Effect.gen(function* () {
+      const { play, store, tell } = yield* lesson
+      const { beats } = yield* store.courseStage({ courseId })
+      const marks = { eventId: eventId(5), sessionId, beatId: beats[0]?.beatId, signals: [] }
+      const marked = { ...marks, signals: [{ part: "p1", signal: { state: "conflict" } }] }
+      yield* play.expect(button("Twice the side")).toHaveAttribute("data-state", false)
+      yield* tell(Effect.flatMap(Schema.decodeUnknownEffect(UpdateStage)(marked), store.updateStage))
+      yield* TestClock.adjust("1 millis")
+      yield* play.expect(button("Twice the side")).toHaveAttribute("data-state", "conflict")
+    })
+  )
+
+  it.effect("steers the tutor from the menu", () =>
+    Effect.gen(function* () {
+      const { play, store } = yield* lesson
+      yield* play.click(button("Steer the tutor"))
+      yield* play.click(item("Just tell me"))
+      yield* play.expect(Locator.text("You asked to just be told.")).toExist()
+      expect((yield* store.readAnswer({ sessionId })).steer?.signal).toBe("just_tell_me")
+    })
+  )
+
+  it.effect("gives the tutor's reason for a part, and what it rests on, from that part's menu", () =>
+    Effect.gen(function* () {
+      const { play } = yield* lesson
+      yield* play.click(button("Actions for Four times the area"))
+      yield* play.click(item("Why the tutor thinks this"))
+      yield* play.expect(Locator.text("You drew four of them.")).toExist()
+      yield* play.expect(Locator.text("“And how much is four times four?”")).toExist()
+    })
+  )
+
+  it.effect("starts the words that ask the tutor to take its own part back", () =>
+    Effect.gen(function* () {
+      const { play } = yield* lesson
+      yield* play.click(button("Actions for Four times the area"))
+      yield* play.click(item("Not what I meant"))
+      yield* play.expect(bar).toHaveValue("That's not what I meant.")
+      yield* play.expect(button("Four times the area")).toHaveAttribute("aria-pressed", "true")
+    })
+  )
+
+  it.effect("lets learners change what they put on the map, and take it off", () =>
+    Effect.gen(function* () {
+      const { play, store } = yield* lesson
+      const own = Effect.map(store.listOwnNodes({ courseId }), (nodes) => nodes.map(({ text, under }) => [under, text]))
+      yield* play.click(button("Twice the side"))
+      yield* play.type(bar, "Not twise")
+      yield* play.click(button("Send"))
+      yield* play.click(button("Actions for Not twise"))
+      yield* play.click(item("Edit"))
+      yield* play.expect(bar).toHaveValue("Not twise")
+      yield* play.type(bar, "Not twice")
+      yield* play.click(button("Send"))
+      // The new words stand where the old ones did.
+      expect(yield* own).toEqual([["p1", "Not twice"]])
+      yield* play.click(button("Actions for Not twice"))
+      yield* play.click(item("Remove"))
+      expect(yield* own).toEqual([])
+      yield* play.expect(button("Actions for Not twice")).toBeAbsent()
+    })
+  )
 })

@@ -1,13 +1,18 @@
 import { Duration, Effect, Ref, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
+import { CourseStage } from "@tutor/core/ports/StageStore"
 import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
 import { ApiFailed } from "../services/apiClient.ts"
 import { GetCourse, GetDueReviews, ListCourses } from "../services/queries.ts"
 import { SessionFeed } from "./SessionFeed.ts"
 
+const seen = { course: CourseView, stage: CourseStage }
+/** What one read brings: the course, and what its session has on the stage. */
+type Seen = Schema.Struct.Type<typeof seen>
+
 /** A course as its session goes on, and whether the page hears of changes to it yet. */
-export const LiveCourse = Schema.Struct({ course: CourseView, connected: Schema.Boolean })
+export const LiveCourse = Schema.Struct({ ...seen, connected: Schema.Boolean })
 export type LiveCourse = typeof LiveCourse.Type
 
 /** A signed-out page or an unknown course won't fix itself by retrying. */
@@ -28,7 +33,7 @@ const pause = (failures: number) =>
   Effect.raceFirst(Effect.sleep(Duration.seconds(Math.min(2 ** failures, 30))), backOnline)
 
 /** Reads until there is an answer, with the last course still showing, marked waiting. */
-const persist = (read: Effect.Effect<CourseView, ApiFailed>, failures = 0): Effect.Effect<CourseView, ApiFailed> =>
+const persist = (read: Effect.Effect<Seen, ApiFailed>, failures = 0): Effect.Effect<Seen, ApiFailed> =>
   Effect.catchIf(
     read,
     (error) => !isFinal(error),
@@ -39,9 +44,8 @@ const persist = (read: Effect.Effect<CourseView, ApiFailed>, failures = 0): Effe
       )
   )
 
-/** Where the course is read from, and what says it moved. `SessionFeed` is the real one. */
-interface Feed<R> {
-  readonly course: SessionFeed["Service"]["course"]
+/** Where the course and its stage are read from, and what says they moved. `SessionFeed` is the real one. */
+interface Feed<R> extends Pick<SessionFeed["Service"], "course" | "stage"> {
   readonly changes: (courseId: CourseId) => Stream.Stream<void, ApiFailed, R>
 }
 
@@ -55,13 +59,16 @@ interface Feed<R> {
 export const follow = <R = never>(feed: Feed<R>, courseId: CourseId): Stream.Stream<LiveCourse, ApiFailed, R> =>
   Stream.unwrap(
     Effect.map(Ref.make(0), (drops) => {
-      const read = feed.course(courseId)
+      const read = Effect.all(
+        { course: feed.course(courseId), stage: feed.stage(courseId) },
+        { concurrency: "unbounded" }
+      )
       const steady = persist(read)
-      const first = Stream.fromEffect(Effect.map(steady, (course) => ({ course, connected: false })))
+      const first = Stream.fromEffect(Effect.map(steady, (now) => ({ ...now, connected: false })))
       const missed = Stream.fromEffect(
         Effect.andThen(
           Query.reconnecting,
-          Effect.map(read, (course) => ({ course, connected: false }))
+          Effect.map(read, (now) => ({ ...now, connected: false }))
         )
       ).pipe(Stream.catch((error) => (isFinal(error) ? Stream.fail(error) : Stream.empty)))
       // Only a socket that opened starts the waits over. What a drop reads doesn't, so a page whose sockets are always
@@ -74,7 +81,7 @@ export const follow = <R = never>(feed: Feed<R>, courseId: CourseId): Stream.Str
       )
       const live = feed.changes(courseId).pipe(
         Stream.tap(() => Ref.set(drops, 0)),
-        Stream.mapEffect(() => Effect.map(steady, (course) => ({ course, connected: true }))),
+        Stream.mapEffect(() => Effect.map(steady, (now) => ({ ...now, connected: true }))),
         Stream.catch((dropped) => (isFinal(dropped) ? Stream.fail(dropped) : Stream.concat(missed, wait)))
       )
       return Stream.concat(first, Stream.forever(live))
@@ -94,7 +101,7 @@ export class SessionLive extends Query.StreamService<SessionLive>()("tutor/web/S
         Stream.tap(feed.changes(courseId), () =>
           Effect.all([GetCourse.invalidate({ courseId }), ListCourses.invalidate(), GetDueReviews.invalidate()])
         )
-      return ({ courseId }) => follow({ course: feed.course, changes }, courseId)
+      return ({ courseId }) => follow({ course: feed.course, stage: feed.stage, changes }, courseId)
     })
   )
 }

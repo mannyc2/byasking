@@ -1,8 +1,9 @@
 /** Code as native text: a block that scrolls sideways, with each line numbered. */
 import type { Native } from "@effect/ui-native"
 import { describeSignal, type Signal, signalHue } from "../options/signal.ts"
-import type { CodeLineOptions, TokenKind } from "../options/stage.ts"
+import { type CodeLineEdit, codeLineName, type CodeLineOptions, type TokenKind } from "../options/stage.ts"
 import { opacity, radius, space } from "../tokens.ts"
+import { Pressable } from "./action.ts"
 import { markLook } from "./signal.ts"
 import { color, hue, textStyle } from "./theme.ts"
 
@@ -22,8 +23,55 @@ const lineLook = (s: Signal | undefined): Native.ViewStyle => {
     : { backgroundColor: hue[drawn].fill, borderLeftWidth: 3, borderLeftColor: hue[drawn].line }
 }
 
-/** Children are `Token`s, or the line's text. What is chained lands on the text, inside the numbered row. */
-export const CodeLine = <M>(h: Native.Tags<M>, o: CodeLineOptions) =>
+/** The field of a line the learner can change. With no Escape to press, leaving it as it was is a button. */
+const LineField = <M>(h: Native.Tags<M>, o: CodeLineOptions<M>, edit: CodeLineEdit<M>) => {
+  const { onCancel, onSubmit, onUpdate, value } = edit
+  const input = h.input
+    .value(value)
+    .on("input", (typed) => onUpdate(typed.value))
+    .props({
+      accessibilityLabel: codeLineName(o),
+      accessibilityHint: describeSignal(o.signal),
+      autoCapitalize: "none",
+      autoCorrect: false,
+      spellCheck: false,
+      ...(onSubmit === undefined ? {} : { returnKeyType: "send" }),
+      hitSlop: { top: space[2], bottom: space[2] }
+    })
+    .style({
+      ...textStyle.code,
+      // A line height shifts the caret inside a single-line field on iOS.
+      lineHeight: undefined,
+      flexGrow: 1,
+      minWidth: 240,
+      height: textStyle.code.lineHeight,
+      padding: 0,
+      color: color.text,
+      borderRadius: radius[1],
+      borderBottomWidth: 1,
+      borderColor: color.lineStrong,
+      ...(o.signal?.state === "conflict" ? markLook({ state: "conflict" }) : {})
+    })
+  return [
+    onSubmit === undefined ? input : input.on("submit", () => onSubmit()),
+    onCancel !== undefined &&
+      Pressable(h, {
+        label: `Leave ${codeLineName(o).toLowerCase()} as it was`,
+        icon: "close",
+        iconOnly: true,
+        size: "small",
+        emphasis: "bare",
+        onPress: onCancel
+      })
+  ]
+}
+
+/**
+ * Children are `Token`s, or the line's text. What is chained lands on the
+ * text, inside the numbered row. An editable line draws its own field there
+ * instead, and takes no children.
+ */
+export const CodeLine = <M>(h: Native.Tags<M>, o: CodeLineOptions<M>) =>
   h.text
     .style({
       ...textStyle.code,
@@ -45,7 +93,7 @@ export const CodeLine = <M>(h: Native.Tags<M>, o: CodeLineOptions) =>
             .prop("accessible", false)
             .style({ ...textStyle.code, width: space[8], textAlign: "right", color: color.textMuted })
             .children(String(o.number)),
-          line
+          o.editable === undefined ? line : LineField(h, o, o.editable)
         )
     )
 
