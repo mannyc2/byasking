@@ -29,54 +29,65 @@ const setup = (bookmarks: Array<string | undefined>, store: () => BookmarkStorag
 
 describe("the D1 bookmark in the API client", () => {
   it.effect("sends back the newest one it was given, on the next call", () => {
-    const { layer, sent } = setup(["0002", "0003", undefined])
+    const { layer, sent } = setup(["00000002-0000000a", "00000003-0000000a", undefined])
     return Effect.gen(function* () {
       const client = yield* ApiClient
       for (let i = 0; i < 4; i++) yield* client.read.list_courses()
-      expect(sent()).toEqual([undefined, "0002", "0003", "0003"])
+      expect(sent()).toEqual([undefined, "00000002-0000000a", "00000003-0000000a", "00000003-0000000a"])
     }).pipe(Effect.provide(layer))
   })
 
   it.effect("never goes back to an older one when answers arrive out of order", () => {
-    const { layer, sent } = setup(["0005", "0004"])
+    const { layer, sent } = setup(["00000005-0000000a", "00000004-0000000a"])
     return Effect.gen(function* () {
       const client = yield* ApiClient
       for (let i = 0; i < 3; i++) yield* client.read.list_courses()
-      expect(sent()).toEqual([undefined, "0005", "0005"])
+      expect(sent()).toEqual([undefined, "00000005-0000000a", "00000005-0000000a"])
     }).pipe(Effect.provide(layer))
   })
 
   it.effect("goes only to this origin's /api, and is taken only from there", () => {
-    const { layer, sent } = setup(["0001", "0009", "0009", "0009"])
+    const { layer, sent } = setup(["00000001-0000000a", "00000009-0000000a", "00000009-0000000a", "00000009-0000000a"])
     return Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
       for (const url of ["/api/me", "/sign-in", "/apiary", "https://evil.test/api/me", "/api/me"]) yield* http.get(url)
-      expect(sent()).toEqual([undefined, undefined, undefined, undefined, "0001"])
+      expect(sent()).toEqual([undefined, undefined, undefined, undefined, "00000001-0000000a"])
     }).pipe(Effect.provide(layer))
   })
 
   it.effect("outlives a reload in the tab's storage", () => {
     const tab = storage()
-    const before = setup(["0007"], () => tab)
+    const before = setup(["00000007-0000000a"], () => tab)
     const after = setup([], () => tab)
     return Effect.gen(function* () {
       yield* Effect.flatMap(ApiClient, (client) => client.read.list_courses()).pipe(Effect.provide(before.layer))
-      expect(tab.kept).toEqual({ [BOOKMARK_HEADER]: "0007" })
+      expect(tab.kept).toEqual({ [BOOKMARK_HEADER]: "00000007-0000000a" })
       yield* Effect.flatMap(ApiClient, (client) => client.read.list_courses()).pipe(Effect.provide(after.layer))
-      expect(after.sent()).toEqual(["0007"])
+      expect(after.sent()).toEqual(["00000007-0000000a"])
     })
   })
 
+  it.effect("keeps nothing that isn't a bookmark, from an answer or from the tab's storage", () => {
+    const junk = ["", "unknown", "0000000a", "<script>", "00000002-0000000a", "zz-zz"]
+    const { layer, sent } = setup([...junk], () => storage({ [BOOKMARK_HEADER]: "null" }))
+    return Effect.gen(function* () {
+      const client = yield* ApiClient
+      for (let i = 0; i < 7; i++) yield* client.read.list_courses()
+      const real = "00000002-0000000a"
+      expect(sent()).toEqual([undefined, undefined, undefined, undefined, undefined, real, real])
+    }).pipe(Effect.provide(layer))
+  })
+
   it.effect("works from memory when the browser blocks storage", () => {
-    const { layer, sent } = setup(["0001"], () => {
+    const { layer, sent } = setup(["00000001-0000000a"], () => {
       throw new Error("SecurityError")
     })
     return Effect.gen(function* () {
       const client = yield* ApiClient
       yield* client.read.list_courses()
       yield* client.read.list_courses()
-      expect(sent()).toEqual([undefined, "0001"])
-      expect(yield* (yield* Bookmark).newest).toEqual(Option.some("0001"))
+      expect(sent()).toEqual([undefined, "00000001-0000000a"])
+      expect(yield* (yield* Bookmark).newest).toEqual(Option.some("00000001-0000000a"))
     }).pipe(Effect.provide(layer))
   })
 })

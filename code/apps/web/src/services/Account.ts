@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { Agent } from "@tutor/domain"
+import { type ApiFailed, asApiFailed } from "./apiClient.ts"
 
 /** Who the browser is signed in as, from /api/me. */
 export const Me = Schema.Struct({ email: Schema.NullOr(Schema.String) })
@@ -14,8 +15,8 @@ export type Agents = typeof Agents.Type
 export class Account extends Context.Service<
   Account,
   {
-    readonly me: Effect.Effect<Me>
-    readonly agents: Effect.Effect<Agents>
+    readonly me: Effect.Effect<Me, ApiFailed>
+    readonly agents: Effect.Effect<Agents, ApiFailed>
   }
 >()("@tutor/web/services/Account") {
   static readonly layerHttp = Layer.effect(
@@ -25,8 +26,8 @@ export class Account extends Context.Service<
         (yield* HttpClient.HttpClient).pipe(HttpClient.mapRequestInput(HttpClientRequest.prependUrl("/api")))
       )
       return {
-        me: client.get("/me").pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Me)), Effect.orDie),
-        agents: client.get("/agents").pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Agents)), Effect.orDie)
+        me: client.get("/me").pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Me)), asApiFailed),
+        agents: client.get("/agents").pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(Agents)), asApiFailed)
       }
     })
   )

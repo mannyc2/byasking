@@ -1,11 +1,17 @@
-import { Context, Effect, Layer, Schema, Stream } from "effect"
+import { Context, Effect, Layer, Option, Schema, Stream } from "effect"
 import * as Socket from "effect/socket/Socket"
 import { LiveChange } from "@tutor/core/live"
 import type { CourseView } from "@tutor/core/views"
 import type { CourseId } from "@tutor/domain"
 import { ApiClient, ApiFailed, asApiFailed } from "../services/apiClient.ts"
 
-const decodeChange = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveChange))
+const decodeChange = Schema.decodeUnknownOption(Schema.fromJsonString(LiveChange))
+
+/**
+ * Whether a frame says the course moved. The page shows no diagrams yet, and an import's checks move the course as they
+ * are recorded. A frame it can't read is news from a newer server, not a drop.
+ */
+const isMove = (frame: string) => Option.exists(decodeChange(frame), ({ _tag }) => _tag === "ProjectionChanged")
 
 /** The session socket's address on the page's own origin. */
 const liveUrl = (courseId: string) => {
@@ -23,9 +29,7 @@ export const liveChanges = (socket: Socket.Socket): Stream.Stream<void, ApiFaile
       Stream.concat(
         Stream.succeed(undefined),
         Stream.fromPull(Effect.succeed(pull)).pipe(
-          Stream.mapEffect((text) => decodeChange(text)),
-          // The page shows no diagrams yet, and an import's checks move the course as they are recorded.
-          Stream.filter((change) => change._tag === "ProjectionChanged"),
+          Stream.filter(isMove),
           Stream.map(() => undefined)
         )
       )

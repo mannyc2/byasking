@@ -1,8 +1,9 @@
-import { Effect, Schedule, Schema, Stream } from "effect"
+import { Duration, Effect, Ref, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
 import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
 import { ApiFailed } from "../services/apiClient.ts"
+import { GetCourse, GetDueReviews, ListCourses } from "../services/queries.ts"
 import { SessionFeed } from "./SessionFeed.ts"
 
 /** A course as its session goes on, and whether the page hears of changes to it yet. */
@@ -12,36 +13,73 @@ export type LiveCourse = typeof LiveCourse.Type
 /** A signed-out page or an unknown course won't fix itself by retrying. */
 const isFinal = ({ status }: ApiFailed) => status === 401 || status === 403 || status === 404
 
-/** Keeps the last course showing, marked waiting, and tries again from 1 second up to 30. */
-const reconnect = <A>(stream: Stream.Stream<A, ApiFailed>) =>
-  stream.pipe(
-    Stream.tapError((error) => (isFinal(error) ? Effect.void : Query.reconnecting)),
-    Stream.retry(
-      Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")]).pipe(
-        Schedule.setInputType<ApiFailed>(),
-        Schedule.while(({ input }) => !isFinal(input))
+/** Ends on the host's `online` event. A page that never lost the network waits forever. */
+const backOnline = Effect.flatMap(Query.Connectivity, (network) =>
+  Effect.callback<void>((resume) => {
+    const stop = network.subscribe((online) => {
+      if (online) resume(Effect.void)
+    })
+    return Effect.sync(stop)
+  })
+)
+
+/** The wait after this many failures in a row: 1 second, doubling up to 30, or until the network is back. */
+const pause = (failures: number) =>
+  Effect.raceFirst(Effect.sleep(Duration.seconds(Math.min(2 ** failures, 30))), backOnline)
+
+/** Reads until there is an answer, with the last course still showing, marked waiting. */
+const persist = (read: Effect.Effect<CourseView, ApiFailed>, failures = 0): Effect.Effect<CourseView, ApiFailed> =>
+  Effect.catchIf(
+    read,
+    (error) => !isFinal(error),
+    () =>
+      Query.reconnecting.pipe(
+        Effect.andThen(pause(failures)),
+        Effect.andThen(Effect.suspend(() => persist(read, failures + 1)))
       )
-    )
   )
 
-/**
- * The course, then the course again once the socket opens and each time its store moves. The first read shows it even where sockets are blocked.
- * A browser can't say why a socket was refused, so a drop reads the course too: 401 for a signed-out page or 404 for a
- * missing course ends the stream, and anything else connects again.
- */
-export const follow = (feed: SessionFeed["Service"], courseId: CourseId): Stream.Stream<LiveCourse, ApiFailed> => {
-  const read = feed.course(courseId)
-  const first = Stream.fromEffect(Effect.map(read, (course) => ({ course, connected: false })))
-  const live = feed.changes(courseId).pipe(
-    Stream.mapEffect(() => Effect.map(read, (course) => ({ course, connected: true }))),
-    Stream.catch((dropped) =>
-      Stream.fromEffect(isFinal(dropped) ? Effect.fail(dropped) : Effect.andThen(read, Effect.fail(dropped)))
-    )
-  )
-  // The wait starts over once a stream has given something, so each part is retried by itself: a page whose sockets
-  // are always refused still waits longer each time.
-  return Stream.concat(reconnect(first), reconnect(live))
+/** Where the course is read from, and what says it moved. `SessionFeed` is the real one. */
+interface Feed<R> {
+  readonly course: SessionFeed["Service"]["course"]
+  readonly changes: (courseId: CourseId) => Stream.Stream<void, ApiFailed, R>
 }
+
+/**
+ * The course, then the course again once the socket opens and each time its store moves. The first read shows it even
+ * where sockets are blocked. A read that fails is tried again by itself, so it never costs a socket that works.
+ *
+ * A browser can't say why a socket was refused, so a drop reads the course too: 401 for a signed-out page or 404 for a
+ * missing course ends the stream. Any other answer shows what the page missed, and then it connects again.
+ */
+export const follow = <R = never>(feed: Feed<R>, courseId: CourseId): Stream.Stream<LiveCourse, ApiFailed, R> =>
+  Stream.unwrap(
+    Effect.map(Ref.make(0), (drops) => {
+      const read = feed.course(courseId)
+      const steady = persist(read)
+      const first = Stream.fromEffect(Effect.map(steady, (course) => ({ course, connected: false })))
+      const missed = Stream.fromEffect(
+        Effect.andThen(
+          Query.reconnecting,
+          Effect.map(read, (course) => ({ course, connected: false }))
+        )
+      ).pipe(Stream.catch((error) => (isFinal(error) ? Stream.fail(error) : Stream.empty)))
+      // Only a socket that opened starts the waits over. What a drop reads doesn't, so a page whose sockets are always
+      // refused still waits longer each time.
+      const wait = Stream.fromEffectDrain(
+        Effect.flatMap(
+          Ref.getAndUpdate(drops, (n) => n + 1),
+          pause
+        )
+      )
+      const live = feed.changes(courseId).pipe(
+        Stream.tap(() => Ref.set(drops, 0)),
+        Stream.mapEffect(() => Effect.map(steady, (course) => ({ course, connected: true }))),
+        Stream.catch((dropped) => (isFinal(dropped) ? Stream.fail(dropped) : Stream.concat(missed, wait)))
+      )
+      return Stream.concat(first, Stream.forever(live))
+    })
+  )
 
 /** The course of the session page, kept current by the learner's live socket. */
 export class SessionLive extends Query.StreamService<SessionLive>()("tutor/web/SessionLive", {
@@ -50,11 +88,13 @@ export class SessionLive extends Query.StreamService<SessionLive>()("tutor/web/S
   error: ApiFailed
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(
-      SessionFeed,
-      (feed) =>
-        ({ courseId }) =>
-          follow(feed, courseId)
-    )
+    Effect.map(SessionFeed, (feed) => {
+      // The other pages hold what they read before this, so the way back to them reads it again.
+      const changes = (courseId: CourseId) =>
+        Stream.tap(feed.changes(courseId), () =>
+          Effect.all([GetCourse.invalidate({ courseId }), ListCourses.invalidate(), GetDueReviews.invalidate()])
+        )
+      return ({ courseId }) => follow({ course: feed.course, changes }, courseId)
+    })
   )
 }

@@ -50,9 +50,10 @@ const pairsForTheme = (t: Theme): ReadonlyArray<readonly [string, string, string
     ["Action label on action", n.onAction, n.action, 4.5],
     ["Danger label on danger", n.onDanger, n.danger, 4.5],
     ["Toast text on inverse", n.onInverse, n.inverse, 4.5],
+    // INTEGRATION: raise Control outline threshold from 1.9 to 3.0 (or import @tutor/design-system/contrast) after merging fix/design-ui
     ["Control outline on surface", n.lineStrong, n.surface, 1.9],
     ["Focus ring on ground", n.focus, n.ground, 3],
-    ...(["link1", "link2", "link3", "agree", "conflict", "attention"] as const).flatMap((k) => [
+    ...(["link1", "link2", "link3", "agree", "conflict", "attention", "own"] as const).flatMap((k) => [
       [`${k} text on fill`, n.text, s[k].fill, 4.5] as const,
       [`${k} text on surface`, s[k].text, n.surface, 4.5] as const,
       [`${k} line on surface`, s[k].line, n.surface, 3] as const

@@ -1,4 +1,4 @@
-import { Text } from "@tutor/design-system/web"
+import { NavLink, Text } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -24,11 +24,12 @@ export const CoursePage = Html.component({
       const params = { courseId: h.props.courseId }
       return AsyncResult.match(h.queries.course, {
         onInitial: () => Page(h, "Course")(Loading(h, "Loading this course.")),
-        onFailure: ({ cause }) => Page(h, "Course")(Failure(h, cause, AppRoute.Course.href({ params }))),
+        onFailure: ({ cause }) =>
+          Page(h, "Course")(Failure(h, { cause, what: "this course", returnTo: AppRoute.Course.href({ params }) })),
         onSuccess: ({ value: course }) =>
           Page(h, course.title)(
             course.nextSkill !== null && Text(h).children(`Next: ${course.nextSkill.name}`),
-            h.a.attr("href", AppRoute.Session.href({ params })).children("Follow the session"),
+            NavLink(h, { label: "Follow the session", href: AppRoute.Session.href({ params }) }),
             SkillList(h, course.skills)
           )
       })

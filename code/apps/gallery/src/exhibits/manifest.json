@@ -1,0 +1,2153 @@
+[
+  {
+    "id": "session-stage",
+    "title": "Session stage",
+    "group": "Session",
+    "kind": "screen",
+    "summary": "The approved Meno 80d session without a chat panel: argument map, live captions, stated guess, step dots, and waiting answer bar.",
+    "code": [
+      "Scene(h, { label: \"Meno's argument\" })",
+      "Caption(h, { says: [\"Which premise would Meno try to defend now?\"], voice: \"ask\" })",
+      "StepDots(h, { label: \"Steps of this scene\", count: 5, current, onStep })"
+    ],
+    "variants": [
+      {
+        "key": "reading",
+        "label": "Tutor guess",
+        "options": [
+          {
+            "value": "half",
+            "label": "Half knowing"
+          },
+          {
+            "value": "knowing",
+            "label": "Knowing"
+          },
+          {
+            "value": "not",
+            "label": "Not knowing"
+          }
+        ],
+        "defaultValue": "half"
+      },
+      {
+        "key": "picked",
+        "label": "Picked premise",
+        "options": [
+          {
+            "value": "none",
+            "label": "None"
+          },
+          {
+            "value": "p1",
+            "label": "Premise 1"
+          },
+          {
+            "value": "p2",
+            "label": "Premise 2"
+          },
+          {
+            "value": "p3",
+            "label": "Premise 3"
+          }
+        ],
+        "defaultValue": "none"
+      }
+    ],
+    "states": [
+      {
+        "id": "beat-1",
+        "label": "Beat 1",
+        "description": "Argument laid out without signals yet."
+      },
+      {
+        "id": "beat-2",
+        "label": "Beat 2",
+        "description": "First link hue ties caption words to the first premise."
+      },
+      {
+        "id": "beat-3",
+        "label": "Beat 3",
+        "description": "Learner example joins the map as a dashed own node."
+      },
+      {
+        "id": "beat-4",
+        "label": "Beat 4",
+        "description": "Conflict strike hits premise one; attention fills the conclusion."
+      },
+      {
+        "id": "beat-5",
+        "label": "Beat 5",
+        "description": "Socratic question opens the stage for pressing a premise or typing."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "today-screen",
+    "title": "Today",
+    "group": "Screens",
+    "kind": "screen",
+    "summary": "What's due, one thing to press, and the courses. It's the first thing a learner sees.",
+    "code": ["TodayScreen(h, { now, teaching, reviews, courses, agent, onStart, onConnect })"],
+    "variants": [
+      {
+        "key": "courses",
+        "label": "Courses",
+        "options": [
+          {
+            "value": "several",
+            "label": "Several"
+          },
+          {
+            "value": "one",
+            "label": "One"
+          }
+        ],
+        "defaultValue": "several"
+      }
+    ],
+    "states": [
+      {
+        "id": "due",
+        "label": "Reviews due",
+        "description": "The oldest three, and a button that starts on them."
+      },
+      {
+        "id": "teaching",
+        "label": "An agent is teaching",
+        "description": "One line on top, and a link to follow along."
+      },
+      {
+        "id": "quiet",
+        "label": "Nothing due",
+        "description": "Says when the next one is. The button goes on with a course."
+      },
+      {
+        "id": "fresh",
+        "label": "Nothing planned",
+        "description": "A course is there and nothing has been taught yet."
+      },
+      {
+        "id": "empty",
+        "label": "No courses",
+        "description": "No agent is connected either, so that comes first."
+      },
+      {
+        "id": "empty-connected",
+        "label": "No courses, connected",
+        "description": "The agent makes the course, so ask it."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "caption",
+    "title": "Caption",
+    "group": "Session",
+    "kind": "component",
+    "summary": "What the tutor says, under the picture it describes. Words that stand for something on the stage match it.",
+    "code": [
+      "Caption(h, { says: [\"It rests on \", { text: \"the first premise\", signal: { link: \"link1\" } }], revealed })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "said",
+        "label": "Said",
+        "description": "All of it is out."
+      },
+      {
+        "id": "revealing",
+        "label": "Arriving",
+        "description": "The space is kept, so nothing moves as the words come."
+      },
+      {
+        "id": "ask",
+        "label": "Asking",
+        "description": "The question the tutor waits on is heavier."
+      },
+      {
+        "id": "earlier",
+        "label": "Earlier",
+        "description": "From a beat that's being shown again."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "stated-guess",
+    "title": "StatedGuess",
+    "group": "Session",
+    "kind": "component",
+    "summary": "The tutor says how it read something instead of asking, and the learner can change it right there.",
+    "code": ["StatedGuess(h, { key, lead: \"I read your example as\", value, readings, onChange })"],
+    "variants": [
+      {
+        "key": "reading",
+        "label": "Reading",
+        "options": [
+          {
+            "value": "half",
+            "label": "Half knowing"
+          },
+          {
+            "value": "knowing",
+            "label": "Knowing"
+          },
+          {
+            "value": "not",
+            "label": "Not knowing"
+          }
+        ],
+        "defaultValue": "half"
+      }
+    ],
+    "states": [
+      {
+        "id": "stated",
+        "label": "Stated",
+        "description": "A sentence, and one way to change it."
+      },
+      {
+        "id": "choosing",
+        "label": "Choosing",
+        "description": "The readings take the sentence's place. Escape goes back."
+      },
+      {
+        "id": "changed",
+        "label": "Changed",
+        "description": "The words are the learner's own now, and Undo stays."
+      },
+      {
+        "id": "error",
+        "label": "Not saved",
+        "description": "The old reading is back, and the line under it says why."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "item-menu",
+    "title": "ItemMenu",
+    "group": "Session",
+    "kind": "component",
+    "summary": "What can be done to one thing on the stage, which depends on who put it there.",
+    "code": [
+      "ItemMenu(h, { key, name: \"your example\", made: \"learner\", open, onToggle, onPick }, Node(h, { label }))"
+    ],
+    "variants": [
+      {
+        "key": "made",
+        "label": "Put there by",
+        "options": [
+          {
+            "value": "tutor",
+            "label": "The tutor"
+          },
+          {
+            "value": "learner",
+            "label": "The learner"
+          },
+          {
+            "value": "source",
+            "label": "The source"
+          }
+        ],
+        "defaultValue": "tutor"
+      }
+    ],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "With a mouse the button shows on hover. On a phone it's always there."
+      },
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "Arrow keys move, and Escape closes it."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet",
+    "coversPage": true,
+    "variantState": "open"
+  },
+  {
+    "id": "step-dots",
+    "title": "StepDots",
+    "group": "Session",
+    "kind": "component",
+    "summary": "Where the scene is, and a way back to any beat of it. Each dot says which step it is.",
+    "code": ["StepDots(h, { label: \"Steps of this scene\", count: 5, current, onStep })"],
+    "variants": [
+      {
+        "key": "count",
+        "label": "Steps",
+        "options": [
+          {
+            "value": "few",
+            "label": "Five"
+          },
+          {
+            "value": "many",
+            "label": "Fourteen"
+          }
+        ],
+        "defaultValue": "few"
+      }
+    ],
+    "states": [
+      {
+        "id": "first",
+        "label": "First",
+        "description": "The ones to come are hollow."
+      },
+      {
+        "id": "middle",
+        "label": "Middle",
+        "description": "The one on the stage is larger."
+      },
+      {
+        "id": "last",
+        "label": "Last",
+        "description": "Every step has been shown."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "answer-bar",
+    "title": "AnswerBar",
+    "group": "Session",
+    "kind": "component",
+    "summary": "Where the learner types. It only waits: what they send joins the stage.",
+    "code": [
+      "AnswerBar(h, { key, label: \"Your answer\", value, placeholder, selection, sending, error, onUpdate, onSubmit })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "waiting",
+        "label": "Waiting",
+        "description": "Nothing to send yet, so Send is plain."
+      },
+      {
+        "id": "typing",
+        "label": "Typing",
+        "description": "Send turns ink. Return sends too."
+      },
+      {
+        "id": "pressed",
+        "label": "Pressed a part",
+        "description": "A part of the stage is an answer by itself, or goes with words."
+      },
+      {
+        "id": "sending",
+        "label": "Sending",
+        "description": "The field stays open for what's next."
+      },
+      {
+        "id": "failed",
+        "label": "Not sent",
+        "description": "The words are still there to send again."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "page",
+    "title": "Page parts",
+    "group": "Components",
+    "kind": "component",
+    "summary": "A screen's header and sections, and what a section says when it has nothing to show or couldn't load.",
+    "code": [
+      "PageHeader(h, { title, description, back: { label: \"Courses\", href } }, actions)",
+      "Section(h, { title: \"Skills\", link }, content)",
+      "ErrorState(h, { cause: \"offline\", what: \"your skills\", onRetry })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "usual",
+        "label": "Usual",
+        "description": "One primary button at most. iOS goes back from its own bar."
+      },
+      {
+        "id": "empty",
+        "label": "Nothing here",
+        "description": "What will fill it, and one thing to do."
+      },
+      {
+        "id": "offline",
+        "label": "Offline",
+        "description": "Says what didn't load, and why."
+      },
+      {
+        "id": "failed",
+        "label": "Failed",
+        "description": "The rest of the page stays."
+      },
+      {
+        "id": "missing",
+        "label": "Not there",
+        "description": "No Try again, since it would find the same nothing."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "data-list",
+    "title": "DataList",
+    "group": "Components",
+    "kind": "component",
+    "summary": "Rows between hairlines. A row can be a link, and what ends it lines up with the rows above and below.",
+    "code": [
+      "DataList(h, { label: \"Skills\", more }, [{ key, title, detail, href, ends: [LevelMeter(h, { skill, level })] }])"
+    ],
+    "variants": [
+      {
+        "key": "density",
+        "label": "Row height",
+        "options": [
+          {
+            "value": "comfortable",
+            "label": "Two lines"
+          },
+          {
+            "value": "compact",
+            "label": "One line"
+          }
+        ],
+        "defaultValue": "comfortable"
+      }
+    ],
+    "states": [
+      {
+        "id": "ready",
+        "label": "Ready",
+        "description": "All of them are here."
+      },
+      {
+        "id": "more",
+        "label": "More",
+        "description": "The rest come when asked for, so the page has an end."
+      },
+      {
+        "id": "loading-more",
+        "label": "Loading more",
+        "description": "What's here stays."
+      },
+      {
+        "id": "loading",
+        "label": "Loading",
+        "description": "Holds the space of three rows, and stays still."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "level",
+    "title": "LevelMeter and MissingEvidence",
+    "group": "Components",
+    "kind": "component",
+    "summary": "How far the learner has got with a skill, in the words the tutor grades by, and what the next level asks for.",
+    "code": [
+      "LevelMeter(h, { skill: \"Recollection\", level, target, size: \"full\" })",
+      "MissingEvidence(h, { to: 4, requirements: [{ words, met }] })"
+    ],
+    "variants": [
+      {
+        "key": "size",
+        "label": "Size",
+        "options": [
+          {
+            "value": "full",
+            "label": "Full"
+          },
+          {
+            "value": "inline",
+            "label": "In a row"
+          }
+        ],
+        "defaultValue": "full"
+      }
+    ],
+    "states": [
+      {
+        "id": "level-0",
+        "label": "Level 0",
+        "description": "Not met."
+      },
+      {
+        "id": "level-1",
+        "label": "Level 1",
+        "description": "Recognises it."
+      },
+      {
+        "id": "level-2",
+        "label": "Level 2",
+        "description": "Explains it with help."
+      },
+      {
+        "id": "level-3",
+        "label": "Level 3",
+        "description": "Uses it unaided."
+      },
+      {
+        "id": "level-4",
+        "label": "Level 4",
+        "description": "Uses it on a later day."
+      },
+      {
+        "id": "level-5",
+        "label": "Level 5",
+        "description": "Handles edge cases and can teach it back."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "due",
+    "title": "Due",
+    "group": "Components",
+    "kind": "component",
+    "summary": "When a skill's next review is. It's words and not a badge, and only an overdue one is marked.",
+    "code": ["Due(h, { at: skill.dueAt, now })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "overdue",
+        "label": "Overdue",
+        "description": "From an earlier day."
+      },
+      {
+        "id": "now",
+        "label": "Now",
+        "description": "From earlier today."
+      },
+      {
+        "id": "today",
+        "label": "Today",
+        "description": "Still to come today."
+      },
+      {
+        "id": "later",
+        "label": "Later",
+        "description": "The day, and a date once it's a week off."
+      },
+      {
+        "id": "none",
+        "label": "None",
+        "description": "The skill hasn't been checked yet."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "citation",
+    "title": "Citation",
+    "group": "Components",
+    "kind": "component",
+    "summary": "The place in a source that backs what was just said, with its words one press away.",
+    "code": ["Citation(h, { key, label: \"85d\", title: \"Meno 85d\", passage, reader, open, onToggle })"],
+    "variants": [
+      {
+        "key": "text",
+        "label": "Source text",
+        "options": [
+          {
+            "value": "shared",
+            "label": "Shared"
+          },
+          {
+            "value": "unshared",
+            "label": "Not shared"
+          }
+        ],
+        "defaultValue": "shared"
+      }
+    ],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "A small chip after the words it backs."
+      },
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "The passage, or why it can't be shown."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true,
+    "variantState": "open"
+  },
+  {
+    "id": "why-panel",
+    "title": "WhyPanel",
+    "group": "Components",
+    "kind": "component",
+    "summary": "What the tutor thinks and what it had to go on. It opens from a thing's menu, beside the stage.",
+    "code": ["WhyPanel(h, { key, open, onClose, content: { _tag: \"Ready\", claim, evidence, made } })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "ready",
+        "label": "Ready",
+        "description": "One sentence, then the words it rests on, then who made it."
+      },
+      {
+        "id": "loading",
+        "label": "Loading",
+        "description": "The panel opens at once."
+      },
+      {
+        "id": "failed",
+        "label": "Failed",
+        "description": "Try again, without closing it."
+      },
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "In a session, the thing's own menu opens it."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "desktop",
+    "coversPage": true
+  },
+  {
+    "id": "provenance",
+    "title": "Provenance",
+    "group": "Components",
+    "kind": "component",
+    "summary": "Who made something, when, and from what. Each has its own place and its own label.",
+    "code": ["Provenance(h, { by: \"claude_code\", at, now, from: \"Meno 85d\" })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "agent",
+        "label": "By an agent",
+        "description": "The exact time shows on hover."
+      },
+      {
+        "id": "learner",
+        "label": "By the learner",
+        "description": "What they added themselves."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "agent-activity",
+    "title": "AgentActivity and LiveDot",
+    "group": "Components",
+    "kind": "component",
+    "summary": "Something going on now: who is teaching, and whether this page is following it.",
+    "code": [
+      "AgentActivity(h, { agent: \"claude_code\", course: \"Plato's Meno\", href })",
+      "LiveDot(h, { words: \"Connecting\", connecting: true })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "live",
+        "label": "Live",
+        "description": "The dot pulses on the web, and stays still for reduced motion and on iOS."
+      },
+      {
+        "id": "connecting",
+        "label": "Connecting",
+        "description": "Hollow and still."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "connect-agent",
+    "title": "ConnectAgent",
+    "group": "Components",
+    "kind": "component",
+    "summary": "How to let an agent in, for someone who pressed something that needs one. It notices when one has come.",
+    "code": ["ConnectAgent(h, { key, open, way, address, copied, agent, next, onPick, onCopy, onClose })"],
+    "variants": [
+      {
+        "key": "way",
+        "label": "Agent",
+        "options": [
+          {
+            "value": "claude_code",
+            "label": "Claude Code"
+          },
+          {
+            "value": "claude_ai",
+            "label": "Claude"
+          },
+          {
+            "value": "other",
+            "label": "Another"
+          }
+        ],
+        "defaultValue": "claude_code"
+      }
+    ],
+    "states": [
+      {
+        "id": "waiting",
+        "label": "Waiting",
+        "description": "One thing to copy, where it goes, and that the page is watching."
+      },
+      {
+        "id": "copied",
+        "label": "Copied",
+        "description": "The button says so for two seconds."
+      },
+      {
+        "id": "connected",
+        "label": "Connected",
+        "description": "Says which agent came, and what to do next."
+      },
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "What was pressed to get here."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "confirm-dialog",
+    "title": "ConfirmDialog",
+    "group": "Components",
+    "kind": "component",
+    "summary": "Asks before a loss that can't be undone or that reaches other people. Anything else gets Undo instead.",
+    "code": [
+      "ConfirmDialog(h, { key, open, title: \"Delete Meno, Part 1?\", losses, recovery, confirm, onConfirm, onClose })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "What goes, whether it can come back, and Cancel first."
+      },
+      {
+        "id": "working",
+        "label": "Working",
+        "description": "The button says so, and neither can be pressed."
+      },
+      {
+        "id": "failed",
+        "label": "Failed",
+        "description": "Says what did and didn't happen."
+      },
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "The button that opens it uses the same words."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "pressable",
+    "title": "Pressable",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "One ink primary per view, outlined plain beside it, bare in toolbars, and danger only on irreversible confirms.",
+    "code": [
+      "Pressable(h, { label: \"Start review\", emphasis: \"primary\", onPress: Msg.Started() })",
+      "Pressable(h, { label: \"Delete account\", emphasis: \"danger\", onPress: Msg.Confirmed() })",
+      "Pressable(h, { label: \"Close\", icon: \"close\", iconOnly: true, emphasis: \"bare\", onPress: Msg.Closed() })"
+    ],
+    "variants": [
+      {
+        "key": "emphasis",
+        "label": "Emphasis",
+        "options": [
+          {
+            "value": "primary",
+            "label": "Primary"
+          },
+          {
+            "value": "plain",
+            "label": "Plain"
+          },
+          {
+            "value": "bare",
+            "label": "Bare"
+          },
+          {
+            "value": "danger",
+            "label": "Danger"
+          }
+        ],
+        "defaultValue": "primary"
+      },
+      {
+        "key": "size",
+        "label": "Size",
+        "options": [
+          {
+            "value": "regular",
+            "label": "Regular (44px)"
+          },
+          {
+            "value": "small",
+            "label": "Small (36px)"
+          }
+        ],
+        "defaultValue": "regular"
+      },
+      {
+        "key": "content",
+        "label": "Shows",
+        "options": [
+          {
+            "value": "label",
+            "label": "Its label"
+          },
+          {
+            "value": "both",
+            "label": "Icon and label"
+          },
+          {
+            "value": "icon",
+            "label": "Icon alone"
+          }
+        ],
+        "defaultValue": "label"
+      }
+    ],
+    "states": [
+      {
+        "id": "idle",
+        "label": "Idle",
+        "description": "Default resting button state."
+      },
+      {
+        "id": "pressed",
+        "label": "Pressed",
+        "description": "Selected toggle state with 2 px ink ring."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "Focusable when disabled at 45 percent opacity."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "signals",
+    "title": "Signals, Mark, and Node",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Every signal carries both a hue and a form so meaning survives colour blindness and greyscale.",
+    "code": [
+      "Mark(h, { link: \"link1\" }).children(\"the first premise\")",
+      "Node(h, { label: \"Premise accepted\", signal: { state: \"agree\" } })"
+    ],
+    "variants": [
+      {
+        "key": "kind",
+        "label": "Signal",
+        "options": [
+          {
+            "value": "link1",
+            "label": "link1"
+          },
+          {
+            "value": "link2",
+            "label": "link2"
+          },
+          {
+            "value": "link3",
+            "label": "link3"
+          },
+          {
+            "value": "agree",
+            "label": "agree"
+          },
+          {
+            "value": "conflict",
+            "label": "conflict"
+          },
+          {
+            "value": "attention",
+            "label": "attention"
+          },
+          {
+            "value": "own",
+            "label": "own"
+          }
+        ],
+        "defaultValue": "link1"
+      },
+      {
+        "key": "focusing",
+        "label": "Scene focus",
+        "options": [
+          {
+            "value": "on",
+            "label": "Focusing (dims others)"
+          },
+          {
+            "value": "off",
+            "label": "Full brightness"
+          }
+        ],
+        "defaultValue": "on"
+      }
+    ],
+    "states": [
+      {
+        "id": "default",
+        "label": "Signal only",
+        "description": "Node carries the chosen signal."
+      },
+      {
+        "id": "selected",
+        "label": "Selected node",
+        "description": "2 px ink ring marks learner selection."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "nav-link",
+    "title": "NavLink",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A way to another page: underlined in text, or looking like a button when it's the next thing to do.",
+    "code": [
+      "NavLink(h, { label: \"Plato's Meno\", href: AppRoute.Course.href({ params }) })",
+      "NavLink(h, { label: \"Start review\", href, emphasis: \"primary\" })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "idle",
+        "label": "Elsewhere",
+        "description": "Each one leads to another page."
+      },
+      {
+        "id": "current",
+        "label": "On this page",
+        "description": "The page the learner is on loses its underline, or sits in a well."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "icon",
+    "title": "Icon",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "One small set. Each takes the size of the text beside it, and screen readers skip it unless it has a label.",
+    "code": ["Icon(h, { name: \"lock\", tone: \"muted\" })", "Icon(h, { name: \"lock\", label: \"Not shared\" })"],
+    "variants": [
+      {
+        "key": "role",
+        "label": "Text beside it",
+        "options": [
+          {
+            "value": "small",
+            "label": "Small"
+          },
+          {
+            "value": "body",
+            "label": "Body"
+          },
+          {
+            "value": "heading",
+            "label": "Heading"
+          }
+        ],
+        "defaultValue": "body"
+      },
+      {
+        "key": "tone",
+        "label": "Tone",
+        "options": [
+          {
+            "value": "default",
+            "label": "Ink"
+          },
+          {
+            "value": "muted",
+            "label": "Muted"
+          }
+        ],
+        "defaultValue": "default"
+      }
+    ],
+    "states": [
+      {
+        "id": "all",
+        "label": "The whole set",
+        "description": "iOS draws the SF Symbol with the same meaning."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "facts",
+    "title": "Facts and Time",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Labelled values, each in its own place, so nothing is ever joined by a separator. Times are said in words.",
+    "code": [
+      "Facts(h, { layout: \"rows\" }, [{ label: \"Next review\", value: Time(h, { at, now, form: \"day\" }) }])"
+    ],
+    "variants": [
+      {
+        "key": "layout",
+        "label": "Layout",
+        "options": [
+          {
+            "value": "columns",
+            "label": "Side by side"
+          },
+          {
+            "value": "rows",
+            "label": "One per line"
+          }
+        ],
+        "defaultValue": "columns"
+      }
+    ],
+    "states": [
+      {
+        "id": "later",
+        "label": "This week",
+        "description": "A day this week goes by its name."
+      },
+      {
+        "id": "today",
+        "label": "Today",
+        "description": "Less than a day away is counted in hours."
+      },
+      {
+        "id": "now",
+        "label": "Now",
+        "description": "Within half a minute either way."
+      },
+      {
+        "id": "overdue",
+        "label": "Overdue",
+        "description": "A past day is given as a date, since its name could mean the next."
+      },
+      {
+        "id": "far",
+        "label": "Next year",
+        "description": "The year appears only when it isn't this one."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "meter",
+    "title": "Meter",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A value against a range, in ink, with words for what it means. Steps for a level, one bar for a share.",
+    "code": [
+      "Meter(h, { label: \"Recollection\", value: 3, max: 5, steps: true, words: \"Explains it unaided\" })",
+      "Meter(h, { label: \"Meno\", value: 6, max: 12, words: \"6 of 12 skills\", size: \"full\" })"
+    ],
+    "variants": [
+      {
+        "key": "size",
+        "label": "Size",
+        "options": [
+          {
+            "value": "inline",
+            "label": "End of a row"
+          },
+          {
+            "value": "full",
+            "label": "Full width"
+          },
+          {
+            "value": "glyph",
+            "label": "Glyph, for a map"
+          }
+        ],
+        "defaultValue": "inline"
+      }
+    ],
+    "states": [
+      {
+        "id": "middle",
+        "label": "Part way",
+        "description": "Three steps of five, and half a course."
+      },
+      {
+        "id": "empty",
+        "label": "Nothing yet",
+        "description": "Every step empty. It's still drawn, so the range shows."
+      },
+      {
+        "id": "top",
+        "label": "Full",
+        "description": "Every step filled. Nothing celebrates."
+      },
+      {
+        "id": "target",
+        "label": "With a target",
+        "description": "A notch marks the level to reach. It's never dashed."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "step-list",
+    "title": "StepList",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Work that happens in order and takes a while. The step in hand is in ink, and a failure says what went wrong.",
+    "code": [
+      "StepList(h, { label: \"Reading in Meno\", steps: [{ label: \"Fetching the text\", state: \"current\" }] })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "middle",
+        "label": "Under way",
+        "description": "Finished steps get a check and go quiet."
+      },
+      {
+        "id": "first",
+        "label": "Just started",
+        "description": "The first step is in hand, and the rest wait in grey."
+      },
+      {
+        "id": "failed",
+        "label": "Failed",
+        "description": "What went wrong, in words, with Try again. No red and no dot."
+      },
+      {
+        "id": "done",
+        "label": "Finished",
+        "description": "Every step checked."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "notice",
+    "title": "Band and Notice",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A band is one line across a session, so it never needs a modal. A notice sets words apart in a page.",
+    "code": [
+      "Band(h, { text: \"Replaying step 3\", action: { label: \"Back to now\", onPress } })",
+      "Notice(h, { text: \"This key is shown only once\", detail: \"Save it now.\" })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "lease",
+        "label": "Another device",
+        "description": "The band carries the view's one primary action."
+      },
+      {
+        "id": "replay",
+        "label": "Replay",
+        "description": "A way back, and nothing to close."
+      },
+      {
+        "id": "offline",
+        "label": "Words alone",
+        "description": "Neither needs an action."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "disclosure",
+    "title": "Disclosure and Skeleton",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "More, in place. While what's inside loads, a still skeleton holds its space so the page doesn't jump.",
+    "code": [
+      "Disclosure(h, { key, label: \"Where this came from\", open, onToggle }, content)",
+      "Skeleton(h, { role: \"reading\", lines: 3 })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "The label says what's inside, not what pressing does."
+      },
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "The page owns this, so a link can open it."
+      },
+      {
+        "id": "loading",
+        "label": "Loading",
+        "description": "As many lines as the text will have. Nothing shimmers."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "tabs",
+    "title": "Tabs",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A few views that share a place. Arrow keys move between them, and iOS uses its own control.",
+    "code": ["Tabs(h, { key, label: \"Course\", value: \"skills\", tabs, onPick }, content)"],
+    "variants": [
+      {
+        "key": "list",
+        "label": "List",
+        "options": [
+          {
+            "value": "across",
+            "label": "Across"
+          },
+          {
+            "value": "down",
+            "label": "Down the side"
+          }
+        ],
+        "defaultValue": "across"
+      }
+    ],
+    "states": [
+      {
+        "id": "skills",
+        "label": "Skills",
+        "description": "Four skills, and two of them are due this week."
+      },
+      {
+        "id": "sources",
+        "label": "Sources",
+        "description": "Plato's Meno, in two translations."
+      },
+      {
+        "id": "history",
+        "label": "History",
+        "description": "Fourteen sessions since October."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "command",
+    "title": "Command and Kbd",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A command to run somewhere else, with Copy, and the names of keys. Both are code, so both are set in mono.",
+    "code": ["Command(h, { label: \"Add the tutor\", command, copied, onCopy })", "Kbd(h, \"Space\")"],
+    "variants": [],
+    "states": [
+      {
+        "id": "idle",
+        "label": "Ready",
+        "description": "A long command scrolls sideways and never wraps."
+      },
+      {
+        "id": "copied",
+        "label": "Copied",
+        "description": "The button says so for two seconds."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "text-field",
+    "title": "TextField",
+    "group": "Fields",
+    "kind": "primitive",
+    "summary": "A label that's always there, with help or what went wrong underneath in words.",
+    "code": ["TextField(h, { key: \"reason\", label: \"Your reason\", value, onUpdate, onSubmit })"],
+    "variants": [
+      {
+        "key": "kind",
+        "label": "Kind",
+        "options": [
+          {
+            "value": "text",
+            "label": "Words"
+          },
+          {
+            "value": "email",
+            "label": "Email"
+          },
+          {
+            "value": "url",
+            "label": "Link"
+          },
+          {
+            "value": "search",
+            "label": "Search"
+          }
+        ],
+        "defaultValue": "text"
+      },
+      {
+        "key": "lines",
+        "label": "Lines",
+        "options": [
+          {
+            "value": "one",
+            "label": "One"
+          },
+          {
+            "value": "many",
+            "label": "Grows"
+          }
+        ],
+        "defaultValue": "one"
+      },
+      {
+        "key": "hideLabel",
+        "label": "Field label",
+        "options": [
+          {
+            "value": "visible",
+            "label": "Visible label"
+          },
+          {
+            "value": "hidden",
+            "label": "Screen reader only"
+          }
+        ],
+        "defaultValue": "visible"
+      }
+    ],
+    "states": [
+      {
+        "id": "empty",
+        "label": "Empty",
+        "description": "The placeholder is an example and never the label."
+      },
+      {
+        "id": "typing",
+        "label": "Typing",
+        "description": "Full ink once there are words."
+      },
+      {
+        "id": "error",
+        "label": "Wrong",
+        "description": "What's wrong and how to fix it. The edge turns ink, not red."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "Drawn at 45 percent, and it can't be typed in."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "tablet"
+  },
+  {
+    "id": "choice-group",
+    "title": "ChoiceGroup",
+    "group": "Fields",
+    "kind": "primitive",
+    "summary": "One of a few, all in view, each with what picking it means. The picked one has the 2 px ink ring.",
+    "code": ["ChoiceGroup(h, { key, label: \"Who can see this course\", value, choices, onPick })"],
+    "variants": [
+      {
+        "key": "layout",
+        "label": "Layout",
+        "options": [
+          {
+            "value": "list",
+            "label": "List"
+          },
+          {
+            "value": "segmented",
+            "label": "Segmented"
+          }
+        ],
+        "defaultValue": "list"
+      }
+    ],
+    "states": [
+      {
+        "id": "private",
+        "label": "Private",
+        "description": "Arrow keys move and pick on the web."
+      },
+      {
+        "id": "link",
+        "label": "Link only",
+        "description": "A longer detail wraps and the rows keep their edges."
+      },
+      {
+        "id": "public",
+        "label": "Public",
+        "description": "No colour says this one matters more."
+      },
+      {
+        "id": "unanswered",
+        "label": "Not picked",
+        "description": "Nothing is picked for the learner, and the error says what to do."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "Drawn at 45 percent."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "switch",
+    "title": "Switch and Checkbox",
+    "group": "Fields",
+    "kind": "primitive",
+    "summary": "A switch takes effect at once. A checkbox is saved with the rest of its form. The whole row presses either.",
+    "code": ["Switch(h, { label: \"Remind me when reviews are due\", checked, onToggle })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "on",
+        "label": "On",
+        "description": "Ink, never green."
+      },
+      {
+        "id": "off",
+        "label": "Off",
+        "description": "The label says what on means, so it reads right either way."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "Drawn at 45 percent."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "secret-field",
+    "title": "SecretField and CodeField",
+    "group": "Fields",
+    "kind": "primitive",
+    "summary": "A key is never shown back: once saved, only its ending is. A code is typed from another screen.",
+    "code": [
+      "SecretField(h, { key, label: \"Your Anthropic key\", value, saved: { ending: \"4f2a\", onReplace }, onUpdate })",
+      "CodeField(h, { key, label: \"Code from the other screen\", value, length: 8, onUpdate })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "empty",
+        "label": "Empty",
+        "description": "A secret always starts empty, even when one is saved."
+      },
+      {
+        "id": "typing",
+        "label": "Typing",
+        "description": "The key is masked. The code goes in as capitals."
+      },
+      {
+        "id": "saved",
+        "label": "Saved",
+        "description": "Its ending, and a way to replace it. Nothing reveals it."
+      },
+      {
+        "id": "error",
+        "label": "Refused",
+        "description": "The reason in plain words, and what to do."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "pickers",
+    "title": "Pickers",
+    "group": "Fields",
+    "kind": "primitive",
+    "summary": "SelectField, DateField, TimeField, Slider and FileDrop. On iOS these will be the system's own controls.",
+    "code": [
+      "SelectField(h, { key, label: \"Course\", value, choices, onPick })",
+      "Slider(h, { key, label: \"Reading pace\", value, min: 150, max: 400, step: 10, words, onMove })"
+    ],
+    "variants": [
+      {
+        "key": "course",
+        "label": "Course",
+        "options": [
+          {
+            "value": "meno",
+            "label": "Plato's Meno"
+          },
+          {
+            "value": "euclid",
+            "label": "Euclid, Book I"
+          },
+          {
+            "value": "darwin",
+            "label": "On the Origin of Species"
+          }
+        ],
+        "defaultValue": "meno"
+      }
+    ],
+    "states": [
+      {
+        "id": "usual",
+        "label": "Usual",
+        "description": "The pace in words, not a bare number."
+      },
+      {
+        "id": "slower",
+        "label": "Slower",
+        "description": "The caption preview follows it."
+      },
+      {
+        "id": "faster",
+        "label": "Faster",
+        "description": "The words change as the slider moves."
+      },
+      {
+        "id": "error",
+        "label": "Wrong",
+        "description": "A file that can't be read, and an age that's too young, each say so."
+      },
+      {
+        "id": "disabled",
+        "label": "Disabled",
+        "description": "Drawn at 45 percent."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "dialog",
+    "title": "Dialog",
+    "group": "Overlays",
+    "kind": "primitive",
+    "summary": "Asks before a loss that can't be undone. It names what goes, and Cancel has focus.",
+    "code": ["Dialog(h, { key, open, title: \"Delete Meno, Part 1?\", onClose }, content, [cancel, confirm])"],
+    "variants": [],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "The button that asks is never red. The one that does it is."
+      },
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "Escape, a press outside and Cancel all mean no."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "sheet",
+    "title": "Sheet",
+    "group": "Overlays",
+    "kind": "primitive",
+    "summary": "More about what's on the page. It comes up from the foot of a phone, and sits beside the page on a desktop.",
+    "code": ["Sheet(h, { key, open, title: \"Where this comes from\", beside, sizes, onClose }, content)"],
+    "variants": [],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "The page as it was."
+      },
+      {
+        "id": "medium",
+        "label": "Open",
+        "description": "Half the screen on a phone. Beside the page, the page stays in use."
+      },
+      {
+        "id": "large",
+        "label": "Dragged up",
+        "description": "Drag or press the grip. On iOS it's full height for now."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "peek",
+    "title": "Peek",
+    "group": "Overlays",
+    "kind": "primitive",
+    "summary": "A closer look at one thing, next to the words that name it. On a phone app it opens as a sheet.",
+    "code": [
+      "Peek(h, { key, label: \"85d\", look: \"chip\", hover: true, title: \"Meno 85d\", open, onToggle }, excerpt)",
+      "Peek(h, { key, label: \"Why?\", title: \"Why the tutor says this\", open, onToggle }, reasons)"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "A reference is a small chip. Why is words."
+      },
+      {
+        "id": "cite",
+        "label": "Citation",
+        "description": "Opens for a mouse that rests on it, a press, or Enter."
+      },
+      {
+        "id": "why",
+        "label": "Why",
+        "description": "Opens by pressing, since it's longer."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "menu",
+    "title": "Menu",
+    "group": "Overlays",
+    "kind": "primitive",
+    "summary": "A few things to do to one thing, behind a small button. On a phone app they open at the foot of the screen.",
+    "code": ["Menu(h, { key, label: \"Actions for Plato's Meno\", open, items, onToggle, onPick })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "closed",
+        "label": "Closed",
+        "description": "The button's name says what it's the menu of."
+      },
+      {
+        "id": "open",
+        "label": "Open",
+        "description": "Arrow keys, a first letter, Enter and Escape all work."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "toast",
+    "title": "Toast",
+    "group": "Overlays",
+    "kind": "primitive",
+    "summary": "What just happened, and the way back. Anything that can be undone acts at once and says so here.",
+    "code": [
+      "Toast(h, { toast: { id, text: \"Removed from your courses\", detail: \"Meno, Part 1\", removal: true, onUndo }, onClose })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "none",
+        "label": "Nothing to say",
+        "description": "It's drawn all the same, so a screen reader hears the next one."
+      },
+      {
+        "id": "removed",
+        "label": "A removal",
+        "description": "Stays ten seconds, and longer while you point at it."
+      },
+      {
+        "id": "changed",
+        "label": "A change",
+        "description": "Stays six seconds."
+      },
+      {
+        "id": "saved",
+        "label": "One line",
+        "description": "Nothing to undo, so no button."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone",
+    "coversPage": true
+  },
+  {
+    "id": "scroll",
+    "title": "Scroll",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Content that scrolls inside the page. It has a name and takes focus, so the keyboard can reach its end.",
+    "code": [
+      "Scroll(h, { label: \"The story so far\" }).children(...)",
+      "Scroll(h, { label: \"Steps\", axis: \"across\" })"
+    ],
+    "variants": [
+      {
+        "key": "axis",
+        "label": "Scrolls",
+        "options": [
+          {
+            "value": "down",
+            "label": "Down"
+          },
+          {
+            "value": "across",
+            "label": "Across"
+          }
+        ],
+        "defaultValue": "down"
+      }
+    ],
+    "states": [
+      {
+        "id": "more",
+        "label": "More than fits",
+        "description": "Press Tab to stop on it, then use the arrow keys."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "announce",
+    "title": "Announce",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "A change only screen readers hear, when nothing they're on says it. It draws nothing.",
+    "code": ["Announce(h, { text: moved })", "Announce(h, { text: \"The connection was lost.\", urgent: true })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "quiet",
+        "label": "Quiet",
+        "description": "There from the start with no words, so its first ones are heard."
+      },
+      {
+        "id": "moved",
+        "label": "Said",
+        "description": "Waits for the screen reader to finish its sentence."
+      },
+      {
+        "id": "lost",
+        "label": "Urgent",
+        "description": "Interrupts. Only for what can't wait."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "screen-reader-only",
+    "title": "ScreenReaderOnly",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Words a screen reader needs where the layout alone tells everyone else. On iOS a label does this.",
+    "code": ["Span(h).children(\"2\", ScreenReaderOnly(h).children(\" reviews due in\"))"],
+    "variants": [],
+    "states": [
+      {
+        "id": "seen",
+        "label": "As seen",
+        "description": "A number beside a course. Its column says the rest."
+      },
+      {
+        "id": "heard",
+        "label": "As heard",
+        "description": "The same row with the hidden words drawn in."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "shortcuts",
+    "title": "Shortcuts",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Keys that do something. One table binds them and fills the list, so the two can't disagree.",
+    "code": [
+      "subscriptions: () => [shortcuts(table)]",
+      "table.map(({ key, label }) => Row(h).children(label, Kbd(h, key)))"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "idle",
+        "label": "Waiting",
+        "description": "Press one of the keys. They rest while a dialog is open."
+      },
+      {
+        "id": "undo",
+        "label": "Undo",
+        "description": "Control on most keyboards, and Command on a Mac."
+      },
+      {
+        "id": "next",
+        "label": "Next step",
+        "description": "A key alone rests while the learner is typing."
+      },
+      {
+        "id": "list",
+        "label": "Show the list",
+        "description": "The question mark is the usual key for it."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "layout",
+    "title": "Layout primitives",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Composable decorators for stack, row, auto-collapsing grid, single-layer box, hairline dividers, and what takes the free space.",
+    "code": [
+      "stack(h.section, { gap: 4 }).children(...)",
+      "grid(h.div, { gap: 4, min: 200 }).children(...)",
+      "box(h.aside, { pad: 5, surface: \"surface\", line: true, radius: 3 })",
+      "Row(h).children(title, Spacer(h), close)",
+      "Row(h).children(grow(h.div).children(answer), send)"
+    ],
+    "variants": [
+      {
+        "key": "gap",
+        "label": "Gap",
+        "options": [
+          {
+            "value": "2",
+            "label": "8 px (2)"
+          },
+          {
+            "value": "4",
+            "label": "16 px (4)"
+          },
+          {
+            "value": "6",
+            "label": "24 px (6)"
+          }
+        ],
+        "defaultValue": "4"
+      },
+      {
+        "key": "surface",
+        "label": "Box surface",
+        "options": [
+          {
+            "value": "ground",
+            "label": "Ground"
+          },
+          {
+            "value": "surface",
+            "label": "Surface"
+          },
+          {
+            "value": "sunken",
+            "label": "Sunken"
+          }
+        ],
+        "defaultValue": "surface"
+      },
+      {
+        "key": "radius",
+        "label": "Radius",
+        "options": [
+          {
+            "value": "0",
+            "label": "0 px"
+          },
+          {
+            "value": "1",
+            "label": "3 px"
+          },
+          {
+            "value": "2",
+            "label": "6 px"
+          },
+          {
+            "value": "3",
+            "label": "10 px"
+          }
+        ],
+        "defaultValue": "3"
+      }
+    ],
+    "states": [
+      {
+        "id": "responsive",
+        "label": "Responsive grid",
+        "description": "Grid collapses cleanly to a single column on phones."
+      },
+      {
+        "id": "fixed",
+        "label": "Three columns",
+        "description": "Fixed three-column grid with box container and divider."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "stage-primitives",
+    "title": "Track, Join, and Word clock",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Timeline tracks, argument brackets, and the timed word reveal clock that synchronises captions with the stage.",
+    "code": [
+      "Track(h, { axis: \"horizontal\", label: \"Meno in order\" })",
+      "words.map((w, i) => Word(h, wordState(i, revealed)).children(w))"
+    ],
+    "variants": [
+      {
+        "key": "axis",
+        "label": "Track axis",
+        "options": [
+          {
+            "value": "horizontal",
+            "label": "Horizontal"
+          },
+          {
+            "value": "vertical",
+            "label": "Vertical"
+          }
+        ],
+        "defaultValue": "horizontal"
+      }
+    ],
+    "states": [
+      {
+        "id": "early",
+        "label": "Early reveal",
+        "description": "First three words out on the text clock."
+      },
+      {
+        "id": "mid",
+        "label": "Mid reveal",
+        "description": "Six words revealed; remaining words wait quietly."
+      },
+      {
+        "id": "full",
+        "label": "Revealed",
+        "description": "Entire sentence revealed on the clock."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "graph",
+    "title": "Graph",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Things and what they lead to, top to bottom. It places the nodes; you say what each one looks like.",
+    "code": ["Graph(h, { label, nodes, edges: [{ from, to, words }] }, (id) => Node(h, { label: wordsFor(id) }))"],
+    "variants": [],
+    "states": [
+      {
+        "id": "plain",
+        "label": "As stated",
+        "description": "One arrowhead, however many lines arrive."
+      },
+      {
+        "id": "named",
+        "label": "The caption names one",
+        "description": "That line and its premise take the caption's hue."
+      },
+      {
+        "id": "against",
+        "label": "An objection",
+        "description": "A strike across the line, and the learner's idea in dashes."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "code-walk",
+    "title": "CodeWalk",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "Monochrome syntax by default so link hues and conflict strikes stand out cleanly on highlighted code lines.",
+    "code": [
+      "Code(h, \"Counting what is due\").children(lines.map((l, i) => CodeLine(h, { number: i + 1, signal: signals[i] })...))"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "none",
+        "label": "Unfocused",
+        "description": "All lines at full contrast with monochrome syntax."
+      },
+      {
+        "id": "line-2",
+        "label": "First link",
+        "description": "Line two highlighted with link1 while other lines dim."
+      },
+      {
+        "id": "pair",
+        "label": "Two links",
+        "description": "Lines two and three tied to link1 and link2."
+      },
+      {
+        "id": "conflict",
+        "label": "Conflict line",
+        "description": "Line four struck through with conflict state."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "plot",
+    "title": "Charts",
+    "group": "Primitives",
+    "kind": "primitive",
+    "summary": "LinePlot and BarPlot. A sentence says what a chart shows; the chart is there for the shape.",
+    "code": [
+      "LinePlot(h, { label, x, y, points, target: { at: 0.9, label: \"90% target\" }, now: { at, label: \"Now\" } })",
+      "BarPlot(h, { label, bars, picked, onPick })"
+    ],
+    "variants": [],
+    "states": [
+      {
+        "id": "recall",
+        "label": "On track",
+        "description": "The ring is the next review, where the line meets the target."
+      },
+      {
+        "id": "overdue",
+        "label": "Below target",
+        "description": "The dot takes the highlighter, the only colour here."
+      },
+      {
+        "id": "picked",
+        "label": "A day picked",
+        "description": "The page says more about that day."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "phone"
+  },
+  {
+    "id": "tokens-colour",
+    "title": "Colour and contrast",
+    "group": "Tokens",
+    "kind": "token",
+    "summary": "Near-colourless slate ground and ink actions keep hue rare so every signal carries shape and contrast.",
+    "variants": [
+      {
+        "key": "palette",
+        "label": "Neutral view",
+        "options": [
+          {
+            "value": "both",
+            "label": "Light and dark"
+          },
+          {
+            "value": "active",
+            "label": "Active theme"
+          }
+        ],
+        "defaultValue": "both"
+      }
+    ],
+    "states": [
+      {
+        "id": "overview",
+        "label": "Overview",
+        "description": "Neutrals, seven signals, and contrast summary."
+      },
+      {
+        "id": "contrast",
+        "label": "Contrast audit",
+        "description": "All 62 WCAG token contrast pairs expanded."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "tokens-type",
+    "title": "Type scale",
+    "group": "Tokens",
+    "kind": "token",
+    "summary": "Source Serif 4 for reading, Atkinson Hyperlegible Next for UI, and Atkinson Hyperlegible Mono for code.",
+    "variants": [
+      {
+        "key": "tone",
+        "label": "Tone",
+        "options": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "quiet",
+            "label": "Quiet"
+          },
+          {
+            "value": "muted",
+            "label": "Muted"
+          }
+        ],
+        "defaultValue": "default"
+      }
+    ],
+    "states": [
+      {
+        "id": "scale",
+        "label": "All roles",
+        "description": "All eight type roles with line height and face."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "tokens-scale",
+    "title": "Space, radius, and motion",
+    "group": "Tokens",
+    "kind": "token",
+    "summary": "4 px spacing steps, cut radii, and overshoot-free motion that drops to zero under reduced motion.",
+    "variants": [],
+    "states": [
+      {
+        "id": "all",
+        "label": "All scales",
+        "description": "Spacing steps, radii, and motion durations."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone"],
+    "defaultViewport": "desktop"
+  }
+]

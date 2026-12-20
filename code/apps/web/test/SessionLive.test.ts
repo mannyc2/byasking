@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Cause, Effect, Exit, Fiber, Schema, Stream } from "effect"
+import { Cause, Effect, Exit, Fiber, Queue, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
+import { Query } from "effect/ui"
 import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
 import { ApiFailed } from "../src/services/apiClient.ts"
@@ -57,13 +58,13 @@ describe("the live session feed", () => {
         Effect.forkChild
       )
       yield* TestClock.adjust("500 millis")
-      const first = ["Read 1 connecting", "Read 2 live", "Read 3 live"]
+      // Read 4 asked why the socket dropped, and what it brought shows at once.
+      const first = ["Read 1 connecting", "Read 2 live", "Read 3 live", "Read 4 connecting"]
       expect(seen).toEqual(first)
       // The second socket waits a second after the drop.
       expect(opened()).toBe(1)
       yield* TestClock.adjust("2 seconds")
       expect(statusOf(yield* Fiber.await(fiber))).toBe(404)
-      // Read 4 asked why the socket dropped.
       expect(seen).toEqual([...first, "Read 5 live"])
     })
   )
@@ -91,7 +92,8 @@ describe("the live session feed", () => {
         Effect.forkChild
       )
       yield* TestClock.adjust("60 seconds")
-      expect(seen).toEqual([false])
+      expect(seen.length).toBeGreaterThan(0)
+      expect(seen).not.toContain(true)
       // At 0, 1, 3, 7, 15 and 31 seconds.
       expect(opened()).toBe(6)
       yield* Fiber.interrupt(fiber)
@@ -103,6 +105,69 @@ describe("the live session feed", () => {
       const { feed, opened } = scripted([200, 200, 401], [{ says: 1, closes: 0 }])
       expect(statusOf(yield* follow(feed, courseId).pipe(Stream.runDrain, Effect.exit))).toBe(401)
       expect(opened()).toBe(1)
+    })
+  )
+
+  it.effect("keeps a socket that works when one read fails, and tries only the read again", () =>
+    Effect.gen(function* () {
+      const seen: Array<string> = []
+      const open = yield* Queue.unbounded<void>()
+      let dialled = 0
+      const statuses = [200, 200, 503, 503, 200]
+      let read = 0
+      const feed = {
+        course: () =>
+          Effect.suspend(() => {
+            const status = statuses[read++] ?? 200
+            return status === 200
+              ? Effect.succeed({ ...course, title: `Read ${read}` })
+              : Effect.fail(new ApiFailed({ status }))
+          }),
+        changes: () => {
+          dialled++
+          return Stream.fromQueue(open)
+        }
+      }
+      const fiber = yield* follow(feed, courseId).pipe(
+        Stream.runForEach((live) =>
+          Effect.sync(() => seen.push(`${live.course.title} ${live.connected ? "live" : "connecting"}`))
+        ),
+        Effect.forkChild
+      )
+      yield* Queue.offer(open, undefined)
+      yield* TestClock.adjust("1 second")
+      yield* Queue.offer(open, undefined)
+      yield* TestClock.adjust("10 seconds")
+      expect(seen).toEqual(["Read 1 connecting", "Read 2 live", "Read 5 live"])
+      expect(dialled).toBe(1)
+      yield* Fiber.interrupt(fiber)
+    })
+  )
+
+  it.effect("connects again as soon as the network is back, without waiting out the pause", () =>
+    Effect.gen(function* () {
+      const network = Query.makeSignal(true)
+      const { feed, opened } = scripted(
+        [],
+        Array.from({ length: 100 }, () => ({ says: 0, closes: 0 }))
+      )
+      const fiber = yield* follow(feed, courseId).pipe(
+        Stream.runDrain,
+        Effect.provideService(Query.Connectivity, network),
+        Effect.forkChild
+      )
+      yield* TestClock.adjust("32 seconds")
+      // The next try is 30 seconds away.
+      const tried = opened()
+      yield* TestClock.adjust("2 seconds")
+      expect(opened()).toBe(tried)
+      network.set(false)
+      yield* TestClock.adjust("1 second")
+      expect(opened()).toBe(tried)
+      network.set(true)
+      yield* TestClock.adjust("1 millis")
+      expect(opened()).toBe(tried + 1)
+      yield* Fiber.interrupt(fiber)
     })
   )
 

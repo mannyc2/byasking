@@ -46,6 +46,7 @@ export const citationExhibit = defineExhibit({
   surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
   defaultViewport: "phone",
   coversPage: true,
+  variantState: "open",
   renderWeb: (h, ctx) => Text(h, { role: "reading" }).children(claim, " ", Citation(h, cite(ctx)), "."),
   renderNative: (h, ctx) =>
     Ios.Stack(h, { gap: 2, align: "start" }).children(

@@ -5,18 +5,6 @@
   background: var(--n-ground);
   color: var(--n-text);
 }
-.g-frame[data-cvd="greyscale"] {
-  filter: url(#cvd-greyscale);
-}
-.g-frame[data-cvd="deuteranopia"] {
-  filter: url(#cvd-deuteranopia);
-}
-.g-frame[data-cvd="protanopia"] {
-  filter: url(#cvd-protanopia);
-}
-.g-frame[data-cvd="tritanopia"] {
-  filter: url(#cvd-tritanopia);
-}
 .g-frame[data-motion="reduce"] {
   --d-quick: 0ms;
   --d-base: 0ms;
@@ -92,10 +80,6 @@
   grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
   align-items: baseline;
 }
-.g-details summary {
-  cursor: pointer;
-  padding: var(--sp-2) 0;
-}
 .g-contrast-grid {
   list-style: none;
   margin: var(--sp-3) 0 0;
@@ -147,6 +131,17 @@
 }
 .g-motion-group:hover .g-motion-dot {
   left: calc(100% - 12px);
+}
+
+.g-scroll {
+  max-height: 220px;
+  padding: var(--sp-3);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-2);
+}
+.g-scroll[data-axis="across"] .g-scroll-line {
+  flex: 0 0 240px;
+  padding-right: var(--sp-4);
 }
 
 /* ---- session and today ----------------------------------------------- */
@@ -432,10 +427,13 @@ textarea.g-native {
 .g-native-scroll {
   overflow: auto;
 }
-button.g-native {
+button.g-native,
+a.g-native {
   cursor: pointer;
 }
-button.g-native:active {
+/* Only for a view that says how it looks pressed. Without that, the variable is unset and the view would turn solid. */
+button.g-native[style*="--pressed"]:active,
+a.g-native[style*="--pressed"]:active {
   opacity: var(--pressed) !important;
 }
 button.g-native[aria-disabled="true"] {

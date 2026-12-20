@@ -21,24 +21,58 @@ export const logic = {
   activeAgent: null
 }
 
+/** Second in the list, with the review that has waited longest. An agent is teaching it. */
+export const geometry = {
+  courseId: "geometry",
+  title: "Geometry",
+  version: 1,
+  skills: [{ skillId: "area", name: "Area", prerequisites: [], level: 3, dueAt: null, misconceptions: [] }],
+  nextSkill: null,
+  activeAgent: "cursor"
+}
+
+export const courses = {
+  courses: [logic, geometry].map(({ skills, ...course }) => ({ ...course, skills: skills.length, due: 1 }))
+}
+
+/** Both came due on 19 December 2026: the one in Geometry an hour before the one in Logic. */
+export const dueReviews = {
+  dueNow: [
+    { courseId: "geometry", skillId: "area", name: "Area", level: 3, dueAt: "2026-12-19T07:00:00.000Z" },
+    { courseId: "logic", skillId: "truth-tables", name: "Truth tables", level: 2, dueAt: "2026-12-19T08:00:00.000Z" }
+  ],
+  dueLaterToday: [],
+  nextDueAt: null
+}
+
+export const address = "https://tutor.test/mcp"
+
+/** What one path answers: a body, a response, or an effect that gives one when the test is ready. */
+export type Answer = () => Response | Effect.Effect<Response>
+
 /** The API Worker as the page sees it: answers by path, and a record of each request's headers. */
-export const fakeApi = (answer: (url: URL) => Response) => {
+export const fakeApi = (answer: (url: URL) => ReturnType<Answer>) => {
   // A browser resolves the app's relative URLs against the page.
   vi.stubGlobal("location", new URL("https://tutor.test/"))
   const requests: Array<{ readonly path: string; readonly headers: Readonly<Record<string, string | undefined>> }> = []
   const layer = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         requests.push({ path: url.pathname, headers: request.headers })
-        return HttpClientResponse.fromWeb(request, answer(url))
+        const answered = answer(url)
+        return Effect.map(answered instanceof Response ? Effect.succeed(answered) : answered, (response) =>
+          HttpClientResponse.fromWeb(request, response)
+        )
       })
     )
   )
-  return { layer, requests }
+  return { layer, requests, count: (path: string) => requests.filter((request) => request.path === path).length }
 }
 
-/** Answers for a learner with one course and these agents, or for a signed-out visitor. */
+export const refused = (status: number) => Response.json({ error: "refused" }, { status })
+
+/** Answers for a learner with two courses and these agents, or for a signed-out visitor. */
 export const answersFor =
   (email: string | null, agents: ReadonlyArray<string> = ["claude_code"]) =>
   (url: URL): Response => {
@@ -46,33 +80,15 @@ export const answersFor =
     if (email === null) return Response.json({ error: "signed_out" }, { status: 401 })
     switch (url.pathname) {
       case "/api/courses":
-        return Response.json({
-          courses: [
-            {
-              courseId: "logic",
-              title: "Logic",
-              version: 1,
-              skills: 2,
-              due: 1,
-              nextSkill: logic.nextSkill,
-              activeAgent: null
-            }
-          ]
-        })
+        return Response.json(courses)
       case "/api/courses/logic":
         return Response.json(logic)
-      case "/api/reviews/due": {
-        const due = {
-          courseId: "logic",
-          skillId: "truth-tables",
-          name: "Truth tables",
-          level: 2,
-          dueAt: "2026-12-19T08:00:00.000Z"
-        }
-        return Response.json({ dueNow: [due], dueLaterToday: [], nextDueAt: null })
-      }
+      case "/api/courses/geometry":
+        return Response.json(geometry)
+      case "/api/reviews/due":
+        return Response.json(dueReviews)
       case "/api/agents":
-        return Response.json({ agents, address: "https://tutor.test/mcp" })
+        return Response.json({ agents, address })
       default:
         return Response.json({ _tag: "UnknownCourse", courseId: url.pathname.split("/").at(-1) }, { status: 404 })
     }

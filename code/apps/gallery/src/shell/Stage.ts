@@ -1,6 +1,6 @@
 import { Code, CodeLine, Heading, Pressable, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import { type Exhibit, sourceOf, type SurfaceSource } from "../core/exhibit.ts"
+import { defaultState, defaultVariants, type ExhibitMeta, sourceOf, type SurfaceSource } from "../core/exhibit.ts"
 import {
   type GalleryMode,
   MULTI_VIEWPORTS,
@@ -19,7 +19,7 @@ type H = Html.H<GalleryMessage>
 const surfaceAt = (viewport: ViewportId): SurfaceId =>
   viewport === "phone" ? "web-phone" : viewport === "mcp" ? "mcp-inline" : "web-desktop"
 
-const Inspector = (h: H, model: GalleryModel, exhibit: Exhibit) => {
+const Inspector = (h: H, model: GalleryModel, exhibit: ExhibitMeta) => {
   const { height, label, width } = viewportById(model.viewport)
   return h.div.class("s-scroll").children(
     ExhibitFrame(h, {
@@ -31,8 +31,32 @@ const Inspector = (h: H, model: GalleryModel, exhibit: Exhibit) => {
   )
 }
 
+/** Each state, then each variant that isn't the usual one, with nothing left over from the other views. */
+const pagesOf = (exhibit: ExhibitMeta) => {
+  const usual = defaultVariants(exhibit)
+  const state = exhibit.variantState ?? defaultState(exhibit)
+  return [
+    ...exhibit.states.map(({ description, id, label }) => ({
+      key: `state:${id}`,
+      name: label,
+      detail: description,
+      shown: { state: id, variants: usual }
+    })),
+    ...exhibit.variants.flatMap(({ defaultValue, key, label, options }) =>
+      options
+        .filter(({ value }) => value !== defaultValue)
+        .map((option) => ({
+          key: `${key}:${option.value}`,
+          name: option.label,
+          detail: label,
+          shown: { state, variants: { ...usual, [key]: option.value } }
+        }))
+    )
+  ]
+}
+
 /** All on one page, or a page each for what covers the page it's on. */
-const Variants = (h: H, model: GalleryModel, exhibit: Exhibit) => {
+const Variants = (h: H, model: GalleryModel, exhibit: ExhibitMeta) => {
   if (exhibit.coversPage !== true) {
     return ExhibitFrame(h, {
       title: `${exhibit.title}, every variant`,
@@ -43,19 +67,19 @@ const Variants = (h: H, model: GalleryModel, exhibit: Exhibit) => {
   }
   const { height, width } = viewportById(exhibit.defaultViewport)
   return Row(h, { gap: 6, wrap: true, align: "start" }).children(
-    exhibit.states.map(({ description, id, label }) =>
+    pagesOf(exhibit).map(({ detail, key, name, shown }) =>
       Figure(
         h,
-        { name: label, details: [description] },
+        { name, details: [detail] },
         ExhibitFrame(h, {
-          title: `${exhibit.title}, ${label}`,
-          config: frameConfig(model, exhibit, surfaceAt(exhibit.defaultViewport), { state: id }),
+          title: `${exhibit.title}, ${name}`,
+          config: frameConfig(model, exhibit, surfaceAt(exhibit.defaultViewport), shown),
           width,
           height,
           scale: VIEWPORT_SCALE,
           pinned: true
         })
-      ).key(id)
+      ).key(key)
     )
   )
 }
@@ -82,7 +106,7 @@ const Figure = (
 /** All drawn at one scale, so the widths can be compared by eye. */
 const VIEWPORT_SCALE = 0.5
 
-const Viewports = (h: H, model: GalleryModel, exhibit: Exhibit) =>
+const Viewports = (h: H, model: GalleryModel, exhibit: ExhibitMeta) =>
   Row(h, { gap: 6, wrap: true, align: "start" }).children(
     MULTI_VIEWPORTS.map((id) => {
       const { height, label, note, width } = viewportById(id)
@@ -103,10 +127,10 @@ const sourceLabel = {
   mockup: "Mock-up"
 } satisfies Record<SurfaceSource, string>
 
-const SurfaceFigure = (h: H, model: GalleryModel, exhibit: Exhibit, surface: SurfaceSpec, tall: number) =>
+const SurfaceFigure = (h: H, model: GalleryModel, exhibit: ExhibitMeta, surface: SurfaceSpec, tall: number) =>
   Figure(
     h,
-    { name: surface.name, host: surface.host, details: [surface.detail, sourceLabel[sourceOf(exhibit, surface.id)]] },
+    { name: surface.name, host: surface.host, details: [surface.detail, sourceLabel[sourceOf(surface.id)]] },
     ExhibitFrame(h, {
       title: `${exhibit.title}, ${surface.name} on ${surface.host}`,
       config: frameConfig(model, exhibit, surface.id),
@@ -122,7 +146,7 @@ const TALL = TILE * 2 + 72
 const REPLY = 230
 
 /** Every surface at one height, as the images of a post. */
-const Tiles = (h: H, model: GalleryModel, exhibit: Exhibit, surfaces: ReadonlyArray<SurfaceSpec>) =>
+const Tiles = (h: H, model: GalleryModel, exhibit: ExhibitMeta, surfaces: ReadonlyArray<SurfaceSpec>) =>
   Row(h, { gap: 5, wrap: true, align: "start" }).children(
     Row(h, { gap: 5, wrap: true, align: "start" })
       .class("s-tiles")
@@ -136,9 +160,9 @@ const Tiles = (h: H, model: GalleryModel, exhibit: Exhibit, surfaces: ReadonlyAr
 const Reply = (
   h: H,
   model: GalleryModel,
-  exhibit: Exhibit,
+  exhibit: ExhibitMeta,
   surfaces: ReadonlyArray<SurfaceSpec>,
-  { description, id, label }: Exhibit["states"][number]
+  { description, id, label }: ExhibitMeta["states"][number]
 ) =>
   stack(h.li.class("s-post"), { gap: 3 })
     .key(id)
@@ -173,7 +197,7 @@ const Reply = (
     )
 
 /** The exhibit on every surface it has, all following one another, then a thread with a post for each state. */
-const Surfaces = (h: H, model: GalleryModel, exhibit: Exhibit) => {
+const Surfaces = (h: H, model: GalleryModel, exhibit: ExhibitMeta) => {
   const surfaces = SURFACES.filter(({ id }) => exhibit.surfaces.includes(id))
   return Stack(h, { gap: 8 }).children(
     Tiles(h, model, exhibit, surfaces),
@@ -188,7 +212,7 @@ const Surfaces = (h: H, model: GalleryModel, exhibit: Exhibit) => {
 const views = { inspector: Inspector, variants: Variants, viewports: Viewports, surfaces: Surfaces }
 
 /** The exhibit, seen the way its page says, and the code that makes it. */
-export const Stage = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: Exhibit) =>
+export const Stage = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: ExhibitMeta) =>
   Stack(h, { gap: 6 }).children(
     // Keyed, so that another exhibit or another way of looking starts with fresh frames.
     h.div.key(`${mode}:${exhibit.id}`).children(views[mode](h, model, exhibit)),

@@ -13,6 +13,17 @@
   margin: 0;
   padding: 0;
 }
-.t-app a {
-  color: inherit;
+/* Off the page until the keyboard reaches it. */
+.t-skip {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 1;
+  background: var(--n-surface);
+}
+.t-skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.t-app > main:focus {
+  outline: none;
 }

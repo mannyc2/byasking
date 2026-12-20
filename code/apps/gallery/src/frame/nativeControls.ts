@@ -59,16 +59,36 @@ const drawSymbol = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
     .children(h.path.attr("d", icon.path))
 }
 
+/** The keyboard a field asks for, by the names the web has for them. */
+const inputModes: Readonly<Record<string, string>> = {
+  "ascii-capable": "text",
+  "ascii-capable-number-pad": "numeric",
+  "decimal-pad": "decimal",
+  "email-address": "email",
+  "number-pad": "numeric",
+  numeric: "numeric",
+  "phone-pad": "tel",
+  url: "url",
+  "web-search": "search"
+}
+
+/** The message a view sends for what the learner did. */
+export const sent = <M>(handler: unknown, payload: object): M | undefined =>
+  // SAFETY: a native view's handler is a message or a function to one, and this view was built for `M`.
+  (Predicate.isFunction(handler) ? handler(payload) : handler) as M | undefined
+
 const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
-  const typed = node.handlers["input"]
-  const send = ({ value }: { readonly value: string }) => (Predicate.isFunction(typed) ? typed({ value }) : typed)
+  const send = ({ value }: { readonly value: string }) => sent<M>(node.handlers["input"], { value })
   const value = wordsOf(node.props["value"]) ?? ""
+  const { keyboardType, maxLength } = node.props
   const style = cssFromNative(node.props, notStyle)
   const attrs = {
     "aria-label": wordsOf(node.props["accessibilityLabel"]),
     "aria-description": wordsOf(node.props["accessibilityHint"]),
     placeholder: wordsOf(node.props["placeholder"]),
-    disabled: node.props["editable"] === false ? "" : undefined
+    disabled: node.props["editable"] === false ? "" : undefined,
+    maxlength: typeof maxLength === "number" ? String(maxLength) : undefined,
+    inputmode: typeof keyboardType === "string" ? inputModes[keyboardType] : undefined
   }
   return node.props["multiline"] === true
     ? h.textarea.key(key).class("g-native").attrs(attrs).value(value).style(style).on("input", send)
@@ -79,12 +99,12 @@ const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
         .value(value)
         .style(style)
         .on("input", send)
+        // Return on the phone's keyboard. In a field of many lines it starts a new one, there as here.
+        .on("keydown", ({ key }) => (key === "Enter" ? sent<M>(node.handlers["submit"], { value }) : undefined))
 }
 
-/** The message a control sends for what the learner changed. */
-const sent = <M>(handler: unknown, payload: object): M | undefined =>
-  // SAFETY: a native view's handler is a message or a function to one, and this view was built for `M`.
-  (Predicate.isFunction(handler) ? handler(payload) : handler) as M | undefined
+/** What the system's own controls take besides a style. */
+const notControlStyle = new Set([...notStyle, "disabled", "segments", "trackColor"])
 
 const drawSwitch = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
   const { accessibilityHint, accessibilityLabel, disabled, trackColor, value } = node.props
@@ -96,7 +116,10 @@ const drawSwitch = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
     .attrs({ type: "button", role: "switch", "aria-checked": on ? "true" : "false" })
     .attrs({ "aria-label": wordsOf(accessibilityLabel), "aria-description": wordsOf(accessibilityHint) })
     .disabled(disabled === true)
-    .style(on && track !== undefined ? { background: colorFromNative("trackColor", track) } : {})
+    .style({
+      ...cssFromNative(node.props, notControlStyle),
+      ...(on && track !== undefined ? { background: colorFromNative("trackColor", track) } : {})
+    })
     .on("click", () => sent<M>(node.handlers["change"], { checked: !on }))
     .children(h.span)
 }
@@ -108,10 +131,12 @@ const drawSegmented = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => 
     .key(key)
     .class("g-ios-segments")
     .attrs({ role: "group", "aria-label": wordsOf(accessibilityLabel) })
+    .style(cssFromNative(node.props, notControlStyle))
     .children(
       labels.map((label, index) =>
         h.button
-          .key(label)
+          // Two segments may say the same thing.
+          .key(`${index}:${label}`)
           .attrs({ type: "button", "aria-pressed": index === value ? "true" : "false" })
           .disabled(disabled === true)
           .on("click", () => sent<M>(node.handlers["change"], { index }))

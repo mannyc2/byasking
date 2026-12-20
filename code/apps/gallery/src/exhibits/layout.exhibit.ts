@@ -1,5 +1,5 @@
 import * as Ios from "@tutor/design-system/native"
-import { Box, box, Divider, Grid, grid, Row, Span, Stack, Text } from "@tutor/design-system/web"
+import { Box, box, Divider, Grid, grid, grow, Row, Span, Spacer, Stack, Text } from "@tutor/design-system/web"
 import type { Radius, Space } from "@tutor/design-system/tokens"
 import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
@@ -13,11 +13,14 @@ export const layoutExhibit = defineExhibit({
   title: "Layout primitives",
   group: "Primitives",
   kind: "primitive",
-  summary: "Composable decorators for stack, row, auto-collapsing grid, single-layer box, and hairline dividers.",
+  summary:
+    "Composable decorators for stack, row, auto-collapsing grid, single-layer box, hairline dividers, and what takes the free space.",
   code: [
     "stack(h.section, { gap: 4 }).children(...)",
     "grid(h.div, { gap: 4, min: 200 }).children(...)",
-    'box(h.aside, { pad: 5, surface: "surface", line: true, radius: 3 })'
+    'box(h.aside, { pad: 5, surface: "surface", line: true, radius: 3 })',
+    "Row(h).children(title, Spacer(h), close)",
+    "Row(h).children(grow(h.div).children(answer), send)"
   ],
   variants: [
     {
@@ -91,7 +94,21 @@ export const layoutExhibit = defineExhibit({
                 .key(item)
                 .children(Span(h, { role: "small" }).children(item))
             )
-          )
+          ),
+      Divider(h, { space: 1 }),
+      Row(h, { gap: 2 }).children(
+        Span(h, { role: "small" }).children("A spacer"),
+        Spacer(h),
+        Span(h, { role: "small" }).children("pushes these apart")
+      ),
+      Row(h, { gap: 2 }).children(
+        box(grow(h.div), { pad: 3, surface: "sunken", radius: rad }).children(
+          Span(h, { role: "small" }).children("This one grows")
+        ),
+        box(h.div, { pad: 3, surface: "sunken", radius: rad }).children(
+          Span(h, { role: "small" }).children("This one doesn't")
+        )
+      )
     )
   },
   renderMatrix: (h) =>
@@ -103,8 +120,21 @@ export const layoutExhibit = defineExhibit({
             .children(Span(h, { role: "small" }).children(`surface: ${surface}`))
         )
       ),
-      grid(h.div, { gap: 3, cols: 3 }).children(
-        ([1, 2, 3] as const).map((n) =>
+      Stack(h, { gap: 3 }).children(
+        ([2, 4, 6] as const).map((gap) =>
+          Row(h, { gap })
+            .key(String(gap))
+            .children(
+              ["one", "two", "three"].map((cell) =>
+                box(h.div, { pad: 3, surface: "sunken", radius: 2 })
+                  .key(cell)
+                  .children(Span(h, { role: "small" }).children(`gap ${gap}`))
+              )
+            )
+        )
+      ),
+      grid(h.div, { gap: 3, cols: 4 }).children(
+        ([0, 1, 2, 3] as const).map((n) =>
           Box(h, { pad: 3, surface: "surface", line: true, radius: n })
             .key(String(n))
             .children(Span(h, { role: "small" }).children(`radius ${n}`))
@@ -140,7 +170,13 @@ export const layoutExhibit = defineExhibit({
       Ios.Divider(h, { space: 1 }),
       ctx.state === "fixed"
         ? Ios.Grid(h, { gap, cols: 3 }, ["One", "Two", "Three"].map(cell))
-        : Ios.Grid(h, { gap, min: 160 }, ["Premise one", "Premise two", "Premise three", "Conclusion"].map(cell))
+        : Ios.Grid(h, { gap, min: 160 }, ["Premise one", "Premise two", "Premise three", "Conclusion"].map(cell)),
+      Ios.Divider(h, { space: 1 }),
+      Ios.Row(h, { gap: 2 }).children(
+        Ios.Text(h, { role: "small" }).children("A spacer"),
+        Ios.Spacer(h),
+        Ios.Text(h, { role: "small" }).children("pushes these apart")
+      )
     )
   }
 })

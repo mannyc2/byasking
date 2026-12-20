@@ -1,89 +1,87 @@
-import type { DueReviews } from "@tutor/core/views"
-import type { CourseList } from "@tutor/core/capabilities/courses"
-import { daysAway } from "@tutor/design-system/options"
-import { CourseId } from "@tutor/domain"
-import {
-  type ConnectAgentOptions,
-  connectText,
-  ConnectWay,
-  type TodayReviews,
-  type TodayScreenOptions
-} from "@tutor/ui/logic"
+import type { CourseId } from "@tutor/domain"
+import { Stack } from "@tutor/design-system/web"
+import { type ConnectAgentOptions, connectText, ConnectWay } from "@tutor/ui/logic"
 import { ConnectAgent, TodayScreen } from "@tutor/ui/web"
-import { DateTime, Effect, Layer, Schedule, Schema, Stream } from "effect"
+import { DateTime, Effect, Layer, Option, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui"
+import { Command, Component, Head, Query, Router, Subscription, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { Account, type Agents } from "../services/Account.ts"
 import { GetAgents } from "../services/GetAgents.ts"
-import { GetDueReviews, ListCourses, MOST_DUE, ReadsLive } from "../services/queries.ts"
-import { Failure, Loading, Page } from "./parts.ts"
+import { GetDueReviews, ListCourses, ReadsLive } from "../services/queries.ts"
+import { Failure, Loading, Page, statusOf } from "./parts.ts"
+import { screenOptions, startsOn } from "./Today.logic.ts"
 
 const TodayMessage = UiSchema.TaggedEnum({
   Ticked: { now: Schema.DateTimeZoned },
   PressedStart: {},
   PressedConnect: {},
+  PressedRetry: {},
+  /** An answer about the agents came, or failed to. */
+  HeardOfAgents: {},
+  WaitedForAgent: {},
   PickedWay: { way: ConnectWay },
   PressedCopy: {},
-  Copied: {},
+  Copied: { way: ConnectWay },
   FailedCopy: {},
   CopyFaded: {},
   ClosedConnect: {}
 })
+type TodayMessage = typeof TodayMessage.Type
 
 const TodayModel = Schema.Struct({
-  /** The learner's time, in this browser's zone. `null` until the first tick, right after the page opens. */
-  now: Schema.NullOr(Schema.DateTimeZoned),
+  /** Start was pressed before the page knew whether an agent is connected, so it goes on once it does. */
+  starting: Schema.Boolean,
   connecting: Schema.Boolean,
   way: ConnectWay,
   copied: Schema.Boolean
 })
 type TodayModel = typeof TodayModel.Type
 
-const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule.spaced("1 minute")).pipe(
-  Stream.map((now) => TodayMessage.Ticked({ now }))
+/** Its message names the way that was copied, so a late one never marks another way's text as copied. */
+const Copy = Command.make(
+  "Copy",
+  { args: { way: ConnectWay, address: Schema.String }, mode: "switch" },
+  ({ address, way }) =>
+    Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(connectText({ way, address }))).pipe(
+      Effect.match({ onSuccess: () => TodayMessage.Copied({ way }), onFailure: () => TodayMessage.FailedCopy() })
+    )
 )
 
-const Copy = Command.make("Copy", { args: { text: Schema.String } }, ({ text }) =>
-  Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(text)).pipe(
-    Effect.match({ onSuccess: () => TodayMessage.Copied(), onFailure: () => TodayMessage.FailedCopy() })
-  )
+/** `switch`, so a second copy starts its own two seconds instead of losing them to the first one's. */
+const Fade = Command.make("FadeCopied", { mode: "switch" }, () =>
+  Effect.as(Effect.sleep("2 seconds"), TodayMessage.CopyFaded())
 )
 
-const Fade = Command.make("FadeCopied", {}, () => Effect.as(Effect.sleep("2 seconds"), TodayMessage.CopyFaded()))
+/** Reads what's due and the courses again. The last answers stay up meanwhile. */
+const ReadAgain = Command.make("ReadAgain", {}, () =>
+  Effect.as(Effect.all([ListCourses.invalidate(), GetDueReviews.invalidate()]), Component.noop)
+)
 
-const sessionOf = (courseId: CourseId) => AppRoute.Session({ params: { courseId } })
+/** Asks who is connected. A hidden tab doesn't: the cache asks by itself once it's shown again. */
+const AskForAgents = Command.make("AskForAgents", {}, () =>
+  Effect.gen(function* () {
+    const tab = yield* Query.Visibility
+    if (tab.get()) yield* GetAgents.invalidate()
+    return Component.noop
+  })
+)
 
-/** The course the main button opens: the one with the oldest review due, or the last one taught. */
-const startsOn = ({ courses }: CourseList, { dueNow }: DueReviews): CourseId | undefined =>
-  dueNow[0]?.courseId ?? courses[0]?.courseId
+const everyTenSeconds = Stream.fromEffect(Effect.sleep("10 seconds")).pipe(
+  Stream.forever,
+  Stream.map(() => TodayMessage.WaitedForAgent())
+)
 
-/** One answer holds up to 100 due reviews, and the courses count them all. */
-const reviewsOf = ({ courses }: CourseList, { dueNow, nextDueAt }: DueReviews, now: DateTime.Zoned): TodayReviews => {
-  const titles = new Map(courses.map(({ courseId, title }) => [courseId, title]))
-  const overdue = dueNow.filter(({ dueAt }) => daysAway({ at: dueAt, now }) < 0).length
-  return {
-    due: dueNow.length < MOST_DUE ? dueNow.length : courses.reduce((sum, { due }) => sum + due, 0),
-    // With all 100 overdue there may be more, so it gives no number.
-    overdue: overdue < MOST_DUE ? overdue : 0,
-    oldest: dueNow.map(({ courseId, dueAt, level, name, skillId }) => ({
-      key: `${courseId}:${skillId}`,
-      skill: name,
-      course: titles.get(courseId) ?? "",
-      level,
-      at: dueAt
-    })),
-    next: nextDueAt
-  }
-}
+const openSession = (courseId: CourseId) =>
+  Router.push(AppRoute, AppRoute.Session({ params: { courseId } })).pipe(Command.asNoop)
 
 /** How an agent gets in, and what to do once it has. Someone with no course yet goes back to the agent to make one. */
 const connectOptions = (
-  { copied, connecting, way }: TodayModel,
+  { connecting, copied, way }: TodayModel,
   { address, agents }: Agents,
   hasCourse: boolean
-): ConnectAgentOptions<typeof TodayMessage.Type> => ({
+): ConnectAgentOptions<TodayMessage> => ({
   key: "connect",
   open: connecting,
   way,
@@ -101,85 +99,119 @@ const connectOptions = (
   onClose: TodayMessage.ClosedConnect()
 })
 
-const screenOptions = (
-  now: DateTime.Zoned,
-  list: CourseList,
-  due: DueReviews,
-  agents: Agents | undefined
-): TodayScreenOptions<typeof TodayMessage.Type> => ({
-  now,
-  teaching: list.courses.flatMap(({ activeAgent, courseId, title }) =>
-    activeAgent === null
-      ? []
-      : [{ agent: activeAgent, course: title, href: AppRoute.Session.href({ params: { courseId } }) }]
-  ),
-  reviews: reviewsOf(list, due, now),
-  courses: list.courses.map(({ courseId, nextSkill, title }) => ({
-    key: courseId,
-    title,
-    href: AppRoute.Course.href({ params: { courseId } }),
-    nextSkill: nextSkill?.name ?? null
-  })),
-  agent: agents === undefined ? undefined : (agents.agents[0] ?? null),
-  onStart: TodayMessage.PressedStart(),
-  onConnect: TodayMessage.PressedConnect()
-})
+/** A failure the page can't show past: nothing came before it, or the sign-in ran out. A passing one isn't. */
+const isBroken = <A, E>(result: AsyncResult.AsyncResult<A, E>): result is AsyncResult.Failure<A, E> =>
+  AsyncResult.isFailure(result) && (Option.isNone(result.previousSuccess) || statusOf(result.cause) === 401)
 
-/** What's due, the one thing to press, and the learner's courses. */
-export const Today = Html.component({
+const TodayDefinition = Html.component({
   name: "Today",
+  props: Schema.Struct({
+    /** The learner's time, in this browser's zone. `null` while the app is still opening. */
+    now: Schema.NullOr(Schema.DateTimeZoned)
+  }),
   model: TodayModel,
   message: TodayMessage,
   queries: {
     courses: { query: ListCourses, args: () => ({}) },
     due: { query: GetDueReviews, args: () => ({}) },
-    agents: { query: GetAgents, args: () => ({}) }
+    agents: {
+      query: GetAgents,
+      args: () => ({}),
+      onChange: ({ waiting }) => (waiting ? undefined : TodayMessage.HeardOfAgents())
+    }
   }
 })
-  .make({
-    init: () => ({ now: null, connecting: false, way: "claude_code", copied: false }),
-    update: {
-      Ticked: ($, { now }) => $.evolve({ now }),
-      PressedStart: ($) => {
-        const { agents, courses, due } = $.queries
-        if (AsyncResult.isSuccess(agents) && agents.value.agents.length === 0) return $.evolve({ connecting: true })
-        if (!AsyncResult.isSuccess(courses) || !AsyncResult.isSuccess(due)) return $.model
-        const courseId = startsOn(courses.value, due.value)
-        return courseId === undefined
-          ? $.model
-          : $.evolve({ connecting: false }).run(Router.push(AppRoute, sessionOf(courseId)).pipe(Command.asNoop))
-      },
-      PressedConnect: ($) => $.evolve({ connecting: true }),
-      PickedWay: ($, { way }) => $.evolve({ way, copied: false }),
-      PressedCopy: ($) => {
-        const { agents } = $.queries
-        return AsyncResult.isSuccess(agents)
-          ? $.run(Copy.make({ text: connectText({ way: $.model.way, address: agents.value.address }) }))
-          : $.model
-      },
-      Copied: ($) => $.evolve({ copied: true }).run(Fade.make()),
-      // The text stays there to select by hand.
-      FailedCopy: ($) => $.model,
-      CopyFaded: ($) => $.evolve({ copied: false }),
-      ClosedConnect: ($) => $.evolve({ connecting: false })
+
+/** To the session, by way of the dialog when no agent is connected. It waits for word of the agents if it has to. */
+const start = TodayDefinition.update(($) => {
+  const { agents, courses, due } = $.queries
+  const known = AsyncResult.value(agents)
+  if (Option.isNone(known)) {
+    const waits = $.evolve({ starting: true })
+    return AsyncResult.isFailure(agents) ? waits.run(AskForAgents.make()) : waits
+  }
+  if (known.value.agents.length === 0) {
+    return $.evolve({ starting: false, connecting: true }).run(AskForAgents.make())
+  }
+  const courseId = Option.all([AsyncResult.value(courses), AsyncResult.value(due)]).pipe(
+    Option.flatMapNullishOr(([list, reviews]) => startsOn(list, reviews))
+  )
+  const ready = $.evolve({ starting: false, connecting: false })
+  return Option.isNone(courseId) ? ready : ready.run(openSession(courseId.value))
+})
+
+/** What's due, the one thing to press, and the learner's courses. */
+export const Today = TodayDefinition.make({
+  init: () => ({ starting: false, connecting: false, way: "claude_code", copied: false }),
+  onPropsChange: ({ now }) => (now === null ? undefined : TodayMessage.Ticked({ now })),
+  update: {
+    // The next review has come due, so the page that said nothing was is out of date.
+    Ticked: ($, { now }) => {
+      const { due } = $.queries
+      const next = AsyncResult.isSuccess(due) ? due.value.nextDueAt : null
+      return next !== null && DateTime.isLessThanOrEqualTo(next, now) ? $.run(ReadAgain.make()) : $.model
     },
-    subscriptions: () => [Subscription.make("now", eachMinute)],
-    head: () => [Head.title("Today")],
-    view: (h, model) => {
-      const { agents: asked, courses, due } = h.queries
-      const loading = () => Page(h, "Today")(Loading(h, "Loading your courses."))
-      return AsyncResult.match(AsyncResult.all({ courses, due }), {
-        onInitial: loading,
-        onFailure: ({ cause }) => Page(h, "Today")(Failure(h, cause, "/")),
-        onSuccess: ({ value }) => {
-          if (model.now === null) return loading()
-          const agents = AsyncResult.isSuccess(asked) ? asked.value : undefined
-          return h.div.children(
-            TodayScreen(h, screenOptions(model.now, value.courses, value.due, agents)),
-            agents !== undefined && ConnectAgent(h, connectOptions(model, agents, value.courses.courses.length > 0))
-          )
-        }
-      })
+    PressedStart: start,
+    PressedConnect: ($) => $.evolve({ connecting: true }).run(AskForAgents.make()),
+    PressedRetry: ($) => $.run(ReadAgain.make(), AskForAgents.make()),
+    HeardOfAgents: ($, message) => {
+      if (!$.model.starting) return $.model
+      return Option.isSome(AsyncResult.value($.queries.agents)) ? start($, message) : $.evolve({ starting: false })
+    },
+    // A slow answer is still on its way, and asking again would start it over.
+    WaitedForAgent: ($) => ($.queries.agents.waiting ? $.model : $.run(AskForAgents.make())),
+    PickedWay: ($, { way }) => $.evolve({ way, copied: false }),
+    PressedCopy: ($) =>
+      Option.match(AsyncResult.value($.queries.agents), {
+        onNone: () => $.model,
+        onSome: ({ address }) => $.run(Copy.make({ way: $.model.way, address }))
+      }),
+    Copied: ($, { way }) => (way === $.model.way ? $.evolve({ copied: true }).run(Fade.make()) : $.model),
+    // The text stays there to select by hand.
+    FailedCopy: ($) => $.model,
+    CopyFaded: ($) => $.evolve({ copied: false }),
+    ClosedConnect: ($) => $.evolve({ connecting: false })
+  },
+  // Only an answer of nobody is worth asking about again. One agent is enough, and a failure waits for the learner.
+  subscriptions: ({ model, queries: { agents } }) => [
+    model.connecting &&
+      AsyncResult.isSuccess(agents) &&
+      agents.value.agents.length === 0 &&
+      Subscription.make("agents", everyTenSeconds)
+  ],
+  head: () => [Head.title("Today")],
+  view: (h, model) => {
+    const { agents: asked, courses, due } = h.queries
+    const broken = isBroken(courses) ? courses : isBroken(due) ? due : undefined
+    const retry = { returnTo: AppRoute.Today.href(), onRetry: TodayMessage.PressedRetry() }
+    if (broken !== undefined) {
+      const { cause, waiting } = broken
+      return Page(h, "Today")(Failure(h, { ...retry, cause, what: "your courses", retrying: waiting }))
     }
-  })
-  .pipe(Component.provide(Layer.mergeAll(ReadsLive, GetAgents.layer.pipe(Layer.provide(Account.layerHttp)))))
+    const { now } = h.props
+    const read = Option.all({ courses: AsyncResult.value(courses), due: AsyncResult.value(due) })
+    const agents = Option.getOrUndefined(AsyncResult.value(asked))
+    const unknown =
+      agents === undefined && AsyncResult.isFailure(asked)
+        ? Failure(h, { ...retry, cause: asked.cause, what: "your agents", retrying: asked.waiting })
+        : undefined
+    const hasCourse = Option.exists(read, (it) => it.courses.courses.length > 0)
+    // With no course yet, what to say rests on whether an agent is connected.
+    if (unknown !== undefined && Option.isSome(read) && !hasCourse) return Page(h, "Today")(unknown)
+    if (now === null || Option.isNone(read) || (agents === undefined && !hasCourse)) {
+      return Page(h, "Today")(Loading(h, "Loading your courses."))
+    }
+    return Stack(h, { gap: 6 }).children(
+      TodayScreen(
+        h,
+        screenOptions<TodayMessage>(
+          { ...read.value, now, agents },
+          { onStart: TodayMessage.PressedStart(), onConnect: TodayMessage.PressedConnect() }
+        )
+      ),
+      model.starting && unknown === undefined && Loading(h, "Checking which agents are connected."),
+      unknown,
+      agents !== undefined && ConnectAgent(h, connectOptions(model, agents, hasCourse))
+    )
+  }
+}).pipe(Component.provide(Layer.mergeAll(ReadsLive, GetAgents.layer.pipe(Layer.provide(Account.layerHttp)))))

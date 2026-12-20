@@ -4,8 +4,8 @@ import { NavLink, Row, Stack } from "@tutor/design-system/web"
 import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
 
 const links = (ctx: RenderContext<unknown>) => {
-  // Back to this exhibit, so following a link doesn't leave it.
-  const href = `#exhibit=nav-link&surface=${ctx.surface}&theme=${ctx.theme}&state=${ctx.state}`
+  // Back to this very frame, so following a link leaves everything about it as it was.
+  const href = ctx.here ?? "#"
   const current = ctx.state === "current"
   return {
     text: { label: "Plato's Meno", href, current },

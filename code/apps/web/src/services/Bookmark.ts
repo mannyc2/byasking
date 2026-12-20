@@ -4,6 +4,9 @@ import { HttpClient, HttpClientRequest } from "effect/http"
 /** Says how far this browser's view of D1 has got, so a read after its own write never lands on an older replica. */
 export const BOOKMARK_HEADER = "x-d1-bookmark"
 
+/** D1's bookmarks are dash-separated hex. The API Worker takes nothing else, so nothing else is kept or sent back. */
+const isBookmark = (value: string) => /^[0-9a-f]+(-[0-9a-f]+){1,7}$/i.test(value)
+
 /** Where a bookmark outlives a reload. The browser's `sessionStorage`, or nothing. */
 export type BookmarkStorage = Pick<Storage, "getItem" | "setItem">
 
@@ -24,10 +27,11 @@ export class Bookmark extends Context.Service<
       Bookmark,
       Effect.gen(function* () {
         const saved = yield* Effect.option(Effect.try(() => storage().getItem(BOOKMARK_HEADER)))
-        const newest = yield* Ref.make(Option.flatMap(saved, Option.fromNullishOr))
+        const newest = yield* Ref.make(saved.pipe(Option.flatMap(Option.fromNullishOr), Option.filter(isBookmark)))
         return {
           newest: Ref.get(newest),
           saw: Effect.fn("Bookmark.saw")(function* (bookmark) {
+            if (!isBookmark(bookmark)) return
             // Bookmarks sort from oldest to newest, and answers can arrive out of order.
             const moved = yield* Ref.modify(newest, (current) =>
               Option.exists(current, (seen) => seen >= bookmark) ? [false, current] : [true, Option.some(bookmark)]

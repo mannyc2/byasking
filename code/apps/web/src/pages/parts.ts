@@ -1,35 +1,51 @@
 import type { CourseView } from "@tutor/core/views"
-import { Heading, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
+import { Heading, NavLink, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
+import type { LoadFailure } from "@tutor/ui/logic"
+import { ErrorState } from "@tutor/ui/web"
 import { Cause } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import { AppRoute } from "../routes.ts"
 import { ApiFailed } from "../services/apiClient.ts"
 
 /** A page's column: its heading, then what it shows. */
 export const Page =
   <M>(h: Html.H<M>, title: string) =>
   (...children: View.Children<M, never>) =>
-    stack(h.section.class("t-page"), { gap: 6 }).children(Heading(h, 1).children(title), ...children)
+    stack(h.section, { gap: 6 }).children(Heading(h, 1).children(title), ...children)
 
 /** Sign-in is a page of the API Worker, so the link leaves the app. */
 export const SignInLink = <M>(h: Html.H<M>, returnTo: string) =>
-  h.a
-    .attr("href", `/sign-in?return_to=${encodeURIComponent(returnTo)}`)
-    .attr("rel", "external")
-    .children("Sign in")
+  NavLink(h, { label: "Sign in", href: `/sign-in?return_to=${encodeURIComponent(returnTo)}` }).attr("rel", "external")
 
-const statusOf = (cause: Cause.Cause<unknown>) => {
+/** The status of the call that failed, or 0 when no answer came back. */
+export const statusOf = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause)
   return error instanceof ApiFailed ? error.status : 0
 }
 
+interface FailureOptions<M> {
+  readonly cause: Cause.Cause<unknown>
+  /** What didn't load, mid-sentence: "your courses". */
+  readonly what: string
+  /** The page to come back to after signing in. */
+  readonly returnTo: string
+  readonly onRetry?: M
+  readonly retrying?: boolean
+}
+
 /** What went wrong, and what to do about it. */
-export const Failure = <M>(h: Html.H<M>, cause: Cause.Cause<unknown>, returnTo: string) => {
+export const Failure = <M>(h: Html.H<M>, { cause, onRetry, retrying = false, returnTo, what }: FailureOptions<M>) => {
   const status = statusOf(cause)
-  const alert = Text(h).attr("role", "alert")
-  if (status === 401) return alert.children(SignInLink(h, returnTo), " to see your courses.")
-  if (status === 404) return alert.children("This course isn't in your account.")
-  return alert.children("The tutor couldn't be reached. Try again in a minute.")
+  if (status === 401) return Text(h).attr("role", "alert").children(SignInLink(h, returnTo), ` to see ${what}.`)
+  const kind: LoadFailure = status === 403 || status === 404 ? "missing" : "failed"
+  return ErrorState(h, {
+    cause: kind,
+    what,
+    retrying,
+    ...(onRetry === undefined ? {} : { onRetry }),
+    ...(kind === "missing" ? { link: { label: "Your courses", href: AppRoute.Today.href() } } : {})
+  })
 }
 
 export const Loading = <M>(h: Html.H<M>, what: string) =>

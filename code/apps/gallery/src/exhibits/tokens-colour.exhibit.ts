@@ -1,5 +1,5 @@
 import { type Link, type Signal, signalMeaning, type State } from "@tutor/design-system/options"
-import { box, grid, Heading, Mark, Node, Row, row, Span, Stack, stack } from "@tutor/design-system/web"
+import { box, Disclosure, grid, Heading, Mark, Node, Row, row, Span, Stack, stack } from "@tutor/design-system/web"
 import { type Theme, themes } from "@tutor/design-system/tokens"
 import type { Html } from "effect/ui/html"
 import { allContrastChecks } from "../core/contrast.ts"
@@ -30,6 +30,8 @@ const signalForms: ReadonlyArray<readonly [Link | State, string]> = [
   ["attention", "Highlighter fill"],
   ["own", "Dashed, in ink"]
 ]
+
+const checks = allContrastChecks()
 
 const asSignal = (k: Link | State): Signal =>
   k === "link1" || k === "link2" || k === "link3" ? { link: k } : { state: k }
@@ -76,12 +78,11 @@ export const tokensColourExhibit = defineExhibit({
   ],
   states: [
     { id: "overview", label: "Overview", description: "Neutrals, seven signals, and contrast summary." },
-    { id: "contrast", label: "Contrast audit", description: "All 52 WCAG token contrast pairs expanded." }
+    { id: "contrast", label: "Contrast audit", description: `All ${checks.length} WCAG token contrast pairs expanded.` }
   ],
   surfaces: ["web-desktop", "web-phone"],
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const checks = allContrastChecks()
     const passing = checks.filter((c) => c.pass).length
     const paletteMode = variantValue(ctx.variants, "palette", "both")
     return Stack(h, { gap: 6 }).children(
@@ -107,32 +108,33 @@ export const tokensColourExhibit = defineExhibit({
           )
         )
       ),
-      h.details
-        .class("g-details")
-        .attr("open", ctx.state === "contrast" ? "" : undefined)
-        .children(
-          h.summary.children(
-            Span(h, { role: "label" }).children(`Contrast audit: ${passing} of ${checks.length} pairs pass`)
-          ),
-          h.ul.class("g-contrast-grid").children(
-            checks.map((item) =>
-              row(h.li, { gap: 3 })
-                .key(`${item.theme}:${item.label}`)
-                .children(
-                  h.span.class("g-contrast-chip").style({ color: item.fg, background: item.bg }).children("Aa"),
-                  Stack(h, { gap: 0 })
-                    .class("p-grow")
-                    .children(
-                      Span(h, { role: "small" }).children(item.label),
-                      Span(h, { role: "small", tone: "muted" }).children(item.theme)
-                    ),
-                  Span(h, { role: "small", tone: "muted", numeric: true, nowrap: true }).children(
-                    `${item.ratio.toFixed(1)} needs ${item.minimum}`
-                  )
+      Disclosure(
+        h,
+        {
+          key: `contrast:${ctx.instance}`,
+          label: `Contrast audit: ${passing} of ${checks.length} pairs pass`,
+          open: ctx.state === "contrast",
+          onToggle: (open) => ctx.onSync({ state: open ? "contrast" : "overview" })
+        },
+        h.ul.class("g-contrast-grid").children(
+          checks.map((item) =>
+            row(h.li, { gap: 3 })
+              .key(`${item.theme}:${item.label}`)
+              .children(
+                h.span.class("g-contrast-chip").style({ color: item.fg, background: item.bg }).children("Aa"),
+                Stack(h, { gap: 0 })
+                  .class("p-grow")
+                  .children(
+                    Span(h, { role: "small" }).children(item.label),
+                    Span(h, { role: "small", tone: "muted" }).children(item.theme)
+                  ),
+                Span(h, { role: "small", tone: "muted", numeric: true, nowrap: true }).children(
+                  `${item.ratio.toFixed(1)} needs ${item.minimum}`
                 )
-            )
+              )
           )
         )
+      )
     )
   }
 })

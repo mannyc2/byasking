@@ -110,7 +110,7 @@ export const tokensScaleExhibit = defineExhibit({
                   Span(h, { role: "small", tone: "muted" }).class("g-scale-key").children(key),
                   h.span
                     .class("g-motion-track")
-                    .children(h.span.class("g-motion-dot").style({ transitionDuration: `${value}ms` })),
+                    .children(h.span.class("g-motion-dot").style({ transitionDuration: `var(--d-${key})` })),
                   Span(h, { role: "small", tone: "muted", numeric: true }).children(`${value} ms`)
                 )
             )
