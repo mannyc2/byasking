@@ -1,5 +1,10 @@
 import { Clock, Effect, Layer, Ref } from "effect"
 import type { LearnerId } from "@tutor/domain"
+import {
+  corpusIngestWorkflow,
+  type CorpusIngestParams,
+  type IngestReport
+} from "@tutor/api/workflows/corpusIngestWorkflow"
 import { type DeletionReport, deleteAccountWorkflow } from "@tutor/api/workflows/deleteAccountWorkflow"
 import { onCron, SWEEP_CRON } from "@tutor/api/workflows/scheduled"
 import { memorySteps, StepJournal, type StepRecord, type WorkflowSteps } from "@tutor/api/workflows/steps"
@@ -34,3 +39,20 @@ export const hourlySweep = Effect.gen(function* () {
   yield* onCron({ cron: SWEEP_CRON, scheduledTime: yield* Clock.currentTimeMillis }, instance)
   return runs
 })
+
+/** Each ingest an upload started, run to its end with a journal of its own, in the order they were started. */
+export const runIngests = (
+  started: ReadonlyArray<{ readonly instanceId: string; readonly params: CorpusIngestParams }>
+): Effect.Effect<
+  ReadonlyArray<IngestReport & { readonly instanceId: string }>,
+  never,
+  Exclude<Effect.Services<ReturnType<typeof corpusIngestWorkflow>>, WorkflowSteps | StepJournal>
+> =>
+  Effect.forEach(started, ({ instanceId, params }) =>
+    corpusIngestWorkflow(params).pipe(
+      Effect.map((report) => ({ ...report, instanceId })),
+      // @effect-diagnostics-next-line strictEffectProvide:off -- each instance keeps its own step state, as on Cloudflare
+      Effect.provide(Layer.fresh(memorySteps)),
+      Effect.orDie
+    )
+  )

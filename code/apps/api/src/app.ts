@@ -10,10 +10,13 @@ import { SignInRoutes } from "./auth/signInRoutes.ts"
 import { WebAppLive } from "./config.ts"
 import { AgentRoutes } from "./http/agentRoutes.ts"
 import { ApiDocs, ApiRoutes, BoardsLive, LearnerPortsMiddleware } from "./http/api.ts"
+import { BillingRoutes } from "./http/billingRoutes.ts"
 import { CourseRoutes } from "./http/courseRoutes.ts"
 import { DiagramRoutes } from "./http/diagramRoutes.ts"
+import { GrantRoutes } from "./http/grantRoutes.ts"
 import { SettingsRoutes } from "./http/settingsRoutes.ts"
 import { StageRoutes } from "./http/stageRoutes.ts"
+import { StudioRoutes } from "./http/studioRoutes.ts"
 import { WebRoutes } from "./http/webRoutes.ts"
 import { SessionApp } from "./mcp/app.ts"
 import { InteractionMiddleware } from "./mcp/clientInteraction.ts"
@@ -36,8 +39,8 @@ export const McpRoutes = McpServer.layerHttpRequestScoped({
 
 /**
  * Every route the API Worker answers: MCP at /mcp; OAuth, the device flow, sign-in and consent; and the web app's /api,
- * as typed contracts and as the routers for settings, the stage, diagrams, the catalogue and the hosted agent. The
- * Worker gives it services over Cloudflare's bindings, and tests give it fakes.
+ * as typed contracts and as the routers for settings, connected agents, the stage, diagrams, the catalogue, the course
+ * studio, billing and the hosted agent. The Worker gives it services over Cloudflare's bindings, and tests give it fakes.
  */
 export const AppRoutes = Layer.mergeAll(
   McpRoutes,
@@ -48,8 +51,11 @@ export const AppRoutes = Layer.mergeAll(
   ConsentRoutes.pipe(Layer.provide(DirectoryMiddleware.layer)),
   DeviceCodeRoutes,
   SettingsRoutes,
+  GrantRoutes,
   StageRoutes,
   DiagramRoutes,
   CourseRoutes,
+  StudioRoutes,
+  BillingRoutes,
   AgentRoutes
 ).pipe(Layer.provide(BoardsLive), Layer.provide([HttpServer.layerServices, Grader.reported, WebAppLive]))

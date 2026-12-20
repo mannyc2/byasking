@@ -1,8 +1,10 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider"
 import { Console, Context, DateTime, Duration, Effect, Option } from "effect"
 import { AccountDirectory } from "@tutor/auth"
+import { BillingRepo } from "@tutor/billing"
 import type { LearnerId } from "@tutor/domain"
 import type { AccountClient } from "@tutor/learner-store/ports"
+import { allGrantsOf } from "../auth/grants.ts"
 import type { LearnerAddress } from "../services.ts"
 
 /** How long a deletion can be undone, from the moment the learner asks for it. */
@@ -35,16 +37,9 @@ export const revokeAllGrants = Effect.fn("revokeAllGrants")(function* (
   oauth: Pick<OAuthHelpers, "listUserGrants" | "revokeGrant">,
   userId: string
 ) {
-  const ids: Array<string> = []
-  let cursor: string | undefined
-  do {
-    const from = cursor
-    const page = yield* Effect.promise(() => oauth.listUserGrants(userId, from === undefined ? {} : { cursor: from }))
-    ids.push(...page.items.map((grant) => grant.id))
-    cursor = page.cursor
-  } while (cursor !== undefined)
-  yield* Effect.forEach(ids, (id) => Effect.promise(() => oauth.revokeGrant(id, userId)), { discard: true })
-  return ids.length
+  const grants = yield* allGrantsOf(oauth, userId)
+  yield* Effect.forEach(grants, ({ id }) => Effect.promise(() => oauth.revokeGrant(id, userId)), { discard: true })
+  return grants.length
 })
 
 /** The deletion's audit record as one JSON line in Workers Logs: ids and counts, never an address or a user id. */
@@ -67,7 +62,8 @@ export type DeletionOutcome = "deleted" | "not_due" | "cancelled" | "gone"
  * 1. The directory still has the learner, deleting, and the grace is over; an undo in time stops everything here.
  * 2. No agent and no browser can reach the account any longer.
  * 3. The learner's object deletes every row it has, closes their live sockets and clears its alarm.
- * 4. The directory forgets the learner and keeps a tombstone in its place, in one batch.
+ * 4. Billing forgets their plan, spend and age answer; then the directory forgets the learner and keeps a tombstone in
+ *    its place, in one batch. The directory is last, since a learner it no longer has is never due again.
  * 5. One audit line says what was done, with counts and the learner's pseudonymous id: never their address or user.
  */
 export const runAccountDeletion = Effect.fn("runAccountDeletion")(function* (learnerId: LearnerId) {
@@ -84,6 +80,7 @@ export const runAccountDeletion = Effect.fn("runAccountDeletion")(function* (lea
 
   const wiped = yield* (yield* LearnerAccounts).object({ learnerId, jurisdiction }).wipeAll({})
 
+  yield* (yield* BillingRepo).forget(learnerId)
   yield* directory.clearAlarm(learnerId)
   yield* directory.recordTombstone({ learnerId, jurisdiction, purgeAfter: TOMBSTONE_RETENTION })
 

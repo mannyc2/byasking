@@ -6,17 +6,19 @@ import {
   ByoKeys,
   ChatThreadStore,
   ClientMap,
-  EntitlementGate,
+  HostedStores,
   ModelAccess,
   PlatformKey,
   TutorAgent
 } from "@tutor/agent"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
+import { BillingDb, BillingLive, KnownLearner, proBudgetFromConfig, StripeConfig } from "@tutor/billing"
 import type { Principal } from "@tutor/core"
-import { CorpusSearchLive, CourseDb, CourseStoreLive, VectorIndex } from "@tutor/course"
+import { BeatCheck, CorpusSearchLive, CourseDb, CourseStoreLive, VectorIndex } from "@tutor/course"
 import type { LearnerId } from "@tutor/domain"
-import { ANTHROPIC_KEY, type BoardClient, type LearnerClient } from "@tutor/learner-store"
+import { ANTHROPIC_KEY, type BoardClient, diagramClient, type LearnerClient, stageClient } from "@tutor/learner-store"
 import { LearnerAccounts } from "./background/deleteAccount.ts"
+import { WebAppLive } from "./config.ts"
 
 /** Finds a learner's object: the same id in another jurisdiction is another object. */
 export type LearnerAddress = Pick<Principal, "learnerId" | "jurisdiction">
@@ -114,25 +116,57 @@ export const ByoKeysLive = Layer.effect(
   })
 )
 
+/** Where a hosted turn draws: the caller's own stage and diagrams, over their object, which their page shows live. */
+export const HostedStoresLive = Layer.effect(
+  HostedStores,
+  Effect.map(LearnerBoards, (boards) =>
+    HostedStores.of({
+      of: (caller) => {
+        const board = boards.object(caller)
+        return { diagrams: diagramClient(board, caller), stage: stageClient(board) }
+      }
+    })
+  )
+)
+
 /**
- * The hosted tutor: the learner's own key only. No plan is paid for yet, so the platform key, if the stage has one,
- * is never lent to anyone; a learner without a key of their own is told to add one. Threads are kept in the isolate.
+ * The hosted tutor, drawing on the learner's own stage. Who pays is `ModelAccess.governed`'s to say: a learner with a key
+ * of their own runs on that key alone, one on the paid plan runs on the platform's under the month's budget, and anyone
+ * else is told to add a key or upgrade. Threads are kept in the isolate.
  */
-export const AgentLive = TutorAgent.layer.pipe(
-  Layer.provide(ModelAccess.layer),
-  Layer.provide([ClientMap.layer, EntitlementGate.byoOnly, PlatformKey.layerConfig, ChatThreadStore.memory]),
-  Layer.provide(ByoKeysLive)
+export const AgentLive = TutorAgent.withStage.pipe(
+  Layer.provide(ModelAccess.governed),
+  Layer.provide([ClientMap.layer, PlatformKey.layerConfig, ChatThreadStore.memory]),
+  Layer.provide([HostedStoresLive, ByoKeysLive, WebAppLive])
 )
 
 /** The model settings from the environment (`AGENT_MODEL`), for every request's turn to read. */
 export const AgentSettingsLive = agentSettingsFromConfig
 
+/** Only a learner the directory still has: an event Stripe sends after an account is deleted changes nothing. */
+const KnownLearnerLive = Layer.effect(
+  KnownLearner,
+  Effect.map(
+    AccountDirectory,
+    (directory) => (learnerId) => Effect.orDie(Effect.map(directory.findByLearnerId(learnerId), Option.isSome))
+  )
+)
+
 /**
- * The shared catalogue over its D1 database: courses, their texts and the index over them. Search goes by words, since
- * no vector index is bound.
+ * Plans, spend, the age gate and the export over billing's database. Stripe's keys and the paid plan's budget come from
+ * the environment: a stage with no Stripe sells nothing, and the budget is five dollars unless it says otherwise.
+ */
+export const billingWith = <E, R>(database: Layer.Layer<BillingDb, E, R>) =>
+  BillingLive.pipe(Layer.provide([database, StripeConfig.layerConfig, proBudgetFromConfig, KnownLearnerLive]))
+export const billingOver = (database: D1Database) => billingWith(BillingDb.layerD1(database))
+
+/**
+ * The shared catalogue over its D1 database: courses, their texts, the index over them and the check of what beats cite.
+ * Search goes by words, since no vector index is bound.
  */
 export const catalogueOver = (database: D1Database) =>
-  CourseStoreLive.pipe(
+  BeatCheck.layer.pipe(
+    Layer.provideMerge(CourseStoreLive),
     Layer.provideMerge(CorpusSearchLive),
     Layer.provide(CourseDb.layerD1(database)),
     Layer.provide(VectorIndex.none)

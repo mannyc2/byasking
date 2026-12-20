@@ -17,7 +17,7 @@ import { WorkerConfig } from "../config.ts"
 import { type KvBackend, kvNamespace } from "../oauthStore.ts"
 import { siteOrigin } from "../site.ts"
 import type { ConsentFacts } from "../pages.ts"
-import { agentsOfGrants, type ConnectedAgent } from "./grants.ts"
+import { agentsOfGrants, type ConnectedAgent, grantBook, type GrantView, hostOf } from "./grants.ts"
 
 /**
  * Scopes OAuth grants, and the only ones it advertises. `tutor:manage` would need a fresh sign-in of its own, which the
@@ -109,6 +109,10 @@ export class OAuthServer extends Context.Service<
     ) => Effect.Effect<globalThis.Headers, ConsentRefused>
     /** The agents a user has let in by the consent page. Agents that were let in and have lapsed are gone. */
     readonly agentsOf: (userId: string) => Effect.Effect<ReadonlyArray<ConnectedAgent>>
+    /** The same grants as the settings page lists them, with what each may do and when it was last used. */
+    readonly grantsOf: (userId: string) => Effect.Effect<ReadonlyArray<GrantView>>
+    /** Revokes one of the user's own grants and every token it gave. False when they have no such grant. */
+    readonly revokeGrant: (userId: string, grantId: string) => Effect.Effect<boolean>
   }
 >()("@tutor/api/auth/oauthServer") {
   /**
@@ -123,6 +127,7 @@ export class OAuthServer extends Context.Service<
       const origin = siteOrigin(domain, stage)
       const address = `${origin}/mcp`
       const { authorization, resource } = makeServers(origin, address)
+      const grants = yield* grantBook(kv)
 
       // The library swallows a failed token check into a 503, so the store reports its own failures. It runs in the
       // calling request's context, which is where that request's reporter and tracer are.
@@ -130,10 +135,11 @@ export class OAuthServer extends Context.Service<
         OAUTH_KV: kvNamespace(kv, (effect) => Effect.runPromiseWith(context)(Effect.withErrorReporting(effect)))
       }))
 
+      const helpers = Effect.map(environment, (env) => authorization.getOAuthApi(env))
       const consentStep = <A>(step: (oauth: OAuthHelpers) => Promise<A>): Effect.Effect<A, ConsentRefused> =>
-        Effect.flatMap(environment, (env) =>
-          Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: consentFailure })
-        ).pipe(Effect.catchTag("UnexpectedOAuthError", ({ cause }) => Effect.die(cause)))
+        Effect.flatMap(helpers, (oauth) => Effect.tryPromise({ try: () => step(oauth), catch: consentFailure })).pipe(
+          Effect.catchTag("UnexpectedOAuthError", ({ cause }) => Effect.die(cause))
+        )
 
       return {
         address,
@@ -161,6 +167,7 @@ export class OAuthServer extends Context.Service<
           const response = yield* Effect.promise(() => resource.fetch(request, env, event))
           const grant = accepted[0]
           if (grant === undefined) return Access.Refused({ response: HttpServerResponse.fromWeb(response) })
+          yield* grants.recordUse(grant.auth)
           return Access.Granted({
             auth: grant.auth,
             principal: principalOf(grant),
@@ -190,7 +197,7 @@ export class OAuthServer extends Context.Service<
             oauth.completeAuthorization({
               request: approved.request,
               userId,
-              metadata: { agent: granted.agent },
+              metadata: { agent: granted.agent, host: hostOf(redirectUri) },
               scope,
               props: granted
             })
@@ -198,9 +205,9 @@ export class OAuthServer extends Context.Service<
           approved.headers.set("location", redirectTo)
           return approved.headers
         }),
-        agentsOf: Effect.fn("OAuthServer.agentsOf")(function* (userId) {
-          return yield* agentsOfGrants(authorization.getOAuthApi(yield* environment), userId)
-        })
+        agentsOf: (userId) => Effect.flatMap(helpers, (oauth) => agentsOfGrants(oauth, userId)),
+        grantsOf: (userId) => Effect.flatMap(helpers, (oauth) => grants.grantsOf(oauth, userId)),
+        revokeGrant: (userId, grantId) => Effect.flatMap(helpers, (oauth) => grants.revoke(oauth, userId, grantId))
       }
     })
   )

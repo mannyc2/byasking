@@ -1,6 +1,7 @@
 import { OAuthAuthorizationServer } from "@cloudflare/workers-oauth-provider"
 import { Data, DateTime, Effect, Layer, Option } from "effect"
 import { GlobalDatabase } from "../auth/d1Session.ts"
+import { grantUses } from "../auth/grants.ts"
 import { OAuthPlatform } from "../auth/oauthServer.ts"
 import { WebSessions } from "../auth/stepUp.ts"
 import { AccountAccess, revokeAllGrants } from "../background/deleteAccount.ts"
@@ -63,10 +64,11 @@ export const AccountAccessLive = Layer.effect(
     const origin = siteOrigin(domain, stage)
     const grants = new OAuthAuthorizationServer({ issuer: origin, resources: [`${origin}/mcp`] })
     return AccountAccess.of({
+      // When each grant was last used goes with the grants: it names the user.
       revokeGrants: (userId) =>
         Effect.flatMap(Effect.context<never>(), (context) =>
           revokeAllGrants(grants.getOAuthApi({ OAUTH_KV: kvNamespace(kv, Effect.runPromiseWith(context)) }), userId)
-        ),
+        ).pipe(Effect.tap(() => grantUses(kv).forgetAll(userId))),
       endSessions: endSessionsOver(database)
     })
   })
@@ -97,8 +99,9 @@ export const webSessionsOver = (database: D1Database) =>
 const dateOf = (value: unknown): unknown =>
   typeof value === "number" ? DateTime.formatIso(DateTime.makeUnsafe(value)) : value
 
-/** The calls on an R2 bucket that reading an upload and removing it need. */
+/** The calls on an R2 bucket that keeping an upload, reading it and removing it need. */
 export interface UploadBucket {
+  readonly put: (key: string, value: Uint8Array) => Promise<unknown>
   readonly get: (key: string) => Promise<{ readonly arrayBuffer: () => Promise<ArrayBuffer> } | null>
   readonly delete: (key: string) => Promise<void>
 }
@@ -109,6 +112,7 @@ export const sourceUploadsOver = <E>(bucket: Effect.Effect<UploadBucket, E>) =>
     SourceUploads,
     Effect.map(Effect.orDie(bucket), (r2) =>
       SourceUploads.of({
+        write: (key, text) => Effect.asVoid(Effect.promise(() => r2.put(key, text))),
         read: (key) =>
           Effect.gen(function* () {
             const found = yield* Effect.promise(() => r2.get(key))

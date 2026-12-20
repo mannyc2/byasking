@@ -6,7 +6,7 @@ import { Stripe, STRIPE_VERSION } from "../src/stripe.ts"
 import { StripeConfig } from "../src/stripeConfig.ts"
 import { parseSignatureHeader, signPayload, verifySignature } from "../src/stripeSignature.ts"
 import { statusOf } from "../src/stripeEvents.ts"
-import { StripeWebhook } from "../src/webhook.ts"
+import { KnownLearner, StripeWebhook } from "../src/webhook.ts"
 import {
   ada,
   API_KEY,
@@ -232,6 +232,14 @@ describe("StripeWebhook", () => {
       expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("ignored")
       expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("duplicate")
     }).pipe(Effect.provide(Webhook))
+  )
+
+  it.effect("writes nothing down again for a learner whose account is gone", () =>
+    Effect.gen(function* () {
+      expect(yield* deliver(checkout())).toBe("ignored")
+      expect(yield* deliver(subscriptionEvent("updated", { created: NOON + 1 }))).toBe("ignored")
+      expect(yield* held()).toBeUndefined()
+    }).pipe(Effect.provide(Webhook.pipe(Layer.provide(Layer.succeed(KnownLearner, () => Effect.succeed(false))))))
   )
 
   it.effect("reads nothing of a body it can't verify, and refuses a signed one that isn't an event", () =>

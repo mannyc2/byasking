@@ -37,6 +37,7 @@ import {
   AnalyticsBucket,
   AnalyticsDeadLetters,
   AnalyticsQueue,
+  BillingDb,
   CatalogueDb,
   CorpusBucket,
   Failures,
@@ -48,6 +49,7 @@ import {
 import {
   AgentLive,
   AgentSettingsLive,
+  billingOver,
   catalogueOver,
   directoryOver,
   EdgeLimiter,
@@ -58,6 +60,7 @@ import {
 } from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
 import { AccountAccessLive, signInRecordsOver, sourceUploadsOver, webSessionsOver } from "./workflows/bindings.ts"
+import { CorpusIngestStarter } from "./workflows/corpusIngestWorkflow.ts"
 import { registerBackground } from "./workflows/register.ts"
 
 /** The API Worker: MCP at /mcp, OAuth, sign-in, the web API. It hosts the Learner and OAuthStore Durable Objects. */
@@ -104,6 +107,7 @@ export default Api.make(
     const failures = yield* Cloudflare.AnalyticsEngine.WriteDataset(Failures)
     const bucket = yield* Cloudflare.R2.WriteBucket(yield* AnalyticsBucket)
     const catalogue = yield* Cloudflare.D1.QueryDatabase(CatalogueDb)
+    const billing = yield* Cloudflare.D1.QueryDatabase(BillingDb)
     const uploads = yield* Cloudflare.R2.ReadWriteBucket(yield* CorpusBucket)
     const edge = yield* Cloudflare.RateLimit("EDGE_LIMIT", { namespaceId: 1001, simple: { limit: 120, period: 60 } })
     const signInMail = yield* Cloudflare.RateLimit("SIGN_IN_MAIL_LIMIT", {
@@ -148,9 +152,8 @@ export default Api.make(
         inWorker
       )
 
-    const DatabaseLive = Layer.effect(GlobalDatabase, database.raw)
     const BindingsLive = Layer.mergeAll(
-      DatabaseLive,
+      Layer.effect(GlobalDatabase, database.raw),
       Layer.unwrap(Effect.map(database.raw, learnerContactsOver)),
       Layer.effect(FailureCounter, failures.raw),
       Layer.succeed(Mailer, mailer),
@@ -187,6 +190,8 @@ export default Api.make(
       })
     ).pipe(Layer.provide(RuntimeContext.phantom))
 
+    // Billing reads the directory, so a deleted learner's late Stripe events change nothing; the hosted tutor reads it.
+    const BillingLive = Layer.unwrap(Effect.map(billing.raw, billingOver)).pipe(Layer.provide(RuntimeContext.phantom))
     const ServicesLive = Layer.mergeAll(
       ErrorReporterLive,
       OAuthServer.layer,
@@ -200,6 +205,7 @@ export default Api.make(
       AgentSettingsLive,
       StepUpGuard.layer
     ).pipe(
+      Layer.provideMerge(BillingLive),
       Layer.provideMerge(BindingsLive),
       Layer.provideMerge(WorkerConfig.layerBindings({ domain, stage }, secrets)),
       Layer.provideMerge(CryptoLive),
@@ -215,8 +221,8 @@ export default Api.make(
         ? Effect.die(new Error("Only the running Worker handles events"))
         : effect.pipe(Effect.withErrorReporting, inspect ? inspectLocally : identity, Effect.provide(services))
 
-    // The hourly sweep and the durable workflows: account deletion and corpus ingest.
-    yield* registerBackground(services)
+    // The hourly sweep and the durable workflows: account deletion and corpus ingest, which an upload starts.
+    const { starter } = yield* registerBackground(services)
 
     yield* Cloudflare.Queues.consumeQueueMessages<unknown>(
       yield* AnalyticsQueue,
@@ -250,7 +256,12 @@ export default Api.make(
     const app =
       services === undefined
         ? Effect.die(new Error("Only the running Worker handles requests"))
-        : running(yield* HttpRouter.toHttpEffect(AppRoutes).pipe(Effect.provide(services)))
+        : running(
+            yield* HttpRouter.toHttpEffect(AppRoutes).pipe(
+              Effect.provideService(CorpusIngestStarter, starter),
+              Effect.provide(services)
+            )
+          )
     return { fetch: app }
   }).pipe(
     // @effect-diagnostics-next-line strictEffectProvide:off -- the Worker's entry point

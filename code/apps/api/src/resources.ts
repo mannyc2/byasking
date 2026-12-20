@@ -34,6 +34,15 @@ export const CatalogueDb = Cloudflare.D1.Database("CatalogueDb", {
   readReplication: { mode: "auto" }
 }).pipe(protectData)
 
+/**
+ * Billing: each learner's plan, what the hosted tutor spent on them by month, and whether they may agree for themselves.
+ * It names learners by their pseudonymous id alone, and a deleted account's rows go with it.
+ */
+export const BillingDb = Cloudflare.D1.Database("BillingDb", {
+  migrations: new URL("../../../packages/billing/drizzle", import.meta.url).pathname,
+  readReplication: { mode: "auto" }
+}).pipe(protectData)
+
 /** Texts uploaded to a course, waiting for the ingest workflow to take them in. Each is removed once it is. */
 export const CorpusBucket = Cloudflare.R2.Bucket("CorpusBucket").pipe(protectData)
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { toolContracts } from "@tutor/core"
+import { apiContracts, toolContracts } from "@tutor/core"
 import { agentContracts, agentTools, isHostable, RECOVERABLE, talkTools } from "../src/tools.ts"
 
 const names = Object.keys(agentTools.tools).sort()
-const manage = ["configure_byo_key", "delete_course", "export_my_data", "void_check"]
+/** Every tool in `@tutor/core` that manages the account, sorted. A new one belongs here, and never in the agent. */
+const manage = ["configure_byo_key", "delete_course", "export_my_data", "publish_course", "void_check"]
 
 describe("agentTools", () => {
   it("is exactly the hosted read and write tools", () => {
@@ -81,6 +82,19 @@ describe("agentTools", () => {
     const managed = toolContracts.filter((contract) => contract.spec.scope === "tutor:manage")
     expect(managed.map((contract) => contract.contractName).sort()).toEqual(manage)
     for (const contract of managed) expect(isHostable(contract)).toBe(false)
+  })
+
+  it("leaves out what only the learner's own pages may do, such as correcting a grade", () => {
+    expect(apiContracts.manage.map((contract) => contract.contractName).sort()).toEqual([
+      "correct_grade",
+      "delete_course",
+      "export_my_data",
+      "void_check"
+    ])
+    for (const contract of apiContracts.manage) {
+      expect(isHostable(contract)).toBe(false)
+      expect(names).not.toContain(contract.contractName)
+    }
   })
 
   it("refuses read and write tools that are open-world or elicit", () => {
