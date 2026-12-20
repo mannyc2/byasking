@@ -1,51 +1,64 @@
 # Socratic tutor: component plan
 
-Dec 15, 2026
+Written Dec 15, 2026. Last updated Dec 19, 2026
 
-The tutor needs 90 components across the app shell and ten screens, built from the design system's primitives plus 29 new ones. Every component is a set of named parts with a ready-made default, variants declared as data, and a renderer-free logic file shared by its web, iOS and terminal views. The owner's answers of December 16 are folded in: full apps on iOS and in the terminal, course editing in the app, a page for browsing public courses, and correcting a grade instead of rating your own recall. Visual styling is left to the Mobbin research.
+The tutor needs 90 components across the app shell and ten screens, built from the design system's primitives. Every component is one contract with a view per surface: a logic file that imports no renderer, and a web and an iOS view of it. The terminal views come after both (decision 25). The owner's answers of December 16 are folded in: full apps on iOS and in the terminal, course editing in the app, a page for browsing public courses, and correcting a grade instead of rating your own recall.
+
+**Where it stands.** Of the 90, 81 are built: 79 on the web and iOS, and two emails. Five became part of something else, one was dropped, and three belong to a single surface and come later. [Components built so far](#components-built-so-far-2026-12-19) lists them. The screens come next, in Wave 3.
+
+**How to read the tables.** They are the plan of December 15, and they still say what each component holds, which options it has and which states it goes through. What changed since is how it's put together: the plan gave each component named parts, and the code has one function that takes options (decision 29). So read "Parts" as what is in the component, not as names you can import. The code examples show the real functions.
 
 ## How the layers fit
 
-Four layers, each built only from the one below it. Components and primitives both split into a shared contract and one view per surface, so web, the iOS app and the terminal app show the same thing from the same logic.
+Four layers, each built only from the one below it. Components and primitives both split into a shared contract and one view per surface, so the web, the iOS app and later the terminal show the same thing from the same logic.
 
-1. **Tokens** (`tokens.ts`, unchanged): colour roles, type roles, space, radius, motion. Plain values every surface reads.
-2. **Primitives**: building blocks with no tutor meaning, like a stack, a pressable, a signal or a time. Each has a contract (its options as a Schema, and what it means) and an implementation per surface. On the web, the interactive ones take their behaviour from `effect/ui/kit`, as `Pressable` and `TextField` do now.
-3. **Components**: pieces that mean something in the tutor, like a level meter, a stated guess or a skill map. Each is a folder with a renderer-free `name.logic.ts` and a view per surface (`name.web.ts`, `name.ios.ts`, `name.tui.ts`). Components take view models and emit events; they never fetch.
+1. **Tokens** (`packages/design-system/src/tokens.ts`): colour roles, type roles, space, radius, motion. Plain values every surface reads.
+2. **Primitives**: building blocks with no tutor meaning, like a stack, a pressable, a signal or a time. Each has a contract in `packages/design-system/src/options/` (its options, and what they mean) and an implementation in `web/` and `native/`. On the web, the interactive ones take their behaviour from `effect/ui/kit`.
+3. **Components**: pieces that mean something in the tutor, like a level meter, a stated guess or a skill map. Each is a folder in `packages/ui/src` with a renderer-free `name.logic.ts` and a view per surface (`name.web.ts`, `name.native.ts`), exported under the same name. Components take view models and send messages; they never fetch.
 4. **Screens**: Today, Session, Course and the rest. A screen composes components and owns the queries and commands.
 
-The web surface also covers the MCP App that shows a beat inline in claude.ai, as a compact variant of the session.
+The web surface also covers the MCP App that shows a beat inline in claude.ai, as a compact layout of the session.
 
-Two things change from the design system as it stands. The session pieces in `primitives/session.ts` (Caption, Guess, Item and ItemActions, StepDots, AskBar) become components, because each now needs parts, variants and states. And the decision that "the system ships no built-up components" (decision 8) stays true for the design-system package: components live in their own package beside it, as owned source in the way shadcn components are, not as a closed library.
+Decision 8, that the system ships no built-up components, holds for the design-system package: components live in their own package beside it, as owned source in the way shadcn components are. The session pieces that began as primitives (Caption, Guess, Item and ItemActions, StepDots, AskBar) are now components: `Caption`, `StatedGuess`, `ItemMenu`, `StepDots` and `AnswerBar`.
 
 ## Composition rules
 
-These ten rules apply to every component below. They follow shadcn's patterns (compound parts, `asChild`, `cva` variants, `data-slot`), adapted to Effect UI's builder views and to three surfaces.
+These ten rules apply to every component below. The first four began as shadcn's patterns (compound parts, `asChild`, `cva` variants, `data-slot`). Building the first components showed that one function does the job until a second arrangement exists, so they read differently now.
 
-1. **Parts, plus a ready-made default.** Every component is a namespace of parts (`LevelMeter.Root`, `LevelMeter.Segments`, `LevelMeter.Label`) and a `Default` that composes them the usual way. Screens use `Default` until they need another arrangement, then compose the parts.
-2. **Element in, same element out.** On the web, `Root` and every part take an optional `as` element builder, which is shadcn's `asChild` and what our decorators already do (`stack(h.section, …)`). The logic file names each part's role (button, link, list item, region), so iOS and the terminal pick their own element for it.
-3. **Variants are data, declared once.** A component's variants live in its logic file through the new `variants()` primitive, with defaults and compound rules. The web reads them as data attributes; iOS and the terminal look them up in their own style tables. Components never build class strings.
-4. **Every part is named.** The new `part()` primitive gives each part a stable name (`data-part="label"` on the web). CSS, tests and the Mobbin styling pass all target parts by name.
-5. **Controlled by default.** Props go in and past-tense events come out (`Picked`, `Changed`, `RequestedRemove`), as the kit does. A component keeps a model only for UI state that nothing else needs, such as a menu being open or a draft answer.
-6. **States are a tagged union.** Each logic file exports its states (for example `Idle`, `Sending`, `Sent`, `Failed`). Views match on them, and each state listed in this plan becomes a story.
-7. **Children are slots.** Parts take children. A render callback is used only for repeated items, such as the rows of a list.
-8. **Data in, no fetching.** Components take view models (`SkillView`, `CheckView`) and the screen passes them from its queries. Every data-bound component also has a `Loading` part built on `skeleton`.
+1. **One function, with options.** A component is a function of the builder and its options: `LevelMeter(h, { skill, level })`. A part is split out only when a screen needs another arrangement (decision 29). Content that the caller draws goes in as an argument after the options, or as a small record of slots (`AppShell`, `SessionShell`).
+2. **A different element is a different component.** There is no `as` option. A link that looks like a button is a `NavLink` with `emphasis` (decision 26), because a link and a button need different things on each surface. On the web, the layout primitives still decorate an element you give them: `stack(h.section, { gap: 4 })`.
+3. **Options are data, declared once.** A component's options live in its logic file, and so does everything worked out from them: the words, the state of each part, which button is there. The views read that and draw it. There is no `variants()` helper, since a TypeScript type and a plain function do the same work.
+4. **Classes and words are the handles.** A web view's own classes start with `c-`, and a test fails if one has no style or a style has no use. Tests find things by role and words, as a learner would. There is no `part()` helper or `data-part`.
+5. **Controlled by default.** Options go in and the caller's own messages come out (`onPick`, `onChange`, `onToggle`). A component keeps a model only for UI state that nothing else needs; `StatedGuess` does, for its open choices and its Undo.
+6. **States are a tagged union.** Each logic file exports its states (for example `Idle`, `Sending`, `Sent`, `Failed`). Views match on them, and each state listed in this plan is a state of its exhibit in the [gallery](component-gallery.md).
+7. **Rows are data too.** A list takes its rows as records. Where a row ends in something the caller draws, such as a level, the record carries it.
+8. **Data in, no fetching.** Components take view models (`SkillView`, `CheckView`) and the screen passes them from its queries. A component that shows fetched data also has a loading state built on `Skeleton`.
 9. **The owner's rules are built in, not remembered.** Anything the tutor made from the learner's words is wrapped in `ItemMenu`, so "Why the tutor thinks this" is an action and never a label. The tutor's guesses render as `StatedGuess` with Change. Several values go in `Facts`, never joined by a separator (decision 14). What the learner adds lands in the thing it's about, drawn with the `own` signal, never in a separate transcript. One primary action per view.
 10. **Accessible by construction.** Behaviour comes from the kit on the web and from native controls on iOS; every signal carries words for screen readers (`describeSignal`); every live change goes through `Announce`.
 
 ## Primitives
 
-The plan keeps six primitive modules as they are or with small changes (five primitives change), moves the session module to components, and adds 29 primitives: 19 general ones and 10 field primitives over the kit. Each general one is here because at least two components below need it; each field primitive wraps a kit control that a component needs.
+The plan kept six primitive modules, moved the session module to components, and added 29 primitives: 19 general ones and 10 field primitives. Each general one is here because at least two components below need it; each field primitive is a control that a component needs.
 
 ### Built so far (2026-12-19)
 
 In `code/packages/design-system`, on web and iOS unless noted, each with an exhibit in the gallery:
 
 - **General:** Icon, Time, Meter, Facts, StepList, Notice, Band, Command, Kbd, Skeleton, Disclosure, NavLink, Tabs, Scroll, Announce, and `shortcuts` (web only).
+- **Action:** Pressable and TextField, as planned, except that a link that looks like a button is a `NavLink` with `emphasis`.
 - **Fields:** ChoiceGroup, Switch, Checkbox, SecretField and CodeField. SelectField, DateField, TimeField, Slider and FileDrop are web only until there's a Swift module for the system's pickers.
 - **Overlays:** Dialog, Sheet, Peek, Menu and Toast. The plan's `overlay` became these five.
 - **Charts and graph:** LinePlot, BarPlot and Graph. The plan's `Plot` became the first two, and `Edge` is part of `Graph`.
 
-Moved to the components stage, where their first use will shape them: `selectable` (Passage), `draggable` and `dropTarget` (ArgumentMap), editing a `CodeLine` (CodeWalk), and `variants` and `part` (the first component that needs them; none has yet). `Embed` isn't needed, because pictures in a session are our own drawings (decision 32). Where this list and the tables below differ, decisions 26 and 28 in `DECISIONS.md` say why.
+Left to the components, and how each came out:
+
+- **`selectable`** is part of `Passage`. The learner presses whole reference units (80d, 80e), which works the same on the web, on iOS and from a keyboard. Highlights are stored as exact spans, so picking single phrases can come later.
+- **`draggable` and `dropTarget`** aren't built. No component drags anything yet; editing a map goes through `ItemMenu`.
+- **Editing a `CodeLine`** is part of `CodeWalk`.
+- **`variants` and `part`** aren't needed (decision 29).
+- **`Embed`** isn't needed, because pictures in a session are our own drawings (decision 32).
+
+Where this list and the tables below differ, this list is right, and decisions 26 and 28 in `DECISIONS.md` say why.
 
 ### What stays and what changes
 
@@ -53,26 +66,28 @@ Moved to the components stage, where their first use will shape them: `selectabl
 | --- | --- | --- |
 | layout | `stack`, `row`, `grid`, `box`, `grow`, `Divider`, `Spacer` | Unchanged. The contract maps the space scale to points on iOS and to cells in the terminal. |
 | text | `text`, `Text`, `Span`, `Heading`, `ScreenReaderOnly` | Unchanged. |
-| action | `Pressable`, `TextField` | `Pressable` takes `as` (so a link can look like a button) and an icon-only form with a required label. `TextField` takes `kind` (text, email, url, search) and `multiline`. |
+| action | `Pressable`, `TextField` | `Pressable` always takes its words as `label`, and has an icon-only form. A link that looks like a button is a `NavLink` with `emphasis` (decision 26). `TextField` takes `kind` (text, email, url, search) and `multiline`. |
 | signal | `signal`, `Mark`, `describeSignal`, `hasSignal` | Unchanged. Gains a terminal form for each signal (see the surface table). |
-| stage | `Scene`, `SceneBar`, `SceneBody`, `Node`, `Join`, `Track`, `Point`, `Code`, `CodeLine`, `Token` | `Scene` takes `size` (full, compact) for previews and the inline MCP App. `Node` can be dragged. `CodeLine` can be edited. |
+| stage | `Scene`, `SceneBar`, `SceneBody`, `Node`, `Join`, `Track`, `Point`, `Code`, `CodeLine`, `Token` | `Scene` takes `size` (full, compact) for previews and the inline MCP App. |
 | clock | `Word`, `wordState`, `revealedAt` | Unchanged. |
 | session | `Caption`, `Guess`, `Item`, `ItemActions`, `StepDots`, `AskBar` | Moves to components as `Caption`, `StatedGuess`, `ItemMenu`, `StepDots` and `AnswerBar`. |
 
 ### New general primitives
 
+As planned on December 15; [Built so far](#built-so-far-2026-12-19) has the names they ended up with.
+
 | Primitive | What it does | Needed by | Web build |
 | --- | --- | --- | --- |
-| `variants` | Declares a component's variants, defaults and compound rules once; returns data attributes on the web and a style key elsewhere | Every component with a variant | Pure function |
-| `part` | Names a part so styles, tests and per-surface views can find it | Every component | `data-part` attribute |
+| `variants` | Declares a component's variants, defaults and compound rules once; returns data attributes on the web and a style key elsewhere | Every component with a variant | Not built (decision 29) |
+| `part` | Names a part so styles, tests and per-surface views can find it | Every component | Not built (decision 29) |
 | `Icon` | One small fixed set of icons, sized to the text role, hidden from screen readers unless labelled | ItemMenu, Nav, AgentMark, MissingEvidence, CopyField | Inline SVG |
 | `Time` | A date or time in the learner's zone: relative ("in 3 days"), day ("Friday"), date or clock, with the exact time for screen readers | Due, Provenance, EvidenceList, DataExport, RetentionCurve | `<time datetime>` |
-| `overlay` | The surface of anything that floats: popover, dialog, sheet, toast; elevation, scrim and motion | WhyPanel, Citation, ConfirmDialog, SourcesSheet, Notice | Kit Popover, Dialog, Drawer and Toast |
+| `overlay` | The surface of anything that floats: popover, dialog, sheet, toast; elevation, scrim and motion | WhyPanel, Citation, ConfirmDialog, SourcesSheet, Notice | Built as `Peek`, `Dialog`, `Sheet`, `Menu` and `Toast`, over the kit |
 | `Meter` | A value against a range, continuous or in steps, with its words for screen readers | LevelMeter, CourseProgress, AddSource | Kit Meter and Progress |
-| `Plot` | Small chart parts: frame with scales, line, area, cells, rule and a labelled mark | RetentionCurve, ReviewForecast | `h.svg` paths |
-| `Edge` and `graph` | Connects any two stage nodes, and lays out a small directed graph | ArgumentMap, SkillMap | SVG paths over a layered layout |
-| `selectable` | Lets the learner select a span of text as an answer and reports it by reference | Passage, Reader, PassageNote | Selection ranges mapped to reference units |
-| `draggable` and `dropTarget` | Drag a node to a place or into an order, with a keyboard pick-up and put-down | ArgumentMap, DiagramScene, SkillMap editing | Pointer events plus kit SortableList |
+| `Plot` | Small chart parts: frame with scales, line, area, cells, rule and a labelled mark | RetentionCurve, ReviewForecast | Built as `LinePlot` and `BarPlot` (decision 28) |
+| `Edge` and `graph` | Connects any two stage nodes, and lays out a small directed graph | ArgumentMap, SkillMap | Built as `Graph`: SVG paths over a layered layout |
+| `selectable` | Lets the learner select a span of text as an answer and reports it by reference | Passage, Reader, PassageNote | Part of `Passage`, by whole reference unit |
+| `draggable` and `dropTarget` | Drag a node to a place or into an order, with a keyboard pick-up and put-down | ArgumentMap, DiagramScene, SkillMap editing | Not built |
 | `shortcut` and `Kbd` | Declares key bindings in logic so every surface binds the same keys, and shows a key | SessionShell, StepDots, KeyHints, AnswerBar, CommandLine | `HtmlKeyboard` |
 | `Announce` | Says a change to screen readers, politely or at once | AnswerBar, LevelChange, Notice, Caption | `aria-live` region |
 | `skeleton` | A placeholder in the shape of what's loading | The `Loading` part of every data-bound component | CSS block |
@@ -84,18 +99,18 @@ Moved to the components stage, where their first use will shape them: `selectabl
 
 ### New field primitives
 
-All ten wrap kit components the way `TextField` does: a label always present, errors under the field, the same options contract on every surface.
+All ten keep one set of options on every surface, with a label always present and errors under the field. `SelectField` and `TimeField` are the browser's own controls rather than the kit's (decision 26).
 
 | Primitive | Kit component | Needed by |
 | --- | --- | --- |
 | `ChoiceGroup` | RadioGroup, or ToggleGroup when segmented | StatedGuess choices, ConfidencePicker, ShareCourse, Appearance, Tokens |
 | `Switch` | Switch | Nudges |
 | `Checkbox` | Checkbox | ShareCourse rights answer |
-| `SelectField` | Select | FilterBar |
+| `SelectField` | The browser's own `<select>` | FilterBar |
 | `FileDrop` | FileDrop | AddSource |
 | `SecretField` | Input over `Schema.Redacted`; starts empty, shows only the last four once saved | TutorKey |
 | `DateField` | DateField | AgeGate |
-| `TimeField` | TimeField | Nudges |
+| `TimeField` | The browser's own time input | Nudges |
 | `CodeField` | OTPField | DeviceCode |
 | `Slider` | Slider | Appearance (reading pace) |
 
@@ -121,20 +136,32 @@ Twenty components appear on several screens. The session's own components follow
 
 ### Components built so far (2026-12-19)
 
-In `code/packages/ui`, on web and iOS, each with an exhibit in the gallery:
+In `code/packages/ui`, on the web and iOS, each with an exhibit in the gallery.
+
+On the main line:
 
 - **Session:** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar.
 - **Every screen:** PageHeader, Section, EmptyState, ErrorState, DataList, LevelMeter, MissingEvidence, Due, Provenance, Citation, WhyPanel and ConfirmDialog.
-- **Today:** TodayScreen, AgentActivity with LiveDot, and ConnectAgent. The web app's page and the gallery draw the same TodayScreen.
+- **Today:** TodayScreen, AgentActivity with LiveDot, and ConnectAgent. The web app's page and the gallery draw the same TodayScreen. LiveDot and TodayScreen aren't in the plan's 90.
 
-Each is one function that takes options, which is the `Default` of rule 1. The parts in the tables below are added when a screen needs another arrangement. Decision 29 in `DECISIONS.md` has the reasons and the other differences.
+Wave 2 adds four sets. Each has its own barrels (`@tutor/ui/<set>/{logic,web,native}`) and stylesheet, so the four could be built side by side. Wave 3 merges the branches, lists their exhibits in the gallery and puts the components on screens.
+
+| Set | Branch | Components |
+| --- | --- | --- |
+| `corpus` | `cont/corpus-ui-docs` | Passage, PassageNote, SourcesSheet, Reader, SourceList, AddSource, SavedBeats, ShareCourse, VersionNotice, CourseCard, CourseBrowser, ReportCourse, StartCourse |
+| `dashboard` | `cont/dashboard-ui` | AppShell, Nav, AccountMenu, LiveStatus, FilterBar, CourseHeader, SkillMap, LevelLadder, RaiseLevel, RetentionCurve, EvidenceList, Misconceptions, CorrectGrade, HistoryList |
+| `session-stage` | `cont/session-stage` | SessionShell, SessionBar, SteerMenu, ReplayBanner, TutorWaiting, LeaseNotice, KeyHints, Stage, ArgumentMap, Timeline, CodeWalk, DiagramScene, ArtifactScene, ChoiceAnswer, ConfidencePicker, LevelChange, SessionSummary, FinalCheck |
+| `account` | `cont/account-auth-ui` | SignInForm, CheckEmail, MagicLinkLanding, AgeGate, ConsentScreen, DeviceCode, StepUpPrompt, Profile, ConnectedAgents, Tokens, DataExport, DeleteAccount, Nudges, Appearance, TutorKey, MagicLinkEmail, NudgeEmail |
+
+The `corpus` set also has `passage/refs.logic.ts`, which splits a source by Stephanus page or heading, reads `[[Meno 82b]]`, and refuses a quote that isn't in the text it cites.
 
 Not built, and why:
 
 - **CopyField** is the `Command` primitive, and **Notice** is `Notice`, `Band` and `Toast`.
 - **AgentMark** is a name in `agentNames`. A badge can come if a name alone turns out to be hard to spot.
-- **DueReviews** and **CourseProgress** are parts of TodayScreen, since nothing else shows them yet. **ReviewForecast** isn't on Today as agreed (decision 33). **StartCourse** waits for a way to make a course without an agent.
-- **FilterBar** waits for History, **StepUpPrompt** for Settings, and **KeyHints** for the session's own frame. Each has one user so far.
+- **DueReviews** and **CourseProgress** are parts of TodayScreen, since nothing else shows them.
+- **ReviewForecast** was dropped from Today as agreed (decision 33).
+- **DueWidget**, **ShareToCourse** and **CommandLine** belong to the iOS and terminal apps, and come with them.
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
@@ -160,31 +187,23 @@ Not built, and why:
 | MissingEvidence | Root, Requirement, Mark | layout: list, inline | Each requirement Met or Unmet | `stack`, `Icon`, `text`, `signal` (agree when met) |
 
 ```ts
-// Sketches, web views. Every component also has Default(h, props).
-PageHeader.Root(h).children(
-  PageHeader.Back(h, { to: AppRoute.Course({ courseId }) }),
-  PageHeader.Title(h).children("Meno's paradox"),
-  PageHeader.Actions(h).children(Pressable(h, { emphasis: "primary", onPress: Start }).children("Start session")))
+PageHeader(h, { title: "Meno's paradox", back: { label: "Today", href } },
+  Pressable(h, { label: "Start session", emphasis: "primary", onPress: Start }))
 
-StatedGuess.Root(h, { state, placement: "inline", onEmit: GotGuessEvent }).children(
-  StatedGuess.Text(h).children("I read your example as half knowing."),
-  StatedGuess.Change(h),            // shows Choices in place, emits Changed { value }
-  StatedGuess.Choices(h, { choices }))
+StatedGuess(h, { key: "reading", lead: "I read your example as", value: "half", readings, onChange: GotReading })
+// "I read your example as half knowing.", with Change beside it and Undo after a change
 
-ItemMenu.Root(h, { key: node.id, label: `Actions for ${node.text}`, actions: "tutorMade", onEmit: GotItemEvent })
-  .children(Node(h, { signal: node.signal }).children(node.text), ItemMenu.Trigger(h))
+ItemMenu(h, { key: node.id, name: node.text, made: "tutor", open, onToggle: ToggledMenu, onPick: PickedAction })
 
-Provenance.Root(h).children(Provenance.Author(h, { agent: "claude-code" }), Provenance.Time(h, { at }))
-// renders "Claude Code" and "3 days ago" in their own places, never joined by a separator
+Provenance(h, { by: "claude_code", at, now })
+// "Claude Code" and "3 days ago" in their own places, never joined by a separator
 
-LevelMeter.Default(h, { level: 3, size: "small" })   // label reads "Level 3: uses it unaided"
-Due.Default(h, { due: { _tag: "Today" } })
-Citation.Root(h, { ref: "Meno 82b", onOpen: OpenedCitation }).children(Citation.Peek(h, { passage }))
-ConfirmDialog.Default(h, { open, title: "Void this check?", body: "The level is worked out again without it.", confirm: "Void check", weight: "destructive", onEmit })
-DataList.Root(h, { virtual: true }).children(rows.map((r) => DataList.Row(h, { key: r.id }).children(CheckRow(h, r))))
-KeyHints.Root(h, { keys: sessionKeys })            // "Space replays", "Arrow keys step"
-CopyField.Default(h, { value: token, kind: "code" })
-MissingEvidence.Default(h, { requirements })       // "A correct check on a later day"
+LevelMeter(h, { skill: "Recollection", level, size: "full" })   // "Level 3: uses it unaided"
+Due(h, { at: skill.dueAt, now })
+Citation(h, { key: "c1", label: "Meno 82b", title: "Meno 82b", passage, reader, open, onToggle: ToggledCitation })
+ConfirmDialog(h, { key: "revoke", open, title: "Revoke this token?", recovery: "You can make another one.", confirm: "Revoke token", onConfirm, onClose })
+DataList(h, { label: "Courses" }, courses.map((c) => ({ key: c.id, title: c.title, href: c.href, ends: [LevelMeter(h, c.next)] })))
+MissingEvidence(h, { to: 4, requirements: [{ words: "A correct check on a different day", met: false }] })
 ```
 
 ## App shell and navigation
@@ -199,15 +218,17 @@ Four components frame every signed-in screen. The session hides most of the shel
 | LiveStatus | Root, Indicator, Label | none | Connecting, Live, Offline | `row`, `text` (muted), `Icon`, `Announce` |
 
 ```ts
-AppShell.Root(h, { layout: "web" }).children(
-  AppShell.Nav(h).children(Nav.Root(h).children(
-    Nav.Item(h, { to: AppRoute.Today(), icon: "today" }).children("Today", Nav.Count(h, { count: due })),
-    Nav.Item(h, { to: AppRoute.Courses(), icon: "courses" }).children("Courses"))),
-  AppShell.Main(h).children(page),
-  AppShell.Status(h).children(LiveStatus.Default(h, { state })))
+AppShell(h, {
+  layout: "web",
+  state: { _tag: "SignedIn" },
+  nav: { label: "Main", items: [
+    { key: "today", label: "Today", href: todayHref, current: true, count: due, counted: "reviews due" },
+    { key: "settings", label: "Settings", href: settingsHref }
+  ] }
+}, { main: page, status: LiveStatus(h, { state: "live" }), account: AccountMenu(h, account) })
 ```
 
-Nav.Count shows the number of due reviews in its own place beside the label, not in the label's text.
+An item's `count` shows in its own place beside the label, not in the label's text, and `counted` says what it counts to a screen reader.
 
 ## Sign-in and connecting agents
 
@@ -223,14 +244,17 @@ Six components cover web sign-in by magic link, the age gate, the OAuth consent 
 | DeviceCode | Root, Code, Address, Status | side: show (terminal), enter (web) | Waiting, Approved, Expired | `text` (code role), `CodeField`, `CopyField`, `Announce` |
 
 ```ts
-ConsentScreen.Root(h, { request: "connect", onEmit }).children(
-  ConsentScreen.Client(h, { host: "claude.ai" }),          // the host of the client_id URL, never the self-asserted name
-  ConsentScreen.Redirect(h, { host: "claude.ai" }),
-  ConsentScreen.Scopes(h, { scopes: ["tutor:read", "tutor:write"] }),  // in plain words: "See your courses and levels"
-  ConsentScreen.Warning(h, { kind: "loopback" }),           // only for a local app
-  row(h.div, { gap: 3 }).children(ConsentScreen.Deny(h), ConsentScreen.Approve(h)))
+ConsentScreen(h, {
+  request: "connect",
+  state: { _tag: "Idle" },
+  clientId: "https://claude.ai/oauth/client.json",   // it shows the host this proves, never a name the app gives itself
+  redirectUri,                                       // and warns when it goes back to an app on this computer
+  scopes: ["tutor:read", "tutor:write"],             // in plain words: "See your courses and levels"
+  onApprove: Approved,
+  onDeny: Denied
+})
 
-DeviceCode.Default(h, { side: "show", code: "WDJB-MJHT", address: "tutor.example/device", state })
+DeviceCode(h, { key: "device", side: "show", code: "WDJB-MJHT", address: "tutor.example/device", state, copied, onCopy, onRestart })
 ```
 
 The age gate asks for the learner's own date of birth; the learner types it, and the app never fills it.
@@ -245,22 +269,25 @@ Two components take a new learner from nothing to a first session, stating guess
 | ConnectAgent | Root, Option, Steps, Status | agent: claudeCode, claudeAi, hostedHere | Waiting, Connected | `stack`, `ChoiceGroup`, CopyField, AgentMark, `Announce` |
 
 ```ts
-StartCourse.Root(h, { state, onEmit }).children(
-  StartCourse.Prompt(h),                    // "What do you want to learn?"
-  StartCourse.Guess(h).children(StatedGuess.Default(h, {
-    text: "I'll use the Perseus edition of the Meno and start with a short placement." })),
-  StartCourse.Start(h))
+StartCourse(h, {
+  key: "start",
+  source: "blank",
+  state,                      // Empty, Guessed, Creating or Failed
+  goal,                       // "What do you want to learn?"
+  guesses: [{ key: "edition", lead: "I'll teach from", value: "jowett", readings: editions, onChange: PickedEdition }],
+  onGoal: TypedGoal,
+  onStart: PressedStart       // the one primary
+})
 
-ConnectAgent.Root(h, { agent: "claudeCode", state }).children(
-  ConnectAgent.Steps(h).children(CopyField.Default(h, { value: "claude mcp add --transport http tutor https://mcp.tutor.example/mcp", kind: "code" })),
-  ConnectAgent.Status(h))                  // turns to Connected when the first tool call arrives on the live stream
+ConnectAgent(h, { key: "connect", open, way: "claude_code", address, copied, agent, next, onPick, onCopy, onClose })
+// `address` is the site's own hostname and /mcp. It notices by itself when an agent has come.
 ```
 
 The diagnostic placement itself runs in the session, with SkillMap in its `placing` state.
 
 ## Today
 
-Four components plus SessionSummary (from the session section) make the home screen: what's due, what's in progress, and what an agent is doing right now.
+The home screen: what's due, what's in progress, and what an agent is doing right now. It is built as one component, `TodayScreen`, which holds what the plan called DueReviews and CourseProgress; only `AgentActivity` stands alone. ReviewForecast was dropped (decision 33).
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
@@ -270,13 +297,11 @@ Four components plus SessionSummary (from the session section) make the home scr
 | ReviewForecast | Root, Plot, DayLabel, Table | span: twoWeeks, month | Empty, Ready | `Plot` (cells), `Time`, `text`, `ScreenReaderOnly` (the same numbers as a table) |
 
 ```ts
-DueReviews.Root(h, { reviews, onEmit }).children(
-  DueReviews.Summary(h),                    // "4 reviews are due now, the oldest since Monday."
-  DueReviews.List(h).children(reviews.map((r) => DueReviews.Item(h, { key: r.skillId, review: r }))),
-  DueReviews.Start(h))                      // the one primary action on Today
+TodayScreen(h, { now, teaching, reviews, courses, agent, onStart: PressedStart, onConnect: PressedConnect })
+// who is teaching, how many reviews are due with the oldest three, one main button, then the courses (decision 33)
 
-AgentActivity.Default(h, { agent: "claude-code", course: "Meno's paradox" })
-// "Claude Code is tutoring Meno's paradox now", with Watch opening the session page to follow along
+AgentActivity(h, { agent: "claude_code", course: "Meno's paradox", href: sessionHref })
+// "Claude Code is teaching Meno's paradox", and a link to follow along
 ```
 
 ## Session
@@ -306,10 +331,10 @@ SteerMenu holds the learner's ways to steer that SKILL.md already names: "Harder
 | Passage | Root, Unit, Ref, Phrase, Highlight, Note | extent: excerpt, full | Reading, Selecting, Selected | `text` (reading role), `Mark`, `selectable`, `signal` (own), ItemMenu |
 | Timeline | Root, Point, Label, Range | axis: horizontal, vertical | Each point Idle or signalled | `Track`, `Point`, `signal`, `Time` |
 | CodeWalk | Root, Line, Token, Note, Edit | mode: read, edit | Focusing, Editing, Submitted | `Code`, `CodeLine`, `Token`, `TextField` (multiline) |
-| DiagramScene | Root, Board, Outline | none | Loading, Ready, CheckFailed | effect-diagram's Board, `signal` (as its theme), `draggable` |
+| DiagramScene | Root, Board, Outline | none | Loading, Ready, CheckFailed | `Graph` (effect-diagram's Board was the plan, and can replace it once released), `signal`, `Disclosure` |
 | ArtifactScene | Root, Block, Loading, Failed | size: inline, full | Loading, Ready, Answered, Failed | Each block drawn with the surface's own component (Passage, ChoiceAnswer, `Plot`, CodeWalk and others), `skeleton`, `Announce` |
 
-On the terminal, ArgumentMap draws as an indented tree, Passage as reflowed text with its marks, DiagramScene as its outline, and ArtifactScene draws its blocks with terminal components, charts and diagrams as text.
+On the terminal, ArgumentMap draws as an indented tree, Passage as reflowed text with its marks, DiagramScene as its outline, and ArtifactScene draws its blocks with terminal components, charts and diagrams as text. An artifact is a list of our own blocks: an agent can't send HTML, and there is no frame to put it in (decision 32).
 
 ### Words, answers and what comes back
 
@@ -324,31 +349,29 @@ On the terminal, ArgumentMap draws as an indented tree, Passage as reflowed text
 | SessionSummary | Root, Covered, Struggled, Next, NextReviews, LevelChanges, Done | size: full (end of session), short (Today and History) | none | `stack`, `text`, `Facts`, Due, LevelMeter, ItemMenu, Provenance |
 | FinalCheck | Root, Message, Start, RetentionCheck | stage: offered, passed, mastered | none | `text`, Due, `Pressable`, `signal` (agree when mastered) |
 
-AnswerBar's Selection part shows what the learner pressed on the stage, so an answer like "this premise, because…" goes as one: the pressed node and the typed reason together.
+AnswerBar shows what the learner pressed on the stage, so an answer like "this premise, because…" goes as one: the pressed node and the typed reason together.
 
 ```ts
-// The approved session screen, web view
-SessionShell.Root(h, { layout: "desktop", state, keys: sessionKeys }).children(
-  SessionShell.Bar(h).children(SessionBar.Root(h).children(
-    SessionBar.Title(h).children("Meno's paradox"),
-    SessionBar.Source(h).children(Citation.Default(h, { ref: "Meno 80d-e", form: "chip" })),
-    SessionBar.Steer(h).children(SteerMenu.Default(h, { onEmit: GotSteer })),
-    SessionBar.End(h))),
-  SessionShell.Stage(h).children(
-    Stage.Root(h, { kind: "argumentMap", focusing: true }).children(
-      ArgumentMap.Default(h, { map, answering: true, onEmit: GotMapEvent }),   // own nodes carry ItemMenu
-      StatedGuess.Default(h, { text: "I read your example as half knowing.", state: guess }))),
-  SessionShell.Captions(h).children(
-    Caption.Root(h, { voice: "said", revealed }).children(beat.words),         // phrases light matching nodes
-    Caption.Root(h, { voice: "ask" }).children("Which premise would Meno try to defend now?")),
-  SessionShell.Answer(h).children(AnswerBar.Default(h, { selection, value, onEmit: GotAnswerEvent })),
-  SessionShell.Dots(h).children(StepDots.Default(h, { count: 5, current: 4, onStep: Replayed })),
-  SessionShell.Hints(h).children(KeyHints.Root(h, { keys: sessionKeys })))
+// The approved session screen, the same on the web and on iOS
+SessionShell(h, {
+  layout: "desktop",
+  state: { _tag: "AwaitingAnswer" },
+  agent: "claude_code",
+  bar: { title: "Meno's paradox", source, steer, onEnd: PressedEnd },
+  label: "Meno's argument",
+  beat,                                                 // what the tutor says, and the one question
+  revealed,
+  steps: { count: 5, current: 4, onStep: Replayed },
+  answer,                                               // the AnswerBar's options
+  keys: sessionKeys
+}, {
+  scene: ArgumentMap(h, { key: "map", scene, guess, state: "answering", selectedId, onPress: PressedPart, menu })
+})
 ```
 
 ## Course and corpus
 
-Ten components cover a course: its skill map, its sources, saved beats, sharing and versions, and finding public courses.
+Ten components cover a course: its skill map, its sources, saved beats, sharing and versions, and finding public courses. All are built; the catalogue behind most of them comes with M3.
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
@@ -364,27 +387,32 @@ Ten components cover a course: its skill map, its sources, saved beats, sharing 
 | ReportCourse | Root, Reason, Details, Send | none | Idle, Sending, Sent, Failed | `overlay` (dialog), `ChoiceGroup`, `TextField` (multiline), `Pressable` |
 
 ```ts
-SkillMap.Root(h, { layout: "graph", mode: "view", map, onEmit: GotMapEvent }).children(
-  map.skills.map((s) => SkillMap.Node(h, { key: s.id, skill: s }).children(   // name, LevelMeter, Due
-    LevelMeter.Default(h, { level: s.level, size: "small" }), Due.Default(h, { due: s.due }))),
-  map.edges.map((e) => SkillMap.Edge(h, { key: e.id, from: e.from, to: e.to })))
+SkillMap(h, { key: "map", label: "Skills in Meno's paradox", layout: "graph", mode: "view", now, skills, edges, menu })
 
-AddSource.Root(h, { state, onEmit }).children(
-  AddSource.Input(h, { input: "search" }),          // "Plato's Meno"
-  AddSource.Guess(h).children(StatedGuess.Default(h, { text: "I'll add the Perseus Greek text with Lamb's translation." })),
-  AddSource.Progress(h))                            // Taking it in, Splitting by Stephanus page, Indexing, Ready
+AddSource(h, {
+  key: "add",
+  state,                      // Idle, Searching, Guessed, Ingesting, Reused, Ready or Failed
+  input: "search",            // or an address, or a file
+  value,
+  title: "Meno",
+  guess: { lead: "I'll add", value: "jowett", readings: editions, onChange: PickedEdition },
+  onInput, onUpdate, onFind, onAdd, onAgain, onRetry, onDone
+})
 
-SourceList.Source(h, { source }).children(Facts.Root(h).children(
-  Fact(h, { label: "Edition" }).children("Perseus"),
-  Fact(h, { label: "Translator" }).children("W. R. M. Lamb"),
-  Fact(h, { label: "Licence" }).children("CC BY-SA")))
+SourceList(h, { key: "sources", sources: [
+  { key: "meno", title: "Meno", state: SourceState.Ready(), edition: "Third edition, 1892", translator: "Benjamin Jowett", licence: "Public domain" }
+] })
+// each fact in its own place: Edition, Translator, Licence
+
+ShareCourse(h, share)         // private, by link or public, with the rights question before anything is published
+CourseBrowser(h, browse)      // a search field over CourseCards
 ```
 
 The learner's own changes to a course's map (a skill split, a skill added) draw as `own` nodes on the same map, not in a separate list.
 
 ## Reader
 
-Two components show a corpus text in full, with the learner's highlights and notes in the text itself.
+Two components show a corpus text in full, with the learner's highlights and notes in the text itself. Both draw `Passage`, so a text looks the same on the stage, in the sources sheet and here.
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
@@ -392,10 +420,16 @@ Two components show a corpus text in full, with the learner's highlights and not
 | PassageNote | Root, Text, Save, Remove | none | Editing, Saved | `TextField` (multiline), `signal` (own), ItemMenu |
 
 ```ts
-Reader.Root(h, { work, at: "Meno 82b" }).children(
-  Reader.Contents(h),                       // Stephanus pages
-  Reader.Jump(h),                           // type "85c" to go there
-  Reader.Text(h).children(Passage.Default(h, { extent: "full", units, highlights, onEmit: GotSelection })))
+Reader(h, {
+  key: "reader",
+  layout: "full",
+  state: ReaderState.AtReference({ ref: "82b" }),
+  title: "Meno",
+  text: { units, phrases, highlights, notes, onPress: PressedUnit },   // units from splitByStephanus
+  hrefOf: (ref) => readerHref("meno", ref),                            // the contents link to each page
+  contents: { open, onToggle: ToggledContents },
+  jump: { value, error, onUpdate: TypedReference, onSubmit: Jumped }   // "Jump to a reference, e.g. 82b"
+})
 ```
 
 ## Skill
@@ -411,16 +445,14 @@ Six components show one skill: its level, what the next level needs, how well it
 | Misconceptions | Root, Misconception, Status, LastSeen | none | Each Open or Resolved | `stack`, `text`, `signal` (conflict open, agree resolved), `Time`, `Disclosure`, ItemMenu |
 | CorrectGrade | Root, Answer, Grade, Outcome, Reason, Save, Undo | form: inline (under a check), sheet (phone) | Idle, Editing, Saving, Corrected (with Undo), Undone, Failed | `overlay`, `ChoiceGroup` (correct, partly, wrong), `TextField` (multiline, optional reason), `Pressable`, `signal` (own), `Announce`, Provenance |
 
-Learners never rate their own recall; the agent grades every check. When a grade looks wrong, the learner opens CorrectGrade from the check's ItemMenu ("Change this grade" or "Remove this grade") in EvidenceList, LevelChange or SessionSummary. My guess: the change applies at once, shows as the learner's own (the `own` signal) beside the agent's original, the level is worked out again, and the agent sees the correction in its next session. Anything else goes to the agent by talking to it in a session.
+Learners never rate their own recall; the agent grades every check. When a grade looks wrong, the learner opens CorrectGrade from the check's ItemMenu ("Change this grade" or "Remove this grade") in EvidenceList, LevelChange or SessionSummary. The change applies at once, shows as the learner's own (the `own` signal) beside the agent's original, the level is worked out again, and the agent sees the correction in its next session. Anything else goes to the agent by talking to it in a session.
 
 ```ts
-RaiseLevel.Root(h, { state, onEmit }).children(
-  RaiseLevel.Action(h).children("I know this, raise it"),
-  RaiseLevel.Missing(h).children(MissingEvidence.Default(h, { requirements })))  // the same checklist an agent gets
+RaiseLevel(h, { skill: "Recollection", level, state, onRequest: RequestedRaiseLevel, onReload: Reloaded })
+// "I know this, raise it". A refusal shows MissingEvidence, the same checklist an agent gets.
 
-RetentionCurve.Root(h, { card, now }).children(
-  RetentionCurve.Plot(h), RetentionCurve.Target(h, { retention: 0.9 }), RetentionCurve.Now(h), RetentionCurve.NextReview(h),
-  RetentionCurve.Summary(h))                // "You'll probably recall this today. The next review is Friday."
+RetentionCurve(h, { skill: "Recollection", now, target: 0.9, state: { _tag: "Ready", points, next } })
+// says it in words before the chart: "You'll probably recall this today. The next review is Friday."
 ```
 
 EvidenceList's Outcome uses the signal forms: a correct check carries `agree` (solid ring), a wrong one `conflict` (struck), and a voided check is struck through with its reason in its menu.
@@ -434,9 +466,9 @@ One component lists every check and session across courses, grouped by day and f
 | HistoryList | Root, Day, Check, Session, Replay | none | Loading, Empty, Ready, LoadingMore | `scroll` (virtual list), `Time`, `text`, DataList, EvidenceList's Check, SessionSummary (short) |
 
 ```ts
-FilterBar.Default(h, { filters: [courseFilter, kindFilter], onEmit: ChangedFilters })   // kept in the route's search
-HistoryList.Root(h, { days, onEmit }).children(days.map((d) => HistoryList.Day(h, { key: d.date, day: d })))
-// HistoryList.Replay opens the session in its Replaying state on the beat it names
+FilterBar(h, { key: "filters", label: "Show", filters: [courseFilter, kindFilter], onClear: ClearedFilters })   // kept in the route's search
+HistoryList(h, { label: "History", state, now, more, ...checkControls })
+// days as headings, with EvidenceList's rows and the short SessionSummary under them
 ```
 
 Reviews have no screen of their own: DueReviews on Today starts a session focused on them, and the agent grades each answer as it does now.
@@ -457,145 +489,113 @@ Eight components, one per settings tab, shown through the `Tabs` primitive with 
 | TutorKey | Root, Field, Saved, Remove | none | None, Saving, Saved, Invalid | `SecretField`, `text`, `Pressable` |
 
 ```ts
-Tokens.Root(h, { state, onEmit }).children(
-  Tokens.Create(h),                         // name and scope
-  state._tag === "ShownOnce" ? Tokens.Secret(h).children(
-    CopyField.Default(h, { value: state.secret, kind: "code" }),
-    Text(h, { tone: "quiet" }).children("You won't see this token again.")) : null,
-  tokens.map((t) => Tokens.Token(h, { key: t.id, token: t })))   // name, last four, created and last used as Facts
+Tokens(h, { key: "tokens", now, state, name, scope, copied, tokens, confirming, ...handlers })
+// a new token shows once: "You won't see this token again." After that, its name and last four.
 
-Appearance.Pace(h).children(Slider(h, { label: "Reading pace", min: 150, max: 400, step: 25, value: wpm, onUpdate: ChangedPace }))
-Appearance.Preview(h).children(Caption.Root(h, { voice: "said", wpm }).children("You either know what you seek or you don't."))
+Appearance(h, { key: "look", theme, wpm, motion, revealed, onTheme, onPace, onMotion })
+// the pace slider previews a Caption at that speed
 ```
 
 ## Surface-only components
 
-Five components exist on one surface only. Every other component has a full view on web, iOS and the terminal, since all three are full apps. That includes ArtifactScene, whose blocks each surface draws natively, so the terminal no longer links out to a browser.
+Five components exist on one surface only. Every other component has, or will have, a full view on the web, iOS and the terminal, since all three are full apps. That includes ArtifactScene, whose blocks each surface draws natively, so the terminal no longer links out to a browser.
 
 | Component | Surface | Parts | States | Primitives |
 | --- | --- | --- | --- | --- |
 | DueWidget | iOS Home Screen widget | Root, Count, Next | NoneDue, Due | `text` (numeric), Due |
 | ShareToCourse | iOS share extension, from Safari or Files | Root, Course, Guess, Add | Idle, Adding, Added, Failed | AddSource's Progress, StatedGuess, `ChoiceGroup` |
 | CommandLine | Terminal | Root, Prompt, Suggestion | Closed, Open, Running | `TextField`, `shortcut`, `Kbd` |
-| MagicLinkEmail | Email (sent through Resend) | Root, Message, Link, Expiry, Footer | none | `stack`, `text`, `Pressable` (as a link), `Time` |
-| NudgeEmail | Email | Root, Summary, Reviews, Open, Unsubscribe | none | `stack`, `text`, DueReviews (compact), `NavLink` |
+| MagicLinkEmail | Email (Cloudflare Email Sending) | Root, Message, Link, Expiry, Footer | none | `stack`, `text`, `NavLink`, `Time` |
+| NudgeEmail | Email (Cloudflare Email Sending) | Root, Summary, Reviews, Open, Unsubscribe | none | `stack`, `text`, DueReviews (compact), `NavLink` |
 
-CommandLine runs the same actions as SteerMenu and the session controls from a prompt (`:harder`, `:just-tell-me`, `:progress`), because the terminal is keyboard first. The two emails are rendered on the server from the same tokens and primitives, with inline styles, since mail clients ignore most CSS.
+CommandLine runs the same actions as SteerMenu and the session controls from a prompt (`:harder`, `:just-tell-me`, `:progress`), because the terminal is keyboard first. The two emails are rendered on the server from the same tokens, as HTML with inline styles and as plain text, since mail clients ignore most CSS.
 
 The inline MCP App in claude.ai is SessionShell's `inline` layout: a compact Stage, captions and an AnswerBar, plus an "Open fullscreen" link to the same session on our site. It needs no components of its own.
 
-## Composition API sketches
+## How a component is written
 
-Three sketches show the pattern end to end: one component's files, a stateless component with variants, and a stateful one with a logic file and two surface views. They are sketches against `effect/ui` in effect 4.2.0 and are not type-checked; the Effect UI replan settles the exact logic and view interfaces.
+Two real ones show the pattern: one with no state of its own, and one with a little. Both are in `code/packages/ui/src`, against `effect/ui` in effect 4.2.1 and `@effect/ui-native` 4.2.1.
 
 ### One component's files
 
 ```text
-packages/ui/src/level-meter/
-  level-meter.logic.ts    Schemas for props and events, parts, variants, states, pure derivations; no renderer import
-  level-meter.web.ts      Html view: parts as functions of h
-  level-meter.ios.ts      native view of the same parts
-  level-meter.tui.ts      terminal view of the same parts
-  level-meter.story.ts    one story per state, run against the logic
+packages/ui/src/stated-guess/
+  stated-guess.logic.ts    options, states, words and the update; no renderer import (a lint rule checks)
+  stated-guess.web.ts      the HTML view
+  stated-guess.native.ts   the iOS view, exported under the same name
+packages/ui/src/{logic,web,native}.ts    the barrels behind @tutor/ui/{logic,web,native}
+packages/ui/src/ui.css                   every c- class the web views use
+packages/ui/test/                        logic tests, and both views run in HtmlPlay
+apps/gallery/src/exhibits/               one exhibit per component, with every state and option
 ```
 
-### The two new primitives every component uses
+### A component with no state: LevelMeter
 
 ```ts
-// primitives/variants.ts: cva, with data attributes instead of class strings
-export const variants = <const V extends Record<string, ReadonlyArray<string>>>(spec: {
-  readonly variants: V
-  readonly defaults: { readonly [K in keyof V]: V[K][number] }
-  readonly compound?: ReadonlyArray<{ readonly when: Partial<{ readonly [K in keyof V]: V[K][number] }>; readonly key: string }>
-}) => (picked: Partial<{ readonly [K in keyof V]: V[K][number] }> = {}) => resolve(spec, picked)
-// resolve gives { size: "small", label: "shown" }; the web view spreads it as data-size, data-label;
-// iOS and the terminal look the same object up in their style tables
-
-// primitives/part.ts: shadcn's data-slot
-export const part = decoratorWith<string>((el, name) => el.attr("data-part", name))
-```
-
-### A stateless component: LevelMeter
-
-```ts
-// level-meter.logic.ts
-export const LevelMeterProps = Schema.Struct({ level: Level, size: Schema.optional(Size), label: Schema.optional(LabelMode) })
-export const levelMeterVariants = variants({
-  variants: { size: ["small", "regular"], label: ["shown", "hidden"] },
-  defaults: { size: "regular", label: "shown" }
-})
-export const levelMeterParts = { root: "meter", segments: "presentation", label: "text" } as const   // role per part
-export const levelWords = (level: Level): string => levelMeanings[level]   // from @tutor/domain, which the tutor's instructions read too
-export const levelLabel = (level: Level) => `Level ${level}: ${levelWords(level)}`
-
-// level-meter.web.ts
-export const LevelMeter = {
-  Root: <M>(h: Html.H<M>, o: LevelMeterProps & { readonly as?: El }) =>
-    part(Meter(h, { as: o.as, value: o.level, max: 5, steps: 6, label: levelLabel(o.level) }), "root")
-      .attrs(levelMeterVariants({ size: o.size, label: o.label })),
-  Segments: <M>(h: Html.H<M>) => part(h.span, "segments").attr("aria-hidden", "true"),
-  Label: <M>(h: Html.H<M>, o: { readonly level: Level }) => part(Span(h, { role: "label", tone: "quiet" }), "label").children(levelLabel(o.level)),
-  Default: <M>(h: Html.H<M>, o: LevelMeterProps) =>
-    LevelMeter.Root(h, o).children(LevelMeter.Segments(h), o.label === "hidden" ? null : LevelMeter.Label(h, o))
+// level.logic.ts
+export interface LevelMeterOptions {
+  /** The skill: "Recollection". */
+  readonly skill: string
+  readonly level: Level
+  /** The level to reach, shown as a notch. */
+  readonly target?: Level
+  /** `inline` ends a row with "Level 3". `full` adds what the level means. `glyph` is for a map. */
+  readonly size?: "inline" | "full" | "glyph"
 }
 
-// level-meter.tui.ts: same parts, drawn as "▰▰▰▱▱ Level 3: uses it unaided"
+export const levelMeter = ({ level, size = "inline", skill, target }: LevelMeterOptions): MeterOptions => ({
+  label: skill,
+  value: level,
+  max: levelMeanings.length - 1,   // from @tutor/domain, which the tutor's instructions read too
+  steps: true,
+  size,
+  words: size === "full" ? `Level ${level}: ${levelMeanings[level] ?? ""}` : `Level ${level}`,
+  ...(target === undefined ? {} : { target })
+})
+
+// level.web.ts, and level.native.ts with the native Meter
+export const LevelMeter = <M>(h: Html.H<M>, o: LevelMeterOptions) => Meter(h, levelMeter(o))
 ```
 
-### A stateful component: StatedGuess
+### A component with state: StatedGuess
 
 ```ts
-// stated-guess.logic.ts: renderer-free
-export const StatedGuessState = UiSchema.TaggedEnum({
-  Stated: {}, Choosing: {}, Changed: { previous: Schema.String }, Settled: {}
-})
-export const StatedGuessMessage = UiSchema.TaggedEnum({
-  PressedChange: {}, PickedChoice: { value: Schema.String }, PressedUndo: {}, TimedOut: {}
-})
-export const StatedGuessEvents = UiSchema.TaggedEnum({ Changed: { value: Schema.String } })
-export const statedGuessVariants = variants({ variants: { placement: ["inline", "block"] }, defaults: { placement: "inline" } })
-
-export const StatedGuessLogic = UiComponent.logic({          // name and shape are the Effect UI replan's call
-  props: Schema.Struct({ text: Schema.String, value: Schema.String, choices: Schema.Array(Choice) }),
-  model: Schema.Struct({ state: StatedGuessState }),
-  message: StatedGuessMessage,
-  events: StatedGuessEvents,
-  init: () => ({ state: StatedGuessState.Stated() }),
+// stated-guess.logic.ts: no renderer
+export const StatedGuessLogic = Component.define({
+  name: "StatedGuess",
+  props: StatedGuessProps,                                  // lead, value, readings, error
+  model: Schema.Struct({ choosing: Schema.Boolean, before: Schema.NullOr(Schema.String) }),
+  message: StatedGuessMessage,                              // PressedChange, PressedCancel, PickedReading, PressedUndo
+  events: StatedGuessEvents                                 // Changed { value }
+}).logic({
+  init: () => ({ choosing: false, before: null }),
   update: {
-    PressedChange: ($) => $.evolve({ state: StatedGuessState.Choosing() }),
-    PickedChoice: ($, { value }) =>
-      $.evolve({ state: StatedGuessState.Changed({ previous: $.props.value }) }).emit(StatedGuessEvents.Changed({ value })),
-    PressedUndo: ($) => $.model.state._tag === "Changed"
-      ? $.evolve({ state: StatedGuessState.Settled() }).emit(StatedGuessEvents.Changed({ value: $.model.state.previous }))
-      : $,
-    TimedOut: ($) => $.evolve({ state: StatedGuessState.Settled() })
+    PressedChange: ($) => $.evolve({ choosing: true }),
+    PressedCancel: ($) => $.evolve({ choosing: false }),
+    PickedReading: ($, { value }) =>
+      value === $.props.value
+        ? $.evolve({ choosing: false })
+        : $.set({ choosing: false, before: $.props.value }).emit(StatedGuessEvents.Changed({ value })),
+    PressedUndo: ($) =>
+      $.model.before === null ? $.model : $.evolve({ before: null }).emit(StatedGuessEvents.Changed({ value: $.model.before }))
   }
 })
 
-// stated-guess.web.ts: parts read the logic's model; Choices uses ChoiceGroup in place
-export const StatedGuess = StatedGuessLogic.view("web", (h, model, props) => ({
-  Root: () => part(text(h.p, { role: "body" }), "root").attrs(statedGuessVariants({ placement: props.placement })),
-  Text: () => part(h.span, "text").children(props.text),
-  Change: () => part(Pressable(h, { emphasis: "bare", size: "small", onPress: StatedGuessMessage.PressedChange() }), "change").children("Change"),
-  Choices: () => model.state._tag === "Choosing"
-    ? part(ChoiceGroup(h, { label: props.text, value: props.value, choices: props.choices, onPick: (value) => StatedGuessMessage.PickedChoice({ value }) }), "choices")
-    : null,
-  Undo: () => model.state._tag === "Changed"
-    ? part(Pressable(h, { emphasis: "bare", size: "small", onPress: StatedGuessMessage.PressedUndo() }), "undo").children("Undo")
-    : null
-}))
+// stated-guess.web.ts: the view, and only what the web alone needs (where focus goes)
+export const StatedGuessComponent = Html.component(StatedGuessLogic).make({ update: { /* focus */ }, view: (h, model) => /* … */ })
 
-// stated-guess.tui.ts: the same logic; Change is bound to "c", Choices is a numbered list picked with 1 to 9
+export const StatedGuess = <M>(h: Html.H<M>, { key, onChange, ...props }: StatedGuessOptions<M>) =>
+  StatedGuessComponent(h, { key, props, onEmit: { Changed: ({ value }) => onChange(value) } })
 ```
 
 ## How logic and views split, as the Effect UI replan settled it
 
-The Effect UI replan is finished, and its component logic plan settles these four rules for web, iOS and the terminal.
+The component logic plan settled these four rules for the web, iOS and the terminal.
 
-1. A component's logic file imports no renderer: only `effect`, Schemas and `UiSchema`. Its props, events, states, parts and variants are shared by every surface.
+1. A component's logic file imports no renderer: only `effect`, Schemas and `UiSchema`. Its options, states, words and messages are shared by every surface. The `logic-has-no-host` lint rule checks it.
 2. Each surface has its own view of the same logic, with the same props and events. ArtifactScene is built from a fixed set of blocks that each surface draws natively; in the terminal, charts and diagrams are drawn as text.
-3. Primitives split the same way: a contract shared by all surfaces and an implementation per surface. The 19 general primitives and 10 field primitives above need all three.
-4. On the web, the kit gives behaviour to the interactive primitives. The kit takes HTML element builders, so iOS and the terminal need their own controls. The owner chose Effect's own hosts for both: the native host for iOS (named `@effect/ui-native` in the earlier research) and the terminal host for the terminal app (named `@effect/ui-opentui` there), so each surface's views use that host's vocabulary. `effect` 4.2.0 on npm ships only the HTML vocabulary.
+3. Primitives split the same way: a contract shared by all surfaces and an implementation per surface. The web and iOS have theirs; a few fields are web only until there's a Swift module for the system's pickers.
+4. On the web, the kit gives behaviour to the interactive primitives. The kit takes HTML element builders, so iOS and the terminal need their own controls. The owner chose Effect's own hosts for both, so each surface's views use that host's vocabulary: `@effect/ui-native` 4.2.1 for iOS, in use now, and `@effect/ui-opentui` for the terminal app, when that starts. `effect` itself ships the HTML vocabulary.
 
 ## The owner's answers
 
@@ -606,13 +606,13 @@ The owner answered the six open questions on December 16. What each answer chang
 3. **Course editing in the app: yes.** SkillMap's `editing` mode stays, with dragging, adding and splitting skills, and pinning beats.
 4. **Public course browsing: yes.** CourseBrowser, CourseCard and ReportCourse ship in the first release.
 5. **Self-rating: no.** Learners can change or remove a grade the agent gave (the new CorrectGrade component) and otherwise talk to the agent.
-6. **Session pieces: components.** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar each mean something in the tutor and each need parts, variants and states, so they are components. What they are built from stays primitive: `Word` and `revealedAt` for timed words, `Node` and `Mark` for the stage, `Pressable`, `ChoiceGroup` and `TextField` for input. The test: a primitive would make sense in any app; a component only makes sense in this one.
+6. **Session pieces: components.** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar each mean something in the tutor and each need options and states, so they are components. What they are built from stays primitive: `Word` and `revealedAt` for timed words, `Node` and `Mark` for the stage, `Pressable`, `ChoiceGroup` and `TextField` for input. The test: a primitive would make sense in any app; a component only makes sense in this one.
 
 ## Sources
 
-- Design system v0.3 in this project's files: `research/design-system/DECISIONS.md`, `src/primitives/*.ts`, `src/tokens.ts`, and the approved session boards in `look-and-feel-v2/project/Session.dc.html` and `SessionPhone.dc.html`.
+- The design system: [`DECISIONS.md`](../research/design-system/DECISIONS.md), `code/packages/design-system`, and the approved session boards in `docs/research/design-system/look-and-feel-v2/project/Session.dc.html` and `SessionPhone.dc.html`.
+- The components: `code/packages/ui`, and the [component gallery](component-gallery.md).
 - [Socratic tutor: interface and corpus design](interface-and-corpus-design.md): stage kinds, answering on the stage, courses, corpora, sharing and the MCP App.
-- [Socratic tutor: system design](system-design.md), read from its snapshot at revision 23 in `research/api-ceremony/sources/`: pages, sign-in, consent, settings, Commands and SKILL.md.
-- The `effect/ui/kit` export index for effect 4.2.0 in `research/api-ceremony/view/effect.md`, and `research/effect.md` on Effect UI's component model.
-- Earlier component ideas in `research/design-system/v0.1/src/`.
-- shadcn/ui, for the composition patterns: compound parts, `asChild`, `cva` variants and `data-slot`.
+- [Socratic tutor: system design](system-design.md): pages, sign-in, consent, settings, Commands and SKILL.md.
+- `effect/ui/kit` in effect 4.2.1, and `docs/research/effect.md` on Effect UI's component model.
+- shadcn/ui, for owning components as source, and for the composition patterns the first plan used.
