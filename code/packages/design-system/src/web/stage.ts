@@ -1,13 +1,16 @@
 /** The stage's parts on the web. */
 import type { Html } from "effect/ui/html"
+import { Input } from "effect/ui/kit"
 import { describeSignal } from "../options/signal.ts"
-import type {
-  CodeLineOptions,
-  NodeOptions,
-  PointOptions,
-  SceneOptions,
-  TokenKind,
-  TrackOptions
+import {
+  type CodeLineEdit,
+  codeLineName,
+  type CodeLineOptions,
+  type NodeOptions,
+  type PointOptions,
+  type SceneOptions,
+  type TokenKind,
+  type TrackOptions
 } from "../options/stage.ts"
 import { signal } from "./signal.ts"
 
@@ -52,12 +55,35 @@ export const Point = <M>(h: Html.H<M>, o: PointOptions = {}) =>
 export const Code = <M>(h: Html.H<M>, label: string) =>
   h.pre.class("p-code").attrs({ role: "region", "aria-label": label })
 
-/** Children are `Token`s, or the line's text. */
-export const CodeLine = <M>(h: Html.H<M>, o: CodeLineOptions) =>
-  signal(h.code.class("p-code-line"), o.signal)
+/** The field of a line the learner can change. The line scrolls with the rest of the block, however long it gets. */
+const LineField = <M>(h: Html.H<M>, o: CodeLineOptions<M>, { onCancel, onSubmit, onUpdate, value }: CodeLineEdit<M>) =>
+  Input(h, {
+    element: h.input
+      .class("p-code-input")
+      .attrs({ type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false" })
+      .attrs({ "aria-label": codeLineName(o), "aria-description": describeSignal(o.signal) })
+      .on(
+        "keydown",
+        ({ composing, key }) => {
+          // A Return or Escape while an input method is composing is for the input method.
+          if (composing) return undefined
+          return key === "Enter" ? onSubmit?.() : key === "Escape" ? onCancel : undefined
+        },
+        { preventDefault: true }
+      ),
+    props: { value },
+    onUpdate: (typed) => onUpdate(typed.value)
+  })
+
+/** Children are `Token`s, or the line's text. An editable line draws its own field and takes none. */
+export const CodeLine = <M>(h: Html.H<M>, o: CodeLineOptions<M>) => {
+  const line = signal(h.code.class("p-code-line"), o.signal)
     .attr("data-number", String(o.number))
     .attr("data-dimmed", o.dimmed === true ? "" : undefined)
-    .attr("aria-description", describeSignal(o.signal))
+  return o.editable === undefined
+    ? line.attr("aria-description", describeSignal(o.signal))
+    : line.attr("data-editable", "").children(LineField(h, o, o.editable))
+}
 
 export const Token = <M>(h: Html.H<M>, kind: TokenKind, value: string) =>
   kind === "plain" ? h.span.children(value) : h.span.class("p-tok").attr("data-kind", kind).children(value)

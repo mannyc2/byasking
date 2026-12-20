@@ -384,10 +384,35 @@ button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-
 .p-code-line[data-link], .p-code-line[data-state] { background: var(--hue-fill); box-shadow: inset 3px 0 0 var(--hue-line); }
 .p-code-line[data-state="own"] { background: none; box-shadow: none; outline: 2px dashed var(--hue-line); outline-offset: -2px; }
 .p-code-line[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); }
+/* A hairline says a line can be changed. It's drawn inside, so nothing moves when a line becomes a field. */
+.p-code-input { display: block; field-sizing: content; width: 100%; min-width: 100%; height: 1lh; margin: 0; padding: 0; font: inherit; color: inherit; text-decoration: inherit; background: none; border: 0; border-radius: var(--r-1); box-shadow: 0 0 0 1px var(--n-line-strong); }
+.p-code-input:focus { outline: 2px solid var(--n-focus); outline-offset: 0; box-shadow: none; }
 .p-tok[data-kind="keyword"] { font-weight: 500; }
 .p-tok[data-kind="string"] { color: var(--n-text-quiet); }
 .p-tok[data-kind="comment"] { color: var(--n-text-muted); font-style: italic; }
 .p-tok[data-kind="name"] { color: var(--n-text); }
+/* ---- picking and moving ----------------------------------------------- */
+/* One ring runs round all that's picked, so units touch. Padding stands in for each edge that isn't drawn, so picking moves nothing. */
+.p-selectable-unit { padding: calc(var(--sp-2) + 2px) var(--sp-3); border: solid transparent; border-width: 0 2px; cursor: pointer; user-select: none; }
+.p-selectable-unit:hover { background: var(--n-sunken); }
+.p-selectable-unit[aria-selected="true"] { background: none; border-inline-color: var(--n-text); }
+.p-selectable-unit[data-first] { padding-top: var(--sp-2); border-top: 2px solid var(--n-text); border-top-left-radius: var(--r-2); border-top-right-radius: var(--r-2); }
+.p-selectable-unit[data-last] { padding-bottom: var(--sp-2); border-bottom: 2px solid var(--n-text); border-bottom-left-radius: var(--r-2); border-bottom-right-radius: var(--r-2); }
+.p-selectable[data-disabled] .p-selectable-unit { background: none; cursor: auto; user-select: auto; }
+.p-drop { min-height: calc(var(--touch) + 2 * var(--sp-2)); padding: var(--sp-2); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); }
+.p-drop[data-over] { border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
+/* The pointer holds it by any part, so a finger on it moves it, not the page. */
+.p-drag { position: relative; cursor: grab; user-select: none; touch-action: none; }
+.p-drag[data-disabled] { cursor: auto; user-select: auto; touch-action: auto; }
+.p-drag[data-held] { z-index: 1; cursor: grabbing; box-shadow: 0 0 0 3px var(--n-surface), 0 0 0 5px var(--n-text); translate: var(--sortable-drag-x, 0) var(--sortable-drag-y, 0); }
+.p-drag[data-held]:focus-visible { outline-offset: 5px; }
+/* Where it would land, on the near edge of the one beside it. */
+.p-drag[data-drop]::before { content: ""; position: absolute; inset: auto 0; height: 2px; background: var(--n-text); }
+.p-drag[data-drop="before"]::before { top: -5px; }
+.p-drag[data-drop="after"]::before { bottom: -5px; }
+.p-drag[data-axis="horizontal"][data-drop]::before { inset: 0 auto; width: 2px; height: auto; }
+.p-drag[data-axis="horizontal"][data-drop="before"]::before { left: -5px; }
+.p-drag[data-axis="horizontal"][data-drop="after"]::before { right: -5px; }
 .p-word { transition: color var(--d-quick) var(--ease); }
 .p-word[data-state="waiting"] { color: var(--n-text-waiting); }
 .p-word[data-state="current"] { color: var(--n-text); }

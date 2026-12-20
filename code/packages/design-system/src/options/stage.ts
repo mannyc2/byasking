@@ -40,14 +40,30 @@ export interface PointOptions {
   readonly signal?: Signal | undefined
 }
 
+/** A line the learner can change in place. */
+export interface CodeLineEdit<M> {
+  /** The line as they have it. */
+  readonly value: string
+  readonly onUpdate: (value: string) => M
+  /** Return was pressed. `undefined` sends nothing, so leave it set while there's nothing to send. */
+  readonly onSubmit?: (() => M | undefined) | undefined
+  /** Escape was pressed. iOS has no such key, so there it's a button at the end of the line. */
+  readonly onCancel?: M | undefined
+}
+
 /** One line of code. A signal highlights it. */
-export interface CodeLineOptions {
+export interface CodeLineOptions<M = never> {
   /** Its number in the file, so a scene can show lines 40 to 46. */
   readonly number: number
   readonly signal?: Signal | undefined
   /** Another line carries the signal, so this one steps back. */
   readonly dimmed?: boolean
+  /** Makes it a field with the line's text in it. Give such a line no children. */
+  readonly editable?: CodeLineEdit<M> | undefined
 }
+
+/** What an editable line is called, since its number is all there is to name it by. */
+export const codeLineName = ({ number }: Pick<CodeLineOptions, "number">): string => `Line ${number}`
 
 /** What a run of code is. Colour here is quiet: weight and greys. */
 export type TokenKind = "keyword" | "name" | "string" | "comment" | "plain"
