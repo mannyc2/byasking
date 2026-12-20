@@ -1,6 +1,21 @@
 # Tutor table design
 
-Dec 1, 2026
+Written Dec 1, 2026. Status note added Dec 19, 2026
+
+> **Status: partly superseded.** v3 is built, and the tables it uses are in [`packages/learner-store/src/db/schema.ts`](../../code/packages/learner-store/src/db/schema.ts) and [`packages/auth/src/db/schema.ts`](../../code/packages/auth/src/db/schema.ts). [v3 architecture](v3-architecture.md#data) describes them, and wins where this page differs.
+>
+> **What changed:**
+>
+> - Topics became **courses**: `enrolments`, and `skill_state` keyed by course and skill. There are no `topics` or `skills` tables.
+> - The schema is **Drizzle**, and `drizzle-kit` writes the SQL. The DDL below isn't run.
+> - OAuth grants live in the **`OAuthStore` Durable Object**, not in KV, so nothing copies revoked grants and there is no `revoked_credentials`. The stack has no KV at all.
+> - Personal tokens carry a **keyed HMAC** instead of a CRC32, and `g` or `e` for the jurisdiction. Still true: the object's `credentials` table decides, and D1 is never read for an agent's call.
+> - **No free text from a session is stored**, so there is no `payloads`, `misconceptions` or `chat_threads` table and no encryption key in KV. Misconceptions are codes on `CheckRecorded` and in `skill_state`.
+> - Exact rate limits are rows (`rate_buckets`), not memory. `skill_state` has an index on its due date.
+> - New tables: `diagrams`, `jobs`, `transcript_turns`, and one `outbox` for reminders and analytics facts.
+> - No daily cron yet. Each object arms its own alarm, and `learner_alarms` in D1 is ready for a sweep.
+>
+> **Still useful:** why learning data sits in one object per learner and D1 is only a directory, the cost of a written row, the append-only log with rebuildable projections, the deletion order with tombstones, the scaling limits, and the conventions for the course, corpus and beat tables, which M3 still has to design.
 
 ## Key decisions
 
@@ -16,7 +31,7 @@ Each learner's object holds all of their learning and their personal tokens in 1
 8. **Free text is encrypted at rest** with the learner's data key. The wrapped key lives in KV, which has no point-in-time restore, so deleting it makes the 30-day PITR and Time Travel copies unreadable at once.
 9. **One D1 is enough** for several million learners, because it holds about 1 to 2 KB per learner and sees writes only at sign-in, alarm changes and deletion. When it isn't enough, split by routing key rather than by region.
 
-The DDL in this doc runs as written on SQLite 3.45; the files are in the project folder under `research/table-design/`.
+The DDL in this doc runs as written on SQLite 3.45; the files are in `docs/research/table-design/`.
 
 ## Where data lives
 

@@ -8,13 +8,15 @@ The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses,
 - `packages/scheduler`: ladder review scheduler (1, 3, 7, 14, 30, 60 days).
 - `packages/capability`: contracts with scopes, turned into MCP tools and HTTP endpoints.
 - `packages/core`: the tools and their handlers, the ports they need, SKILL.md, the MCP registrations and the HTTP API.
-- `packages/learner-store`: the Learner Durable Object, with one learner's events, sessions, settings, personal tokens, jobs and outbox in SQLite.
+- `packages/learner-store`: the Learner Durable Object. One learner's SQLite database, twelve tables: `learner` (settings and counters), `credentials` (personal tokens), `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `jobs`, `transcript_turns` and `outbox`.
 - `packages/auth`: signed personal tokens (`stp_…`) and the global D1 directory.
-- `packages/design-system`: the tokens and Effect UI primitives every surface is built from.
+- `packages/design-system`: the tokens, and the primitives every surface is built from, with a web and an iOS view of each (a few fields are web only so far).
+- `packages/ui`: the components the screens are made of, such as `TodayScreen`, `LevelMeter` and `Reader`. Each has one logic file and a web and an iOS view.
 - `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, and the queues for reminders and analytics.
 - `apps/web`: the Effect UI web app.
 - `apps/gallery`: every component and its variants, on each surface (`pnpm gallery`); how to add one is in `../docs/artifacts/component-gallery.md`.
 - `apps/infra`: the Alchemy stack (`dev` and `pr-<n>` stages, alerts).
+- `vendor/effect-diagram`: thirteen built `@effect-diagram/*` packages from its `v2/phases` branch, until its next npm release. `overrides` in `pnpm-workspace.yaml` points at them; don't edit them here.
 
 ## Run the checks
 
@@ -33,6 +35,8 @@ Also useful:
 - `pnpm format` and `pnpm format:check`: Oxfmt.
 - `pnpm db:generate` in `packages/auth` or `packages/learner-store`: a new migration after a schema change.
 - `node --experimental-strip-types scripts/write-generated.ts`: writes `SKILL.md` again after changing `packages/core/src/skill.ts`.
+- `pnpm --filter @tutor/design-system run css`: writes `packages/design-system/css/` again after changing its tokens or `src/css.ts`. Commit what it writes.
+- `pnpm gallery` and `pnpm gallery:build`: the component gallery, to look at or as a static build in `apps/gallery/dist`.
 
 ## Deploy
 

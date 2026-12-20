@@ -1,6 +1,20 @@
 # Socratic tutor: interface and corpus design
 
-Dec 3, 2026
+Written Dec 3, 2026. Status note added Dec 19, 2026
+
+> **Status: the reference for courses and corpora (M3), superseded on the session screen.** Nothing here has a server behind it yet. [v3 architecture](v3-architecture.md) is the record of what runs, and the [system design](system-design.md#courses-corpora-and-beats) has this design merged in.
+>
+> **What changed:**
+>
+> - **No conversation rail**, docked or as a bottom sheet (decision 11). The tutor's words are captions on the stage, and the learner answers on the stage or in a bar that only waits.
+> - **No HTML artifacts** (decision 32). A picture is always our own drawing, made from data the agent sends, so there is no iframe, no `tutor` bridge, no second domain and no artifact Worker. Skip "Agent-written artifacts" under Safety and the Artifact rows in the tables.
+> - The stage is light (decision 4).
+> - `show_beat`, `update_stage`, `find_beats` and the course and corpus tools aren't among v3's 17 tools. `read_answer` won't come back: nothing polls for an answer.
+> - Everything is on effect 4.2.1, with `effect-diagram` vendored in `code/vendor/`.
+>
+> **Open questions, answered:** which effect-diagram to use (3: the vendored build), the code morph (4: our own, in Effect UI), what owners see (5: counts only), the first editions (6: public-domain translations with standard references, and each owner decides about the original language), and who pays for beats (7: free from your own agent, a paid plan for ours). How claude.ai shows an MCP App (1) is still open. Question 2 went away with `read_answer`.
+>
+> **Already built from this design:** the components for sources, courses, sharing and the reader in `@tutor/ui`, and the reference splitter and citation check in [`passage/refs.logic.ts`](../../code/packages/ui/src/passage/refs.logic.ts).
 
 ## Summary
 
