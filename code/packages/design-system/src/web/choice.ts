@@ -7,9 +7,7 @@ import { glyph } from "./icon.ts"
 /** One of a few, on the kit RadioGroup: arrow keys move and pick. */
 export const ChoiceGroup = <M, V extends string>(h: Html.H<M>, o: ChoiceGroupOptions<M, V>) => {
   const segmented = o.layout === "segmented"
-  return GroupFrame(
-    h,
-    o,
+  return GroupFrame(h, o, (field) =>
     RadioGroup(h, {
       key: `${o.key}:choices`,
       props: {
@@ -26,11 +24,11 @@ export const ChoiceGroup = <M, V extends string>(h: Html.H<M>, o: ChoiceGroupOpt
       },
       view: (group) =>
         group
-          .root(h.div.class("p-choices").attr("data-layout", o.layout).attr("aria-label", o.label))
+          .root(field.group(h.div.class("p-choices").attr("data-layout", o.layout)))
           .children(
             o.choices.map((choice) =>
               group
-                .radio({ element: h.button.class("p-choice").key(choice.value), value: choice.value })
+                .radio({ element: field.member(h.button.class("p-choice").key(choice.value)), value: choice.value })
                 .children(
                   h.span.class("p-choice-label").children(choice.label),
                   !segmented && choice.detail !== undefined && h.span.class("p-choice-detail").children(choice.detail)

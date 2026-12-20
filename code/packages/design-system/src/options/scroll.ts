@@ -12,6 +12,8 @@ export interface ScrollOptions {
  */
 export interface AnnounceOptions {
   readonly text: string
+  /** Needed where a component draws more than one: on iOS each is a component of its own. */
+  readonly key?: string
   /** Interrupts what's being read. For what can't wait, such as a lost connection. */
   readonly urgent?: boolean
 }

@@ -18,7 +18,7 @@ To add or change a primitive:
 Some rules the views share:
 
 - **The page owns the state.** A field's value, the open tab and whether a dialog is open all come in as options, and a press sends a message. Nothing keeps its own copy.
-- **Closing is a request.** `Dialog` stays open until the page says otherwise. A `Sheet` can't refuse, because a swipe has already closed it on iOS.
+- **Closing is a request.** `Dialog` stays open until the page says otherwise, and while it's `locked` it doesn't even ask. A `Sheet` can't refuse, because a swipe has already closed it on iOS.
 - **iOS has no live regions.** A view that has to be heard draws `Announce`, which asks VoiceOver to speak.
 
 ## Not on iOS yet
@@ -29,6 +29,6 @@ Some rules the views share:
 
 ## Styles
 
-The web stylesheet is written in `src/css.ts` and, by family, in `src/styles/`. After changing those or `tokens.ts`, run `pnpm --filter @tutor/design-system run css`. Colours, the accepted designs and the reasons behind them are in `docs/research/design-system/DECISIONS.md`.
+The web stylesheet is written in `src/css.ts` and, by family, in `src/styles/`. After changing those or `tokens.ts`, run `pnpm --filter @tutor/design-system run css`; `test/css.test.ts` fails while the built files are behind. Every colour pair is checked against WCAG in both themes by `test/contrast.test.ts`, from the list in `src/contrast.ts`. Dark mode is never the default: the page sets `data-theme="dark"`, or `data-theme="system"` to follow the system. Colours, the accepted designs and the reasons behind them are in `docs/research/design-system/DECISIONS.md`.
 
 The iOS app has to bundle the three font families named in `tokens.ts`.

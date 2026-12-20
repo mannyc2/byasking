@@ -44,6 +44,14 @@ const ways: Record<ConnectWay, { readonly label: string; readonly how: string }>
 export const connectText = ({ address, way }: Pick<ConnectAgentOptions<unknown>, "address" | "way">): string =>
   way === "claude_code" ? `claude mcp add --transport http tutor ${address}` : address
 
+export const connectIntro =
+  "You learn with an agent you already use. It teaches, and your levels and reviews stay here."
+
+/**
+ * Close comes first, where focus starts. The words under the title say how it
+ * works while waiting, and what to do next once an agent has come, which is
+ * also what screen readers hear the moment it does.
+ */
 export const connectAgent = <M>(
   o: ConnectAgentOptions<M>
 ): {
@@ -51,27 +59,30 @@ export const connectAgent = <M>(
   readonly how: string
   readonly command: CommandOptions<M>
   readonly actions: ReadonlyArray<PressableOptions<M>>
-} => ({
-  dialog: {
-    key: o.key,
-    open: o.open,
-    title: o.agent === undefined ? "Connect an agent" : `${agentNames[o.agent]} is connected`,
-    onClose: o.onClose
-  },
-  how: ways[o.way].how,
-  command: {
-    label: o.way === "claude_code" ? "Add the tutor to Claude Code" : "The tutor's address",
-    command: connectText(o),
-    copied: o.copied,
-    onCopy: o.onCopy
-  },
-  actions: [
-    { label: "Close", onPress: o.onClose },
-    ...(o.agent === undefined || o.next.action === undefined ? [] : [o.next.action])
-  ]
-})
+  /** Said once an agent has come, and nothing before. */
+  readonly arrived: string
+} => {
+  const title = o.agent === undefined ? "Connect an agent" : `${agentNames[o.agent]} is connected`
+  return {
+    dialog: {
+      key: o.key,
+      open: o.open,
+      title,
+      description: o.agent === undefined ? connectIntro : o.next.words,
+      onClose: o.onClose,
+      cancel: { label: "Close", onPress: o.onClose }
+    },
+    how: ways[o.way].how,
+    command: {
+      label: o.way === "claude_code" ? "Add the tutor to Claude Code" : "The tutor's address",
+      command: connectText(o),
+      copied: o.copied,
+      onCopy: o.onCopy
+    },
+    actions: o.agent === undefined || o.next.action === undefined ? [] : [o.next.action],
+    arrived: o.agent === undefined ? "" : `${title}. ${o.next.words}`
+  }
+}
 
-export const connectIntro =
-  "You learn with an agent you already use. It teaches, and your levels and reviews stay here."
 export const waitingWords = "Waiting for an agent to connect"
 export const wayChoices = ConnectWay.literals.map((value) => ({ value, label: ways[value].label }))

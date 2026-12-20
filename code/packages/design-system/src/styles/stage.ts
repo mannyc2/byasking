@@ -11,7 +11,8 @@ export const stageCss = `/* ---- stage -----------------------------------------
 .p-node[data-state="agree"]::after { content: "\\2713"; position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--sig-agree-line); color: var(--n-surface); font: 700 12px/18px var(--font-ui); text-align: center; }
 .p-node[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); text-decoration-thickness: 2px; }
 .p-node[data-state="attention"] { background: var(--sig-attention-fill); }
-.p-node[data-state="own"] { border: 2px dashed var(--sig-own-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
+/* The learner's own is never filled, even when it is also one of the linked ideas (decision 23). */
+.p-node[data-state="own"] { background: var(--n-surface); border: 2px dashed var(--sig-own-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
 /* Outside the node's own outline, which belongs to its signal. */
 .p-node[data-selected] { box-shadow: 0 0 0 3px var(--halo), 0 0 0 5px var(--n-text); }
 .p-node[data-selected]:focus-visible { outline-offset: 5px; }
@@ -30,8 +31,8 @@ button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-
 .p-point[data-link]::before, .p-point[data-state]::before { background: var(--hue-fill); border-color: var(--hue-line); }
 .p-point[data-state="own"]::before { background: var(--n-surface); border-style: dashed; }
 .p-code { margin: 0; font: var(--t-code); background: var(--n-sunken); border-radius: var(--r-2); padding: var(--sp-4) 0; overflow-x: auto; }
-.p-code-line { display: block; font: inherit; padding: 0 var(--sp-4) 0 calc(var(--sp-4) + 3ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
-.p-code-line::before { content: attr(data-number); position: absolute; left: var(--sp-3); width: 2ch; text-align: right; color: var(--n-text-muted); }
+.p-code-line { display: block; font: inherit; padding: 0 var(--sp-4) 0 calc(var(--sp-4) + 4.5ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
+.p-code-line::before { content: attr(data-number); position: absolute; left: var(--sp-3); width: 3.5ch; text-align: right; color: var(--n-text-muted); }
 .p-code-line[data-link], .p-code-line[data-state] { background: var(--hue-fill); box-shadow: inset 3px 0 0 var(--hue-line); }
 .p-code-line[data-state="own"] { background: none; box-shadow: none; outline: 2px dashed var(--hue-line); outline-offset: -2px; }
 .p-code-line[data-state="conflict"] { text-decoration: line-through; text-decoration-color: var(--sig-conflict-line); }

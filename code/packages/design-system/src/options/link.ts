@@ -8,7 +8,7 @@ export interface NavLinkOptions {
   readonly href: string
   /** True for the page the learner is on. */
   readonly current?: boolean
-  /** Makes it look like a button. Without one it's underlined text. */
-  readonly emphasis?: Emphasis
+  /** Makes it look like a button. Without one it's underlined text. Never `danger`: a link loses nothing (decision 16). */
+  readonly emphasis?: Exclude<Emphasis, "danger">
   readonly icon?: IconName
 }

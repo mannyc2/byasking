@@ -3,7 +3,7 @@
  * primitives' stylesheet. Every primitive is one `p-` class; options are data
  * attributes or `--` properties set inline, so no class changes with state.
  *
- *   <html data-theme="light">   (or "dark"; follows the system when absent)
+ *   <html data-theme="light">   (light when absent; "dark" on request; "system" follows the system)
  */
 import { gridMins } from "./options/layout.ts"
 import { fieldsCss } from "./styles/fields.ts"
@@ -56,7 +56,7 @@ const staticVars = (): string =>
     `--touch: ${layout.touchTarget}px;`
   ].join("\n  ")
 
-/** The token layer. Light by default, dark on request or by system setting. */
+/** The token layer. Light by default; dark on request, or by the system's setting under `data-theme="system"` (decision 4). */
 export const tokensCss = (): string => `/* Socratic tutor tokens v0.2. Generated from src/tokens.ts; do not edit. */
 :root, [data-theme="light"] {
   ${themeVars(themes.light)}
@@ -65,7 +65,7 @@ export const tokensCss = (): string => `/* Socratic tutor tokens v0.2. Generated
   ${themeVars(themes.dark)}
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
+  [data-theme="system"] {
   ${themeVars(themes.dark)}
   }
 }
@@ -151,13 +151,13 @@ ${Object.keys(type)
 .p-press { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: var(--touch); padding: 0 var(--sp-4); font: var(--t-label); border-radius: var(--r-2); border: 1px solid transparent; background: transparent; color: var(--n-text); cursor: pointer; white-space: nowrap; transition: background-color var(--d-quick) var(--ease), border-color var(--d-quick) var(--ease); }
 .p-press[data-size="small"] { min-height: 36px; padding: 0 var(--sp-3); font: var(--t-small); font-weight: 500; }
 .p-press[data-emphasis="primary"] { background: var(--n-action); color: var(--n-on-action); }
-.p-press[data-emphasis="primary"]:hover { background: color-mix(in srgb, var(--n-action) 86%, var(--n-ground)); }
+.p-press[data-emphasis="primary"]:hover:not([data-disabled]) { background: color-mix(in srgb, var(--n-action) 86%, var(--n-ground)); }
 .p-press[data-emphasis="danger"] { background: var(--n-danger); color: var(--n-on-danger); }
-.p-press[data-emphasis="danger"]:hover { background: color-mix(in srgb, var(--n-danger) 86%, var(--n-ground)); }
+.p-press[data-emphasis="danger"]:hover:not([data-disabled]) { background: color-mix(in srgb, var(--n-danger) 86%, var(--n-ground)); }
 .p-press[data-emphasis="plain"] { border-color: var(--n-line-strong); }
-.p-press[data-emphasis="plain"]:hover { background: var(--n-sunken); }
+.p-press[data-emphasis="plain"]:hover:not([data-disabled]) { background: var(--n-sunken); }
 .p-press[data-emphasis="bare"] { padding: 0 var(--sp-2); color: var(--n-text-quiet); }
-.p-press[data-emphasis="bare"]:hover { color: var(--n-text); background: var(--n-sunken); }
+.p-press[data-emphasis="bare"]:hover:not([data-disabled]) { color: var(--n-text); background: var(--n-sunken); }
 .p-press[data-disabled] { opacity: var(--o-disabled); cursor: not-allowed; }
 .p-press[data-pressed] { border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
 .p-press[data-icon-only] { width: var(--touch); padding: 0; }
@@ -185,5 +185,6 @@ h2 { font: var(--t-heading); margin: var(--sp-8) 0 var(--sp-3); }
 h3 { font: var(--t-subheading); margin: var(--sp-6) 0 var(--sp-2); }
 p { max-width: var(--measure); }
 code, pre { font: var(--t-code); }
-a { color: var(--sig-link1-text); }
+a { color: var(--n-text); text-decoration-color: var(--n-line-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
 `

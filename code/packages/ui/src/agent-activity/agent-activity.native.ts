@@ -1,7 +1,7 @@
 import type { Native } from "@effect/ui-native"
 import { NavLink, Row, Span } from "@tutor/design-system/native"
 import { color } from "@tutor/design-system/native/theme"
-import { type AgentActivityOptions, activityWords, type LiveDotOptions } from "./agent-activity.logic.ts"
+import { type AgentActivityOptions, activityWords, type LiveDotOptions, watchLabel } from "./agent-activity.logic.ts"
 
 /** It stays still on iOS. */
 export const LiveDot = <M>(h: Native.Tags<M>, { connecting = false, words }: LiveDotOptions) =>
@@ -20,5 +20,5 @@ export const LiveDot = <M>(h: Native.Tags<M>, { connecting = false, words }: Liv
 export const AgentActivity = <M>(h: Native.Tags<M>, o: AgentActivityOptions) =>
   Row(h, { gap: 3, justify: "between" }).children(
     LiveDot(h, { words: activityWords(o) }),
-    NavLink(h, { label: "Watch", href: o.href })
+    NavLink(h, { label: "Watch", href: o.href }).prop("accessibilityLabel", watchLabel(o))
   )

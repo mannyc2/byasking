@@ -1,15 +1,19 @@
 import type { Native } from "@effect/ui-native"
 import { Announce, Dialog, Icon, Pressable, Row, Stack, Text } from "@tutor/design-system/native"
-import { confirmDialog, type ConfirmDialogOptions } from "./confirm-dialog.logic.ts"
+import { confirmDialog, type ConfirmDialogOptions, lossesOf } from "./confirm-dialog.logic.ts"
 
+/** The title asks, the description says whether it can come back, and Cancel comes first. */
 export const ConfirmDialog = <M>(h: Native.Tags<M>, o: ConfirmDialogOptions<M>) => {
-  const { cancel, confirm, dialog } = confirmDialog(o)
+  const { confirm, dialog } = confirmDialog(o)
+  const losses = lossesOf(o)
   return Dialog(
     h,
     dialog,
     Stack(h, { gap: 3 }).children(
-      o.losses !== undefined && Stack(h, { gap: 1 }).children(o.losses.map((loss) => Text(h).key(loss).children(loss))),
-      Text(h, { tone: "quiet" }).children(o.recovery),
+      losses.length > 0 &&
+        Stack(h, { gap: 1 })
+          .prop("role", "list")
+          .children(losses.map((loss, i) => Text(h).key(`${i}:${loss}`).prop("role", "listitem").children(loss))),
       o.error !== undefined &&
         Row(h, { gap: 2, align: "start" }).children(
           Icon(h, { name: "notice" }),
@@ -17,6 +21,6 @@ export const ConfirmDialog = <M>(h: Native.Tags<M>, o: ConfirmDialogOptions<M>) 
           Announce(h, { text: o.error })
         )
     ),
-    [Pressable(h, cancel), Pressable(h, confirm)]
+    [Pressable(h, confirm)]
   )
 }

@@ -27,7 +27,9 @@ export type StatedGuessProps = typeof StatedGuessProps.Type
 export const StatedGuessModel = Schema.Struct({
   choosing: Schema.Boolean,
   /** The reading before the learner's last change, which Undo goes back to. */
-  before: Schema.NullOr(Schema.String)
+  before: Schema.NullOr(Schema.String),
+  /** Undo was the last thing pressed, so screen readers hear the reading it went back to. */
+  undone: Schema.optionalKey(Schema.Boolean)
 })
 export type StatedGuessModel = typeof StatedGuessModel.Type
 
@@ -39,6 +41,10 @@ export const StatedGuessMessage = UiSchema.TaggedEnum({
 })
 
 export const StatedGuessEvents = UiSchema.TaggedEnum({ Changed: { value: Schema.String } })
+
+/** True once the reading is the learner's own, so it's drawn as theirs and Undo is there. */
+export const isCorrected = ({ before }: StatedGuessModel, { value }: StatedGuessProps): boolean =>
+  before !== null && before !== value
 
 export const StatedGuessLogic = Component.define({
   name: "StatedGuess",
@@ -55,10 +61,13 @@ export const StatedGuessLogic = Component.define({
       value === $.props.value
         ? $.evolve({ choosing: false })
         : $.set({ choosing: false, before: $.props.value }).emit(StatedGuessEvents.Changed({ value })),
+    // Only while the reading is still the learner's: once the page has put the old one back, there's nothing to undo.
     PressedUndo: ($) =>
-      $.model.before === null
+      $.model.before === null || !isCorrected($.model, $.props)
         ? $.model
-        : $.evolve({ before: null }).emit(StatedGuessEvents.Changed({ value: $.model.before }))
+        : $.set({ choosing: false, before: null, undone: true }).emit(
+            StatedGuessEvents.Changed({ value: $.model.before })
+          )
   }
 })
 
@@ -74,6 +83,10 @@ export const readingWords = ({ readings, value }: StatedGuessProps): string =>
 
 export const guessSentence = (props: StatedGuessProps): string => `${props.lead} ${readingWords(props)}.`
 
-/** True once the reading is the learner's own, so it's drawn as theirs and Undo is there. */
-export const isCorrected = ({ before }: StatedGuessModel, { value }: StatedGuessProps): boolean =>
-  before !== null && before !== value
+/** What screen readers hear: the learner's reading after a change, and the one Undo went back to. */
+export const guessAnnouncement = (model: StatedGuessModel, props: StatedGuessProps): string =>
+  isCorrected(model, props) || model.undone === true ? guessSentence(props) : ""
+
+/** The choice focus goes to as the choices open: the reading it has, or else the first. */
+export const focusedReading = ({ readings, value }: StatedGuessProps): string | undefined =>
+  (readings.find((reading) => reading.value === value) ?? readings[0])?.value

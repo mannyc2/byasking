@@ -1,7 +1,7 @@
 /** Fields for one kind of value each. Dates, times, files, sliders and long menus wait for the system's own controls. */
 import type { Native } from "@effect/ui-native"
 import { Redacted } from "effect"
-import type { CodeFieldOptions, SecretFieldOptions } from "../options/entry.ts"
+import { type CodeFieldOptions, codeCharacters, type SecretFieldOptions } from "../options/entry.ts"
 import { space } from "../tokens.ts"
 import { Pressable } from "./action.ts"
 import { FieldFrame, inputHint, inputLook } from "./field.ts"
@@ -20,7 +20,7 @@ export const SecretField = <M>(h: Native.Tags<M>, o: SecretFieldOptions<M>) =>
             Text(h)
               .prop("accessibilityLabel", `${o.label}, ends in ${o.saved.ending.split("").join(" ")}`)
               .children("Ends in ", h.text.style(textStyle.code).children(o.saved.ending)),
-            Pressable(h, { label: "Replace", size: "small", onPress: o.saved.onReplace })
+            Pressable(h, { label: "Replace", size: "small", disabled: o.disabled ?? false, onPress: o.saved.onReplace })
           )
       : h.input
           .value(Redacted.value(o.value))
@@ -45,7 +45,8 @@ export const CodeField = <M>(h: Native.Tags<M>, o: CodeFieldOptions<M>) =>
     o,
     h.input
       .value(o.value)
-      .on("input", ({ value }) => o.onUpdate(value.toUpperCase()))
+      // The same characters the web's boxes take, so a pasted "ab-12 cd" becomes "AB12CD".
+      .on("input", ({ value }) => o.onUpdate(codeCharacters(value, o.length)))
       .props({
         maxLength: o.length,
         keyboardType: "ascii-capable",

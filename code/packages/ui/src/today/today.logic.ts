@@ -1,7 +1,7 @@
 /** The first screen: what's due, the one thing to do about it, and the courses. */
 import { daysAway, timeWords } from "@tutor/design-system/options"
 import type { Agent, Level } from "@tutor/domain"
-import type { DateTime } from "effect"
+import { DateTime } from "effect"
 import type { AgentActivityOptions } from "../agent-activity/agent-activity.logic.ts"
 import type { DataListRow } from "../data-list/data-list.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"
@@ -52,8 +52,9 @@ export interface TodayScreenOptions<M> {
 
 const SHOWN = 3
 
-/** The day in a sentence: "later today", "on Thursday", "on 12 January". */
-const dayInside = (at: DateTime.DateTime, now: DateTime.Zoned): string => {
+/** The day in a sentence: "now", "later today", "tomorrow", "on Thursday", "on 12 January". */
+export const dayInside = (at: DateTime.DateTime, now: DateTime.Zoned): string => {
+  if (DateTime.toEpochMillis(at) <= DateTime.toEpochMillis(now)) return "now"
   const days = daysAway({ at, now })
   if (days <= 0) return "later today"
   return days === 1 ? "tomorrow" : `on ${timeWords({ at, now, form: "day" })}`
@@ -90,17 +91,32 @@ export const courseRow = ({ href, key, nextSkill, title }: TodayCourse): DataLis
   detail: nextSkill === null ? "Every skill is taught" : `Next: ${nextSkill}`
 })
 
-/** In place of everything else, for someone with no course yet. */
+/**
+ * In place of everything else, for someone with no course yet. It sits right
+ * under the page's heading, so its own is the next level down. While nobody
+ * knows yet whether an agent is connected, it says only what's true either way.
+ */
 export const firstCourse = <M>({ agent, onConnect }: TodayScreenOptions<M>): EmptyStateOptions<M> => {
   const title = "Start your first course"
+  if (agent === undefined) {
+    return { title, level: 2, body: "You learn with an agent you already use. The course shows here once it's made." }
+  }
   return agent === null
     ? {
         title,
+        level: 2,
         body: "You learn with an agent you already use, such as Claude Code. Connect it, then tell it what you want to learn.",
         action: { label: "Connect an agent", emphasis: "primary", onPress: onConnect }
       }
     : {
         title,
-        body: `Tell ${agentInside(agent ?? "other")} what you want to learn. The course shows here once it's made.`
+        level: 2,
+        body: `Tell ${agentInside(agent)} what you want to learn. The course shows here once it's made.`
       }
 }
+
+/** Keys for the agents teaching now: one agent can teach two courses, and two agents can share a session's page. */
+export const teachingKey = ({ agent, href }: AgentActivityOptions, index: number): string => `${index}:${agent}:${href}`
+
+/** What the due reviews are called, as a region of the page. */
+export const REVIEWS_LABEL = "Due reviews"

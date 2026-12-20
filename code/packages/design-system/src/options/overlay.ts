@@ -1,3 +1,5 @@
+import type { PressableOptions } from "./action.ts"
+
 /**
  * What opens over the page. The page owns `open`, so a link can open one, and
  * closing is a request the page answers. Each has a title, which is also its
@@ -16,7 +18,20 @@ export interface OverlayOptions<M> {
  * shown only once. The page may leave it open when it asks to close. Anything
  * with Undo acts at once and shows a `Toast` instead.
  */
-export type DialogOptions<M> = OverlayOptions<M>
+export interface DialogOptions<M> extends OverlayOptions<M> {
+  /** Words under the title that screen readers hear with it: "You can't undo this." */
+  readonly description?: string | undefined
+  /**
+   * While it's working on what was asked: Escape, a press outside and the
+   * system's back gesture don't ask to close it (decision 31).
+   */
+  readonly locked?: boolean
+  /**
+   * The way out, drawn first among the actions, where focus starts
+   * (decision 27), even when what's above it can take focus too.
+   */
+  readonly cancel?: PressableOptions<M>
+}
 
 export type SheetSize = "medium" | "large"
 

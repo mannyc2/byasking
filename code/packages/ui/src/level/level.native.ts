@@ -17,27 +17,32 @@ export const LevelMeter = <M>(h: Native.Tags<M>, o: LevelMeterOptions) => Meter(
 export const MissingEvidence = <M>(h: Native.Tags<M>, o: MissingEvidenceOptions) =>
   Stack(h, { gap: 3 }).children(
     Text(h, { role: "label" }).children(missingWords(o)),
-    o.requirements.map(({ met, words }) =>
-      h.view
-        .key(words)
-        .props({ accessible: true, accessibilityLabel: `${words}, ${metWords(met)}` })
-        .style({ flexDirection: "row", gap: space[3] })
-        .children(
+    h.view
+      .prop("role", "list")
+      .style({ gap: space[2] })
+      .children(
+        o.requirements.map(({ met, words }, i) =>
           h.view
-            .style({
-              width: MARK,
-              height: MARK,
-              marginTop: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: MARK / 2,
-              borderWidth: met ? 2 : 1.5,
-              borderColor: met ? hue.agree.line : color.text
-            })
-            .children(met && Icon(h, { name: "check", role: "small" })),
-          Text(h, { tone: met ? "quiet" : "default" })
-            .style({ flexShrink: 1 })
-            .children(words)
+            .key(`${i}:${words}`)
+            .props({ role: "listitem", accessible: true, accessibilityLabel: `${words}, ${metWords(met)}` })
+            .style({ flexDirection: "row", gap: space[3] })
+            .children(
+              h.view
+                .style({
+                  width: MARK,
+                  height: MARK,
+                  marginTop: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: MARK / 2,
+                  borderWidth: met ? 2 : 1.5,
+                  borderColor: met ? hue.agree.line : color.text
+                })
+                .children(met && Icon(h, { name: "check", role: "small" })),
+              Text(h, { tone: met ? "quiet" : "default" })
+                .style({ flexShrink: 1 })
+                .children(words)
+            )
         )
-    )
+      )
   )

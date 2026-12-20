@@ -38,7 +38,7 @@ export const Section = <M>(h: Html.H<M>, o: SectionOptions, content: View.Conten
 
 export const EmptyState = <M>(h: Html.H<M>, o: EmptyStateOptions<M>) =>
   Stack(h, { gap: 2, align: "start" }).children(
-    Heading(h, 3).children(o.title),
+    Heading(h, o.level ?? 3, o.level === 2 ? { role: "subheading" } : {}).children(o.title),
     Text(h, { tone: "quiet" }).class("c-page-words").children(o.body),
     o.action !== undefined && Pressable(h, o.action).class("c-page-action")
   )

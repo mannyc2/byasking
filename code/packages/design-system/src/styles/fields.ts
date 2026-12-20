@@ -12,11 +12,11 @@ textarea.p-input { display: block; padding: 10px var(--sp-3); field-sizing: cont
 .p-input[data-mono], .p-code-inline { font: var(--t-code); }
 .p-choices { display: flex; flex-direction: column; gap: var(--sp-2); }
 .p-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: var(--touch); padding: 10px var(--sp-4); justify-content: center; text-align: left; color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); cursor: pointer; }
-.p-choice:hover { border-color: var(--n-text-quiet); }
+.p-choice:hover:not(:disabled, [data-disabled]) { border-color: var(--n-text-quiet); }
 .p-choice-label { font: var(--t-label); }
 .p-choice-detail, .p-toggle-detail { font: var(--t-small); color: var(--n-text-quiet); }
 .p-choice[data-checked] { border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
-.p-choice:disabled { opacity: var(--o-disabled); cursor: not-allowed; }
+.p-choice:disabled, .p-choice[data-disabled] { opacity: var(--o-disabled); cursor: not-allowed; }
 .p-choices[data-layout="segmented"] { flex-direction: row; gap: 0; align-self: flex-start; max-width: 100%; }
 .p-choices[data-layout="segmented"] > .p-choice { align-items: center; padding: 0 var(--sp-4); min-width: 0; border-radius: 0; margin-left: -1px; }
 .p-choices[data-layout="segmented"] > .p-choice:first-of-type { margin-left: 0; border-radius: var(--r-2) 0 0 var(--r-2); }
@@ -47,8 +47,9 @@ textarea.p-input { display: block; padding: 10px var(--sp-3); field-sizing: cont
 .p-slider-thumb:has(:focus-visible) { outline: 2px solid var(--n-focus); outline-offset: 2px; }
 .p-slider-marks { position: relative; height: 20px; margin: 0 11px; font: var(--t-small); color: var(--n-text-muted); }
 .p-slider-marks > span { position: absolute; left: calc(var(--at) * 100%); transform: translateX(-50%); white-space: nowrap; }
-.p-slider-marks > span:first-child { left: -11px; transform: none; }
-.p-slider-marks > span:last-child { left: auto; right: -11px; transform: none; }
+/* Near an edge a mark hangs inward from its value, out to the thumb's edge at the end of the track. */
+.p-slider-marks > span[data-side="start"] { transform: translateX(-11px); }
+.p-slider-marks > span[data-side="end"] { transform: translateX(calc(-100% + 11px)); }
 .p-slider[data-disabled], .p-file-drop[data-disabled] { opacity: var(--o-disabled); }
 .p-file-drop[data-disabled] .p-press { opacity: 1; }
 .p-file-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); background: var(--n-surface); }

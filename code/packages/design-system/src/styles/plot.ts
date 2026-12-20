@@ -14,6 +14,7 @@ export const plotCss = `/* ---- charts and graphs ------------------------------
 .p-plot-mark { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--n-text); border: 2px solid var(--n-text); transform: translate(-50%, -50%); }
 .p-plot-mark[data-form="ring"] { background: var(--n-surface); }
 .p-plot-mark[data-attention] { background: var(--sig-attention-line); border-color: var(--sig-attention-line); }
+.p-plot-mark[data-form="ring"][data-attention] { background: var(--n-surface); }
 .p-plot-ticks { position: relative; grid-column: 1; height: 24px; }
 .p-plot-ticks > span { position: absolute; top: var(--sp-1); white-space: nowrap; transform: translateX(-50%); }
 .p-plot-ticks > span[data-side="start"] { transform: none; }

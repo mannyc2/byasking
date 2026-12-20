@@ -41,7 +41,8 @@ const nodeForm = {
   },
   conflict: { text: { textDecorationLine: "line-through", textDecorationColor: hue.conflict.line } },
   attention: { view: { backgroundColor: hue.attention.fill } },
-  own: { view: { borderWidth: 2, borderStyle: "dashed", borderColor: hue.own.line } }
+  // Never filled, even when it is also one of the linked ideas (decision 23).
+  own: { view: { backgroundColor: color.surface, borderWidth: 2, borderStyle: "dashed", borderColor: hue.own.line } }
 } satisfies Record<State, NodeLook>
 
 /** Rings outside the node's own outline, which belongs to its signal. The first in the list is drawn on top. */
@@ -131,7 +132,8 @@ export const Join = <M>(h: Native.Tags<M>, count: number) =>
     .prop("accessibilityElementsHidden", true)
     .style({
       height: space[6],
-      marginHorizontal: `${50 / count}%`,
+      // A bracket over none would divide by nothing.
+      marginHorizontal: `${50 / Math.max(1, count)}%`,
       borderWidth: 1,
       borderTopWidth: 0,
       borderColor: color.lineStrong,

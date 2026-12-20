@@ -8,7 +8,7 @@ export const Facts = <M, R = never>(h: Html.H<M>, o: FactsOptions, facts: Readon
     .class("p-facts")
     .attr("data-layout", o.layout)
     .children(
-      facts.map((fact) =>
-        h.div.class("p-fact").key(fact.label).children(h.dt.children(fact.label), h.dd.children(fact.value))
+      facts.map((fact, i) =>
+        h.div.class("p-fact").key(`${i}:${fact.label}`).children(h.dt.children(fact.label), h.dd.children(fact.value))
       )
     )

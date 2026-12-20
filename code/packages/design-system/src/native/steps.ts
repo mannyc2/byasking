@@ -30,7 +30,7 @@ export const StepList = <M>(h: Native.Tags<M>, o: StepListOptions<M>) =>
     .children(
       o.steps.map((step, i) =>
         h.view
-          .key(step.label)
+          .key(`${i}:${step.label}`)
           .prop("role", "listitem")
           .style({ flexDirection: "row", gap: space[3] })
           .children(

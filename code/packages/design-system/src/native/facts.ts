@@ -13,9 +13,9 @@ export const Facts = <M, R = never>(
   return h.view
     .style(rows ? { gap: space[2] } : { flexDirection: "row", flexWrap: "wrap", columnGap: space[8], rowGap: space[3] })
     .children(
-      facts.map((fact) =>
+      facts.map((fact, i) =>
         h.view
-          .key(fact.label)
+          .key(`${i}:${fact.label}`)
           .style(rows ? { flexDirection: "row", gap: space[4] } : { flexShrink: 1 })
           .children(
             Text(h, { role: "small", tone: "muted" })

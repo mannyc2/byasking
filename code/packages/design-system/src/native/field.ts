@@ -52,28 +52,27 @@ const keyboards = {
   search: { returnKeyType: "search" }
 } as const satisfies Record<TextKind, Native.InputProps>
 
-export const TextField = <M>(h: Native.Tags<M>, o: TextFieldOptions<M>) =>
-  FieldFrame(
-    h,
-    o,
-    h.input
-      .value(o.value)
-      .placeholder(o.placeholder)
-      .on("input", ({ value }) => o.onUpdate(value))
-      .on("submit", () => o.onSubmit?.())
-      .props({
-        ...keyboards[o.kind ?? "text"],
-        ...(o.onSubmit === undefined ? {} : { returnKeyType: "send" }),
-        accessibilityLabel: o.label,
-        accessibilityHint: inputHint(o),
-        placeholderTextColor: color.textMuted,
-        editable: o.disabled !== true,
-        multiline: o.multiline === true
-      })
-      .style({
-        ...inputLook(o),
-        ...(o.multiline === true
-          ? { minHeight: 94, paddingVertical: 10, lineHeight: textStyle.body.lineHeight, textAlignVertical: "top" }
-          : {})
-      })
-  )
+export const TextField = <M>(h: Native.Tags<M>, o: TextFieldOptions<M>) => {
+  // Return starts a new line in a long answer, so only a one-line field sends.
+  const onSubmit = o.multiline === true ? undefined : o.onSubmit
+  const input = h.input
+    .value(o.value)
+    .placeholder(o.placeholder)
+    .on("input", ({ value }) => o.onUpdate(value))
+    .props({
+      ...keyboards[o.kind ?? "text"],
+      ...(onSubmit === undefined ? {} : { returnKeyType: "send" }),
+      accessibilityLabel: o.label,
+      accessibilityHint: inputHint(o),
+      placeholderTextColor: color.textMuted,
+      editable: o.disabled !== true,
+      multiline: o.multiline === true
+    })
+    .style({
+      ...inputLook(o),
+      ...(o.multiline === true
+        ? { minHeight: 94, paddingVertical: 10, lineHeight: textStyle.body.lineHeight, textAlignVertical: "top" }
+        : {})
+    })
+  return FieldFrame(h, o, onSubmit === undefined ? input : input.on("submit", () => onSubmit()))
+}

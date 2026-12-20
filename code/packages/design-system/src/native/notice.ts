@@ -60,5 +60,5 @@ export const Band = <M>(h: Native.Tags<M>, o: BandOptions<M>) =>
           emphasis: "bare",
           onPress: o.onClose
         }),
-      Announce(h, { text: o.text })
+      Announce(h, { key: "band", text: o.text })
     )

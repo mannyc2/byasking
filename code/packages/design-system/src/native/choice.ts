@@ -49,12 +49,16 @@ const ChoiceRow = <M, V extends string>(h: Native.Tags<M>, o: ChoiceGroupOptions
     .children(words(h, choice, "label"))
 }
 
-/** One of a few. `segmented` is the system's own control, so the system draws which one is picked. */
+/**
+ * One of a few. `segmented` is the system's own control, so the system draws
+ * which one is picked. It can't show one segment as unavailable, so a group
+ * with one is drawn as rows instead.
+ */
 export const ChoiceGroup = <M, V extends string>(h: Native.Tags<M>, o: ChoiceGroupOptions<M, V>) =>
   FieldFrame(
     h,
     o,
-    o.layout === "segmented"
+    o.layout === "segmented" && o.choices.every((choice) => choice.disabled !== true)
       ? Segmented(kitHelper(h), {
           props: {
             segments: o.choices.map(({ label }) => label),
@@ -63,7 +67,7 @@ export const ChoiceGroup = <M, V extends string>(h: Native.Tags<M>, o: ChoiceGro
           },
           onChange: ({ index }) => {
             const picked = o.choices[index]
-            return picked === undefined ? undefined : o.onPick(picked.value)
+            return picked === undefined || picked.disabled === true ? undefined : o.onPick(picked.value)
           }
         }).prop("accessibilityLabel", o.label)
       : h.view
@@ -86,7 +90,14 @@ export const Switch = <M>(h: Native.Tags<M>, o: SwitchOptions<M>) =>
     .children(
       words(h, o, "body").prop("accessibilityElementsHidden", true),
       KitSwitch(kitHelper(h), {
-        props: { checked: o.checked, disabled: o.disabled ?? false, trackColor: { true: color.action } },
+        props: {
+          checked: o.checked,
+          disabled: o.disabled ?? false,
+          // The system's white thumb all but vanishes on the light ink track of the dark theme.
+          thumbColor: color.surface,
+          trackColor: { false: color.lineStrong, true: color.action },
+          iosBackgroundColor: color.lineStrong
+        },
         onToggle: ({ checked }) => o.onToggle(checked)
       })
         .style({ alignSelf: "center" })

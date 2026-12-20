@@ -20,7 +20,7 @@ export const StepList = <M>(h: Html.H<M>, o: StepListOptions<M>) =>
       o.steps.map((step, i) =>
         h.li
           .class("p-step")
-          .key(step.label)
+          .key(`${i}:${step.label}`)
           .attr("data-state", step.state)
           .attr("aria-current", step.state === "current" ? "step" : undefined)
           .children(

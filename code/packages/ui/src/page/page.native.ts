@@ -18,18 +18,21 @@ export const PageHeader = <M, R = never>(h: Native.Tags<M>, o: PageHeaderOptions
     actions !== undefined && h.view.style({ marginTop: space[2] }).children(actions)
   )
 
+/** A region VoiceOver can move between, named by its title as on the web. */
 export const Section = <M, R = never>(h: Native.Tags<M>, o: SectionOptions, content: Native.NoTextInput<M, R>) =>
-  Stack(h, { gap: 3 }).children(
-    Row(h, { gap: 3, justify: "between" }).children(
-      Heading(h, 2).style({ flexShrink: 1 }).children(o.title),
-      o.link !== undefined && NavLink(h, o.link)
-    ),
-    content
-  )
+  Stack(h, { gap: 3 })
+    .props({ role: "region", accessibilityLabel: o.title })
+    .children(
+      Row(h, { gap: 3, justify: "between" }).children(
+        Heading(h, 2).style({ flexShrink: 1 }).children(o.title),
+        o.link !== undefined && NavLink(h, o.link)
+      ),
+      content
+    )
 
 export const EmptyState = <M>(h: Native.Tags<M>, o: EmptyStateOptions<M>) =>
   Stack(h, { gap: 2 }).children(
-    Heading(h, 3).children(o.title),
+    Heading(h, o.level ?? 3, o.level === 2 ? { role: "subheading" } : {}).children(o.title),
     Text(h, { tone: "quiet" }).children(o.body),
     o.action !== undefined && h.view.style({ marginTop: space[3] }).children(Pressable(h, o.action))
   )
