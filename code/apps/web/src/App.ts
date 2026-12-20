@@ -73,7 +73,12 @@ const section = (route: AppRoute) => {
 const nameOf = (email: string) => email.split("@")[0] ?? email
 
 /** What the pages need from the platform. main.ts checks that it provides all of it. */
-export type PageNeeds = HttpClient.HttpClient | Router.Push | Router.Replace | Socket.WebSocketConstructor
+export type PageNeeds =
+  | DateTime.CurrentTimeZone
+  | HttpClient.HttpClient
+  | Router.Push
+  | Router.Replace
+  | Socket.WebSocketConstructor
 
 /**
  * SAFETY: the pages need the platform's services (HttpClient, the router, the time zone, WebSocket), which main.ts
