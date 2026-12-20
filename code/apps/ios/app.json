@@ -1,0 +1,66 @@
+{
+  "expo": {
+    "name": "By Asking",
+    "slug": "byasking-tutor",
+    "scheme": "byasking",
+    "version": "1.0.0",
+    "sdkVersion": "58.0.0",
+    "newArchEnabled": true,
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios"],
+    "jsEngine": "hermes",
+    "ios": {
+      "bundleIdentifier": "com.byasking.tutor",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "requireFullScreen": false,
+      "usesAppleSignIn": false,
+      "associatedDomains": ["applinks:tutor.byasking.com", "webcredentials:tutor.byasking.com"],
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleAllowMixedLocalizations": true,
+        "UIUserInterfaceStyle": "Automatic",
+        "UIViewControllerBasedStatusBarAppearance": true,
+        "UIRequiresFullScreen": false,
+        "UIApplicationSupportsIndirectInputEvents": true,
+        "UISupportsDocumentBrowser": false,
+        "LSSupportsOpeningDocumentsInPlace": false,
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSFaceIDUsageDescription": "Unlock your saved sign-in with Face ID.",
+        "CFBundleURLTypes": [{ "CFBundleURLName": "com.byasking.tutor", "CFBundleURLSchemes": ["byasking"] }],
+        "UIAppFonts": ["Newsreader-Variable.ttf", "Inter-Variable.ttf", "JetBrainsMono-Variable.ttf"]
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+          }
+        ],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          }
+        ]
+      }
+    },
+    "plugins": [
+      ["expo-build-properties", { "ios": { "deploymentTarget": "17.0", "newArchEnabled": true } }],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "apiOrigin": "https://tutor.byasking.com",
+      "deepLinkPrefixes": ["byasking://", "https://tutor.byasking.com"],
+      "accessibility": {
+        "voiceOver": "Every control carries an accessibility label, role and state; screens move VoiceOver focus as they come to the top.",
+        "dynamicType": "Every text style scales with the system's text size; nothing sets allowFontScaling to false."
+      }
+    }
+  }
+}
