@@ -15,7 +15,8 @@ const isState = (state: string): state is keyof typeof states => state in states
 
 const report = <M>(ctx: RenderContext<M>): ReportCourseOptions<M> => {
   // A report that failed had a reason, or it couldn't have been sent.
-  const picked = variantValue(ctx.variants, "reason", ctx.state === "idle" ? "none" : "rights")
+  const chosen = variantValue(ctx.variants, "reason", "none")
+  const picked = chosen === "none" && ctx.state !== "idle" ? "rights" : chosen
   return {
     key: `report:${ctx.instance}`,
     open: ctx.state !== "closed",
