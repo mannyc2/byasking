@@ -1,6 +1,7 @@
 import { Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { LearnerCommands } from "./commands.ts"
+import { Reminders } from "./reminders.ts"
 import { CredentialsRepo } from "./repos/credentials.ts"
 import { EventJournal } from "./repos/events.ts"
 import { IdempotencyRepo } from "./repos/idempotency.ts"
@@ -18,7 +19,7 @@ export const learnerRepositories = Layer.mergeAll(
   LearnerSettingsRepo.layer,
   CredentialsRepo.layer,
   EventJournal.layer,
-  ProjectionStore.layer,
+  ProjectionStore.layer.pipe(Layer.provide(SessionRepo.layer)),
   IdempotencyRepo.layer,
   RateGate.layer,
   SessionRepo.layer,
@@ -33,6 +34,7 @@ export const learnerRepositories = Layer.mergeAll(
  */
 export const learnerServices = LearnerCommands.layer.pipe(
   Layer.provideMerge(LearnerTx.layer),
+  Layer.provideMerge(Reminders.layer),
   Layer.provideMerge(learnerRepositories),
   Layer.provide(Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto))
 )

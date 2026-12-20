@@ -68,6 +68,29 @@ describe("OAuth store in a Durable Object", () => {
     expect(seen.at(-1)).toBe("grant:u:24")
   })
 
+  it("finds a prefix by the key's own index, without reading the rest of the table", () => {
+    const sql = nodeSql()
+    const asked: Array<string> = []
+    const table = new KvTable({ ...sql, all: (query, ...params) => (asked.push(query), sql.all(query, ...params)) })
+    for (const cursor of [null, "grant:u:1"]) {
+      asked.length = 0
+      table.list({ prefix: "grant:u:", cursor }, 0)
+      const [step] = sql.all(`EXPLAIN QUERY PLAN ${asked[0]}`, "grant:u:", "grant:u;", 0, 10)
+      expect(step!.detail).toMatch(/^SEARCH kv USING PRIMARY KEY \(key>/)
+    }
+    asked.length = 0
+    table.getWithMetadata("grant:u:1", 0)
+    expect(asked).toHaveLength(1)
+  })
+
+  it("keeps to the prefix for a cursor from outside it", async () => {
+    const { kv } = setup()
+    for (const key of ["a:1", "b:1", "b:é", "c:1"]) await kv.put(key, "x")
+    const names = async (cursor: string) => (await kv.list({ prefix: "b:", cursor })).keys.map((k) => k.name)
+    expect(await names("a:")).toEqual(["b:1", "b:é"])
+    expect(await names("b:1")).toEqual(["b:é"])
+  })
+
   it("treats a prefix's LIKE characters literally", async () => {
     const { kv } = setup()
     await kv.put("a%b:1", "x")

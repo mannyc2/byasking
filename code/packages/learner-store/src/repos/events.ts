@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import { and, asc, desc, eq, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
 import {
   Actor,
   type CourseId,
@@ -14,6 +14,7 @@ import {
 } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { events } from "../db/schema.ts"
+import { insertsOf } from "../db/statements.ts"
 
 export interface AppendInput {
   /** The write's idempotency key; each event of the write is one part under it. */
@@ -47,6 +48,8 @@ export class EventJournal extends Context.Service<
   {
     readonly append: (input: AppendInput) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
     readonly readAll: Effect.Effect<ReadonlyArray<EventRecord>, DbError>
+    /** At most `limit` events after `afterSeq`, by seq. */
+    readonly readAfter: (afterSeq: number, limit: number) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
     readonly readBySkill: (courseId: CourseId, skillId: SkillId) => Effect.Effect<ReadonlyArray<EventRecord>, DbError>
     readonly hasEvent: (eventId: EventId) => Effect.Effect<boolean, DbError>
     readonly lastSeq: Effect.Effect<number, DbError>
@@ -62,25 +65,25 @@ export class EventJournal extends Context.Service<
       const { db } = yield* LearnerDb
 
       const append = Effect.fn("EventJournal.append")(function* (input: AppendInput) {
-        if (input.events.length === 0) return []
         const at = DateTime.toEpochMillis(input.occurredAt)
         const actor = encodeActor(input.actor)
-        const rows = yield* db
-          .insert(events)
-          .values(
-            input.events.map((event, part) => ({
-              eventId: input.eventId,
-              part,
-              schemaVersion: EVENT_SCHEMA_VERSION,
-              occurredAt: at,
-              recordedAt: at,
-              actor,
-              type: event._tag,
-              data: encodeEvent(event)
-            }))
-          )
-          .returning()
-        return rows.map(toRecord).sort((a, b) => a.seq - b.seq)
+        const rows = input.events.map((event, part) => ({
+          eventId: input.eventId,
+          part,
+          schemaVersion: EVENT_SCHEMA_VERSION,
+          occurredAt: at,
+          recordedAt: at,
+          actor,
+          type: event._tag,
+          data: encodeEvent(event)
+        }))
+        const stored = yield* Effect.forEach(insertsOf(events, rows), (some) =>
+          db.insert(events).values(some).returning()
+        )
+        return stored
+          .flat()
+          .map(toRecord)
+          .sort((a, b) => a.seq - b.seq)
       })
 
       const readAll = db
@@ -91,6 +94,16 @@ export class EventJournal extends Context.Service<
           Effect.map((rows) => rows.map(toRecord)),
           Effect.withSpan("EventJournal.readAll")
         )
+
+      const readAfter = Effect.fn("EventJournal.readAfter")(function* (afterSeq: number, limit: number) {
+        const rows = yield* db
+          .select()
+          .from(events)
+          .where(gt(events.seq, afterSeq))
+          .orderBy(asc(events.seq))
+          .limit(limit)
+        return rows.map(toRecord)
+      })
 
       const readBySkill = Effect.fn("EventJournal.readBySkill")(function* (courseId: CourseId, skillId: SkillId) {
         const rows = yield* db
@@ -130,7 +143,7 @@ export class EventJournal extends Context.Service<
         return project(yield* readAll, rules)
       })
 
-      return EventJournal.of({ append, readAll, readBySkill, hasEvent, lastSeq, forgetCourse, replay })
+      return EventJournal.of({ append, readAll, readAfter, readBySkill, hasEvent, lastSeq, forgetCourse, replay })
     })
   )
 }

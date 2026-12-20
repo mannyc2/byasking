@@ -59,11 +59,13 @@ const agents = Effect.gen(function* () {
     [oauth.agentsOf(user.value.id), (yield* Learners).object(principal).listCredentials({}), DateTime.now],
     { concurrency: "unbounded" }
   )
-  const held = tokens.flatMap(({ agent, expiresAt }) =>
-    Option.exists(expiresAt, (end) => !DateTime.isGreaterThan(end, now)) ? [] : [agent]
-  )
+  const held = tokens.filter(({ expiresAt }) => !Option.exists(expiresAt, (end) => !DateTime.isGreaterThan(end, now)))
+  // One agent can be in by both ways, or twice by one, so it stands where it was last let in.
+  const latestFirst = [...granted, ...held]
+    .toSorted((a, b) => DateTime.toEpochMillis(b.createdAt) - DateTime.toEpochMillis(a.createdAt))
+    .map(({ agent }) => agent)
   return HttpServerResponse.jsonUnsafe(
-    { agents: Arr.dedupe([...granted, ...held]), address: oauth.address },
+    { agents: Arr.dedupe(latestFirst), address: oauth.address },
     { headers: { "cache-control": "no-store" } }
   )
 })

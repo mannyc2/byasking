@@ -1,5 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { DatabaseSync } from "node:sqlite"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { LEARNER_MIGRATIONS_DIR } from "../src/db/memory.ts"
 import { query, TestLearner } from "./support.ts"
 
 describe("learner Durable Object migrations", () => {
@@ -23,7 +27,10 @@ describe("learner Durable Object migrations", () => {
         "transcript_turns"
       ])
       const applied = yield* query<{ name: string }>("SELECT name FROM __drizzle_migrations")
-      expect(applied.map((m) => m.name)).toEqual([expect.stringMatching(/^\d{14}_learner$/)])
+      expect(applied.map((m) => m.name)).toEqual([
+        expect.stringMatching(/^\d{14}_learner$/),
+        expect.stringMatching(/^\d{14}_read_model$/)
+      ])
     }).pipe(Effect.provide(TestLearner))
   )
 
@@ -45,7 +52,43 @@ describe("learner Durable Object migrations", () => {
       const rows = yield* query<{ learner_id: string; time_zone: string; nudges_enabled: number }>(
         "SELECT learner_id, time_zone, nudges_enabled FROM learner"
       )
-      expect(rows).toEqual([{ learner_id: expect.stringMatching(/^lrn_/), time_zone: "UTC", nudges_enabled: 1 }])
+      expect(rows).toEqual([{ learner_id: expect.stringMatching(/^lrn_/), time_zone: "UTC", nudges_enabled: 0 }])
     }).pipe(Effect.provide(TestLearner))
   )
+
+  it("keep an existing learner's settings, count their transcripts, and turn nudges off", () => {
+    const db = new DatabaseSync(":memory:")
+    const [first, ...later] = readdirSync(LEARNER_MIGRATIONS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => readFileSync(join(LEARNER_MIGRATIONS_DIR, entry.name, "migration.sql"), "utf8"))
+    db.exec(first ?? "")
+    db.exec(`
+      INSERT INTO learner (id, learner_id, time_zone, nudges_enabled, event_count, created_at)
+        VALUES (1, 'lrn_old', 'Europe/Paris', 1, 7, 5);
+      INSERT INTO transcript_turns (turn_id, external_session_id, role, text, source, occurred_at)
+        VALUES ('t1', 'conv', 'learner', 'café', 'hook', 1), ('t2', 'conv', 'tutor', 'oui', 'hook', 2);
+    `)
+    for (const sql of later) db.exec(sql)
+    expect(
+      db
+        .prepare("SELECT * FROM learner")
+        .all()
+        .map((row) => ({ ...row }))
+    ).toEqual([
+      {
+        id: 1,
+        learner_id: "lrn_old",
+        time_zone: "Europe/Paris",
+        // Never set: the tables are rebuilt from the log when the object next wakes.
+        projection_version: 0,
+        nudges_enabled: 0,
+        event_count: 7,
+        enrolment_count: 0,
+        skill_count: 0,
+        turn_count: 2,
+        turn_bytes: 8,
+        created_at: 5
+      }
+    ])
+  })
 })

@@ -16,6 +16,7 @@ import {
   type LiveSocket,
   OutboxDispatcher,
   OutboxDispatchFailed,
+  type OutboxChannel,
   type OutboxMessage,
   type TutorCommand
 } from "../src/index.ts"
@@ -85,15 +86,8 @@ export const fakeSocket = (attachment: unknown, broken = false): FakeSocket => {
   }
 }
 
-/**
- * What `socket` has been sent once `count` messages arrived, parsed. The hub delivers on its own fiber, so this yields
- * to it until they have (or gives up after a while, and the test sees what came).
- */
-export const receivedBy = (socket: FakeSocket, count: number) =>
-  Effect.gen(function* () {
-    for (let i = 0; i < 100 && socket.received.length < count; i++) yield* Effect.yieldNow
-    return socket.received.map((m): unknown => JSON.parse(m))
-  })
+/** What `socket` has been sent so far, parsed. */
+export const receivedBy = (socket: FakeSocket) => socket.received.map((m): unknown => JSON.parse(m))
 
 /** What the object did outside its database: the alarm it set, what it sent, and the sockets it sees. */
 export class Recorded extends Context.Service<
@@ -101,7 +95,8 @@ export class Recorded extends Context.Service<
   {
     readonly alarm: Ref.Ref<Option.Option<DateTime.Utc>>
     readonly sent: Ref.Ref<ReadonlyArray<OutboxMessage>>
-    readonly refuseSends: Ref.Ref<boolean>
+    /** The channels whose queue is down. */
+    readonly refuseSends: Ref.Ref<ReadonlyArray<OutboxChannel>>
     readonly sockets: Ref.Ref<ReadonlyArray<LiveSocket>>
   }
 >()("@tutor/learner-store/test/support/Recorded") {}
@@ -112,7 +107,7 @@ const RecordedLive = Layer.effect(
     return Recorded.of({
       alarm: yield* Ref.make(Option.none<DateTime.Utc>()),
       sent: yield* Ref.make<ReadonlyArray<OutboxMessage>>([]),
-      refuseSends: yield* Ref.make(false),
+      refuseSends: yield* Ref.make<ReadonlyArray<OutboxChannel>>([]),
       sockets: yield* Ref.make<ReadonlyArray<LiveSocket>>([])
     })
   })
@@ -129,11 +124,12 @@ const Fakes = Layer.mergeAll(
       Effect.succeed(
         OutboxDispatcher.of({
           send: (messages) =>
-            Effect.flatMap(Ref.get(r.refuseSends), (refuse) =>
-              refuse
-                ? Effect.fail(new OutboxDispatchFailed({ channel: "analytics", reason: "queue unavailable" }))
-                : Ref.update(r.sent, (s) => [...s, ...messages])
-            )
+            Effect.flatMap(Ref.get(r.refuseSends), (down) => {
+              const refused = messages.find((m) => down.includes(m.channel))
+              return refused === undefined
+                ? Ref.update(r.sent, (s) => [...s, ...messages])
+                : Effect.fail(new OutboxDispatchFailed({ channel: refused.channel, reason: "queue unavailable" }))
+            })
         })
       )
     )

@@ -14,10 +14,14 @@ export const learner = sqliteTable(
     learnerId: text("learner_id").notNull(),
     timeZone: text("time_zone").notNull().default("UTC"),
     projectionVersion: integer("projection_version").notNull().default(0),
-    nudgesEnabled: integer("nudges_enabled", { mode: "boolean" }).notNull().default(true),
+    /** Off until the learner asks for them. */
+    nudgesEnabled: integer("nudges_enabled", { mode: "boolean" }).notNull().default(false),
     eventCount: integer("event_count").notNull().default(0),
     enrolmentCount: integer("enrolment_count").notNull().default(0),
     skillCount: integer("skill_count").notNull().default(0),
+    turnCount: integer("turn_count").notNull().default(0),
+    /** UTF-8 bytes of every transcript turn's text. */
+    turnBytes: integer("turn_bytes").notNull().default(0),
     createdAt: integer("created_at").notNull()
   },
   (t) => [check("learner_singleton", sql`${t.id} = 1`)]
@@ -58,11 +62,14 @@ export const enrolments = sqliteTable("enrolments", {
   courseId: text("course_id").primaryKey(),
   title: text("title").notNull(),
   version: integer("version").notNull(),
+  skillOrder: text("skill_order", { mode: "json" }).$type<ReadonlyArray<string>>().notNull().default([]),
+  lastNextStep: text("last_next_step"),
+  lastFocusNext: text("last_focus_next"),
   enrolledAt: integer("enrolled_at").notNull(),
   deletedAt: integer("deleted_at")
 })
 
-/** The projection, kept in step with the events table inside each write's transaction. */
+/** With `enrolments` and the open `sessions`, the projection: kept in step with the events in each write's transaction. */
 export const skillState = sqliteTable(
   "skill_state",
   {
@@ -73,6 +80,8 @@ export const skillState = sqliteTable(
     level: integer("level").notNull(),
     card: text("card", { mode: "json" }).$type<unknown>().notNull(),
     dueAt: integer("due_at"),
+    lastRatedDay: text("last_rated_day"),
+    evidence: text("evidence", { mode: "json" }).$type<ReadonlyArray<unknown>>().notNull().default([]),
     lastEvidenceAt: integer("last_evidence_at"),
     misconceptions: text("misconceptions", { mode: "json" }).$type<ReadonlyArray<string>>().notNull(),
     version: integer("version").notNull(),
@@ -87,6 +96,7 @@ export const sessions = sqliteTable(
     sessionId: text("session_id").primaryKey(),
     courseId: text("course_id").notNull(),
     tokenId: text("token_id").notNull(),
+    client: text("client").notNull().default(""),
     agent: text("agent").notNull(),
     startedAt: integer("started_at").notNull(),
     lastSeenAt: integer("last_seen_at").notNull(),

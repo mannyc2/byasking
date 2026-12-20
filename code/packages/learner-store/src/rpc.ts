@@ -7,6 +7,7 @@ import {
   InvalidJobState,
   JobId,
   QuotaExceeded,
+  RateLimited,
   SkillId,
   TextRejected,
   TokenId,
@@ -111,9 +112,9 @@ export const LearnerMethods = {
     failure: JobFailure
   }),
   appendTurns: method({
-    input: Schema.Struct({ turns: Schema.Array(TranscriptTurn) }),
+    input: Schema.Struct({ principal: Principal, turns: Schema.Array(TranscriptTurn) }),
     success: Schema.Struct({ inserted: Schema.Int, duplicates: Schema.Int }),
-    failure: QuotaExceeded
+    failure: Schema.Union([RateLimited, QuotaExceeded])
   }),
   listTurns: method({
     input: Schema.Struct({

@@ -130,6 +130,7 @@ describe("ClientInteraction.mcpStateless", () => {
         "tampered signature": { requestState: `${payload}.${tamper(tag)}` },
         "no signature": { requestState: payload },
         "not a state": { requestState: "hello" },
+        "something after the signature": { requestState: `${requestState}.${tag}` },
         "another learner's": { requestState: bob.requestState },
         "another course's": { requestState: otherCourse.requestState },
         missing: {}

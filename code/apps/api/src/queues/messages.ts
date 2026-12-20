@@ -4,6 +4,8 @@ import { Cause, Effect, ErrorReporter, Result, Schema, Stream } from "effect"
 export interface QueueMessage {
   readonly id: string
   readonly body: unknown
+  /** How many times it has been delivered, this one included. */
+  readonly attempts: number
   readonly ack: () => void
   readonly retry: () => void
 }

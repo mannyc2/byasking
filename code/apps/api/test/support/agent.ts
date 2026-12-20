@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { expect } from "vitest"
 import { TokenEdgeVerifier } from "@tutor/auth"
+import type { Agent } from "@tutor/domain"
 import { type makeTestApp, ORIGIN } from "./harness.ts"
 
 const META = {
@@ -95,11 +96,29 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
       html,
       handle: field("handle"),
       csrf: field("csrf"),
+      offered: field("offered"),
+      policy: page.headers.get("content-security-policy"),
       cookie: page.headers
         .getSetCookie()
         .map((c) => c.split(";")[0])
         .join("; ")
     }
+  }
+  /** Sends the consent form back, with the boxes left checked and anything else the test changes. */
+  const answerConsent = (
+    page: Awaited<ReturnType<typeof consentPage>>,
+    user: string,
+    scopes: ReadonlyArray<string>,
+    changes: Record<string, string> = {}
+  ) => {
+    const { csrf, handle, offered } = page
+    const body = new URLSearchParams({ handle, csrf, offered, decision: "approve", ...changes })
+    for (const s of scopes) body.append("scope", s)
+    return call("/authorize", {
+      method: "POST",
+      headers: { ...form, cookie: `test_session=${user}; ${page.cookie}`, origin: ORIGIN },
+      body
+    })
   }
   /** Runs the whole connector flow: register, sign in, consent, code for tokens. */
   const connect = async (user: string, scope: string) => {
@@ -112,13 +131,7 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
 
     const page = await consentPage(url, user)
     expect(page.html).toContain("Allow Claude to tutor you?")
-    const body = new URLSearchParams({ handle: page.handle, csrf: page.csrf, decision: "approve" })
-    for (const s of scope.split(" ")) body.append("scope", s)
-    const approved = await call("/authorize", {
-      method: "POST",
-      headers: { ...form, cookie: `test_session=${user}; ${page.cookie}`, origin: ORIGIN },
-      body
-    })
+    const approved = await answerConsent(page, user, scope.split(" "))
     expect(approved.status).toBe(302)
     const back = new URL(approved.headers.get("location")!)
     expect(back.origin).toBe("https://claude.ai")
@@ -152,7 +165,10 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
     ).json<{ access_token: string; refresh_token: string }>()
 
   /** A personal token for Claude Code: signed with the app's own key, and known to the learner's object. */
-  const personalToken = async (user: "ada" | "bob") => {
+  const personalToken = async (
+    user: "ada" | "bob",
+    { agent = "claude_code", expiresInDays = 90 }: { readonly agent?: Agent; readonly expiresInDays?: number } = {}
+  ) => {
     const learner = await learnerFor(user)
     const object = objectOf(learner.learnerId)
     return runtime.runPromise(
@@ -160,9 +176,9 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
         const { token, ...minted } = yield* (yield* TokenEdgeVerifier).mint(learner)
         const { tokenId } = yield* object.mintCredential({
           name: "Laptop",
-          agent: "claude_code",
+          agent,
           scopes: ["tutor:read", "tutor:write"],
-          expiresInDays: 90,
+          expiresInDays,
           minted
         })
         return {
@@ -175,5 +191,5 @@ export const agentOf = ({ call, learnerFor, objectOf, runtime }: ReturnType<type
     )
   }
 
-  return { authorizeUrl, connect, consentPage, personalToken, pkce, refresh, register, rpc, tool }
+  return { answerConsent, authorizeUrl, connect, consentPage, personalToken, pkce, refresh, register, rpc, tool }
 }

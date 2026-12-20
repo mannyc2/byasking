@@ -2,20 +2,23 @@ import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
 import type { LearnerId } from "@tutor/domain"
 import type { JobView, LiveChange } from "@tutor/core"
 import { LearnerCommands } from "./commands.ts"
-import { dieOnDbError } from "./db/client.ts"
+import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
-import { checkQuota, LearnerLimits } from "./limits.ts"
 import { LiveHub } from "./live.ts"
+import { Reminders } from "./reminders.ts"
 import { CredentialsRepo } from "./repos/credentials.ts"
 import { EventJournal } from "./repos/events.ts"
 import { JobRepo } from "./repos/jobs.ts"
 import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
-import { OutboxRepo } from "./repos/outbox.ts"
+import { type OutboxChannel, OutboxRepo } from "./repos/outbox.ts"
 import { ProjectionStore } from "./repos/projection.ts"
+import { RateGate } from "./repos/rateGate.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
 import { isLearnerMethod, type LearnerMethodName, LearnerMethods, serve, type WireResult } from "./rpc.ts"
 import { makeStoreMethods } from "./storeAdapter.ts"
+import { makeAppendTurns } from "./transcriptUploads.ts"
+import { LearnerTx } from "./tx.ts"
 
 /** The object's one alarm. `none` clears it. */
 export class AlarmClock extends Context.Service<
@@ -25,7 +28,7 @@ export class AlarmClock extends Context.Service<
   }
 >()("@tutor/learner-store/object/AlarmClock") {}
 
-/** At most this many outbox rows go out per alarm; a full batch re-arms the alarm at once for the rest. */
+/** At most this many outbox rows go out per channel and alarm; as many as that re-arms the alarm at once for the rest. */
 export const DRAIN_BATCH = 100
 /** After a queue refuses a batch, the alarm tries again this much later. */
 export const DRAIN_RETRY = Duration.minutes(1)
@@ -47,7 +50,7 @@ export class LearnerObject extends Context.Service<
   LearnerObject,
   {
     readonly call: (method: string, input: unknown) => Effect.Effect<WireResult>
-    /** Closes stale sessions, sends ready outbox rows, prunes sent ones, and re-arms. */
+    /** Closes stale sessions, sends ready outbox rows, prunes what is spent, and re-arms. */
     readonly alarm: Effect.Effect<void>
   }
 >()("@tutor/learner-store/object/LearnerObject") {
@@ -62,19 +65,27 @@ export class LearnerObject extends Context.Service<
         const credentials = yield* CredentialsRepo
         const jobs = yield* JobRepo
         const transcripts = yield* TranscriptRepo
+        const appendTurns = yield* makeAppendTurns
         const sessions = yield* SessionRepo
         const outbox = yield* OutboxRepo
         const dispatcher = yield* OutboxDispatcher
         const live = yield* LiveHub
         const clock = yield* AlarmClock
-        yield* dieOnDbError(settings.ensure(learnerId))
+        const gate = yield* RateGate
+        const reminders = yield* Reminders
+        const tx = yield* LearnerTx
+        const { transaction } = yield* LearnerDb
 
         const arm = Effect.gen(function* () {
           const now = yield* DateTime.now
-          const due = Option.filter(yield* projections.nextDueAt, (d) => DateTime.isGreaterThan(d, now))
+          const due = yield* projections.nextDueAt(now)
           const send = yield* outbox.nextAvailableAt
           yield* clock.set(earliest([...Option.toArray(due), ...Option.toArray(send)]))
         })
+        yield* dieOnDbError(settings.ensure(learnerId))
+        // A deploy can change the fold. Everything below reads the tables it fills, so they are brought up to date first.
+        if (yield* dieOnDbError(tx.refresh)) yield* dieOnDbError(arm)
+
         const changed = (changes: ReadonlyArray<LiveChange>) => Effect.andThen(live.publish(changes), dieOnDbError(arm))
         const afterJob = (job: JobView) => Effect.as(changed([jobChanged(job)]), job)
 
@@ -102,8 +113,15 @@ export class LearnerObject extends Context.Service<
               Effect.map(settings.getSettings, (s) => ({ timeZone: s.timeZone, nudgesEnabled: s.nudgesEnabled }))
             )
           ),
-          setTimeZone: serve(M.setTimeZone, ({ timeZone }) => dieOnDbError(settings.setTimeZone(timeZone))),
-          setNudges: serve(M.setNudges, ({ enabled }) => dieOnDbError(settings.setNudges(enabled))),
+          // Which day a check counts for depends on the time zone, and with it when its skill is due.
+          setTimeZone: serve(M.setTimeZone, ({ timeZone }) =>
+            dieOnDbError(Effect.andThen(transaction(Effect.andThen(settings.setTimeZone(timeZone), tx.rebuild)), arm))
+          ),
+          setNudges: serve(M.setNudges, ({ enabled }) =>
+            dieOnDbError(
+              Effect.andThen(transaction(Effect.andThen(settings.setNudges(enabled), reminders.reschedule)), arm)
+            )
+          ),
           mintCredential: serve(M.mintCredential, ({ expiresInDays, ...input }) =>
             dieOnDbError(
               credentials.mint({
@@ -130,14 +148,7 @@ export class LearnerObject extends Context.Service<
             dieOnDbError(jobs.update(jobId, patch)).pipe(Effect.flatMap(afterJob))
           ),
           cancelJob: serve(M.cancelJob, ({ jobId }) => dieOnDbError(jobs.cancel(jobId)).pipe(Effect.flatMap(afterJob))),
-          appendTurns: serve(M.appendTurns, ({ turns }) =>
-            Effect.gen(function* () {
-              const limits = yield* LearnerLimits
-              const quota = checkQuota("turnsPerAppend", 0, turns.length, limits.maxTurnsPerAppend)
-              if (quota !== null) return yield* quota
-              return yield* dieOnDbError(transcripts.appendTurns(turns))
-            })
-          ),
+          appendTurns: serve(M.appendTurns, ({ principal, turns }) => dieOnDbError(appendTurns(principal, turns))),
           listTurns: serve(M.listTurns, ({ after, externalSessionId, limit }) =>
             dieOnDbError(transcripts.listTurns({ externalSessionId, limit, ...(after === null ? {} : { after }) }))
           )
@@ -148,26 +159,24 @@ export class LearnerObject extends Context.Service<
             ? methods[method](input).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
             : Effect.die(`The Learner object has no method ${method}`)
 
+        /** Sends a channel's ready rows. `refused`: its queue took none, or only some, of them. */
+        const drain = (channel: OutboxChannel) =>
+          outbox.drain(channel, dispatcher.send, DRAIN_BATCH).pipe(
+            Effect.map((sent) => (sent === DRAIN_BATCH ? "more" : "done")),
+            Effect.catchTag("OutboxDispatchFailed", (e) => Effect.as(Effect.logWarning(e.message), "refused"))
+          )
+
         const alarm = Effect.gen(function* () {
           yield* sessions.closeStale
-          const { nudgesEnabled } = yield* settings.getSettings
-          // With nudges off, ready reminders are marked sent without going out: they are dropped, not deferred.
-          const sent = yield* outbox
-            .drain(
-              (messages) =>
-                dispatcher.send(nudgesEnabled ? messages : messages.filter((m) => m.channel === "analytics")),
-              DRAIN_BATCH
-            )
-            .pipe(
-              Effect.asSome,
-              Effect.catchTag("OutboxDispatchFailed", (e) =>
-                Effect.as(Effect.logWarning(e.message), Option.none<number>())
-              )
-            )
+          // Each on its own: a queue that is down doesn't hold up the other.
+          const drained = [yield* drain("notification"), yield* drain("analytics")]
+          // A reminder that just went out makes room for the next one.
+          yield* transaction(reminders.reschedule)
           yield* outbox.prune
+          yield* gate.prune
           const now = yield* DateTime.now
-          if (Option.isNone(sent)) return yield* clock.set(Option.some(DateTime.addDuration(now, DRAIN_RETRY)))
-          if (sent.value === DRAIN_BATCH) return yield* clock.set(Option.some(now))
+          if (drained.includes("more")) return yield* clock.set(Option.some(now))
+          if (drained.includes("refused")) return yield* clock.set(Option.some(DateTime.addDuration(now, DRAIN_RETRY)))
           yield* arm
         }).pipe(dieOnDbError, Effect.withSpan("LearnerObject.alarm"))
 

@@ -17,20 +17,51 @@ const page = (title: string, body: string) => `<!doctype html>
 button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}input[type=email]{font:inherit;padding:.4rem;width:100%}
 .warn{background:#fff4e5;padding:.5rem .75rem;border-radius:.25rem}</style></head><body>${body}</body></html>`
 
-const htmlHeaders = (extra?: Headers) => {
-  const headers = new Headers(extra)
+const TURNSTILE = "https://challenges.cloudflare.com"
+
+/**
+ * What a form may reach besides this site. Chrome also holds the redirect after a form to `form-action`, so a consent
+ * page that left the app out would send the learner nowhere. An app's own scheme has no origin, and a policy can't name
+ * an IPv6 address, so those two go by scheme.
+ */
+const formTarget = (redirectUri: string) => {
+  const { hostname, origin, protocol } = new URL(redirectUri)
+  return origin === "null" || hostname.startsWith("[") ? protocol : origin
+}
+
+interface PageOptions {
+  readonly status?: number
+  readonly headers?: Headers
+  /** The page shows Cloudflare's Turnstile check, the only script any page runs. */
+  readonly turnstile?: boolean
+  /** Where the page's form ends up, for an app that is waiting for the answer. */
+  readonly redirectsTo?: string
+}
+
+const securityPolicy = ({ redirectsTo, turnstile = false }: PageOptions) =>
+  [
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    "base-uri 'none'",
+    `form-action 'self'${redirectsTo === undefined ? "" : ` ${formTarget(redirectsTo)}`}`,
+    "frame-ancestors 'none'",
+    ...(turnstile ? [`script-src ${TURNSTILE}`, `frame-src ${TURNSTILE}`] : [])
+  ].join("; ")
+
+const htmlHeaders = (options: PageOptions) => {
+  const headers = new Headers(options.headers)
   headers.set("content-type", "text/html; charset=utf-8")
   headers.set("x-frame-options", "DENY")
-  headers.set("content-security-policy", "frame-ancestors 'none'")
+  headers.set("x-content-type-options", "nosniff")
+  headers.set("referrer-policy", "no-referrer")
+  headers.set("content-security-policy", securityPolicy(options))
   headers.set("cache-control", "no-store")
   return headers
 }
 
 /** A page as a response. It goes through a web Response because the OAuth library's headers may set several cookies. */
-export const pageResponse = (html: string, options: { readonly status?: number; readonly headers?: Headers } = {}) =>
-  HttpServerResponse.fromWeb(
-    new Response(html, { status: options.status ?? 200, headers: htmlHeaders(options.headers) })
-  )
+export const pageResponse = (html: string, options: PageOptions = {}) =>
+  HttpServerResponse.fromWeb(new Response(html, { status: options.status ?? 200, headers: htmlHeaders(options) }))
 
 export const signInPage = (options: {
   readonly returnTo: string
@@ -48,7 +79,7 @@ ${options.error ? `<p class="warn">${escape(options.error)}</p>` : ""}
 ${
   Option.isSome(options.siteKey)
     ? `<div class="cf-turnstile" data-sitekey="${escape(options.siteKey.value)}"></div>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
+<script src="${TURNSTILE}/turnstile/v0/api.js" async defer></script>`
     : ""
 }
 <p><button type="submit">Email me a link</button></p></form>`
@@ -63,12 +94,13 @@ export const checkEmailPage = () =>
 export interface ConsentFacts {
   readonly clientName: string
   readonly clientDomain?: string | undefined
+  readonly redirectUri: string
   readonly redirectHost: string
   readonly redirectIsLoopback: boolean
   readonly scope: ReadonlyArray<string>
 }
 
-export const consentPage = (d: ConsentFacts, form: { handle: string; csrf: string; email: string }) =>
+export const consentPage = (d: ConsentFacts, form: { handle: string; csrf: string; offered: string; email: string }) =>
   page(
     `Allow ${d.clientName}?`,
     `<h1>Allow ${escape(d.clientName)} to tutor you?</h1>
@@ -78,6 +110,7 @@ ${d.redirectIsLoopback ? `<p class="warn"><strong>This sends access to an app on
 <form method="post">
 <input type="hidden" name="handle" value="${escape(form.handle)}">
 <input type="hidden" name="csrf" value="${escape(form.csrf)}">
+<input type="hidden" name="offered" value="${escape(form.offered)}">
 ${d.scope.map((s) => `<p><label><input type="checkbox" name="scope" value="${escape(s)}" checked> ${escape(SCOPE_TEXT[s] ?? s)}</label></p>`).join("\n")}
 <p><button name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button></p></form>`
   )

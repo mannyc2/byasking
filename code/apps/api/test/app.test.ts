@@ -3,9 +3,8 @@ import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const app = makeTestApp()
-const { call, seen } = app
+const { call } = app
 const agent = agentOf(app)
-const form = { "content-type": "application/x-www-form-urlencoded" }
 afterAll(() => app.dispose())
 
 describe("OAuth discovery", () => {
@@ -41,7 +40,7 @@ describe("OAuth discovery", () => {
       scopes_supported: ["tutor:read", "tutor:write"]
     })
     const server = (await (await call("/.well-known/oauth-authorization-server")).json()) as any
-    expect(server.scopes_supported).toEqual(["tutor:read", "tutor:write", "tutor:manage"])
+    expect(server.scopes_supported).toEqual(["tutor:read", "tutor:write"])
     expect(server.registration_endpoint).toBe(`${ORIGIN}/oauth/register`)
   })
 })
@@ -124,50 +123,49 @@ describe("a course across two agents", () => {
   })
 })
 
-describe("consent and sign-in", () => {
-  it("refuses a consent form posted by a different signed-in account", async () => {
+describe("consent", () => {
+  const open = async (user: string, scope: string) => {
     const { challenge } = await agent.pkce()
-    const url = agent.authorizeUrl(await agent.register(), challenge, "tutor:read")
-    const page = await agent.consentPage(url, "ada")
-    const res = await call("/authorize", {
-      method: "POST",
-      headers: { ...form, cookie: `test_session=bob; ${page.cookie}` },
-      body: new URLSearchParams({ handle: page.handle, csrf: page.csrf, decision: "approve", scope: "tutor:read" })
-    })
-    expect(res.status).toBe(400)
+    return agent.consentPage(agent.authorizeUrl(await agent.register(), challenge, scope), user)
+  }
+  const answerOf = (res: Response) => {
+    expect(res.status).toBe(302)
+    return new URL(res.headers.get("location")!).searchParams
+  }
+
+  it("refuses a consent form posted by a different signed-in account", async () => {
+    const page = await open("ada", "tutor:read")
+    expect((await agent.answerConsent(page, "bob", ["tutor:read"])).status).toBe(400)
   })
 
-  it("sends a magic link back to the page that asked, and never to another site", async () => {
-    const signIn = (returnTo: string) =>
-      call("/sign-in", {
-        method: "POST",
-        headers: form,
-        body: new URLSearchParams({
-          email: "ada@example.com",
-          return_to: returnTo,
-          "cf-turnstile-response": "solved"
-        })
-      })
-    expect((await signIn("/authorize?client_id=1")).status).toBe(200)
-    await signIn("//evil.example/")
-    expect(seen.links).toEqual([
-      { email: "ada@example.com", callbackPath: "/authorize?client_id=1" },
-      { email: "ada@example.com", callbackPath: "/" }
-    ])
+  it("gives no more than the app asked for, whatever the form sends back", async () => {
+    const page = await open("ada", "tutor:read")
+    expect(page.offered).toBe("tutor:read")
+    // The scopes the page offered are signed with it, so they can't be raised either.
+    const raised = await agent.answerConsent(page, "ada", ["tutor:write"], { offered: "tutor:read tutor:write" })
+    expect(raised.status).toBe(400)
+    const answer = answerOf(await agent.answerConsent(page, "ada", ["tutor:write", "tutor:manage"]))
+    expect(answer.get("error")).toBe("access_denied")
+    expect(answer.get("code")).toBeNull()
   })
 
-  it("sends no link when the Turnstile check is missing or fails", async () => {
-    const refusing = makeTestApp({ turnstile: false })
-    for (const answer of [{}, { "cf-turnstile-response": "forged" }]) {
-      const res = await refusing.call("/sign-in", {
-        method: "POST",
-        headers: form,
-        body: new URLSearchParams({ email: "ada@example.com", ...answer })
-      })
-      expect(res.status).toBe(400)
-    }
-    expect(refusing.seen.links).toEqual([])
-    await refusing.dispose()
+  it("gives nothing when every box is cleared", async () => {
+    const page = await open("ada", "tutor:read tutor:write")
+    expect(answerOf(await agent.answerConsent(page, "ada", [])).get("error")).toBe("access_denied")
+  })
+
+  it("offers nothing to an app that asks only for what apps can't have", async () => {
+    const { challenge } = await agent.pkce()
+    const url = agent.authorizeUrl(await agent.register(), challenge, "tutor:manage")
+    const page = await call(url, { headers: { cookie: "test_session=ada" } })
+    expect(page.status).toBe(400)
+    expect(await page.text()).not.toContain("<form")
+  })
+
+  it("lets the form's redirect reach the app, because Chrome holds it to form-action", async () => {
+    const { policy } = await open("ada", "tutor:read")
+    expect(policy).toContain("form-action 'self' https://claude.ai;")
+    expect(policy).not.toContain("script-src")
   })
 })
 

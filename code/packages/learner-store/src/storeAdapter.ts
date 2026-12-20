@@ -17,13 +17,16 @@ import { IdempotencyRepo } from "./repos/idempotency.ts"
 import { JobRepo } from "./repos/jobs.ts"
 import { RateGate } from "./repos/rateGate.ts"
 import { StoreMethods, type StoreMethodName } from "./storeRpc.ts"
-import { LearnerTx } from "./tx.ts"
+import { LearnerTx, type LogRead } from "./tx.ts"
 import { serve, type WireResult } from "./wire.ts"
 
 const wrapRefusal = <E>(error: E | IdempotencyConflict | RateLimited | QuotaExceeded): E | WriteRefused =>
   error instanceof IdempotencyConflict || error instanceof RateLimited || error instanceof QuotaExceeded
     ? new WriteRefused({ reason: error })
     : error
+
+/** The longest page `export_my_data` gives. */
+const MAX_EXPORT_PAGE = 500
 
 /**
  * Serves `@tutor/core`'s `LearnerStore` and `JobRunner` methods inside the Learner object, sharing the object's
@@ -40,10 +43,13 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
   const journal = yield* EventJournal
   const jobs = yield* JobRepo
 
-  /** Builds a `@tutor/core` `LearnerStore` bound to `principal`, using the object's atomic `LearnerTx`. */
-  const storeFor = (principal: Principal): Effect.Effect<LearnerStore["Service"]> => {
+  /**
+   * Builds a `@tutor/core` `LearnerStore` bound to `principal`, using the object's atomic `LearnerTx`. `log` fetches the
+   * events its read needs: history and export are the only ones that look at any.
+   */
+  const storeFor = (principal: Principal, log?: LogRead): Effect.Effect<LearnerStore["Service"]> => {
     const coreTx = CoreLearnerTx.of({
-      read: dieOnDbError(tx.read(principal)),
+      read: dieOnDbError(tx.read(principal, log)),
       write: <A, E>(write: LearnerWrite<A, E>): Effect.Effect<A, E | WriteRefused> =>
         tx
           .write(
@@ -76,8 +82,11 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
     )
   }
 
-  const runStore = <A, E>(principal: Principal, f: (store: LearnerStore["Service"]) => Effect.Effect<A, E>) =>
-    Effect.flatMap(storeFor(principal), f)
+  const runStore = <A, E>(
+    principal: Principal,
+    f: (store: LearnerStore["Service"]) => Effect.Effect<A, E>,
+    log?: LogRead
+  ) => Effect.flatMap(storeFor(principal, log), f)
 
   const encodeJob = Schema.encodeEffect(StartJobRequest)
   const decodeJobView = Schema.decodeUnknownEffect(Schema.toCodecJson(JobView))
@@ -88,12 +97,12 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
     request: StartJobRequest
   ) {
     const args = yield* Effect.orDie(encodeJob(request))
-    const job = yield* db
+    const started = yield* db
       .transaction(
         Effect.gen(function* () {
           const argsHash = yield* idempotency.argsHash("start_import_job", args)
           const seen = yield* idempotency.lookup({ key: request.eventId, tool: "start_import_job", argsHash })
-          if (Option.isSome(seen)) return yield* Effect.orDie(decodeJobView(seen.value))
+          if (Option.isSome(seen)) return { job: yield* Effect.orDie(decodeJobView(seen.value)), replayed: true }
           if (yield* journal.hasEvent(request.eventId)) return yield* new IdempotencyConflict({ key: request.eventId })
           const limits = yield* LearnerLimits
           yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
@@ -109,11 +118,12 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
             argsHash,
             result: yield* Effect.orDie(encodeJobView(created))
           })
-          return created
+          return { job: created, replayed: false }
         })
       )
       .pipe(dieOnDbError, Effect.mapError(wrapRefusal))
-    return yield* afterJob(job)
+    // A retry gets the first answer. Nothing changed, so no page hears of it.
+    return started.replayed ? started.job : yield* afterJob(started.job)
   })
 
   const M = StoreMethods
@@ -122,9 +132,16 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
     getCourse: serve(M.getCourse, ({ input, principal }) => runStore(principal, (s) => s.getCourse(input))),
     getDueReviews: serve(M.getDueReviews, ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input))),
     getSkillHistory: serve(M.getSkillHistory, ({ input, principal }) =>
-      runStore(principal, (s) => s.getSkillHistory(input))
+      runStore(principal, (s) => s.getSkillHistory(input), journal.readBySkill(input.courseId, input.skillId))
     ),
-    exportMyData: serve(M.exportMyData, ({ input, principal }) => runStore(principal, (s) => s.exportMyData(input))),
+    exportMyData: serve(M.exportMyData, ({ input, principal }) =>
+      runStore(
+        principal,
+        (s) => s.exportMyData(input),
+        // One more than a page holds, which is how the store knows there is a next one.
+        journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
+      )
+    ),
     createCourse: serve(M.createCourse, ({ input, principal }) => runStore(principal, (s) => s.createCourse(input))),
     deleteCourse: serve(M.deleteCourse, ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input))),
     startSession: serve(M.startSession, ({ input, principal }) => runStore(principal, (s) => s.startSession(input))),

@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect"
+import * as Reactivity from "effect/reactivity/Reactivity"
 import type { SqlError } from "effect/sql/SqlError"
 import * as D1Client from "@effect/sql-d1/D1Client"
 import type { EmptyRelations } from "drizzle-orm"
@@ -33,27 +34,39 @@ export class AuthDb extends Context.Service<
     readonly batch: (statements: ReadonlyArray<BatchStatement>) => Effect.Effect<void, SqlError>
   }
 >()("@tutor/auth/db/client/AuthDb") {
-  /**
-   * Production: Drizzle over `D1Client`, with every query logged through Effect. The caller provides the client,
-   * built from the D1 session for the request's `x-d1-bookmark` so reads after a write see it.
-   */
-  static readonly layer = Layer.effect(
-    AuthDb,
-    Effect.gen(function* () {
-      const client = yield* D1Client.D1Client
-      const db = yield* D1Drizzle.make({})
-      return AuthDb.of({
-        db,
-        batch: (statements) =>
-          Effect.asVoid(
-            client.batch(
-              statements.map((s) => {
-                const { sql, params } = s.toSQL()
-                return client.unsafe(sql, params)
-              })
-            )
+  /** Drizzle over the `D1Client` at hand. */
+  static readonly make = Effect.gen(function* () {
+    const client = yield* D1Client.D1Client
+    const db = yield* D1Drizzle.make({})
+    return AuthDb.of({
+      db,
+      batch: (statements) =>
+        Effect.asVoid(
+          client.batch(
+            statements.map((s) => {
+              const { sql, params } = s.toSQL()
+              return client.unsafe(sql, params)
+            })
           )
-      })
+        )
     })
-  ).pipe(Layer.provide(Layer.merge(D1Drizzle.DefaultServices, EffectLogger.layer)))
+  })
+
+  /** What every database shares, whichever session it reads: query logging, Drizzle's cache and reactivity. */
+  static readonly layerShared = Layer.mergeAll(D1Drizzle.DefaultServices, Reactivity.layer).pipe(
+    Layer.provideMerge(EffectLogger.layer)
+  )
+
+  /**
+   * The database on one D1 session, for as long as the scope. The caller opens the session from the request's
+   * `x-d1-bookmark` so reads after a write see it, and builds {@link AuthDb.layerShared} once for all of them.
+   */
+  static readonly fromD1 = Effect.fn("AuthDb.fromD1")(function* (database: D1Database) {
+    return yield* Effect.provideService(AuthDb.make, D1Client.D1Client, yield* D1Client.make({ db: database }))
+  })
+
+  /** The database on the `D1Client` it is given. */
+  static readonly layer = Layer.effect(AuthDb, AuthDb.make).pipe(
+    Layer.provide(Layer.merge(D1Drizzle.DefaultServices, EffectLogger.layer))
+  )
 }

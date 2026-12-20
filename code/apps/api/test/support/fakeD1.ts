@@ -5,6 +5,8 @@ export interface D1Log {
   /** The bookmark or constraint each session was opened with. */
   readonly opened: Array<string | undefined>
   queries: number
+  /** A bookmark no session can start from. */
+  refuses?: string
 }
 
 /**
@@ -42,6 +44,7 @@ export const fakeD1 = (db: DatabaseSync = new DatabaseSync(":memory:")): { d1: D
     },
     dump: async () => new ArrayBuffer(0),
     withSession: (constraint?: string) => {
+      if (constraint !== undefined && constraint === log.refuses) throw new Error("D1_ERROR: bookmark is too old")
       log.opened.push(constraint)
       const before = log.queries
       return {

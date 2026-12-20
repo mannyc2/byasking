@@ -37,12 +37,19 @@ const showConsent = Effect.gen(function* () {
     return HttpServerResponse.redirect(`/sign-in?${new URLSearchParams({ return_to: request.url })}`)
   }
   const { facts, handle, headers } = yield* (yield* OAuthServer).beginConsent(yield* webRequest)
-  const csrf = yield* (yield* CsrfService).sign(handle, user.value.id)
-  const asked = facts.scope.filter(isGrantable)
-  return pageResponse(
-    consentPage({ ...facts, scope: asked.length > 0 ? asked : GRANTABLE }, { handle, csrf, email: user.value.email }),
-    { headers }
-  )
+  // An app that names no scope gets the usual ones to choose from. One that names some is offered nothing more.
+  const scope = facts.scope.length === 0 ? GRANTABLE : facts.scope.filter(isGrantable)
+  if (scope.length === 0) {
+    return pageResponse(errorPage("This app asked only for access that the tutor doesn't give to apps."), {
+      status: 400
+    })
+  }
+  const offered = scope.join(" ")
+  const csrf = yield* (yield* CsrfService).sign({ handle, userId: user.value.id, offered })
+  return pageResponse(consentPage({ ...facts, scope }, { handle, csrf, offered, email: user.value.email }), {
+    headers,
+    redirectsTo: facts.redirectUri
+  })
 }).pipe(Effect.catchTag("ConsentRefused", (error) => Effect.succeed(refused(error))))
 
 /** The learner's answer on that page. */
@@ -54,23 +61,33 @@ const answerConsent = Effect.gen(function* () {
   )
   const field = (name: string) => Option.getOrElse(UrlParams.getFirst(form, name), () => "")
   const handle = field("handle")
+  const offered = field("offered")
   const user = yield* (yield* WebAccounts).currentUser
-  if (Option.isNone(user) || !(yield* (yield* CsrfService).verify(handle, user.value.id, field("csrf")))) {
+  if (
+    Option.isNone(user) ||
+    !(yield* (yield* CsrfService).verify({ handle, userId: user.value.id, offered }, field("csrf")))
+  ) {
     return pageResponse(
       errorPage("This page expired or belongs to another sign-in. Start connecting again from your app."),
       { status: 400 }
     )
   }
   const oauth = yield* OAuthServer
-  if (field("decision") !== "approve") return redirectWith(yield* oauth.denyConsent(request, handle))
+  const shown = offered.split(" ")
+  const scopes = UrlParams.getAll(form, "scope")
+    .filter(isGrantable)
+    .filter((scope) => shown.includes(scope))
+  // Pressing Allow with every box cleared allows nothing.
+  if (field("decision") !== "approve" || scopes.length === 0) {
+    return redirectWith(yield* oauth.denyConsent(request, handle))
+  }
 
   // The grant carries the learner's id, so no later MCP call has to look the account up.
   const { jurisdiction, learnerId } = yield* learnerOf(user.value)
-  const chosen = UrlParams.getAll(form, "scope").filter(isGrantable)
   return redirectWith(
     yield* oauth.approveConsent(request, handle, {
       userId: user.value.id,
-      scopes: chosen.length > 0 ? chosen : ["tutor:read"],
+      scopes,
       props: (client) => ({ learnerId, jurisdiction, agent: agentOf(client) })
     })
   )

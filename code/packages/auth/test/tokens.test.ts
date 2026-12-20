@@ -139,6 +139,24 @@ describe("key rotation", () => {
     })
   )
 
+  it.effect.each(["0", "-1", "10000", "2147483647"])("refuses version %s before looking any key up", (version) =>
+    Effect.gen(function* () {
+      const looked: Array<string> = []
+      const env = ConfigProvider.fromEnvRecord({ TOKEN_EDGE_KEY_VERSION: version, TOKEN_EDGE_KEY: "key-one" })
+      const watched = ConfigProvider.make((path) => {
+        looked.push(path.join("_"))
+        return env.load(path)
+      })
+      const error = yield* Layer.build(TokenKeyRing.layerConfig).pipe(
+        Effect.provide(ConfigProvider.layer(watched)),
+        Effect.scoped,
+        Effect.flip
+      )
+      expect(error._tag).toBe("TokenKeyRingInvalid")
+      expect(looked.filter((name) => name !== "TOKEN_EDGE_KEY_VERSION")).toEqual([])
+    })
+  )
+
   it.effect("refuses a ring without a key for its active version", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(TokenKeyRing.make(2, [[1, secret("k")]]))

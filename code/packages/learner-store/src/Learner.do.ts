@@ -8,7 +8,8 @@ import { LearnerId } from "@tutor/domain"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { layerDurableObject } from "./db/durableObject.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
-import { LIVE_TAG, LiveAttachment, LiveHub, readLiveRequest } from "./live.ts"
+import { closeReply, LIVE_TAG, LiveAttachment, LiveHub, readLiveRequest } from "./live.ts"
+import { learnerMigrations } from "./migrations.ts"
 import { AlarmClock, LearnerObject } from "./object.ts"
 import { AnalyticsKey } from "./repos/outbox.ts"
 import type { WireResult } from "./rpc.ts"
@@ -26,9 +27,6 @@ export interface LearnerShape {
  */
 export class Learner extends Cloudflare.DurableObject<Learner, LearnerShape>()("Learner") {}
 
-/** The generated migrations, relative to where Alchemy runs (`apps/infra`). Read at deploy, embedded in the bundle. */
-export const LEARNER_MIGRATIONS_PATH = "../../packages/learner-store/drizzle"
-
 /** The analytics key and the scheduler, from the Worker's environment. */
 const environment = Layer.mergeAll(
   AnalyticsKey.layerConfig.pipe(Layer.provide(Mac.layerWebCrypto), Layer.provide(SecureRandom.layerWebCrypto)),
@@ -40,7 +38,7 @@ const refuse = (status: number, message: string) =>
 
 export default Learner.make(
   Effect.gen(function* () {
-    const migrations = yield* Cloudflare.SqlMigrations(LEARNER_MIGRATIONS_PATH)
+    const migrations = yield* learnerMigrations
     const dispatcher = yield* OutboxDispatcher
     // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- Alchemy runs the inner Effect once per activation
     return Effect.gen(function* () {
@@ -61,13 +59,13 @@ export default Learner.make(
             })
           )
       })
-      // Built once per activation, in the activation's scope: migrations apply here, before any method runs, and
-      // the live hub's subscriber lives as long as the object stays awake.
+      const liveSockets = inRuntime(state.getWebSockets(LIVE_TAG))
+      // Built once per activation, in the activation's scope: migrations apply here, before any method runs.
       const services = yield* Layer.build(
         LearnerObject.layer(name.value).pipe(
           Layer.provide(learnerServices),
           Layer.provide(environment),
-          Layer.provide(LiveHub.layer(inRuntime(state.getWebSockets(LIVE_TAG)))),
+          Layer.provide(LiveHub.layer(liveSockets)),
           Layer.provide(layerDurableObject(migrations)),
           Layer.provide(Layer.succeed(AlarmClock, clock)),
           Layer.provide(Layer.succeed(OutboxDispatcher, dispatcher)),
@@ -84,7 +82,8 @@ export default Learner.make(
         fetch: Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           const url = new URL(request.url, "https://learner.internal")
-          const live = readLiveRequest(url, (header) => request.headers[header.toLowerCase()] ?? null)
+          const { length: open } = yield* liveSockets
+          const live = readLiveRequest(url, (header) => request.headers[header.toLowerCase()] ?? null, open)
           if (Result.isFailure(live)) return refuse(live.failure.status, live.failure.message)
           if (live.success.learnerId !== name.value) return refuse(401, "This socket isn't for this learner.")
           const [response, socket] = yield* Cloudflare.upgrade({ tags: [LIVE_TAG] })
@@ -92,9 +91,11 @@ export default Learner.make(
           return response
         }),
         webSocketMessage: () => Effect.void,
-        webSocketClose: (socket: Cloudflare.WebSocket, code: number, reason: string) =>
-          // 1005 and 1006 can't be sent back; any other code is echoed to finish the close.
-          code === 1005 || code === 1006 ? Effect.void : socket.close(code, reason),
+        // Answering finishes the close. It can throw when the page has gone already, and then there is nothing to do.
+        webSocketClose: (socket: Cloudflare.WebSocket, code: number, reason: string) => {
+          const reply = closeReply(code, reason)
+          return Effect.ignoreCause(socket.close(reply.code, reply.reason))
+        },
         webSocketError: () => Effect.void
       }
     })

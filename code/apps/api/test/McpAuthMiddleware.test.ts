@@ -1,8 +1,13 @@
 import { afterAll, describe, expect, it } from "vitest"
-import { neededScope } from "../src/auth/middleware.ts"
+import { Effect, Layer, Option } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { TokenEdgeVerifier } from "@tutor/auth"
+import { LearnerId } from "@tutor/domain"
+import { isCrossSite, neededScope } from "../src/auth/middleware.ts"
+import { TokenVerifierLive } from "../src/auth/tokenKeys.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { bookmarkAt } from "./support/fakeD1.ts"
-import { makeTestApp } from "./support/harness.ts"
+import { ConfigTest, CryptoTest, makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const base64Name = (name: string) => `=?base64?${Buffer.from(name).toString("base64")}?=`
 
@@ -79,11 +84,85 @@ describe("scopes and limits", () => {
     const app = makeTestApp({ allow: () => false })
     const agent = agentOf(app)
     const { learnerId, token, tokenId } = await agent.personalToken("ada")
-    const res = await agent.rpc(token, "tools/list")
+    const res = await agent.rpc(token, "tools/call", { name: "list_courses", arguments: {} })
     expect(res.status).toBe(429)
     expect(res.headers.get("retry-after")).toBe("60")
     expect(app.seen.limited).toEqual([`${learnerId}:${tokenId}`])
+
+    // Finding out what there is doesn't count, and a call can't pass itself off as that.
+    expect((await agent.rpc(token, "tools/list")).status).toBe(200)
+    expect((await agent.rpc(token, "server/discover")).status).toBe(200)
+    const disguised = await agent.rpc(
+      token,
+      "tools/call",
+      { name: "list_courses", arguments: {} },
+      { "mcp-method": "tools/list" }
+    )
+    expect(disguised.status).toBe(400)
+    expect(app.seen.limited).toHaveLength(1)
     await app.dispose()
+  })
+
+  it("refuses a scope apps can't have without asking them to step up to it", async () => {
+    const app = makeTestApp()
+    const agent = agentOf(app)
+    const { access_token } = await agent.connect("ada", "tutor:read tutor:write")
+    const res = await agent.rpc(access_token, "tools/call", {
+      name: "delete_course",
+      arguments: { eventId: ev(1), courseId: "logic" }
+    })
+    expect(res.status).toBe(403)
+    expect(res.headers.get("www-authenticate")).toBeNull()
+    expect(res.json.error).toBe("not_for_apps")
+    await app.dispose()
+  })
+})
+
+describe("token key rotation", () => {
+  const keyed = (TOKEN_EDGE_KEY_VERSION: string, TOKEN_EDGE_KEY: string, TOKEN_EDGE_KEY_PREVIOUS?: string) =>
+    ConfigTest({
+      TOKEN_EDGE_KEY_VERSION,
+      TOKEN_EDGE_KEY,
+      ...(TOKEN_EDGE_KEY_PREVIOUS === undefined ? {} : { TOKEN_EDGE_KEY_PREVIOUS })
+    })
+  const on = <A>(config: ReturnType<typeof keyed>, use: (verifier: TokenEdgeVerifier["Service"]) => Effect.Effect<A>) =>
+    Effect.runPromise(
+      Effect.flatMap(TokenEdgeVerifier, use).pipe(
+        Effect.provide(TokenVerifierLive.pipe(Layer.provide(Layer.merge(config, CryptoTest))))
+      )
+    )
+  const learner = { learnerId: LearnerId.make("lrn_ada"), jurisdiction: "g" as const }
+
+  it("signs with the current key, and takes the one before it until the next rotation", async () => {
+    const first = await on(keyed("1", "key-one"), (verifier) => verifier.mint(learner))
+    const second = keyed("2", "key-two", "key-one")
+    expect((await on(second, (verifier) => verifier.mint(learner))).token).toMatch(/^stp_2_/)
+    expect(Option.isSome(await on(second, (verifier) => verifier.verifyEdge(first.token)))).toBe(true)
+    const third = keyed("3", "key-three", "key-two")
+    expect(Option.isSome(await on(third, (verifier) => verifier.verifyEdge(first.token)))).toBe(false)
+  })
+})
+
+describe("isCrossSite", () => {
+  const from = (method: string, headers: Record<string, string>) =>
+    isCrossSite(HttpServerRequest.fromWeb(new Request(`${ORIGIN}/api/courses`, { method, headers })))
+
+  it("lets a read through unless something says it came from elsewhere", () => {
+    expect(from("GET", {})).toBe(false)
+    expect(from("GET", { "sec-fetch-site": "none" })).toBe(false)
+    expect(from("GET", { "sec-fetch-site": "same-origin" })).toBe(false)
+    expect(from("GET", { "sec-fetch-site": "same-site" })).toBe(true)
+    expect(from("GET", { "sec-fetch-site": "cross-site", origin: ORIGIN })).toBe(true)
+    expect(from("GET", { origin: "https://evil.test" })).toBe(true)
+  })
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])("makes a %s show that it came from here", (method) => {
+    expect(from(method, {})).toBe(true)
+    expect(from(method, { "sec-fetch-site": "none" })).toBe(true)
+    expect(from(method, { origin: "null" })).toBe(true)
+    expect(from(method, { "sec-fetch-site": "same-origin", origin: "https://evil.test" })).toBe(true)
+    expect(from(method, { origin: ORIGIN })).toBe(false)
+    expect(from(method, { "sec-fetch-site": "same-origin" })).toBe(false)
   })
 })
 
@@ -104,8 +183,19 @@ describe("the D1 bookmark on /api/*", () => {
   })
 
   it("starts a fresh session for a bookmark D1 couldn't have given", async () => {
+    const hex = "0".repeat(32)
+    for (const bookmark of ["first-primary'; --", "0".repeat(33), `${hex}0-1`, [hex, hex, hex, hex, "0"].join("-")]) {
+      seen.d1.opened.length = 0
+      expect((await call("/api/whoami", { headers: { ...ada, "x-d1-bookmark": bookmark } })).status).toBe(200)
+      expect(seen.d1.opened, bookmark).toEqual(["first-unconstrained"])
+    }
+  })
+
+  it("starts a fresh session when D1 won't open one from a stale bookmark", async () => {
+    const stale = "00000001-00000002"
+    seen.d1.refuses = stale
     seen.d1.opened.length = 0
-    expect((await call("/api/whoami", { headers: { ...ada, "x-d1-bookmark": "first-primary'; --" } })).status).toBe(200)
+    expect((await call("/api/whoami", { headers: { ...ada, "x-d1-bookmark": stale } })).status).toBe(200)
     expect(seen.d1.opened).toEqual(["first-unconstrained"])
   })
 

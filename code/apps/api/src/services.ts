@@ -20,11 +20,14 @@ export class Learners extends Context.Service<
   }
 >()("@tutor/api/services/Learners") {}
 
-/** A coarse per-token limit at the edge, so a runaway client is stopped before it wakes a learner's object. */
+/** Limits at the edge, so a runaway client is stopped before it wakes a learner's object or sends mail. */
 export class EdgeLimiter extends Context.Service<
   EdgeLimiter,
   {
+    /** A coarse limit on calls, per token or per address they come from. */
     readonly allow: (key: string) => Effect.Effect<boolean>
+    /** A tight limit on sign-in mail, so nobody can fill a stranger's inbox. */
+    readonly allowMail: (email: string) => Effect.Effect<boolean>
   }
 >()("@tutor/api/services/EdgeLimiter") {}
 
@@ -33,8 +36,12 @@ export interface User {
   readonly email: string
 }
 
-/** Web sign-in, kept by Better Auth. Every method answers for the request it's called in. */
-// oxlint-disable-next-line effecttsgo/leaking-requirements -- the request differs per call, so it can't come from the layer
+/**
+ * Web sign-in, kept by Better Auth. Every method answers for the request it's called in, so that one can't come from the
+ * layer.
+ *
+ * @effect-expect-leaking HttpServerRequest
+ */
 export class WebAccounts extends Context.Service<
   WebAccounts,
   {

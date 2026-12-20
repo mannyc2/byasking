@@ -1,5 +1,5 @@
 import { Context, Duration, Effect, Layer } from "effect"
-import { eq } from "drizzle-orm"
+import { eq, lt } from "drizzle-orm"
 import { RateLimited } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { rateBuckets } from "../db/schema.ts"
@@ -15,6 +15,8 @@ export class RateGate extends Context.Service<
   RateGate,
   {
     readonly take: (key: string, limit: Limit) => Effect.Effect<void, DbError | RateLimited>
+    /** Deletes the buckets that have filled up again: a missing one allows just as much. */
+    readonly prune: Effect.Effect<void, DbError>
   }
 >()("@tutor/learner-store/repos/rateGate") {
   static readonly layer = Layer.effect(
@@ -43,7 +45,11 @@ export class RateGate extends Context.Service<
           .onConflictDoUpdate({ target: rateBuckets.key, set: { tat: next } })
       })
 
-      return RateGate.of({ take })
+      const prune = Effect.flatMap(nowMs, (now) =>
+        Effect.asVoid(db.delete(rateBuckets).where(lt(rateBuckets.tat, now)))
+      ).pipe(Effect.withSpan("RateGate.prune"))
+
+      return RateGate.of({ take, prune })
     })
   )
 }

@@ -1,4 +1,5 @@
 import * as Alchemy from "alchemy"
+import * as Output from "alchemy/Output"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { Config, Effect } from "effect"
 import ApiLive, { Api } from "@tutor/api/worker"
@@ -39,10 +40,12 @@ export default Alchemy.Stack(
     yield* Cloudflare.Email.SendingSubdomain("SignInMail", { zoneId: zone.zoneId, name: host })
 
     // Both alerts for cron and dead-letter failures (owner, Dec 16): the emailed one counts failure lines in
-    // Workers Logs; the Analytics Engine count backs it for when logs are sampled. Each failure writes both.
+    // Workers Logs; the Analytics Engine count backs it for when logs are sampled. Each failure writes both. Every
+    // stage's logs are in the one dataset, so the query names this stage's Worker.
     yield* Cloudflare.Alerting.CustomAlert("FailureLogs", {
-      query: `SELECT count() AS value FROM logs.workersLogs
-              WHERE accountTag = '${accountId}' AND level = 'error' AND message LIKE '%"event":"failure"%'`,
+      query: Output.interpolate`SELECT count() AS value FROM logs.workersLogs
+              WHERE accountTag = '${accountId}' AND scriptName = '${api.workerName}'
+              AND level = 'error' AND message LIKE '%"event":"failure"%'`,
       trigger: { type: "threshold", operator: ">", value: 0, window: "5m" },
       every: "5m",
       mechanisms: { email: [{ id: alertEmail }] }
@@ -71,6 +74,6 @@ export default Alchemy.Stack(
     })
 
     return { url: web.url, api: api.url }
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the stack's entry point
+    // @effect-diagnostics-next-line strictEffectProvide:off -- the stack's entry point
   }).pipe(Effect.provide(ApiLive))
 )

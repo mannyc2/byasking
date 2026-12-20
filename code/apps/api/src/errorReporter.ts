@@ -15,28 +15,22 @@ export class FailureCounter extends Context.Service<
   }
 >()("@tutor/api/errorReporter/FailureCounter") {}
 
+/** A failure as one JSON line. Its `event` and `level` are what the stack's log alert matches on (apps/infra/alchemy.run.ts). */
+export const failureLine = (
+  fields: Readonly<Record<string, unknown>> & { readonly kind: string; readonly message: string }
+) => JSON.stringify({ ...fields, level: "error", event: "failure" })
+
 /**
  * Records each failure twice, because the owner chose both alerts: one JSON line in Workers Logs, and one data point in
  * Analytics Engine. Effect leaves out errors marked `ErrorReporter.ignore`, which every expected domain error is, and
  * reports the same error only once however many layers see it.
- *
- * The line's `event` and `level` are what the stack's log alert matches on (apps/infra/alchemy.run.ts).
  */
 export const ErrorReporterLive = ErrorReporter.layer([
   Effect.gen(function* () {
     const counter = yield* FailureCounter
     const log = yield* Console.Console
     return ErrorReporter.make(({ attributes, cause, error }) => {
-      log.error(
-        JSON.stringify({
-          ...attributes,
-          level: "error",
-          event: "failure",
-          kind: error.name,
-          message: error.message,
-          cause: Cause.pretty(cause)
-        })
-      )
+      log.error(failureLine({ ...attributes, kind: error.name, message: error.message, cause: Cause.pretty(cause) }))
       counter.writeDataPoint({ indexes: [error.name], blobs: [error.name], doubles: [1] })
     })
   })

@@ -1,8 +1,22 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Ref } from "effect"
 import { JobId, TokenId } from "@tutor/domain"
 import { CreateCourse, type Principal, StartJobRequest } from "@tutor/core"
-import { ALGEBRA, client, enroll, EQS, execute, key, principal, TestLearner, VARS } from "./support.ts"
+import {
+  ALGEBRA,
+  client,
+  enroll,
+  EQS,
+  execute,
+  fakeSocket,
+  key,
+  LEARNER,
+  principal,
+  receivedBy,
+  Recorded,
+  TestLearner,
+  VARS
+} from "./support.ts"
 
 const newCourse = CreateCourse.make({
   eventId: key(1),
@@ -62,9 +76,13 @@ describe("an import job", () => {
   it.effect("starts once per eventId", () =>
     Effect.gen(function* () {
       yield* execute(1, enroll())
+      const page = fakeSocket({ learnerId: LEARNER, tokenId: "tok_a", courseId: null })
+      yield* Recorded.use((r) => Ref.set(r.sockets, [page]))
       const job = yield* importOf(2)
       expect(job).toMatchObject({ kind: "ImportSession", status: "working" })
       expect(yield* importOf(2)).toEqual(job)
+      // The retry moved nothing, so the open pages hear of the job once.
+      expect(receivedBy(page)).toEqual([{ _tag: "JobChanged", jobId: job.jobId, status: "working" }])
       expect(yield* client.listJobs({ limit: 10 })).toHaveLength(1)
       expect(yield* Effect.flip(importOf(2, "conv-2"))).toMatchObject({ _tag: "WriteRefused" })
       expect(yield* Effect.flip(importOf(1))).toMatchObject({ _tag: "WriteRefused" })

@@ -12,13 +12,17 @@ import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SCOPES } from "@tutor/capability"
 import { isPersonalToken } from "@tutor/auth"
 import { Jurisdiction, Principal, type Scope } from "@tutor/core"
-import { Agent, LearnerId, TokenId } from "@tutor/domain"
+import { LearnerId, TokenId } from "@tutor/domain"
 import { WorkerConfig } from "../config.ts"
 import { type KvBackend, kvNamespace } from "../oauthStore.ts"
 import { siteOrigin } from "../site.ts"
 import type { ConsentFacts } from "../pages.ts"
+import { agentsOfGrants, type ConnectedAgent } from "./grants.ts"
 
-/** Scopes OAuth grants. Manage needs a step-up of its own. */
+/**
+ * Scopes OAuth grants, and the only ones it advertises. `tutor:manage` would need a fresh sign-in of its own, which the
+ * consent page can't ask for yet, so an app that needs it is refused instead of sent round to ask again.
+ */
 export const GRANTABLE: ReadonlyArray<Scope> = ["tutor:read", "tutor:write"]
 export const isGrantable = (scope: string): scope is Scope => GRANTABLE.some((s) => s === scope)
 
@@ -39,6 +43,21 @@ export class ConsentRefused extends Schema.TaggedError<ConsentRefused, { readonl
   }
 ) {
   readonly [ErrorReporter.ignore] = true
+}
+
+/** A rejection the OAuth library doesn't document, so nobody can act on it. */
+class UnexpectedOAuthError extends Schema.TaggedError<UnexpectedOAuthError, { readonly brand: unique symbol }>()(
+  "UnexpectedOAuthError",
+  { cause: Schema.Defect() }
+) {}
+
+const consentFailure = (error: unknown) => {
+  if (error instanceof AuthorizationError) {
+    return new ConsentRefused({ reason: error.description, redirectTo: Option.fromNullishOr(error.redirectTo) })
+  }
+  return error instanceof CimdFetchError
+    ? new ConsentRefused({ reason: "This app could not be verified.", redirectTo: Option.none() })
+    : new UnexpectedOAuthError({ cause: error })
 }
 
 export type Access = Data.TaggedEnum<{
@@ -88,8 +107,8 @@ export class OAuthServer extends Context.Service<
         readonly props: (client: { readonly id: string; readonly name: string }) => GrantProps
       }
     ) => Effect.Effect<globalThis.Headers, ConsentRefused>
-    /** The agents a user has let in, the latest first. Agents that were let in and have lapsed are gone. */
-    readonly agentsOf: (userId: string) => Effect.Effect<ReadonlyArray<Agent>>
+    /** The agents a user has let in by the consent page. Agents that were let in and have lapsed are gone. */
+    readonly agentsOf: (userId: string) => Effect.Effect<ReadonlyArray<ConnectedAgent>>
   }
 >()("@tutor/api/auth/oauthServer") {
   /**
@@ -113,21 +132,8 @@ export class OAuthServer extends Context.Service<
 
       const consentStep = <A>(step: (oauth: OAuthHelpers) => Promise<A>): Effect.Effect<A, ConsentRefused> =>
         Effect.flatMap(environment, (env) =>
-          // oxlint-disable-next-line effecttsgo/unknown-in-effect-catch, effecttsgo/any-unknown-in-error-context -- sorted out just below
-          Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: (error) => error })
-        ).pipe(
-          Effect.catch((error) =>
-            error instanceof AuthorizationError
-              ? Effect.fail(
-                  new ConsentRefused({ reason: error.description, redirectTo: Option.fromNullishOr(error.redirectTo) })
-                )
-              : error instanceof CimdFetchError
-                ? Effect.fail(
-                    new ConsentRefused({ reason: "This app could not be verified.", redirectTo: Option.none() })
-                  )
-                : Effect.die(error)
-          )
-        )
+          Effect.tryPromise({ try: () => step(authorization.getOAuthApi(env)), catch: consentFailure })
+        ).pipe(Effect.catchTag("UnexpectedOAuthError", ({ cause }) => Effect.die(cause)))
 
       return {
         address,
@@ -193,11 +199,7 @@ export class OAuthServer extends Context.Service<
           return approved.headers
         }),
         agentsOf: Effect.fn("OAuthServer.agentsOf")(function* (userId) {
-          const oauth = authorization.getOAuthApi(yield* environment)
-          const { items } = yield* Effect.promise(() => oauth.listUserGrants(userId))
-          return items
-            .toSorted((a, b) => b.createdAt - a.createdAt)
-            .flatMap(({ metadata }) => (isGrantNote(metadata) ? [metadata.agent] : []))
+          return yield* agentsOfGrants(authorization.getOAuthApi(yield* environment), userId)
         })
       }
     })
@@ -216,8 +218,6 @@ interface ResourceEnv extends OAuthEnv {
   readonly accept: (grant: Accepted) => void
 }
 
-/** What a grant's metadata says. `approveConsent` writes it, and the library hands it back untyped. */
-const isGrantNote = Schema.is(Schema.Struct({ agent: Agent }))
 const isScope = Schema.is(Schema.Literals(SCOPES))
 const isGrantProps = Schema.is(GrantProps)
 
@@ -235,7 +235,7 @@ const makeServers = (origin: string, address: string) => {
   const authorization = new OAuthAuthorizationServer<OAuthEnv>({
     issuer: origin,
     resources: [address],
-    scopesSupported: [...SCOPES],
+    scopesSupported: [...GRANTABLE],
     clientRegistrationEndpoint: "/oauth/register",
     clientIdMetadataDocumentEnabled: true,
     accessTokenTTL: 3600,

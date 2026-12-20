@@ -24,7 +24,7 @@ import {
   OutboxDispatcher
 } from "@tutor/learner-store"
 import { layerDurableObject } from "@tutor/learner-store/db/durableObject"
-import { LIVE_TAG, LiveAttachment, readLiveRequest } from "@tutor/learner-store/live"
+import { closeReply, LIVE_TAG, LiveAttachment, readLiveRequest } from "@tutor/learner-store/live"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { GlobalDatabase } from "../../src/auth/d1Session.ts"
 import { OAuthServer } from "../../src/auth/oauthServer.ts"
@@ -79,7 +79,8 @@ export class Learner extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const live = readLiveRequest(new URL(request.url), (name) => request.headers.get(name))
+    const open = this.ctx.getWebSockets(LIVE_TAG).length
+    const live = readLiveRequest(new URL(request.url), (name) => request.headers.get(name), open)
     if (Result.isFailure(live)) {
       return Response.json({ error: "refused", message: live.failure.message }, { status: live.failure.status })
     }
@@ -90,7 +91,8 @@ export class Learner extends DurableObject<Env> {
   }
 
   override webSocketClose(ws: WebSocket, code: number, reason: string) {
-    if (code !== 1005 && code !== 1006) ws.close(code, reason)
+    const reply = closeReply(code, reason)
+    ws.close(reply.code, reply.reason)
   }
 }
 
@@ -117,7 +119,8 @@ const services = (env: Env) =>
     Layer.mock(OAuthServer, {
       address: "https://tutor.test/mcp",
       routes: Effect.succeed(HttpServerResponse.empty({ status: 404 })),
-      stepUp: () => HttpServerResponse.empty({ status: 403 })
+      stepUp: () => HttpServerResponse.empty({ status: 403 }),
+      agentsOf: () => Effect.succeed([])
     }),
     Layer.succeed(Learners, {
       object: ({ learnerId }) =>

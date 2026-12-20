@@ -11,7 +11,11 @@ const siteConfig = Config.all({
 /** Secrets. On Cloudflare, Alchemy makes these and keeps them in its state, so nobody types them in. */
 const secretConfig = Config.all({
   consentSecret: Config.Redacted("CONSENT_SECRET"),
+  /** Signs personal tokens, as the version below. */
   tokenEdgeKey: Config.Redacted("TOKEN_EDGE_KEY"),
+  tokenEdgeKeyVersion: Config.Int("TOKEN_EDGE_KEY_VERSION").pipe(Config.withDefault(1)),
+  /** The key of the version before, whose tokens still work until the next rotation. */
+  previousTokenEdgeKey: Config.option(Config.Redacted("TOKEN_EDGE_KEY_PREVIOUS")),
   turnstileSiteKey: Config.String("TURNSTILE_SITE_KEY"),
   turnstileSecret: Config.Redacted("TURNSTILE_SECRET")
 })

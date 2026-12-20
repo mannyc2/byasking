@@ -1,18 +1,23 @@
-import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
-import { and, asc, eq, isNotNull, isNull, min, sql } from "drizzle-orm"
+import { Array as Arr, Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
+import { and, asc, count, eq, gt, isNull, lte, max, min, not, sql } from "drizzle-orm"
 import {
-  Card,
   CourseId,
-  courseSkills,
+  type CourseState,
   CourseVersion,
+  findSkill,
   type LearnerProjection,
   Level,
-  PROJECTION_VERSION,
-  SkillId
+  SkillId,
+  SkillKey,
+  type SkillState,
+  type TutorEvent
 } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
-import { enrolments, skillState } from "../db/schema.ts"
+import { diagrams, enrolments, sessions as sessionRows, skillState } from "../db/schema.ts"
+import { insertsOf, isOneOf } from "../db/statements.ts"
 import { nowMs, utcOption } from "../db/time.ts"
+import { courseRow, skillRow, toCourse, toSkill } from "./projectionRows.ts"
+import { SessionRepo } from "./sessions.ts"
 
 /** The read model pages and agents fetch: enrolled courses and their skills, straight from the projection tables. */
 export const SkillView = Schema.Struct({
@@ -37,19 +42,40 @@ export type CourseView = typeof CourseView.Type
 export const LearnerView = Schema.Struct({ courses: Schema.Array(CourseView) })
 export type LearnerView = typeof LearnerView.Type
 
-const encodeCard = Schema.encodeSync(Card)
 const decodeSkill = Schema.decodeUnknownSync(SkillView)
 
-/** Keeps skill_state and enrolments in step with the log, and answers the reads that don't need a replay. */
+const inLiveCourse = sql`${skillState.courseId} IN (SELECT course_id FROM enrolments WHERE deleted_at IS NULL)`
+
+const skillsOf = (projection: LearnerProjection, courseId: CourseId) =>
+  Arr.fromIterable(HashMap.values(projection.skills)).filter((s) => s.courseId === courseId)
+
+/** The skills an event changes: all of them when its course is enrolled, or else the one it names. */
+const changedBy = (projection: LearnerProjection, event: TutorEvent): ReadonlyArray<SkillState> => {
+  if (event._tag === "Enrolled") return skillsOf(projection, event.courseId)
+  return "skillId" in event ? Option.toArray(findSkill(projection, event.courseId, event.skillId)) : []
+}
+
+/**
+ * The projection as tables, in step with the log: each write saves what its events changed, in its own transaction.
+ * Reads come from here, so none of them has to replay the log.
+ */
 export class ProjectionStore extends Context.Service<
   ProjectionStore,
   {
-    /** Writes the projection's rows for the given courses. Runs inside the write's transaction. */
-    readonly persist: (projection: LearnerProjection, courses: Iterable<CourseId>) => Effect.Effect<void, DbError>
-    /** Removes a deleted course from the projection tables. */
+    /** Saves what `events` changed, from the projection after them. Runs inside the write's transaction. */
+    readonly persist: (projection: LearnerProjection, events: ReadonlyArray<TutorEvent>) => Effect.Effect<void, DbError>
+    /** Replaces everything saved with `projection`. */
+    readonly replace: (projection: LearnerProjection) => Effect.Effect<void, DbError>
+    /** The projection, as last saved. Sessions left idle for hours are missing: they are closed here, not in the log. */
+    readonly load: Effect.Effect<LearnerProjection, DbError>
+    /** Removes everything kept under a deleted course: its enrolment, skills, sessions and diagrams. */
     readonly forgetCourse: (courseId: CourseId) => Effect.Effect<void, DbError>
-    /** The earliest review due across the learner's live courses: when the object's alarm should next fire. */
-    readonly nextDueAt: Effect.Effect<Option.Option<DateTime.Utc>, DbError>
+    /** The earliest review due after `after`, across the learner's courses. One overdue already never hides it. */
+    readonly nextDueAt: (after: DateTime.Utc) => Effect.Effect<Option.Option<DateTime.Utc>, DbError>
+    /** The reviews due at `at`: how many, and when the latest of them fell due. */
+    readonly dueBy: (
+      at: DateTime.Utc
+    ) => Effect.Effect<{ readonly count: number; readonly latest: Option.Option<DateTime.Utc> }, DbError>
     readonly view: Effect.Effect<LearnerView, DbError>
   }
 >()("@tutor/learner-store/repos/projection/ProjectionStore") {
@@ -57,34 +83,23 @@ export class ProjectionStore extends Context.Service<
     ProjectionStore,
     Effect.gen(function* () {
       const { db } = yield* LearnerDb
+      const sessions = yield* SessionRepo
 
-      const persist = Effect.fn("ProjectionStore.persist")(function* (
-        projection: LearnerProjection,
-        courses: Iterable<CourseId>
-      ) {
-        const now = yield* nowMs
-        for (const courseId of new Set(courses)) {
-          const found = HashMap.get(projection.courses, courseId)
-          if (Option.isNone(found)) continue
-          const course = found.value
-          yield* db
-            .insert(enrolments)
-            .values({ courseId, title: course.title, version: course.version, enrolledAt: now })
-            .onConflictDoUpdate({ target: enrolments.courseId, set: { title: course.title, version: course.version } })
-          const rows = courseSkills(projection, course).map((s) => ({
-            courseId,
-            skillId: s.skillId,
-            name: s.name,
-            prerequisites: s.prerequisites,
-            level: s.level,
-            card: encodeCard(s.card),
-            dueAt: s.card.due === null ? null : DateTime.toEpochMillis(s.card.due),
-            lastEvidenceAt: s.lastEvidenceAt === null ? null : DateTime.toEpochMillis(s.lastEvidenceAt),
-            misconceptions: s.misconceptions,
-            version: s.version,
-            projectionVersion: PROJECTION_VERSION
-          }))
-          if (rows.length === 0) continue
+      const saveCourse = Effect.fnUntraced(function* (projection: LearnerProjection, course: CourseState) {
+        const row = courseRow(course)
+        yield* db
+          .insert(enrolments)
+          .values({ ...row, enrolledAt: yield* nowMs })
+          .onConflictDoUpdate({ target: enrolments.courseId, set: row })
+        const open = Arr.fromIterable(HashMap.values(projection.sessions))
+        yield* sessions.sync(
+          course,
+          open.filter((s) => s.courseId === course.courseId)
+        )
+      })
+
+      const saveSkills = Effect.fnUntraced(function* (skills: Iterable<SkillState>) {
+        for (const rows of insertsOf(skillState, Arr.fromIterable(skills).map(skillRow))) {
           yield* db
             .insert(skillState)
             .values(rows)
@@ -96,6 +111,8 @@ export class ProjectionStore extends Context.Service<
                 level: sql`excluded.level`,
                 card: sql`excluded.card`,
                 dueAt: sql`excluded.due_at`,
+                lastRatedDay: sql`excluded.last_rated_day`,
+                evidence: sql`excluded.evidence`,
                 lastEvidenceAt: sql`excluded.last_evidence_at`,
                 misconceptions: sql`excluded.misconceptions`,
                 version: sql`excluded.version`,
@@ -105,24 +122,63 @@ export class ProjectionStore extends Context.Service<
         }
       })
 
+      const persist = Effect.fn("ProjectionStore.persist")(function* (
+        projection: LearnerProjection,
+        events: ReadonlyArray<TutorEvent>
+      ) {
+        for (const courseId of new Set(events.map((e) => e.courseId))) {
+          const course = HashMap.get(projection.courses, courseId)
+          if (Option.isSome(course)) yield* saveCourse(projection, course.value)
+        }
+        yield* saveSkills(new Set(events.flatMap((e) => changedBy(projection, e))))
+      })
+
+      const replace = Effect.fn("ProjectionStore.replace")(function* (projection: LearnerProjection) {
+        const courses = Arr.fromIterable(HashMap.values(projection.courses))
+        const known = isOneOf(
+          enrolments.courseId,
+          courses.map((c) => c.courseId)
+        )
+        yield* db.delete(enrolments).where(not(known))
+        yield* db.delete(skillState)
+        yield* Effect.forEach(courses, (course) => saveCourse(projection, course), { discard: true })
+        yield* saveSkills(HashMap.values(projection.skills))
+      })
+
+      const load = Effect.gen(function* () {
+        const courses = yield* db.select().from(enrolments).where(isNull(enrolments.deletedAt))
+        const skills = yield* db.select().from(skillState).where(inLiveCourse)
+        return {
+          courses: HashMap.fromIterable(courses.map(toCourse).map((c) => [c.courseId, c] as const)),
+          skills: HashMap.fromIterable(
+            skills.map(toSkill).map((s) => [new SkillKey({ courseId: s.courseId, skillId: s.skillId }), s] as const)
+          ),
+          sessions: HashMap.fromIterable((yield* sessions.allOpen).map((s) => [s.session, s] as const))
+        }
+      }).pipe(Effect.withSpan("ProjectionStore.load"))
+
       const forgetCourse = Effect.fn("ProjectionStore.forgetCourse")(function* (courseId: CourseId) {
-        yield* db.delete(skillState).where(eq(skillState.courseId, courseId))
+        for (const table of [skillState, sessionRows, diagrams]) {
+          yield* db.delete(table).where(eq(table.courseId, courseId))
+        }
         yield* db.delete(enrolments).where(eq(enrolments.courseId, courseId))
       })
 
-      const nextDueAt = db
-        .select({ next: min(skillState.dueAt) })
-        .from(skillState)
-        .where(
-          and(
-            isNotNull(skillState.dueAt),
-            sql`${skillState.courseId} IN (SELECT course_id FROM enrolments WHERE deleted_at IS NULL)`
-          )
-        )
-        .pipe(
-          Effect.map((rows) => utcOption(rows[0]?.next ?? null)),
-          Effect.withSpan("ProjectionStore.nextDueAt")
-        )
+      const nextDueAt = Effect.fn("ProjectionStore.nextDueAt")(function* (after: DateTime.Utc) {
+        const rows = yield* db
+          .select({ next: min(skillState.dueAt) })
+          .from(skillState)
+          .where(and(gt(skillState.dueAt, DateTime.toEpochMillis(after)), inLiveCourse))
+        return utcOption(rows[0]?.next ?? null)
+      })
+
+      const dueBy = Effect.fn("ProjectionStore.dueBy")(function* (at: DateTime.Utc) {
+        const rows = yield* db
+          .select({ count: count(), latest: max(skillState.dueAt) })
+          .from(skillState)
+          .where(and(lte(skillState.dueAt, DateTime.toEpochMillis(at)), inLiveCourse))
+        return { count: rows[0]?.count ?? 0, latest: utcOption(rows[0]?.latest ?? null) }
+      })
 
       const view = Effect.gen(function* () {
         const courses = yield* db
@@ -154,7 +210,7 @@ export class ProjectionStore extends Context.Service<
         }
       }).pipe(Effect.withSpan("ProjectionStore.view"))
 
-      return ProjectionStore.of({ persist, forgetCourse, nextDueAt, view })
+      return ProjectionStore.of({ persist, replace, load, forgetCourse, nextDueAt, dueBy, view })
     })
   )
 }
