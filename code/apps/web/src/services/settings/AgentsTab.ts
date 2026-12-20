@@ -1,0 +1,110 @@
+import type { AgentGrant } from "@tutor/ui/account/logic"
+import { ConnectedAgents } from "@tutor/ui/account/web"
+import { Effect, Layer, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { Command, Component, UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { Account } from "../Account.ts"
+import { GetAgents } from "../GetAgents.ts"
+import { GetGrants, type GrantList } from "../SettingsApi.ts"
+import { failedWords, isNotThereYet, Loaded } from "./common.ts"
+import { RevokeGrant, SettingsLive } from "./commands.ts"
+
+const AgentsMessage = UiSchema.TaggedEnum({
+  PressedRevoke: { key: Schema.String },
+  PressedConfirm: {},
+  PressedCancel: {},
+  Revoked: { key: Schema.String },
+  FailedRevoke: { key: Schema.String, error: Schema.String },
+  PressedRetry: {}
+})
+
+const ReadAgain = Command.make("ReadAgentsAgain", {}, () =>
+  Effect.as(Effect.all([GetGrants.invalidate(), GetAgents.invalidate()]), Component.noop)
+)
+
+/** Each grant as the list shows it, with how far its revoking has got. */
+const grantsOf = (
+  { grants }: GrantList,
+  revoking: ReadonlyArray<string>,
+  revoked: ReadonlyArray<string>
+): ReadonlyArray<AgentGrant> =>
+  grants.map(({ agent, grantId, host, lastUsedAt, scopes }) => ({
+    key: grantId,
+    agent,
+    host,
+    scopes,
+    lastUsed: lastUsedAt,
+    state: revoked.includes(grantId) ? "Revoked" : revoking.includes(grantId) ? "Revoking" : "Active"
+  }))
+
+/** The agents that can reach the learner's courses, and a way to cut one off. */
+export const AgentsTab = Html.component({
+  name: "AgentsTab",
+  props: Schema.Struct({ now: Schema.DateTimeZoned }),
+  model: Schema.Struct({
+    confirming: Schema.NullOr(Schema.String),
+    revoking: Schema.Array(Schema.String),
+    revoked: Schema.Array(Schema.String),
+    error: Schema.NullOr(Schema.String)
+  }),
+  message: AgentsMessage,
+  queries: {
+    grants: { query: GetGrants, args: () => ({}) },
+    agents: { query: GetAgents, args: () => ({}) }
+  }
+})
+  .make({
+    init: () => ({ confirming: null, revoking: [], revoked: [], error: null }),
+    update: {
+      PressedRevoke: ($, { key }) => $.evolve({ confirming: key, error: null }),
+      PressedCancel: ($) => $.evolve({ confirming: null }),
+      PressedConfirm: ($) => {
+        const key = $.model.confirming
+        if (key === null) return $.model
+        return $.evolve({ confirming: null, revoking: [...$.model.revoking, key] }).run(
+          RevokeGrant.make({ grantId: key }).pipe(
+            Command.match({
+              onSuccess: () => AgentsMessage.Revoked({ key }),
+              onFailure: ({ status }) => AgentsMessage.FailedRevoke({ key, error: failedWords(status, "Access") })
+            })
+          )
+        )
+      },
+      Revoked: ($, { key }) =>
+        $.evolve({ revoking: $.model.revoking.filter((it) => it !== key), revoked: [...$.model.revoked, key] }),
+      FailedRevoke: ($, { error, key }) => $.evolve({ revoking: $.model.revoking.filter((it) => it !== key), error }),
+      PressedRetry: ($) => $.run(ReadAgain.make())
+    },
+    view: (h, model) => {
+      const { agents, grants } = h.queries
+      const controls = {
+        key: "agents",
+        now: h.props.now,
+        confirming: model.confirming,
+        error: model.error ?? undefined,
+        onRevoke: (key: string) => AgentsMessage.PressedRevoke({ key }),
+        onConfirm: AgentsMessage.PressedConfirm(),
+        onCancel: AgentsMessage.PressedCancel()
+      }
+      const retry = {
+        what: "your agents",
+        tab: "agents" as const,
+        onRetry: AgentsMessage.PressedRetry(),
+        missing: "Access"
+      }
+      // Until the server lists grants, the agents it knows of show without a way to revoke them.
+      if (AsyncResult.isFailure(grants) && isNotThereYet(grants.cause)) {
+        return Loaded(h, agents, retry, ({ agents: known }) =>
+          ConnectedAgents(h, {
+            ...controls,
+            grants: known.map((agent) => ({ key: agent, agent, host: "", scopes: [], lastUsed: null, state: "Active" }))
+          })
+        )
+      }
+      return Loaded(h, grants, retry, (list) =>
+        ConnectedAgents(h, { ...controls, grants: grantsOf(list, model.revoking, model.revoked) })
+      )
+    }
+  })
+  .pipe(Component.provide(Layer.mergeAll(SettingsLive, GetAgents.layer.pipe(Layer.provide(Account.layerHttp)))))

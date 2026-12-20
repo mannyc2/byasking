@@ -6,7 +6,7 @@ import { Locator, TestHost } from "effect/ui/testing"
 import { vi } from "vitest"
 import { AppRoute } from "../src/routes.ts"
 import { address, courses, dueReviews, refused } from "./support/api.ts"
-import { button, dialog, goTo, heading, link, morning, open, openApp } from "./support/app.ts"
+import { button, dialog, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
 
 const AGENTS = "/api/agents"
 const connecting = dialog("Connect an agent")
@@ -20,10 +20,10 @@ describe("Today, signed out", () => {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(heading("Today")).toExist()
-      yield* play.expect(link("Sign in")).toHaveAttributes({ href: "/sign-in?return_to=%2F", rel: "external" })
+      yield* play.expect(inPage(link("Sign in"))).toHaveAttributes({ href: "/sign-in?return_to=%2F", rel: "external" })
       yield* play.expect(HtmlLocator.role("alert")).toHaveText("Sign in to see your courses.")
       yield* TestClock.adjust("5 minutes")
-      yield* play.expect(link("Sign in")).toExist()
+      yield* play.expect(inPage(link("Sign in"))).toExist()
       expect(api.count(AGENTS)).toBe(1)
     }).pipe(Effect.provide(layer))
   })

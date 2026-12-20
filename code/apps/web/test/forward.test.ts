@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import forward from "../src/forward.ts"
+import forward, { isApiPath } from "../src/forward.ts"
 
 describe("web Worker forward", () => {
   it("sends /api to the API Worker and everything else to the built app", async () => {
@@ -59,5 +59,32 @@ describe("web Worker forward", () => {
       "assets /sign-in/extra",
       "assets /authors"
     ])
+  })
+
+  it("sends the routes Wave 3 adds to the API Worker, and leaves the app's own pages to the app", () => {
+    for (const path of [
+      "/api/catalogue",
+      "/api/catalogue/meno/copy",
+      "/api/courses/logic/sources/meno",
+      "/api/tokens",
+      "/api/keys/anthropic",
+      "/api/account/delete",
+      "/api/checks/c1/correct",
+      "/oauth/device/token"
+    ]) {
+      expect(isApiPath(path)).toBe(true)
+    }
+    // The pages are the app's. The API Worker serves nothing at /device, so it stays with the app too.
+    for (const path of [
+      "/courses",
+      "/courses/logic/skills/area",
+      "/sessions/logic",
+      "/history",
+      "/reader/logic/meno",
+      "/settings",
+      "/device"
+    ]) {
+      expect(isApiPath(path)).toBe(false)
+    }
   })
 })

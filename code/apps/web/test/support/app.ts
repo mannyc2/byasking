@@ -1,7 +1,7 @@
 import { DateTime, Effect, Layer } from "effect"
 import { Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { TestHost } from "effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "../../src/App.ts"
 import { AppRoute } from "../../src/routes.ts"
 import { Bookmark, BOOKMARK_HEADER, layerBookmarkedHttp } from "../../src/services/Bookmark.ts"
@@ -23,9 +23,9 @@ interface Visit {
 /** What main.ts provides, with a Router in memory, a fake API behind the app's own HttpClient, and scripted sockets. */
 export const open = (url: string, { agents, answers = {}, dialled, email = "ada@example.com" }: Visit = {}) => {
   const usual = answersFor(email, agents)
-  const api = fakeApi((requested) => {
+  const api = fakeApi((requested, method) => {
     const special = answers[requested.pathname]
-    if (special !== undefined) return special()
+    if (special !== undefined) return special(method)
     const answer = usual(requested)
     answer.headers.set(BOOKMARK_HEADER, BOOKMARK)
     return answer
@@ -52,3 +52,5 @@ export const button = (name: string) => HtmlLocator.role("button", { name })
 export const heading = (name: string) => HtmlLocator.role("heading", { name })
 export const link = (name: string) => HtmlLocator.role("link", { name })
 export const dialog = (name: string) => HtmlLocator.role("dialog", { name })
+/** In the page, and not in the shell around it. */
+export const inPage = (locator: Locator.Locator) => Locator.inside(HtmlLocator.role("main"), locator)

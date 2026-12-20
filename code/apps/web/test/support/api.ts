@@ -48,19 +48,23 @@ export const dueReviews = {
 export const address = "https://tutor.test/mcp"
 
 /** What one path answers: a body, a response, or an effect that gives one when the test is ready. */
-export type Answer = () => Response | Effect.Effect<Response>
+export type Answer = (method: string) => Response | Effect.Effect<Response>
 
 /** The API Worker as the page sees it: answers by path, and a record of each request's headers. */
-export const fakeApi = (answer: (url: URL) => ReturnType<Answer>) => {
+export const fakeApi = (answer: (url: URL, method: string) => ReturnType<Answer>) => {
   // A browser resolves the app's relative URLs against the page.
   vi.stubGlobal("location", new URL("https://tutor.test/"))
-  const requests: Array<{ readonly path: string; readonly headers: Readonly<Record<string, string | undefined>> }> = []
+  const requests: Array<{
+    readonly path: string
+    readonly method: string
+    readonly headers: Readonly<Record<string, string | undefined>>
+  }> = []
   const layer = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request, url) =>
       Effect.suspend(() => {
-        requests.push({ path: url.pathname, headers: request.headers })
-        const answered = answer(url)
+        requests.push({ path: url.pathname, method: request.method, headers: request.headers })
+        const answered = answer(url, request.method)
         return Effect.map(answered instanceof Response ? Effect.succeed(answered) : answered, (response) =>
           HttpClientResponse.fromWeb(request, response)
         )

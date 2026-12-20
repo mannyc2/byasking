@@ -6,9 +6,11 @@ import { Locator } from "effect/ui/testing"
 import { CourseId } from "@tutor/domain"
 import { AppRoute } from "../src/routes.ts"
 import { BOOKMARK_HEADER } from "../src/services/Bookmark.ts"
-import { BOOKMARK, button, goTo, heading, link, morning, open, openApp } from "./support/app.ts"
+import { BOOKMARK, button, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
 
 const alert = HtmlLocator.role("alert")
+const nav = HtmlLocator.role("navigation", { name: "Main" })
+const inNav = (name: string) => Locator.inside(nav, link(name))
 
 describe("App", () => {
   it.effect("opens on today's reviews, and moves to the course that was asked for", () => {
@@ -20,14 +22,13 @@ describe("App", () => {
       yield* play.expect(heading("2 reviews are due")).toExist()
       expect(play.root.head().title).toBe("Today in Socratic tutor")
 
-      yield* play.expect(link("Logic")).toHaveAttributes({ href: "/courses/logic" })
-      yield* play.expect(link("Geometry")).toHaveAttributes({ href: "/courses/geometry" })
+      yield* play.expect(inPage(link("Logic"))).toHaveAttributes({ href: "/courses/logic" })
+      yield* play.expect(inPage(link("Geometry"))).toHaveAttributes({ href: "/courses/geometry" })
       yield* goTo(AppRoute.Course({ params: { courseId: CourseId.make("geometry") } }))
       yield* play.expect(heading("Geometry")).toExist()
-      // Geometry's own skill, and the link only a course's page has.
-      yield* play.expect(Locator.text("Level 3 of 5")).toExist()
+      // Geometry's own skill, linked to its page, and not Logic's.
+      yield* play.expect(link("Area")).toHaveAttributes({ href: "/courses/geometry/skills/area" })
       yield* play.expect(Locator.text("Truth tables")).toBeAbsent()
-      yield* play.expect(link("Follow the session")).toHaveAttributes({ href: "/session/geometry" })
       expect(play.root.head().title).toBe("Geometry in Socratic tutor")
       // The pages share one client, so the second page's read carries the first one's bookmark.
       expect(api.requests.at(-1)).toMatchObject({
@@ -48,31 +49,49 @@ describe("App", () => {
       yield* play.expect(Locator.text("Cursor is teaching this course.")).toExist()
       yield* play.expect(Locator.text("Live")).toExist()
       expect(sockets.map(({ url }) => url)).toEqual(["wss://tutor.test/api/live?course=geometry"])
+      // A session has the whole window: no nav.
+      yield* play.expect(nav).toBeAbsent()
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect("marks the page that's open in the site's navigation, and can skip to the content", () =>
+  it.effect("marks the page that's open in the nav, counts what's due, and can skip to the page", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
+      const play = yield* openApp
+      yield* play.expect(inNav("Settings")).toHaveAttributes({ href: "/settings", "aria-current": "page" })
+      yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses" })
+      yield* play.expect(inNav("History")).toHaveAttributes({ href: "/history" })
+      // The count is drawn as a number, and said with what it counts.
+      yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ href: "/" })
+      yield* play.expect(link("Skip to the page")).toHaveAttributes({ href: "#main" })
+      yield* play.expect(HtmlLocator.role("main")).toHaveAttributes({ id: "main", tabindex: "-1" })
+      yield* goTo(AppRoute.Course({ params: { courseId: CourseId.make("logic") } }))
+      yield* play.expect(inNav("Courses")).toHaveAttributes({ "aria-current": "page" })
+      yield* goTo(AppRoute.Today())
+      yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ "aria-current": "page" })
+    }).pipe(Effect.provide(open("/settings").layer))
+  )
+
+  it.effect("shows who is signed in, with their account's menu", () =>
     Effect.gen(function* () {
       const play = yield* openApp
-      const nav = HtmlLocator.role("navigation", { name: "Primary" })
-      const inNav = (name: string) => Locator.inside(nav, link(name))
-      yield* play.expect(inNav("Settings")).toHaveAttributes({ "aria-current": "page" })
-      yield* play.expect(inNav("Socratic tutor")).toHaveAttributes({ href: "/" })
-      yield* play.expect(link("Skip to main content")).toHaveAttributes({ href: "#main", rel: "external" })
-      yield* play.expect(HtmlLocator.role("main")).toHaveAttributes({ id: "main", tabindex: "-1" })
-      yield* goTo(AppRoute.Today())
-      yield* play.expect(inNav("Socratic tutor")).toHaveAttributes({ "aria-current": "page" })
-    }).pipe(Effect.provide(open("/settings").layer))
+      yield* play.expect(Locator.text("ada")).toExist()
+      yield* play.click(button("Your account"))
+      yield* play.click(HtmlLocator.role("menuitem", { name: "Settings" }))
+      yield* play.expect(heading("Settings")).toExist()
+      yield* play.expect(HtmlLocator.role("tab", { name: "Profile" })).toHaveAttributes({ "aria-selected": "true" })
+    }).pipe(Effect.provide(open("/history").layer))
   )
 
   it.effect("sends a signed-out visitor to sign in, and back to the page they wanted", () =>
     Effect.gen(function* () {
       const play = yield* openApp
-      // The API Worker serves the sign-in page, so the click has to leave the app.
+      // The API Worker serves the sign-in page, so the page's link leaves the app, and the shell's goes by way of it.
       yield* play
-        .expect(link("Sign in"))
+        .expect(inPage(link("Sign in")))
         .toHaveAttributes({ href: "/sign-in?return_to=%2Fcourses%2Flogic", rel: "external" })
       yield* play.expect(alert).toHaveText("Sign in to see this course.")
+      yield* play.expect(nav).toBeAbsent()
     }).pipe(Effect.provide(open("/courses/logic", { email: null }).layer))
   )
 
@@ -84,22 +103,11 @@ describe("App", () => {
     }).pipe(Effect.provide(open("/courses/ethics").layer))
   )
 
-  it.effect("shows who is signed in under Settings", () =>
+  it.effect("opens a link to the session page from before it moved", () =>
     Effect.gen(function* () {
       const play = yield* openApp
-      yield* play.expect(heading("Settings")).toExist()
-      yield* play.expect(Locator.text("ada@example.com")).toExist()
-    }).pipe(Effect.provide(open("/settings").layer))
-  )
-
-  it.effect("blames the account and not a course when Settings can't load", () =>
-    Effect.gen(function* () {
-      const play = yield* openApp
-      yield* play.expect(heading("Couldn't load your account")).toExist()
-      expect(play.root.text()).not.toContain("course")
-    }).pipe(
-      Effect.provide(open("/settings", { answers: { "/api/me": () => new Response(null, { status: 503 }) } }).layer)
-    )
+      yield* play.expect(Locator.text("Level 3 of 5")).toExist()
+    }).pipe(Effect.provide(open("/session/geometry").layer))
   )
 
   it.effect("says a page doesn't exist, in the tab's title too, with a way back", () =>

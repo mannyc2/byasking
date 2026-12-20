@@ -10,7 +10,7 @@ import { AppRoute } from "../routes.ts"
 import { Account, type Agents } from "../services/Account.ts"
 import { GetAgents } from "../services/GetAgents.ts"
 import { GetDueReviews, ListCourses, ReadsLive } from "../services/queries.ts"
-import { Failure, Loading, Page, statusOf } from "./parts.ts"
+import { Failure, Loading, Screen, statusOf } from "./parts.ts"
 import { screenOptions, startsOn } from "./Today.logic.ts"
 
 const TodayMessage = UiSchema.TaggedEnum({
@@ -186,7 +186,7 @@ export const Today = TodayDefinition.make({
     const retry = { returnTo: AppRoute.Today.href(), onRetry: TodayMessage.PressedRetry() }
     if (broken !== undefined) {
       const { cause, waiting } = broken
-      return Page(h, "Today")(Failure(h, { ...retry, cause, what: "your courses", retrying: waiting }))
+      return Screen(h, "Today")(Failure(h, { ...retry, cause, what: "your courses", retrying: waiting }))
     }
     const { now } = h.props
     const read = Option.all({ courses: AsyncResult.value(courses), due: AsyncResult.value(due) })
@@ -197,9 +197,9 @@ export const Today = TodayDefinition.make({
         : undefined
     const hasCourse = Option.exists(read, (it) => it.courses.courses.length > 0)
     // With no course yet, what to say rests on whether an agent is connected.
-    if (unknown !== undefined && Option.isSome(read) && !hasCourse) return Page(h, "Today")(unknown)
+    if (unknown !== undefined && Option.isSome(read) && !hasCourse) return Screen(h, "Today")(unknown)
     if (now === null || Option.isNone(read) || (agents === undefined && !hasCourse)) {
-      return Page(h, "Today")(Loading(h, "Loading your courses."))
+      return Screen(h, "Today")(Loading(h, "Loading your courses."))
     }
     return Stack(h, { gap: 6 }).children(
       TodayScreen(
