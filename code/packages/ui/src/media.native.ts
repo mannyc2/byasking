@@ -1,2 +1,10 @@
-/** Wave 4 scaffold: Code Morph and Narration native iOS views. */
-export const UI_MEDIA_NATIVE = "@tutor/ui/media/native" as const
+export * from "./media.logic.ts"
+export { CodeMorph, CodeMorphComponent } from "./code-morph/code-morph.native.ts"
+export { NarratedMorph, NarratedMorphComponent } from "./narration/narrated-morph.native.ts"
+export {
+  NarratedCaption,
+  NarrationBar,
+  NarrationBarComponent,
+  NarrationBarNoDeps,
+  NarrationControls
+} from "./narration/narration.native.ts"

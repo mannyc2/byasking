@@ -1,1 +1,277 @@
-/* Wave 4 scaffold: styles for Code Morph and Narration components. */
+/* Code that changes a step at a time, and the bar that plays the tutor's voice. */
+
+/* ---- code morph ---- */
+/* A row of code is 1lh tall and a character 1ch wide, so a plan in rows and columns is enough to place anything. */
+.u-code-morph {
+  --morph-pad: calc(var(--sp-4) + 6.5ch);
+}
+.u-code-morph .p-code {
+  position: relative;
+  box-sizing: border-box;
+  min-height: calc(var(--morph-rows) * 1lh + 2 * var(--sp-4));
+  transition: min-height var(--d-scene) var(--ease);
+}
+.u-code-morph .p-code-line {
+  padding-left: var(--morph-pad);
+  width: max-content;
+  min-width: 100%;
+  min-height: 1lh;
+  box-sizing: border-box;
+}
+/* It passes over the lines it trades places with. */
+.u-morph-line[data-morph="move"] {
+  z-index: 1;
+}
+.u-morph-line[data-morph="move"]:not([data-link], [data-state]) {
+  background: var(--n-sunken);
+}
+.u-morph-mark {
+  position: absolute;
+  left: calc(var(--sp-4) + 4.25ch);
+  width: 1ch;
+  text-align: center;
+  color: var(--n-text-quiet);
+}
+.u-morph-slid,
+.u-morph-new {
+  display: inline-block;
+}
+.p-code[data-diff] .u-morph-new {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--n-text) 8%, transparent);
+}
+.u-morph-gone {
+  position: absolute;
+  left: calc(var(--morph-pad) + var(--col) * 1ch);
+  visibility: hidden;
+  pointer-events: none;
+}
+.u-morph-left {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.u-morph-exit {
+  position: absolute;
+  top: calc(var(--sp-4) + var(--row) * 1lh);
+  left: var(--morph-pad);
+  visibility: hidden;
+}
+/* An annotation is one row of the code, whatever size its words are. */
+.u-morph-note {
+  display: block;
+  height: 1lh;
+}
+.u-morph-note > span {
+  font: var(--t-small);
+  line-height: 1;
+  color: var(--n-text-quiet);
+}
+
+.u-morph-pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--r-1);
+  cursor: pointer;
+}
+.u-morph-pick:hover {
+  box-shadow: inset 0 0 0 1px var(--n-line-strong);
+}
+.u-morph-pick[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--n-text);
+}
+.u-morph-pick:focus-visible {
+  outline: 2px solid var(--n-focus);
+  outline-offset: -2px;
+}
+
+/* Over the line's own button. It keeps the line's height, so a blank moves nothing. */
+.u-morph-slot {
+  position: relative;
+  z-index: 1;
+  box-sizing: content-box;
+  width: calc(var(--cols) * 1ch);
+  height: 1lh;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--n-text);
+  background: var(--n-surface);
+  border: 0;
+  border-radius: var(--r-1);
+  box-shadow: 0 0 0 1px var(--n-line-strong);
+}
+.u-morph-slot::placeholder {
+  color: var(--n-text-muted);
+}
+.u-morph-slot:focus {
+  outline: 2px solid var(--n-focus);
+  outline-offset: 0;
+}
+.u-morph-slot[data-state="agree"] {
+  box-shadow: 0 0 0 2px var(--hue-line);
+}
+
+.u-morph-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.u-morph-step {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--sp-2);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text-quiet);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  cursor: pointer;
+}
+.u-morph-step:hover {
+  border-color: var(--n-line-strong);
+}
+.u-morph-step[aria-current] {
+  color: var(--n-text);
+  font-weight: 600;
+  border: 2px solid var(--n-text);
+}
+.u-morph-step:focus-visible {
+  outline: 2px solid var(--n-focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .u-morph-step {
+    min-width: var(--touch);
+    height: var(--touch);
+    border-radius: calc(var(--touch) / 2);
+  }
+}
+
+/* Each line starts where it was and goes to where it is. Two names for one motion: a new name is what plays it again. */
+@keyframes u-morph-slide-even {
+  from {
+    transform: translateY(calc(var(--morph-delta-y) * 1lh));
+  }
+}
+@keyframes u-morph-slide-odd {
+  from {
+    transform: translateY(calc(var(--morph-delta-y) * 1lh));
+  }
+}
+@keyframes u-morph-enter-even {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes u-morph-enter-odd {
+  from {
+    opacity: 0;
+  }
+}
+/* What's drawn anew at each turn needs only the one. */
+@keyframes u-morph-slide-x {
+  from {
+    transform: translateX(calc(var(--morph-delta-x) * 1ch));
+  }
+}
+@keyframes u-morph-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes u-morph-leave {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.u-code-morph[data-turn] .u-morph-line {
+  animation: u-morph-slide-even var(--d-scene) var(--ease);
+}
+.u-code-morph[data-turn="odd"] .u-morph-line {
+  animation-name: u-morph-slide-odd;
+}
+/* New lines come once the others have made room. */
+.u-code-morph[data-turn] .u-morph-line[data-morph="enter"] {
+  animation: u-morph-enter-even var(--d-reveal) var(--ease) var(--d-base) backwards;
+}
+.u-code-morph[data-turn="odd"] .u-morph-line[data-morph="enter"] {
+  animation-name: u-morph-enter-odd;
+}
+.u-code-morph[data-turn] .u-morph-slid {
+  animation: u-morph-slide-x var(--d-scene) var(--ease);
+}
+.u-code-morph[data-turn] .u-morph-new {
+  animation: u-morph-appear var(--d-reveal) var(--ease) var(--d-base) backwards;
+}
+.u-code-morph[data-turn] :is(.u-morph-exit, .u-morph-gone) {
+  animation: u-morph-leave var(--d-reveal) var(--ease);
+}
+
+/* Less motion is none: the step is there at once, and nothing that left is drawn. */
+@media (prefers-reduced-motion: reduce) {
+  .u-code-morph .p-code {
+    transition: none;
+  }
+  .u-code-morph[data-turn] :is(.u-morph-line, .u-morph-slid, .u-morph-new) {
+    animation: none;
+  }
+  .u-morph-left,
+  .u-morph-gone {
+    display: none;
+  }
+}
+/* The gallery asks for the same with an attribute. */
+[data-motion="reduce"] {
+  .u-code-morph .p-code {
+    transition: none;
+  }
+  .u-code-morph[data-turn] :is(.u-morph-line, .u-morph-slid, .u-morph-new) {
+    animation: none;
+  }
+  .u-morph-left,
+  .u-morph-gone {
+    display: none;
+  }
+}
+
+/* ---- narration ---- */
+.u-narration-bar {
+  width: 100%;
+  max-width: 720px;
+}
+.u-narration-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+.u-narration-scrub {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+/* The word being said has ink behind it. An underline would look like a link to something on the stage. */
+.u-narrated .p-word[data-state="current"] {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--n-text) 8%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--n-text) 8%, transparent);
+}
+.u-narrated-word {
+  cursor: pointer;
+}
+.u-narrated-word:hover {
+  background: var(--n-sunken);
+}
