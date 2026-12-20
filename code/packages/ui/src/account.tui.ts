@@ -1,2 +1,11 @@
-/** Wave 4 scaffold: account terminal UI views. */
-export const UI_ACCOUNT_TUI = "@tutor/ui/account/tui" as const
+/** Signing in with a code, connecting agents and the settings, as terminal views. Names match the other surfaces'. */
+export { Appearance } from "./appearance/appearance.tui.ts"
+export { ConnectedAgents } from "./connected-agents/connected-agents.tui.ts"
+export { DataExport } from "./data-export/data-export.tui.ts"
+export { DeleteAccount } from "./delete-account/delete-account.tui.ts"
+export { DeviceCode } from "./device-code/device-code.tui.ts"
+export { Nudges } from "./nudges/nudges.tui.ts"
+export { Profile } from "./profile/profile.tui.ts"
+export { StepUpPrompt } from "./step-up-prompt/step-up-prompt.tui.ts"
+export { Tokens } from "./tokens/tokens.tui.ts"
+export { TutorKey } from "./tutor-key/tutor-key.tui.ts"
