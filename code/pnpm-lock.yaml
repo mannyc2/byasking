@@ -4,21 +4,6 @@ settings:
   autoInstallPeers: false
   excludeLinksFromLockfile: false
 
-overrides:
-  '@effect-diagram/board': file:vendor/effect-diagram/board
-  '@effect-diagram/core': file:vendor/effect-diagram/core
-  '@effect-diagram/doc': file:vendor/effect-diagram/doc
-  '@effect-diagram/drag': file:vendor/effect-diagram/drag
-  '@effect-diagram/grammar': file:vendor/effect-diagram/grammar
-  '@effect-diagram/layout': file:vendor/effect-diagram/layout
-  '@effect-diagram/morph': file:vendor/effect-diagram/morph
-  '@effect-diagram/motion': file:vendor/effect-diagram/motion
-  '@effect-diagram/render': file:vendor/effect-diagram/render
-  '@effect-diagram/scale': file:vendor/effect-diagram/scale
-  '@effect-diagram/scene': file:vendor/effect-diagram/scene
-  '@effect-diagram/text': file:vendor/effect-diagram/text
-  '@effect-diagram/types': file:vendor/effect-diagram/types
-
 importers:
 
   .:
@@ -101,6 +86,9 @@ importers:
       '@tutor/course':
         specifier: workspace:*
         version: link:../../packages/course
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -125,12 +113,33 @@ importers:
 
   apps/gallery:
     dependencies:
+      '@effect-diagram/board':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/core':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/text':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/types':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect/ui-native':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -175,29 +184,44 @@ importers:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@effect/platform-bun@4.2.1(effect@4.2.1))(@types/node@26.6.12)(effect@4.2.1)(typescript@5.9.3)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
       '@effect-diagram/board':
-        specifier: file:../../vendor/effect-diagram/board
-        version: file:vendor/effect-diagram/board(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/core':
-        specifier: file:../../vendor/effect-diagram/core
-        version: file:vendor/effect-diagram/core(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/drag':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/layout':
-        specifier: file:../../vendor/effect-diagram/layout
-        version: file:vendor/effect-diagram/layout(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/render':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/scene':
-        specifier: file:../../vendor/effect-diagram/scene
-        version: file:vendor/effect-diagram/scene(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/text':
-        specifier: file:../../vendor/effect-diagram/text
-        version: file:vendor/effect-diagram/text(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/types':
-        specifier: file:../../vendor/effect-diagram/types
-        version: file:vendor/effect-diagram/types(effect@4.2.1)
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -287,9 +311,36 @@ importers:
 
   packages/core:
     dependencies:
+      '@effect-diagram/agent':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/board':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/core':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/render':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/text':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/types':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@tutor/capability':
         specifier: workspace:*
         version: link:../capability
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
@@ -337,6 +388,58 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
 
+  packages/diagram:
+    dependencies:
+      '@effect-diagram/agent':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/board':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/core':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/drag':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/layout':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/render':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/text':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/types':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../design-system
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@effect-diagram/testing':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+
   packages/domain:
     dependencies:
       effect:
@@ -360,6 +463,9 @@ importers:
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
@@ -397,18 +503,43 @@ importers:
 
   packages/ui:
     dependencies:
+      '@effect-diagram/board':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/core':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/text':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
+      '@effect-diagram/types':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
       '@effect/ui-native':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../design-system
+      '@tutor/diagram':
+        specifier: workspace:*
+        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
       effect:
         specifier: 4.2.1
         version: 4.2.1
+    devDependencies:
+      '@effect-diagram/testing':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
 
 packages:
 
@@ -864,33 +995,38 @@ packages:
     peerDependencies:
       effect: ~4.1.7
 
-  '@effect-diagram/board@file:vendor/effect-diagram/board':
-    resolution: {directory: vendor/effect-diagram/board, type: directory}
+  '@effect-diagram/agent@3.0.0':
+    resolution: {integrity: sha512-o97X9YIKqgJSsSD6E10y7hgWDc0BAb4L/mE1ZBQof6MwR6mfqKuvwklbyhg1OsxOHWq0jV7r5TRGBIC2OSJlvQ==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/core@file:vendor/effect-diagram/core':
-    resolution: {directory: vendor/effect-diagram/core, type: directory}
+  '@effect-diagram/board@3.0.0':
+    resolution: {integrity: sha512-2p0rGliDGAZHbLs3zY750fGBMHnD4F/24VBa6EW+YDhNq8pFX8Xk6L9RjX+oBplaaxARc/UG2jF6R15kwKnIkA==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/doc@file:vendor/effect-diagram/doc':
-    resolution: {directory: vendor/effect-diagram/doc, type: directory}
+  '@effect-diagram/core@3.0.0':
+    resolution: {integrity: sha512-YdXn/sbIhCMoH9hcT5lF/S4dhr3kS2VOeOGo47XSpGtsuT4zeFtxh49YzYrl1aVwedsbzIKNtAs+zalKzvOJJw==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/drag@file:vendor/effect-diagram/drag':
-    resolution: {directory: vendor/effect-diagram/drag, type: directory}
+  '@effect-diagram/doc@3.0.0':
+    resolution: {integrity: sha512-g6tDHyF55PxzxNKQV7Yeim6J2r9Uj2aWu6ERB6F8nr8ahE3VSaqLsl0k/Dvqre1gPLT+3oMPQ3VO/6pbJbNzVQ==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/grammar@file:vendor/effect-diagram/grammar':
-    resolution: {directory: vendor/effect-diagram/grammar, type: directory}
+  '@effect-diagram/drag@3.0.0':
+    resolution: {integrity: sha512-rC3/JptqEUTL9pkNnfFDEPBnqD6afPSW3dL7bqyEvIX1RwmgR4EL4tyDWnb4NuEu59p2sYZhRnz5lNOQWA3OVg==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/layout@file:vendor/effect-diagram/layout':
-    resolution: {directory: vendor/effect-diagram/layout, type: directory}
+  '@effect-diagram/grammar@3.0.0':
+    resolution: {integrity: sha512-Yt4B8USt6WYfF6sAmz2Qi/03aYNzx4v6OvdepJxlNhiXEVIhlK+FTkiRAaBukMLB6DHrcQ04ZwQIPL0ah/fXEA==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@effect-diagram/layout@3.0.0':
+    resolution: {integrity: sha512-DHGx8iEjaUjZ669HQMDz7x16NEQBXvb+teuxyZgu26L3vS6wmYEN6VWaOMLoQ/4U1JX1TYAGhNdBeWKBqSCPUA==}
     peerDependencies:
       effect: ~4.2.0
       elkjs: '>=0.10.0 <1'
@@ -898,18 +1034,18 @@ packages:
       elkjs:
         optional: true
 
-  '@effect-diagram/morph@file:vendor/effect-diagram/morph':
-    resolution: {directory: vendor/effect-diagram/morph, type: directory}
+  '@effect-diagram/morph@3.0.0':
+    resolution: {integrity: sha512-MOVprxfmA3uIueU3LvowpH4bvPV8izAU5UQ630rjwUt/oFK1hHiIC5vJiMrEq3k0e0LBMkAfQ0jyhVj+wtrjBg==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/motion@file:vendor/effect-diagram/motion':
-    resolution: {directory: vendor/effect-diagram/motion, type: directory}
+  '@effect-diagram/motion@3.0.0':
+    resolution: {integrity: sha512-rtXVBpMowGrIWZPlHDyytHjKva4QBDAW4dcTJ2ItOsiQEKZFZLxXOeeyzTn+aGkLyUzEKbMSRFATSoxmpQCmuQ==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/render@file:vendor/effect-diagram/render':
-    resolution: {directory: vendor/effect-diagram/render, type: directory}
+  '@effect-diagram/render@3.0.0':
+    resolution: {integrity: sha512-SD/G5CW7nPmG/zS/x5ErtugOgRAm4Z9utFZuHCdMZ/HuxdqkTEyfgjHxH0ikcc7zNaXVdnW6BxNAMamJDRry7g==}
     peerDependencies:
       '@resvg/resvg-js': ^2.6.2
       '@resvg/resvg-wasm': ^2.6.2
@@ -920,23 +1056,28 @@ packages:
       '@resvg/resvg-wasm':
         optional: true
 
-  '@effect-diagram/scale@file:vendor/effect-diagram/scale':
-    resolution: {directory: vendor/effect-diagram/scale, type: directory}
+  '@effect-diagram/scale@3.0.0':
+    resolution: {integrity: sha512-YQSvOdVpebOWGdU/EpnhZxWVWrQPA00/wFyc4ozu88F+lKiVIrPaJlP0vM23fHxefm1ubcKXQ+edyOFObmSVRQ==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/scene@file:vendor/effect-diagram/scene':
-    resolution: {directory: vendor/effect-diagram/scene, type: directory}
+  '@effect-diagram/scene@3.0.0':
+    resolution: {integrity: sha512-gh4A89+eJO7AHPnGx7QdnJp4XmA/uYjD2ngb0VEOAAOaN+Ozj3ONVSovhrd/zVbHUhXQ5/sC0kgjRbcvKYU8Qg==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/text@file:vendor/effect-diagram/text':
-    resolution: {directory: vendor/effect-diagram/text, type: directory}
+  '@effect-diagram/testing@3.0.0':
+    resolution: {integrity: sha512-BLoRdH58kVGaOhRn06IZYOaNZUsVu9jvT9adeClOjSEpmR2zr0qtCQkwIWLfMyLYHz+IbgvXj4pZ/yykbz1qAA==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@effect-diagram/types@file:vendor/effect-diagram/types':
-    resolution: {directory: vendor/effect-diagram/types, type: directory}
+  '@effect-diagram/text@3.0.0':
+    resolution: {integrity: sha512-sC8CJT5cwicGJyf6kFxGO5RQNmNVqDIaWVEHvfw3Fts2mvFL0OuS2MoK7W2bD8RtIjw4xCpeum2sJP5kd7cZWg==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@effect-diagram/types@3.0.0':
+    resolution: {integrity: sha512-NEMr/VfAsUCFy3HaAe56jh2L2mbXetzRZXY/7iDNYekcg0c9fXwYbne8KdYZRnp/EtOlyRacrjOhLPQK4X8S6w==}
     peerDependencies:
       effect: ~4.2.0
 
@@ -3767,103 +3908,137 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/board@file:vendor/effect-diagram/board(effect@4.2.1)':
+  '@effect-diagram/agent@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/core': file:vendor/effect-diagram/core(effect@4.2.1)
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/drag': file:vendor/effect-diagram/drag(effect@4.2.1)
-      '@effect-diagram/layout': file:vendor/effect-diagram/layout(effect@4.2.1)
-      '@effect-diagram/morph': file:vendor/effect-diagram/morph(effect@4.2.1)
-      '@effect-diagram/motion': file:vendor/effect-diagram/motion(effect@4.2.1)
-      '@effect-diagram/render': file:vendor/effect-diagram/render(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/core': 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion': 3.0.0(effect@4.2.1)
+      '@effect-diagram/render': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
     transitivePeerDependencies:
       - '@resvg/resvg-js'
       - '@resvg/resvg-wasm'
       - elkjs
 
-  '@effect-diagram/core@file:vendor/effect-diagram/core(effect@4.2.1)':
+  '@effect-diagram/board@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/drag': file:vendor/effect-diagram/drag(effect@4.2.1)
-      '@effect-diagram/grammar': file:vendor/effect-diagram/grammar(effect@4.2.1)
-      '@effect-diagram/layout': file:vendor/effect-diagram/layout(effect@4.2.1)
-      '@effect-diagram/morph': file:vendor/effect-diagram/morph(effect@4.2.1)
-      '@effect-diagram/motion': file:vendor/effect-diagram/motion(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/core': 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/drag': 3.0.0(effect@4.2.1)
+      '@effect-diagram/layout': 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph': 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion': 3.0.0(effect@4.2.1)
+      '@effect-diagram/render': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
+      effect: 4.2.1
+    transitivePeerDependencies:
+      - '@resvg/resvg-js'
+      - '@resvg/resvg-wasm'
+      - elkjs
+
+  '@effect-diagram/core@3.0.0(effect@4.2.1)':
+    dependencies:
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/drag': 3.0.0(effect@4.2.1)
+      '@effect-diagram/grammar': 3.0.0(effect@4.2.1)
+      '@effect-diagram/layout': 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph': 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
     transitivePeerDependencies:
       - elkjs
 
-  '@effect-diagram/doc@file:vendor/effect-diagram/doc(effect@4.2.1)':
+  '@effect-diagram/doc@3.0.0(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 
-  '@effect-diagram/drag@file:vendor/effect-diagram/drag(effect@4.2.1)':
+  '@effect-diagram/drag@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/morph': file:vendor/effect-diagram/morph(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/grammar@file:vendor/effect-diagram/grammar(effect@4.2.1)':
+  '@effect-diagram/grammar@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/layout@file:vendor/effect-diagram/layout(effect@4.2.1)':
+  '@effect-diagram/layout@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/morph@file:vendor/effect-diagram/morph(effect@4.2.1)':
+  '@effect-diagram/morph@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/motion@file:vendor/effect-diagram/motion(effect@4.2.1)':
+  '@effect-diagram/motion@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/morph': file:vendor/effect-diagram/morph(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/render@file:vendor/effect-diagram/render(effect@4.2.1)':
+  '@effect-diagram/render@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/scale@file:vendor/effect-diagram/scale(effect@4.2.1)':
+  '@effect-diagram/scale@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/scene@file:vendor/effect-diagram/scene(effect@4.2.1)':
+  '@effect-diagram/scene@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
 
-  '@effect-diagram/text@file:vendor/effect-diagram/text(effect@4.2.1)':
+  '@effect-diagram/testing@3.0.0(effect@4.2.1)':
+    dependencies:
+      '@effect-diagram/agent': 3.0.0(effect@4.2.1)
+      '@effect-diagram/board': 3.0.0(effect@4.2.1)
+      '@effect-diagram/core': 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/drag': 3.0.0(effect@4.2.1)
+      '@effect-diagram/layout': 3.0.0(effect@4.2.1)
+      '@effect-diagram/morph': 3.0.0(effect@4.2.1)
+      '@effect-diagram/motion': 3.0.0(effect@4.2.1)
+      '@effect-diagram/render': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
+      effect: 4.2.1
+    transitivePeerDependencies:
+      - '@resvg/resvg-js'
+      - '@resvg/resvg-wasm'
+      - elkjs
+
+  '@effect-diagram/text@3.0.0(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 
-  '@effect-diagram/types@file:vendor/effect-diagram/types(effect@4.2.1)':
+  '@effect-diagram/types@3.0.0(effect@4.2.1)':
     dependencies:
-      '@effect-diagram/core': file:vendor/effect-diagram/core(effect@4.2.1)
-      '@effect-diagram/doc': file:vendor/effect-diagram/doc(effect@4.2.1)
-      '@effect-diagram/grammar': file:vendor/effect-diagram/grammar(effect@4.2.1)
-      '@effect-diagram/layout': file:vendor/effect-diagram/layout(effect@4.2.1)
-      '@effect-diagram/scale': file:vendor/effect-diagram/scale(effect@4.2.1)
-      '@effect-diagram/scene': file:vendor/effect-diagram/scene(effect@4.2.1)
-      '@effect-diagram/text': file:vendor/effect-diagram/text(effect@4.2.1)
+      '@effect-diagram/core': 3.0.0(effect@4.2.1)
+      '@effect-diagram/doc': 3.0.0(effect@4.2.1)
+      '@effect-diagram/grammar': 3.0.0(effect@4.2.1)
+      '@effect-diagram/layout': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scale': 3.0.0(effect@4.2.1)
+      '@effect-diagram/scene': 3.0.0(effect@4.2.1)
+      '@effect-diagram/text': 3.0.0(effect@4.2.1)
       effect: 4.2.1
     transitivePeerDependencies:
       - elkjs

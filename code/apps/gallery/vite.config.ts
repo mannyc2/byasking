@@ -18,7 +18,7 @@ export default defineConfig({
       treeshake: {
         // Our packages' modules only declare things. Knowing that, the bundler gives a frame the overlays its own
         // exhibit draws, and not every one that shares an index with it. Other packages say for themselves.
-        moduleSideEffects: (id) => !/\/packages\/(design-system|ui|domain|core)\/src\/.*\.ts$/.test(id)
+        moduleSideEffects: (id) => !/\/packages\/(design-system|diagram|ui|domain|core)\/src\/.*\.ts$/.test(id)
       },
       input: {
         main: entry("./index.html"),

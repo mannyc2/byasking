@@ -17,6 +17,7 @@
     "@effect/sql-sqlite-do": "4.2.1",
     "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
+    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "@tutor/scheduler": "workspace:*",
     "alchemy": "2.0.0-beta.88",

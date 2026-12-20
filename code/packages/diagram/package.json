@@ -1,0 +1,33 @@
+{
+  "name": "@tutor/diagram",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@effect-diagram/agent": "3.0.0",
+    "@effect-diagram/board": "3.0.0",
+    "@effect-diagram/core": "3.0.0",
+    "@effect-diagram/doc": "3.0.0",
+    "@effect-diagram/drag": "3.0.0",
+    "@effect-diagram/layout": "3.0.0",
+    "@effect-diagram/morph": "3.0.0",
+    "@effect-diagram/motion": "3.0.0",
+    "@effect-diagram/render": "3.0.0",
+    "@effect-diagram/scene": "3.0.0",
+    "@effect-diagram/text": "3.0.0",
+    "@effect-diagram/types": "3.0.0",
+    "@tutor/design-system": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@effect-diagram/testing": "3.0.0"
+  }
+}

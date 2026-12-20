@@ -25,14 +25,15 @@ export interface Finding {
 export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/domain": [],
   "@tutor/design-system": [],
-  "@tutor/ui": ["@tutor/domain", "@tutor/design-system"],
+  "@tutor/diagram": ["@tutor/domain", "@tutor/design-system"],
+  "@tutor/ui": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram"],
   "@tutor/scheduler": ["@tutor/domain"],
   "@tutor/capability": ["@tutor/domain"],
-  "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler"],
-  "@tutor/learner-store": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler"],
+  "@tutor/core": ["@tutor/domain", "@tutor/capability", "@tutor/scheduler", "@tutor/diagram"],
+  "@tutor/learner-store": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler", "@tutor/diagram"],
   "@tutor/auth": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
   "@tutor/course": ["@tutor/domain", "@tutor/capability", "@tutor/core"],
-  "@tutor/agent": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler"],
+  "@tutor/agent": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/scheduler", "@tutor/diagram"],
   "@tutor/api": [
     "@tutor/domain",
     "@tutor/capability",
@@ -42,10 +43,18 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
     "@tutor/auth",
     "@tutor/course",
     "@tutor/agent",
+    "@tutor/diagram",
     "@tutor/ui"
   ],
-  "@tutor/web": ["@tutor/domain", "@tutor/capability", "@tutor/core", "@tutor/design-system", "@tutor/ui"],
-  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/ui"],
+  "@tutor/web": [
+    "@tutor/domain",
+    "@tutor/capability",
+    "@tutor/core",
+    "@tutor/design-system",
+    "@tutor/diagram",
+    "@tutor/ui"
+  ],
+  "@tutor/gallery": ["@tutor/domain", "@tutor/design-system", "@tutor/diagram", "@tutor/ui"],
   "@tutor/infra": ["@tutor/api", "@tutor/web"]
 }
 
@@ -71,7 +80,7 @@ const SERVER_ONLY =
 
 /** Hosts: a component's `*.logic.ts` and the primitives' options import none, so every host can draw them. */
 const HOST_IMPORT =
-  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system\/(web|native|tui)($|\/)|@effect-diagram\/board\/ui($|\/))/
+  /^(effect\/ui\/(html|kit)($|\/)|@effect\/ui-|@tutor\/design-system\/(web|native|tui)($|\/)|@tutor\/diagram\/web($|\/)|@effect-diagram\/board\/(ui|BoardView)($|\/)|effect-diagram\/(ui|BoardView)($|\/))/
 
 const isShared = (file: string) =>
   file.endsWith(".logic.ts") || file.includes(`design-system${sep}src${sep}options${sep}`)
@@ -141,6 +150,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
       (pkg === "@tutor/web" && !file.endsWith("forward.ts")) ||
       pkg === "@tutor/gallery" ||
       pkg === "@tutor/ui" ||
+      pkg === "@tutor/diagram" ||
       (pkg === "@tutor/design-system" && !file.endsWith("build-css.ts"))
     if (browser && SERVER_ONLY.test(specifier)) {
       report("no-browser-server-imports", node, `The browser build may not import ${specifier}.`)
@@ -152,6 +162,7 @@ export const lintSource = (file: string, pkg: string, text: string): ReadonlyArr
       pkg !== "@tutor/web" &&
       pkg !== "@tutor/gallery" &&
       pkg !== "@tutor/ui" &&
+      pkg !== "@tutor/diagram" &&
       pkg !== "@tutor/design-system" &&
       /^effect\/ui\/html($|\/)/.test(specifier) &&
       !file.includes(`${sep}infra${sep}`)

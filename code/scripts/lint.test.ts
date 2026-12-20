@@ -90,6 +90,20 @@ describe("repo lint", () => {
     ).toEqual(["logic-has-no-host"])
     expect(
       rules(
+        "apps/web/src/session/S.logic.ts",
+        "@tutor/web",
+        `import * as BoardView from "@effect-diagram/board/BoardView"`
+      )
+    ).toEqual(["logic-has-no-host"])
+    expect(
+      rules(
+        "packages/ui/src/diagram-scene/diagram-scene.logic.ts",
+        "@tutor/ui",
+        `import { x } from "@tutor/diagram/web"`
+      )
+    ).toEqual(["logic-has-no-host"])
+    expect(
+      rules(
         "packages/design-system/src/options/a.ts",
         "@tutor/design-system",
         `import { Native } from "@effect/ui-native"`

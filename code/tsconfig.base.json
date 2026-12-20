@@ -37,9 +37,20 @@
           "@effect/ai-anthropic",
           "@effect/sql-d1",
           "@effect/sql-sqlite-node",
-          "effect/ByteSize"
+          "effect/ByteSize",
+          "@effect-diagram/agent",
+          "@effect-diagram/board",
+          "@effect-diagram/testing",
+          "@effect-diagram/text",
+          "effect-diagram"
         ],
-        "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools", "@effect/ui-native", "@effect-diagram/board"],
+        "allowedExperimentalApis": [
+          "effect/ui",
+          "@effect/ui-devtools",
+          "@effect/ui-native",
+          "@effect-diagram/board",
+          "effect-diagram"
+        ],
         "diagnosticSeverity": {
           "globalDate": "error",
           "globalDateInEffect": "error",

@@ -29,9 +29,19 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@effect-diagram/board": "3.0.0",
+    "@effect-diagram/core": "3.0.0",
+    "@effect-diagram/doc": "3.0.0",
+    "@effect-diagram/scene": "3.0.0",
+    "@effect-diagram/text": "3.0.0",
+    "@effect-diagram/types": "3.0.0",
     "@effect/ui-native": "4.2.1",
     "@tutor/design-system": "workspace:*",
+    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@effect-diagram/testing": "3.0.0"
   }
 }

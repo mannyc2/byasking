@@ -16,6 +16,7 @@
     "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/course": "workspace:*",
+    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "@tutor/scheduler": "workspace:*",
     "@tutor/learner-store": "workspace:*",

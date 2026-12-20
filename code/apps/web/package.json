@@ -22,12 +22,17 @@
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "alchemy": "2.0.0-beta.88",
     "@tutor/design-system": "workspace:*",
-    "@effect-diagram/board": "0.1.0-v2phases.150bfa5",
-    "@effect-diagram/core": "0.1.0-v2phases.150bfa5",
-    "@effect-diagram/layout": "0.1.0-v2phases.150bfa5",
-    "@effect-diagram/scene": "0.1.0-v2phases.150bfa5",
-    "@effect-diagram/text": "0.1.0-v2phases.150bfa5",
-    "@effect-diagram/types": "0.1.0-v2phases.150bfa5"
+    "@tutor/diagram": "workspace:*",
+    "@effect-diagram/board": "3.0.0",
+    "@effect-diagram/core": "3.0.0",
+    "@effect-diagram/doc": "3.0.0",
+    "@effect-diagram/drag": "3.0.0",
+    "@effect-diagram/layout": "3.0.0",
+    "@effect-diagram/motion": "3.0.0",
+    "@effect-diagram/render": "3.0.0",
+    "@effect-diagram/scene": "3.0.0",
+    "@effect-diagram/text": "3.0.0",
+    "@effect-diagram/types": "3.0.0"
   },
   "devDependencies": {
     "@effect/ui-devtools": "4.2.1"

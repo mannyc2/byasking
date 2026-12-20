@@ -11,12 +11,12 @@ The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses,
 - `packages/learner-store`: the Learner Durable Object. One learner's SQLite database, twelve tables: `learner` (settings and counters), `credentials` (personal tokens), `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `jobs`, `transcript_turns` and `outbox`.
 - `packages/auth`: signed personal tokens (`stp_…`) and the global D1 directory.
 - `packages/design-system`: the tokens, and the primitives every surface is built from, with a web and an iOS view of each (a few fields are web only so far).
+- `packages/diagram`: Effect Diagram v3 (`@effect-diagram/*` 3.0.0 from npm) integration: Tutor Look, multi-type checking/patching/SVG engine, Story timelines, headless Board, Effect UI `BoardView`/`DiagramView`, and agent verbs bridge.
 - `packages/ui`: the components the screens are made of, such as `TodayScreen`, `LevelMeter` and `Reader`. Each has one logic file and a web and an iOS view.
 - `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, and the queues for reminders and analytics.
 - `apps/web`: the Effect UI web app.
 - `apps/gallery`: every component and its variants, on each surface (`pnpm gallery`); how to add one is in `../docs/artifacts/component-gallery.md`.
 - `apps/infra`: the Alchemy stack (`dev` and `pr-<n>` stages, alerts).
-- `vendor/effect-diagram`: thirteen built `@effect-diagram/*` packages from its `v2/phases` branch, until its next npm release. `overrides` in `pnpm-workspace.yaml` points at them; don't edit them here.
 
 ## Run the checks
 
