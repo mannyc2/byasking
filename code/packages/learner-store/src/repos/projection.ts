@@ -19,6 +19,13 @@ import { nowMs, utcOption } from "../db/time.ts"
 import { courseRow, skillRow, toCourse, toSkill } from "./projectionRows.ts"
 import { SessionRepo } from "./sessions.ts"
 
+/** The stage's tables (see `BeatsRepo`) that this learner's database has. Each keeps its course in `course_id`. */
+export const STAGE_TABLES = ["stage_beats", "stage_answers", "stage_own_nodes", "stage_steers"] as const
+const STAGE_TABLES_PRESENT = sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${sql.join(
+  STAGE_TABLES.map((name) => sql`${name}`),
+  sql`, `
+)})`
+
 /** The read model pages and agents fetch: enrolled courses and their skills, straight from the projection tables. */
 export const SkillView = Schema.Struct({
   skillId: SkillId,
@@ -68,7 +75,7 @@ export class ProjectionStore extends Context.Service<
     readonly replace: (projection: LearnerProjection) => Effect.Effect<void, DbError>
     /** The projection, as last saved. Sessions left idle for hours are missing: they are closed here, not in the log. */
     readonly load: Effect.Effect<LearnerProjection, DbError>
-    /** Removes everything kept under a deleted course: its enrolment, skills, sessions and diagrams. */
+    /** Removes everything kept under a deleted course: its enrolment, skills, sessions, diagrams and stage. */
     readonly forgetCourse: (courseId: CourseId) => Effect.Effect<void, DbError>
     /** The earliest review due after `after`, across the learner's courses. One overdue already never hides it. */
     readonly nextDueAt: (after: DateTime.Utc) => Effect.Effect<Option.Option<DateTime.Utc>, DbError>
@@ -160,6 +167,11 @@ export class ProjectionStore extends Context.Service<
       const forgetCourse = Effect.fn("ProjectionStore.forgetCourse")(function* (courseId: CourseId) {
         for (const table of [skillState, sessionRows, diagrams]) {
           yield* db.delete(table).where(eq(table.courseId, courseId))
+        }
+        // The stage's tables are made by its repo when it first runs, so only the ones there are emptied.
+        const present = yield* db.all<{ name: string }>(STAGE_TABLES_PRESENT)
+        for (const { name } of present) {
+          yield* db.run(sql`DELETE FROM ${sql.identifier(name)} WHERE course_id = ${courseId}`)
         }
         yield* db.delete(enrolments).where(eq(enrolments.courseId, courseId))
       })

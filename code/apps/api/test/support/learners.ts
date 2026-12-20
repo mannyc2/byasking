@@ -2,8 +2,12 @@ import { Effect, Layer, ManagedRuntime, Redacted } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
 import type { LearnerId } from "@tutor/domain"
 import {
+  type AccountClient,
+  accountClient,
   AlarmClock,
   AnalyticsKey,
+  type BoardClient,
+  boardClient,
   type LearnerClient,
   learnerClient,
   LearnerObject,
@@ -42,14 +46,22 @@ export const learnerObjects = (onCall: () => void) => {
     awake.set(learnerId, runtime)
     return runtime
   }
-  const object = (learnerId: LearnerId): LearnerClient<never> =>
-    learnerClient((method, wire) =>
-      Effect.promise(() => {
-        onCall()
-        return runtimeOf(learnerId).runPromise(
-          LearnerObject.use((learner) => learner.call(method, throughJson(wire))).pipe(Effect.map(throughJson))
-        )
-      })
-    )
-  return { object, dispose: () => Promise.all(Array.from(awake.values(), (runtime) => runtime.dispose())) }
+  const send = (learnerId: LearnerId) => (method: string, wire: unknown) =>
+    Effect.promise(() => {
+      onCall()
+      return runtimeOf(learnerId).runPromise(
+        LearnerObject.use((learner) => learner.call(method, throughJson(wire))).pipe(Effect.map(throughJson))
+      )
+    })
+  const object = (learnerId: LearnerId): LearnerClient<never> => learnerClient(send(learnerId))
+  /** The same object's board: stage, diagrams and skill map. */
+  const board = (learnerId: LearnerId): BoardClient<never> => boardClient(send(learnerId))
+  /** The same object's account: settings, secrets, grades and deletion. */
+  const account = (learnerId: LearnerId): AccountClient<never> => accountClient(send(learnerId))
+  return {
+    object,
+    board,
+    account,
+    dispose: () => Promise.all(Array.from(awake.values(), (runtime) => runtime.dispose()))
+  }
 }

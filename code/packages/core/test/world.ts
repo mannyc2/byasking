@@ -1,5 +1,6 @@
 import { Array as Arr, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool } from "effect/ai"
+import { Digest } from "effect/crypto"
 import type { Scope } from "@tutor/capability"
 import {
   CourseId,
@@ -14,15 +15,25 @@ import {
 } from "@tutor/domain"
 import {
   ClientInteraction,
+  CorpusSearch,
+  CourseStore,
   CurrentPrincipal,
+  DiagramStore,
   ElicitOutcome,
+  GradeBook,
   Grader,
   JobRunner,
   type JobView,
+  KeyVault,
+  type LearnerPreferences,
   LearnerStoreLive,
+  mergeAppearance,
   parseSurface,
   type Principal,
   type Question,
+  SettingsStore,
+  SkillMapEditor,
+  StageStore,
   TranscriptStore,
   type TranscriptTurn,
   TutorRegistrations,
@@ -118,17 +129,64 @@ const MemoryTranscripts = Layer.effect(
   })
 )
 
-/** The services a request brings, for one caller: their store, jobs and transcripts, all in memory. */
+export const startingPreferences: LearnerPreferences = {
+  timeZone: "UTC",
+  nudgesEnabled: false,
+  nudgeTime: "08:30",
+  appearance: { theme: "system", motion: "device", pace: null }
+}
+
+/** Settings in a Ref. */
+const MemorySettings = Layer.effect(
+  SettingsStore,
+  Effect.map(Ref.make(startingPreferences), (stored) =>
+    SettingsStore.of({
+      get: Ref.get(stored),
+      update: (patch) =>
+        Ref.updateAndGet(stored, (s) => ({
+          timeZone: patch.timeZone ?? s.timeZone,
+          nudgesEnabled: patch.nudgesEnabled ?? s.nudgesEnabled,
+          nudgeTime: patch.nudgeTime ?? s.nudgeTime,
+          appearance: mergeAppearance(s.appearance, patch.appearance)
+        }))
+    })
+  )
+)
+
+/** No skill map edits here: learner-store's editor is the real one, and its own tests cover it. */
+const NoSkillMapEdits = Layer.succeed(
+  SkillMapEditor,
+  SkillMapEditor.of({ edit: () => Effect.die("this world doesn't edit skill maps") })
+)
+
+/**
+ * The services a request brings, for one caller, all in memory: their store, diagrams and grade book over one
+ * transaction, their jobs, transcripts, stage, settings and keys.
+ */
 export const requestServices = (caller: Principal) =>
-  Layer.mergeAll(
-    Layer.succeed(CurrentPrincipal, caller),
-    LearnerStoreLive.pipe(Layer.provide(MemoryTx(caller))),
-    MemoryJobs,
-    MemoryTranscripts
+  Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory, GradeBook.layer).pipe(
+    Layer.provide(MemoryTx(caller)),
+    Layer.merge(
+      Layer.mergeAll(
+        Layer.succeed(CurrentPrincipal, caller),
+        MemoryJobs,
+        MemoryTranscripts,
+        StageStore.inMemory([]),
+        MemorySettings,
+        NoSkillMapEdits,
+        KeyVault.inMemory
+      )
+    )
   )
 
 export const Site = Layer.succeed(WebApp, { url: (path) => `https://tutor.test${path}` })
-export const AppServices = Layer.mergeAll(Grader.reported, Site)
+
+/** One shared catalogue, with its search and digests. */
+export const CatalogueMemory = CourseStore.inMemory.pipe(
+  Layer.provideMerge(CorpusSearch.inMemory),
+  Layer.provideMerge(Digest.layerWebCrypto)
+)
+export const AppServices = Layer.mergeAll(Grader.reported, Site, CatalogueMemory)
 
 const decodeElicited = Schema.decodeUnknownEffect(McpSchema.ElicitResult)
 

@@ -1,5 +1,6 @@
-import { Config, Context, Effect, Layer, Struct } from "effect"
+import { Config, Context, Effect, Layer, Option, Redacted, Struct } from "effect"
 import { WebApp } from "@tutor/core"
+import { SCHEDULER_KINDS } from "@tutor/scheduler"
 import { siteOrigin } from "./site.ts"
 
 /** What names the site: the zone it lives under, and the stage. */
@@ -48,3 +49,28 @@ export const WebAppLive = Layer.effect(
   WebApp,
   Effect.map(WorkerConfig, ({ domain, stage }) => ({ url: (path) => `${siteOrigin(domain, stage)}${path}` }))
 )
+
+/** An optional setting. Unset and empty are the same: CI passes a variable nobody defined as an empty string. */
+const setting = (name: string) =>
+  Config.option(Config.String(name)).pipe(Config.map(Option.filter((value) => value.trim() !== "")))
+
+/**
+ * The Worker's settings beyond its bindings, read from the deployer's environment when it deploys: which scheduler
+ * the learners' objects run (`ladder` unless SCHEDULER says `fsrs6`), the platform's model key if the stage has one, and
+ * the hosted tutor's model if it isn't the default. A setting that isn't there is left out, never set empty.
+ */
+export const deployedSettings = Effect.gen(function* () {
+  const scheduler = Option.getOrElse(yield* setting("SCHEDULER"), () => "ladder")
+  if (!SCHEDULER_KINDS.some((known) => known === scheduler)) {
+    return yield* Effect.die(
+      new Error(`SCHEDULER is "${scheduler}", and must be one of ${SCHEDULER_KINDS.join(", ")}.`)
+    )
+  }
+  const anthropicKey = yield* setting("ANTHROPIC_API_KEY")
+  const agentModel = yield* setting("AGENT_MODEL")
+  return {
+    SCHEDULER: scheduler,
+    ...Option.match(anthropicKey, { onNone: () => ({}), onSome: (key) => ({ ANTHROPIC_API_KEY: Redacted.make(key) }) }),
+    ...Option.match(agentModel, { onNone: () => ({}), onSome: (model) => ({ AGENT_MODEL: model }) })
+  }
+})

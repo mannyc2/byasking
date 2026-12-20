@@ -3,6 +3,7 @@ import {
   type CourseId,
   type EventId,
   type EventRecord,
+  findSkill,
   IdempotencyConflict,
   type LearnerProjection,
   project,
@@ -14,6 +15,7 @@ import {
 import { LearnerChange, type LearnerSnapshot, type Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { type DbError, LearnerDb } from "./db/client.ts"
+import { withEditedMaps } from "./editedMaps.ts"
 import { checkQuota, LearnerLimits } from "./limits.ts"
 import { Reminders } from "./reminders.ts"
 import { EventJournal } from "./repos/events.ts"
@@ -117,7 +119,7 @@ export class LearnerTx extends Context.Service<
         settings: { readonly timeZone: string; readonly nudgesEnabled: boolean },
         now: DateTime.Utc
       ): WriteContext => {
-        const projection = project(records, rulesFor(settings.timeZone))
+        const projection = withEditedMaps(project(records, rulesFor(settings.timeZone)), records)
         const seq = records.at(-1)?.seq ?? 0
         const snapshot: LearnerSnapshot = {
           projection,
@@ -132,7 +134,8 @@ export class LearnerTx extends Context.Service<
       const rebuild = transaction(
         Effect.gen(function* () {
           const { timeZone } = yield* settingsRepo.getSettings
-          yield* projections.replace(yield* journal.replay(rulesFor(timeZone)))
+          const records = yield* journal.readAll
+          yield* projections.replace(withEditedMaps(project(records, rulesFor(timeZone)), records))
           yield* settingsRepo.setProjectionVersion(PROJECTION_VERSION)
           yield* reminders.reschedule
         })
@@ -190,17 +193,22 @@ export class LearnerTx extends Context.Service<
             let after = before
 
             if (change._tag === "Append") {
-              const enrolled = change.events.flatMap((e) => (e._tag === "Enrolled" ? [e] : []))
+              // Only a course or a skill the learner hasn't had yet counts: an edited map enrols its course again.
+              const enrolled = change.events.flatMap((e) =>
+                e._tag === "Enrolled" && !HashMap.has(before.projection.courses, e.courseId) ? [e] : []
+              )
+              const newSkills = change.events.reduce(
+                (n, e) =>
+                  e._tag === "Enrolled"
+                    ? n + e.skills.filter((s) => Option.isNone(findSkill(before.projection, e.courseId, s.id))).length
+                    : n,
+                0
+              )
               const counters = yield* settingsRepo.counters
               const quota =
                 checkQuota("events", counters.events, change.events.length, limits.maxEvents) ??
                 checkQuota("enrolments", counters.enrolments, enrolled.length, limits.maxEnrolments) ??
-                checkQuota(
-                  "skills",
-                  counters.skills,
-                  enrolled.reduce((n, e) => n + e.skills.length, 0),
-                  limits.maxSkills
-                )
+                checkQuota("skills", counters.skills, newSkills, limits.maxSkills)
               if (quota !== null) return yield* quota
 
               appended = yield* journal.append({
@@ -216,11 +224,7 @@ export class LearnerTx extends Context.Service<
                 appended.map((r) => r.event)
               )
               yield* outbox.enqueueFacts(settings.learnerId, appended)
-              yield* settingsRepo.addCounts({
-                events: appended.length,
-                enrolments: enrolled.length,
-                skills: enrolled.reduce((n, e) => n + e.skills.length, 0)
-              })
+              yield* settingsRepo.addCounts({ events: appended.length, enrolments: enrolled.length, skills: newSkills })
             } else {
               forgotCourse = Option.some(change.courseId)
               yield* journal.forgetCourse(change.courseId)

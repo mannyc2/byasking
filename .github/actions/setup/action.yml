@@ -1,0 +1,32 @@
+name: Set up the workspace
+description: pnpm and Node as the repo pins them, the store and Turbo's cache restored, and dependencies installed.
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        # The version comes from packageManager in code/package.json.
+        package_json_file: code/package.json
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: code/pnpm-lock.yaml
+
+    # Turbo keeps its cache at the root of the git repo. Each run saves under its commit and starts from the newest.
+    - uses: actions/cache@v4
+      with:
+        path: |
+          .turbo
+          code/.turbo
+        key: turbo-${{ runner.os }}-${{ hashFiles('code/pnpm-lock.yaml') }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ hashFiles('code/pnpm-lock.yaml') }}-
+          turbo-${{ runner.os }}-
+
+    - name: Install
+      shell: bash
+      working-directory: code
+      run: pnpm install --frozen-lockfile

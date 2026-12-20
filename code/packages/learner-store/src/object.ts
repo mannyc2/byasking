@@ -2,6 +2,8 @@ import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
 import { sql } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
 import type { JobView, LiveChange } from "@tutor/core"
+import { makeBoardMethods } from "./boardHandlers.ts"
+import { isBoardMethod } from "./boardRpc.ts"
 import { LearnerCommands } from "./commands.ts"
 import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
@@ -125,6 +127,7 @@ export class LearnerObject extends Context.Service<
         const afterJob = (job: JobView) => Effect.as(changed([jobChanged(job)]), job)
 
         const storeMethods = yield* makeStoreMethods(changed, afterJob)
+        const board = yield* makeBoardMethods(changed, dieOnDbError(arm))
         const M = LearnerMethods
         const methods: { readonly [K in LearnerMethodName]: (wire: unknown) => Effect.Effect<WireResult> } = {
           ...storeMethods,
@@ -225,7 +228,9 @@ export class LearnerObject extends Context.Service<
             ? methods[method](input)
             : isAccountMethod(method)
               ? account[method](input)
-              : Effect.die(`The Learner object has no method ${method}`)
+              : isBoardMethod(method)
+                ? board[method](input)
+                : Effect.die(`The Learner object has no method ${method}`)
           ).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
 
         /** Sends a channel's ready rows. `refused`: its queue took none, or only some, of them. */

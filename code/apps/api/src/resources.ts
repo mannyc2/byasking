@@ -25,6 +25,18 @@ export const GlobalDb = Cloudflare.D1.Database("GlobalDb", {
   readReplication: { mode: "auto" }
 }).pipe(protectData)
 
+/**
+ * The shared catalogue: courses, their versions and texts, and the index over the texts' pieces. Nothing about a
+ * learner is in it but who owns a course.
+ */
+export const CatalogueDb = Cloudflare.D1.Database("CatalogueDb", {
+  migrations: new URL("../../../packages/course/drizzle", import.meta.url).pathname,
+  readReplication: { mode: "auto" }
+}).pipe(protectData)
+
+/** Texts uploaded to a course, waiting for the ingest workflow to take them in. Each is removed once it is. */
+export const CorpusBucket = Cloudflare.R2.Bucket("CorpusBucket").pipe(protectData)
+
 /** One data point per failure; the emailed alert counts these. */
 export const Failures = Cloudflare.AnalyticsEngine.Dataset("Failures")
 

@@ -1,17 +1,43 @@
 import { Layer } from "effect"
+import { McpProtocol, McpServer } from "effect/ai"
 import { HttpServer } from "effect/http"
-import { Grader } from "@tutor/core"
+import { Grader, SERVER_INFO, TutorRegistrations } from "@tutor/core"
 import { ConsentRoutes } from "./auth/consentRoutes.ts"
 import { DirectoryMiddleware } from "./auth/d1Session.ts"
+import { DeviceCodeRoutes } from "./auth/deviceCode.ts"
+import { McpAuthMiddleware } from "./auth/middleware.ts"
 import { SignInRoutes } from "./auth/signInRoutes.ts"
 import { WebAppLive } from "./config.ts"
-import { ApiDocs, ApiRoutes } from "./http/api.ts"
+import { AgentRoutes } from "./http/agentRoutes.ts"
+import { ApiDocs, ApiRoutes, BoardsLive, LearnerPortsMiddleware } from "./http/api.ts"
+import { CourseRoutes } from "./http/courseRoutes.ts"
+import { DiagramRoutes } from "./http/diagramRoutes.ts"
+import { SettingsRoutes } from "./http/settingsRoutes.ts"
+import { StageRoutes } from "./http/stageRoutes.ts"
 import { WebRoutes } from "./http/webRoutes.ts"
-import { McpRoutes } from "./mcp/stateless.ts"
+import { SessionApp } from "./mcp/app.ts"
+import { InteractionMiddleware } from "./mcp/clientInteraction.ts"
 
 /**
- * Every route the API Worker answers: MCP at /mcp, OAuth, sign-in, and the web app's /api. The Worker gives it services
- * over Cloudflare's bindings, and tests give it fakes.
+ * MCP 2026-07-28 at /mcp: one request, one short-lived server. The token check says who is calling, then the caller's
+ * own ports (stage, diagrams, skill map, settings, keys, grades) are opened over their object, and the session app
+ * `show_beat` names is served beside the tools.
+ */
+export const McpRoutes = McpServer.layerHttpRequestScoped({
+  ...SERVER_INFO,
+  path: "/mcp",
+  protocols: [McpProtocol.v2026_07_28],
+  registrations: Layer.mergeAll(TutorRegistrations.pipe(Layer.provide(InteractionMiddleware.layer)), SessionApp)
+}).pipe(
+  Layer.provide(LearnerPortsMiddleware.combine(McpAuthMiddleware).layer),
+  // Only a tool that can't be described as JSON Schema fails here, which is a bug and not a condition to handle.
+  Layer.orDie
+)
+
+/**
+ * Every route the API Worker answers: MCP at /mcp; OAuth, the device flow, sign-in and consent; and the web app's /api,
+ * as typed contracts and as the routers for settings, the stage, diagrams, the catalogue and the hosted agent. The
+ * Worker gives it services over Cloudflare's bindings, and tests give it fakes.
  */
 export const AppRoutes = Layer.mergeAll(
   McpRoutes,
@@ -19,5 +45,11 @@ export const AppRoutes = Layer.mergeAll(
   ApiDocs,
   WebRoutes,
   SignInRoutes,
-  ConsentRoutes.pipe(Layer.provide(DirectoryMiddleware.layer))
-).pipe(Layer.provide([HttpServer.layerServices, Grader.reported, WebAppLive]))
+  ConsentRoutes.pipe(Layer.provide(DirectoryMiddleware.layer)),
+  DeviceCodeRoutes,
+  SettingsRoutes,
+  StageRoutes,
+  DiagramRoutes,
+  CourseRoutes,
+  AgentRoutes
+).pipe(Layer.provide(BoardsLive), Layer.provide([HttpServer.layerServices, Grader.reported, WebAppLive]))

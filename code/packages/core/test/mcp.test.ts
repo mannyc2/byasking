@@ -10,16 +10,45 @@ const names = (connection: Parameters<typeof connect>[0]) =>
     return (yield* client.listTools()).tools.map((tool) => tool.name)
   })
 
-const readTools = ["whoami", "list_courses", "get_course", "get_due_reviews", "get_skill_history", "get_job"]
-const writeTools = [
+const readTools = new Set([
+  "whoami",
+  "get_settings",
+  "list_courses",
+  "get_course",
+  "get_due_reviews",
+  "get_skill_history",
+  "get_job",
+  "read_answer",
+  "guide_diagram",
+  "check_diagram",
+  "get_diagram",
+  "list_diagrams",
+  "browse_courses",
+  "search_corpus",
+  "get_passage",
+  "find_beats",
+  "get_course_counts"
+])
+const writeTools = new Set([
   "create_course",
+  "edit_skill_map",
   "start_session",
   "record_check",
   "request_level_change",
   "end_session",
   "import_session",
-  "cancel_job"
-]
+  "cancel_job",
+  "show_beat",
+  "update_stage",
+  "show_diagram",
+  "patch_diagram",
+  "record_board_action",
+  "copy_course",
+  "add_source",
+  "report_course"
+])
+const manageTools = new Set(["publish_course", "delete_course", "void_check", "export_my_data", "configure_byo_key"])
+const allTools = toolContracts.map((c): string => c.contractName)
 const tagOf = (result: McpSchema.CallToolResult) => result._meta?.[McpSchema.TOOL_ERROR_META_KEY]
 const text = (result: McpSchema.CallToolResult) =>
   result.content.map((part) => (part.type === "text" ? part.text : part.type)).join("\n")
@@ -52,14 +81,14 @@ const check = {
 describe("which tools a client sees", () => {
   it.effect("follows its scopes", () =>
     Effect.gen(function* () {
-      expect(yield* names({ caller: principal(["tutor:read"]), capabilities: bothModes })).toEqual(readTools)
-      expect(yield* names({ caller: principal(["tutor:write"]), capabilities: bothModes })).toEqual([
-        ...readTools,
-        ...writeTools
-      ])
-      expect(yield* names({ caller: everything, capabilities: bothModes })).toEqual(
-        toolContracts.map((c) => c.contractName)
+      expect([...readTools, ...writeTools, ...manageTools].sort()).toEqual([...allTools].sort())
+      expect(yield* names({ caller: principal(["tutor:read"]), capabilities: bothModes })).toEqual(
+        allTools.filter((name) => readTools.has(name))
       )
+      expect(yield* names({ caller: principal(["tutor:write"]), capabilities: bothModes })).toEqual(
+        allTools.filter((name) => readTools.has(name) || writeTools.has(name))
+      )
+      expect(yield* names({ caller: everything, capabilities: bothModes })).toEqual(allTools)
       expect(yield* names({ caller: principal([]), capabilities: bothModes })).toEqual([])
     }).pipe(Effect.scoped)
   )
@@ -173,7 +202,11 @@ describe("a tutoring session", () => {
     Effect.gen(function* () {
       const { client } = yield* connect({ caller: everything })
       const { tools } = yield* client.listTools()
-      const fields = tools.flatMap((tool) => Object.keys(Object(tool.inputSchema).properties ?? {}))
+      // A source's text and a published course's summary are what an owner writes for the catalogue, not the talk.
+      const authoring = new Set(["add_source", "publish_course"])
+      const fields = tools
+        .filter((tool) => !authoring.has(tool.name))
+        .flatMap((tool) => Object.keys(Object(tool.inputSchema).properties ?? {}))
       for (const gone of ["question", "answerSummary", "summary", "text"]) expect(fields).not.toContain(gone)
     }).pipe(Effect.scoped)
   )

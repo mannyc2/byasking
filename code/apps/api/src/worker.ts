@@ -6,7 +6,7 @@ import { Config, Effect, identity, Layer, Logger } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { AnalyticsSinkError } from "@tutor/core"
-import { learnerClientFromStub } from "@tutor/learner-store"
+import { accountClientFromStub, boardClientFromStub, learnerClientFromStub } from "@tutor/learner-store"
 import LearnerLive, { Learner } from "@tutor/learner-store/Learner.do"
 import { AppRoutes } from "./app.ts"
 import { makeWebAccounts } from "./auth/betterAuth.ts"
@@ -14,13 +14,15 @@ import { inWorker } from "./bindings.ts"
 import { CsrfService } from "./auth/csrf.ts"
 import { GlobalDatabase } from "./auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "./auth/oauthServer.ts"
+import { StepUpGuard, WebSessions } from "./auth/stepUp.ts"
 import { TokenVerifierLive } from "./auth/tokenKeys.ts"
 import { TurnstileVerifier } from "./auth/turnstile.ts"
-import { WorkerConfig } from "./config.ts"
+import { LearnerAccounts } from "./background/deleteAccount.ts"
+import { deployedSettings, WorkerConfig } from "./config.ts"
 import { learnerContactsOver } from "./contacts.ts"
 import { inspectLocally } from "./dev.ts"
 import { ErrorReporterLive, FailureCounter } from "./errorReporter.ts"
-import { Mailer } from "./mail.ts"
+import { Mailer, UnsubscribeTokens } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
 import { DeadLetterConsumer } from "./queues/deadLetters.ts"
@@ -35,14 +37,28 @@ import {
   AnalyticsBucket,
   AnalyticsDeadLetters,
   AnalyticsQueue,
+  CatalogueDb,
+  CorpusBucket,
   Failures,
   GlobalDb,
   NotificationsDeadLetters,
   NotificationsQueue,
   ProtectedWorker
 } from "./resources.ts"
-import { EdgeLimiter, type LearnerAddress, Learners, WebAccounts } from "./services.ts"
+import {
+  AgentLive,
+  AgentSettingsLive,
+  catalogueOver,
+  directoryOver,
+  EdgeLimiter,
+  type LearnerAddress,
+  LearnerBoards,
+  Learners,
+  WebAccounts
+} from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
+import { AccountAccessLive, signInRecordsOver, sourceUploadsOver, webSessionsOver } from "./workflows/bindings.ts"
+import { registerBackground } from "./workflows/register.ts"
 
 /** The API Worker: MCP at /mcp, OAuth, sign-in, the web API. It hosts the Learner and OAuthStore Durable Objects. */
 export class Api extends Cloudflare.Worker<Api, {}, Learner | OAuthStore>()("Api") {}
@@ -57,13 +73,22 @@ const tokenKey = Effect.fnUntraced(function* (version: number) {
 })
 
 export default Api.make(
-  Effect.map(Alchemy.Random("AnalyticsKey"), (analyticsKey) => ({
-    main: import.meta.url,
-    compatibility: { flags: ["nodejs_compat", "global_fetch_strictly_public"], date: "2026-11-17" },
-    observability: { enabled: true, logs: { enabled: true, invocationLogs: true } },
-    // The learner's object reads this one itself, by name, to sign the pseudonym its facts go out under.
-    env: { ANALYTICS_KEY: analyticsKey.text }
-  })),
+  Effect.gen(function* () {
+    const analyticsKey = yield* Alchemy.Random("AnalyticsKey")
+    const keyEncryptionKey = yield* Alchemy.Random("KeyEncryptionKey")
+    return {
+      main: import.meta.url,
+      compatibility: { flags: ["nodejs_compat", "global_fetch_strictly_public"], date: "2026-11-17" },
+      observability: { enabled: true, logs: { enabled: true, invocationLogs: true } },
+      // The learner's object reads these itself, by name: the key its facts' pseudonym is signed with, the key its
+      // learners' secrets are sealed under, and which scheduler it runs. The hosted tutor reads the model settings.
+      env: {
+        ANALYTICS_KEY: analyticsKey.text,
+        KEY_ENCRYPTION_KEY: keyEncryptionKey.text,
+        ...(yield* deployedSettings)
+      }
+    }
+  }),
   Effect.gen(function* () {
     // The one input is TUTOR_DOMAIN, a zone on the account. The site's address and the mail sender come from it and
     // the stage (see site.ts); the stack gives the web Worker that hostname and onboards it for Email Sending.
@@ -78,6 +103,8 @@ export default Api.make(
     const database = yield* Cloudflare.D1.QueryDatabase(GlobalDb)
     const failures = yield* Cloudflare.AnalyticsEngine.WriteDataset(Failures)
     const bucket = yield* Cloudflare.R2.WriteBucket(yield* AnalyticsBucket)
+    const catalogue = yield* Cloudflare.D1.QueryDatabase(CatalogueDb)
+    const uploads = yield* Cloudflare.R2.ReadWriteBucket(yield* CorpusBucket)
     const edge = yield* Cloudflare.RateLimit("EDGE_LIMIT", { namespaceId: 1001, simple: { limit: 120, period: 60 } })
     const signInMail = yield* Cloudflare.RateLimit("SIGN_IN_MAIL_LIMIT", {
       namespaceId: 1002,
@@ -98,6 +125,8 @@ export default Api.make(
       turnstileSiteKey: yield* turnstile.sitekey,
       turnstileSecret: yield* turnstile.secret
     }
+    // Signs the one-click links that turn reminders off.
+    const unsubscribeSecret = yield* (yield* Alchemy.Random("UnsubscribeSecret")).text
 
     // Mail goes through Cloudflare Email Sending. The binding only lets the Worker send from the derived sender; any
     // recipient needs the Workers Paid plan.
@@ -130,6 +159,16 @@ export default Api.make(
         object: (learner) => learnerClientFromStub(stubOf(learner)),
         live: (learner, request) => Effect.orDie(stubOf(learner).fetch(request))
       }),
+      Layer.succeed(LearnerBoards, { object: (learner) => boardClientFromStub(stubOf(learner)) }),
+      Layer.succeed(LearnerAccounts, { object: (learner) => accountClientFromStub(stubOf(learner)) }),
+      Layer.unwrap(
+        Effect.map(database.raw, (db) =>
+          Layer.mergeAll(directoryOver(db), signInRecordsOver(db), Layer.succeed(WebSessions, webSessionsOver(db)))
+        )
+      ),
+      Layer.unwrap(Effect.map(catalogue.raw, catalogueOver)),
+      sourceUploadsOver(inWorker(uploads.raw)),
+      Layer.unwrap(Effect.map(unsubscribeSecret, UnsubscribeTokens.layer)),
       Layer.succeed(EdgeLimiter, { allow: within(edge), allowMail: within(signInMail) }),
       Layer.succeed(OAuthPlatform, {
         kv: stores.getByName(OAUTH_STORE_NAME),
@@ -155,7 +194,11 @@ export default Api.make(
       TurnstileVerifier.layer,
       TokenVerifierLive,
       analyticsSinkR2,
-      notificationRouter.pipe(Layer.provide(McpEventWebhook.layer))
+      notificationRouter.pipe(Layer.provide(McpEventWebhook.layer)),
+      AccountAccessLive,
+      AgentLive,
+      AgentSettingsLive,
+      StepUpGuard.layer
     ).pipe(
       Layer.provideMerge(BindingsLive),
       Layer.provideMerge(WorkerConfig.layerBindings({ domain, stage }, secrets)),
@@ -171,6 +214,9 @@ export default Api.make(
       services === undefined
         ? Effect.die(new Error("Only the running Worker handles events"))
         : effect.pipe(Effect.withErrorReporting, inspect ? inspectLocally : identity, Effect.provide(services))
+
+    // The hourly sweep and the durable workflows: account deletion and corpus ingest.
+    yield* registerBackground(services)
 
     yield* Cloudflare.Queues.consumeQueueMessages<unknown>(
       yield* AnalyticsQueue,
@@ -217,6 +263,8 @@ export default Api.make(
         Cloudflare.AnalyticsEngine.WriteDatasetBinding,
         Cloudflare.Email.SendBinding,
         Cloudflare.R2.WriteBucketBinding,
+        Cloudflare.R2.ReadWriteBucketBinding,
+        Cloudflare.Workers.CronEventSourceLive,
         Cloudflare.Queues.EventSourceLive,
         Cloudflare.RateLimitBinding
       )
