@@ -52,7 +52,7 @@ describe("the learner's migrations", () => {
       // The running Worker has its bundle, and neither a disk nor a host to ask.
       globalThis.__ALCHEMY_RUNTIME__ = true
       const running = yield* captured({ "Cloudflare.SqlMigrationsRuntime": here })
-      expect(running.records).toHaveLength(2)
+      expect(running.records).toHaveLength(3)
       expect(running.records).toEqual(Object.values(here)[0]?.records)
     })
   )

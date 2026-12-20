@@ -49,3 +49,15 @@ export const call =
           : Effect.flatMap(Effect.orDie(Schema.decodeUnknownEffect(m.failure)(result.error)), Effect.fail)
       )
     )
+
+/** A method as the Worker calls it: its input to its answer, failing with its declared error. */
+export type MethodFn<T, R> =
+  T extends Method<infer IA, infer _II, infer AA, infer _AI, infer EA, infer _EI>
+    ? (input: IA) => Effect.Effect<AA, EA, R>
+    : never
+
+/** The typed client of a group of methods. */
+export type ClientOf<M, R> = { readonly [K in keyof M]: MethodFn<M[K], R> }
+
+/** The object's handlers for a group of methods, each taking the encoded call and answering a {@link WireResult}. */
+export type HandlersOf<M> = { readonly [K in keyof M]: (wire: unknown) => Effect.Effect<WireResult> }

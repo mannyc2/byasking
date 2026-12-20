@@ -14,9 +14,10 @@ import {
   UnknownJob
 } from "@tutor/domain"
 import { JobProgress, JobStatus, JobView, Principal, Scope, TranscriptTurn } from "@tutor/core"
+import { LearnerPreferences, UpdateSettings } from "@tutor/core/capabilities/settings"
 import { CommandFailure, CommandOutcome, TutorCommand } from "./commands.ts"
 import { LearnerView } from "./repos/projection.ts"
-import { StoreMethods } from "./storeRpc.ts"
+import { CorrectionMethods, StoreMethods } from "./storeRpc.ts"
 import { method } from "./wire.ts"
 
 export { call, type Method, method, serve, type WireResult } from "./wire.ts"
@@ -131,3 +132,49 @@ export const LearnerMethods = {
 export type LearnerMethodName = keyof typeof LearnerMethods
 
 export const isLearnerMethod = (name: string): name is LearnerMethodName => Object.hasOwn(LearnerMethods, name)
+
+/** A secret's name in the learner's vault, such as `anthropic_api_key`. */
+export const SecretName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,63}$/u))
+const SecretStatusWire = Schema.Struct({ lastFour: Schema.String, updatedAt: Schema.DateTimeUtcFromMillis })
+const Named = Schema.Struct({ name: SecretName })
+
+/** When the object next needs waking, and why: what the sweep writes to the directory's alarm index. */
+export const NextAlarm = Schema.Struct({
+  at: Schema.DateTimeUtcFromMillis,
+  reason: Schema.Literals(["review_due", "outbox"])
+})
+export type NextAlarm = typeof NextAlarm.Type
+
+/**
+ * The account's methods, beside {@link LearnerMethods}: the settings page's preferences, the learner's sealed secrets,
+ * the grade corrections, and what deletion and the sweep ask of the object. A secret crosses the stub redacted.
+ */
+export const AccountMethods = {
+  preferences: method({ input: Empty, success: LearnerPreferences, failure: Schema.Never }),
+  updatePreferences: method({ input: UpdateSettings, success: LearnerPreferences, failure: TextRejected }),
+  putSecret: method({
+    input: Schema.Struct({ name: SecretName, value: Schema.RedactedFromValue(Schema.String) }),
+    success: SecretStatusWire,
+    failure: Schema.Never
+  }),
+  secretStatus: method({ input: Named, success: Schema.OptionFromNullOr(SecretStatusWire), failure: Schema.Never }),
+  getSecret: method({
+    input: Named,
+    success: Schema.OptionFromNullOr(Schema.RedactedFromValue(Schema.String)),
+    failure: Schema.Never
+  }),
+  deleteSecret: method({ input: Named, success: Schema.Boolean, failure: Schema.Never }),
+  /** Deletes every row the learner has, closes their live sockets and clears the alarm. Safe to repeat. */
+  wipeAll: method({
+    input: Empty,
+    success: Schema.Struct({ tables: Schema.Int, sockets: Schema.Int }),
+    failure: Schema.Never
+  }),
+  /** Runs the alarm's work now, for the sweep, and answers when the object next needs waking. */
+  wake: method({ input: Empty, success: Schema.OptionFromNullOr(NextAlarm), failure: Schema.Never }),
+  ...CorrectionMethods
+}
+
+export type AccountMethodName = keyof typeof AccountMethods
+
+export const isAccountMethod = (name: string): name is AccountMethodName => Object.hasOwn(AccountMethods, name)

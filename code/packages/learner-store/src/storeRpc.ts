@@ -43,6 +43,7 @@ import {
   StartSession,
   VoidCheck
 } from "@tutor/core"
+import { CorrectGrade, GradeCorrected } from "@tutor/core/capabilities/grades"
 import { method } from "./wire.ts"
 
 const GradeSchema = Schema.Struct({ outcome: Outcome, grader: Grader })
@@ -109,3 +110,12 @@ export const StoreMethods = {
 }
 
 export type StoreMethodName = keyof typeof StoreMethods
+
+/** The learner's own correction of a grade: a write like the store's, kept out of `StoreMethods` with the account's. */
+export const CorrectionMethods = {
+  correctGrade: method({
+    input: withInput(CorrectGrade),
+    success: GradeCorrected,
+    failure: Schema.Union([UnknownCheck, TextRejected, WriteRefused])
+  })
+}
