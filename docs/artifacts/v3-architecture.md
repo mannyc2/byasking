@@ -46,13 +46,18 @@ A package imports only the packages listed against it. `scripts/lint.ts` (`LAYER
 | --- | --- | --- |
 | `@tutor/domain` | none | Pure: IDs, text codecs, check primitives, errors, events, deciders, policy, projection, analytics facts |
 | `@tutor/design-system` | none | Tokens, and each primitive's options with its web and iOS views |
+| `@tutor/diagram` | domain, design-system | The types a diagram is sent, checked and stored as, over `@effect-diagram/*` 3.0.0 |
+| `@tutor/ui` | domain, design-system, diagram | The components: one logic file, and a web and an iOS view of it |
 | `@tutor/scheduler` | domain | The review scheduler |
 | `@tutor/capability` | domain | `defineContract`, `toToolkit`, `toHttpApi`, `CallWatch` |
-| `@tutor/core` | domain, capability, scheduler | Principal, surface adaptation, ports, capabilities, `mcp.ts`, browser-safe `api.ts` |
-| `@tutor/learner-store` | domain, capability, core, scheduler | The Learner Durable Object, its Drizzle schema and repositories |
+| `@tutor/core` | domain, capability, scheduler, diagram | Principal, surface adaptation, ports, capabilities, `mcp.ts`, browser-safe `api.ts` |
+| `@tutor/learner-store` | domain, capability, core, scheduler, diagram | The Learner Durable Object, its Drizzle schema and repositories |
 | `@tutor/auth` | domain, capability, core | Keyed HMAC tokens, the D1 directory, Better Auth |
-| `@tutor/api` | domain, capability, core, scheduler, learner-store, auth | The Worker: one Effect `HttpRouter`, MCP, HTTP API, queue consumers |
-| `@tutor/web` | domain, capability, core, design-system | The Effect UI web app |
+| `@tutor/course` | domain, capability, core | A scaffold: the course catalogue and corpus search |
+| `@tutor/agent` | domain, capability, core, scheduler, diagram | A scaffold: the hosted agent |
+| `@tutor/api` | domain, capability, core, scheduler, learner-store, auth, course, agent, diagram, ui | The Worker: one Effect `HttpRouter`, MCP, HTTP API, queue consumers |
+| `@tutor/web` | domain, capability, core, design-system, diagram, ui | The Effect UI web app |
+| `@tutor/gallery` | domain, design-system, diagram, ui | Every component in every state |
 | `@tutor/infra` | api, web | The Alchemy stack |
 
 The pure core (domain, scheduler, capability, core) imports no adapters: no `node:`, `cloudflare:`, Alchemy, `@cloudflare/*`, `@effect/platform-*`, `@effect/sql-*`, `effect/sql`, `effect/http`, Better Auth or Drizzle. `effect/ai`, `effect/http-api` and `effect/crypto` are allowed, since contracts and MCP surfaces are built from them. The browser build (web, design-system) imports no server-only module, including `@tutor/learner-store`, `@tutor/auth`, `@tutor/api`, `@tutor/infra`, Drizzle and `@effect/platform-node`. A component's `*.logic.ts` imports no host (`effect/ui/html`, `effect/ui/kit`, `@effect/ui-*`, the design system, the diagram board's UI), so every host can render it.
@@ -215,7 +220,7 @@ Friction found, and how it's contained:
 
 | File | Holds |
 | --- | --- |
-| `code/tsconfig.base.json` | Compiler options, and the `@effect/language-service` plugin entry: the SPEC Effect rules as errors (`diagnosticSeverity`), the Effect modules opted into on purpose (`allowedUnstableApis`: `effect/ai`, `crypto`, `devtools`, `http`, `http-api`, `reactivity`, `socket`, `sql`, `Arbitrary`, `ErrorReporter`, `Graph`, `LayerMap`, `@effect/vitest`, `@effect/sql-d1`, `@effect/sql-sqlite-node`; `allowedExperimentalApis`: `effect/ui`, `@effect/ui-devtools`, `@effect-diagram/board`), and one override that lets plain Node tooling (`scripts/**`, `**/*.config.ts`, `apps/infra/alchemy.run.ts`) use `console`, `Date`, Node built-ins and `process.env`. Any other unstable or experimental API is still an error, so adopting one is a decision made in this file. |
+| `code/tsconfig.base.json` | Compiler options, and the `@effect/language-service` plugin entry: the SPEC Effect rules as errors (`diagnosticSeverity`), the Effect modules opted into on purpose (`allowedUnstableApis`: `effect/ai`, `crypto`, `devtools`, `http`, `http-api`, `reactivity`, `socket`, `sql`, `Arbitrary`, `ByteSize`, `ErrorReporter`, `Effect#withErrorReporting`, `testing/TestConsole`, `Graph`, `LayerMap`, `@effect/vitest`, `@effect/ai-anthropic`, `@effect/sql-d1`, `@effect/sql-sqlite-node`, and `effect-diagram` with its `@effect-diagram/agent`, `board`, `testing` and `text`; `allowedExperimentalApis`: `effect/ui`, `@effect/ui-devtools`, `@effect/ui-native`, `effect-diagram`, `@effect-diagram/board`), and one override that lets plain Node tooling (`scripts/**`, `**/*.config.ts`, `apps/infra/alchemy.run.ts`) use `console`, `Date`, Node built-ins and `process.env`. Any other unstable or experimental API is still an error, so adopting one is a decision made in this file. |
 | `code/oxlint.config.ts` | `strict` from `@effect/tsgo/oxlint-presets`, the rules and overrides derived from the tsconfig entry, `correctness` as errors, and `no-explicit-any`, `no-non-null-assertion`, `no-floating-promises`, `no-unnecessary-type-assertion`, `ban-ts-comment`, `no-var`, `prefer-const`, plus `max-lines` (250) on `src/`. It ignores `vendor/`; `.gitignore` already keeps `dist/` out. |
 | `code/.oxfmtrc.json` | Width 120, no semicolons, no trailing commas, which matches the existing code and Effect's own style. It leaves `package.json` key order alone, and skips `vendor/`, the lockfile, generated migrations and the generated `skills/`. |
 | `code/scripts/tsconfig.json` | Typechecks `scripts/lint.ts`, its tests and, through them, `oxlint.config.ts`, under the same strict options as the packages. |

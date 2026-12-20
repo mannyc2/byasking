@@ -3334,6 +3334,21 @@
     ],
     "variants": [
       {
+        "key": "renderer",
+        "label": "Drawn by",
+        "options": [
+          {
+            "value": "effect-diagram",
+            "label": "Effect Diagram v3"
+          },
+          {
+            "value": "graph",
+            "label": "Graph fallback"
+          }
+        ],
+        "defaultValue": "effect-diagram"
+      },
+      {
         "key": "outline",
         "label": "In words",
         "options": [
@@ -3373,7 +3388,7 @@
       {
         "id": "answering",
         "label": "Answering",
-        "description": "Every box can be pressed as an answer."
+        "description": "Every box can be pressed as an answer, so it's our own graph."
       },
       {
         "id": "loading",
@@ -3384,6 +3399,100 @@
         "id": "check-failed",
         "label": "Check failed",
         "description": "The words take the drawing's place."
+      }
+    ],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "effect-diagram-v3",
+    "title": "Effect Diagram v3",
+    "group": "Session",
+    "kind": "component",
+    "summary": "Any of effect-diagram's types in our look, drawn once or on a live board the learner can press and zoom.",
+    "code": [
+      "const board = yield* Board.make(Flowchart, model, { look: tutorLook, pin: true })",
+      "DiagramScene(h, { key: \"diagram\", label, diagram: { _tag: \"Ready\", diagram }, board, outlineOpen, onToggleOutline })"
+    ],
+    "variants": [
+      {
+        "key": "type",
+        "label": "Type",
+        "options": [
+          {
+            "value": "flowchart",
+            "label": "Flowchart"
+          },
+          {
+            "value": "sequence",
+            "label": "Sequence"
+          },
+          {
+            "value": "timeline",
+            "label": "Timeline"
+          },
+          {
+            "value": "mindmap",
+            "label": "Mind map"
+          },
+          {
+            "value": "xychart",
+            "label": "XY chart"
+          }
+        ],
+        "defaultValue": "flowchart"
+      },
+      {
+        "key": "mode",
+        "label": "Drawn",
+        "options": [
+          {
+            "value": "once",
+            "label": "Once, as an SVG"
+          },
+          {
+            "value": "live",
+            "label": "On a live board"
+          }
+        ],
+        "defaultValue": "once"
+      },
+      {
+        "key": "outline",
+        "label": "In words",
+        "options": [
+          {
+            "value": "closed",
+            "label": "Closed"
+          },
+          {
+            "value": "open",
+            "label": "Open"
+          }
+        ],
+        "defaultValue": "closed"
+      }
+    ],
+    "states": [
+      {
+        "id": "ready",
+        "label": "Ready",
+        "description": "In our look, with the tutor's signals on its parts."
+      },
+      {
+        "id": "interactive",
+        "label": "Interactive",
+        "description": "A live board: press a part, walk the parts, and zoom."
+      },
+      {
+        "id": "mermaid",
+        "label": "From Mermaid",
+        "description": "The same kind of diagram, read from Mermaid as it's shown."
+      },
+      {
+        "id": "check-failed",
+        "label": "Check failed",
+        "description": "What's wrong with it, then the same thing in words."
       }
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],

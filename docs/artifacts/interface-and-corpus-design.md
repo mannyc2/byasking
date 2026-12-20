@@ -10,9 +10,9 @@ Written Dec 3, 2026. Status note added Dec 19, 2026
 > - **No HTML artifacts** (decision 32). A picture is always our own drawing, made from data the agent sends, so there is no iframe, no `tutor` bridge, no second domain and no artifact Worker. Skip "Agent-written artifacts" under Safety and the Artifact rows in the tables.
 > - The stage is light (decision 4).
 > - `show_beat`, `update_stage`, `find_beats` and the course and corpus tools aren't among v3's 17 tools. `read_answer` won't come back: nothing polls for an answer.
-> - Everything is on effect 4.2.1, with `effect-diagram` vendored in `code/vendor/`.
+> - Everything is on effect 4.2.1, with `effect-diagram` 3.0.0 from npm via `@tutor/diagram`.
 >
-> **Open questions, answered:** which effect-diagram to use (3: the vendored build), the code morph (4: our own, in Effect UI), what owners see (5: counts only), the first editions (6: public-domain translations with standard references, and each owner decides about the original language), and who pays for beats (7: free from your own agent, a paid plan for ours). How claude.ai shows an MCP App (1) is still open. Question 2 went away with `read_answer`.
+> **Open questions, answered:** which effect-diagram to use (3: 3.0.0 from npm), the code morph (4: our own, in Effect UI), what owners see (5: counts only), the first editions (6: public-domain translations with standard references, and each owner decides about the original language), and who pays for beats (7: free from your own agent, a paid plan for ours). How claude.ai shows an MCP App (1) is still open. Question 2 went away with `read_answer`.
 >
 > **Already built from this design:** the components for sources, courses, sharing and the reader in `@tutor/ui`, and the reference splitter and citation check in [`passage/refs.logic.ts`](../../code/packages/ui/src/passage/refs.logic.ts).
 

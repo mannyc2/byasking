@@ -67,7 +67,7 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 | Scheduler | A ladder of 1, 3, 7, 14, 30 and 60 days, behind `ReviewScheduler` | Ours | FSRS-6 through ts-fsrs joins as a second Layer in M4; ts-fsrs isn't a dependency yet |
 | Hosted agent | `@effect/ai-anthropic` with `Chat` and the same Toolkit | Unstable namespace; not a dependency yet | Bring-your-own key first; drives the session page and makes beats on request |
 | Email | Cloudflare Email Sending, with the site's hostname onboarded by `Cloudflare.Email.SendingSubdomain` | Public beta since 2026-04-16; mail to any address needs the Workers Paid plan | Magic links and review reminders |
-| Diagrams | The design system's `Graph` for our own maps; `effect-diagram`, vendored in `code/vendor/effect-diagram` from its `v2/phases` branch, for larger ones | `effect-diagram` is pre-release, and nothing imports it yet | Skill maps, argument maps and the stage's `DiagramScene` use `Graph`, coloured from the signal tokens |
+| Diagrams | `@effect-diagram/*` 3.0.0 from npm, behind `@tutor/diagram`, for the stage's diagrams; the design system's `Graph` for our own maps | Released; its `Board` and Effect UI views are marked experimental | `DiagramScene` draws any of its 33 types or Mermaid on the web, in a look made from our tokens. Skill maps, argument maps and iOS use `Graph`, coloured from the signal tokens |
 | Code on the stage | Our own code morph renderer over the design system's `Code`, `CodeLine` and `Token` | Ours; the morph is M5 | Lines with stable ids, slot values per step, tokens made on the server, a keyed diff with a CSS transition |
 | Design system | `packages/design-system` (tokens and primitives) and `packages/ui` (components), each with a web and an iOS view | Ours | Every screen; [component plan](component-plan.md) and [component gallery](component-gallery.md) |
 | Corpus search | D1 full-text search plus Vectorize | GA; not built yet | `search_corpus`, `get_passage`, checking citations in beats |
@@ -105,16 +105,16 @@ code/
     learner-store/       the Learner object: schema, repositories, RPC, live socket; drizzle/ migrations
     auth/                stp_ tokens and the D1 directory; drizzle/ migrations
     design-system/       tokens, and each primitive's options with its web and iOS view
+    diagram/             the types a diagram is sent, checked and stored as, over effect-diagram
     ui/                  the components screens are made of: one logic file and two views each
-  vendor/
-    effect-diagram/      thirteen built packages, wired in by `overrides` in pnpm-workspace.yaml
+    course/, agent/      scaffolds for M3
   scripts/
     lint.ts              the repo's boundaries, and the separator rule
     write-generated.ts   writes skills/socratic-tutor/SKILL.md from packages/core/src/skill.ts
   skills/socratic-tutor/SKILL.md
 ```
 
-Planned, with nothing in the repo yet: `packages/course` (the catalogue, corpus search, ingestion and beat checks, M3), `packages/agent` (the hosted agent, `BeatWriter` and the `Grader`'s Decision layer, M3) and `apps/cli` (the web API from a terminal).
+Planned: `packages/course` (the catalogue, corpus search, ingestion and beat checks, M3) and `packages/agent` (the hosted agent, `BeatWriter` and the `Grader`'s Decision layer, M3), which are empty scaffolds so far, and `apps/cli` (the web API from a terminal), which isn't in the repo yet.
 
 ### What may import what
 
@@ -124,13 +124,15 @@ Planned, with nothing in the repo yet: `packages/course` (the catalogue, corpus 
 | --- | --- |
 | `domain`, `design-system` | None of ours |
 | `scheduler`, `capability` | `domain` |
-| `core` | `domain`, `capability`, `scheduler` |
-| `learner-store` | `domain`, `capability`, `core`, `scheduler` |
-| `auth` | `domain`, `capability`, `core` |
-| `ui` | `domain`, `design-system` |
-| `apps/api` | `domain`, `capability`, `core`, `scheduler`, `learner-store`, `auth` |
-| `apps/web` | `domain`, `capability`, `core`, `design-system`, `ui` |
-| `apps/gallery` | `domain`, `design-system`, `ui` |
+| `diagram` | `domain`, `design-system` |
+| `core` | `domain`, `capability`, `scheduler`, `diagram` |
+| `learner-store` | `domain`, `capability`, `core`, `scheduler`, `diagram` |
+| `auth`, `course` | `domain`, `capability`, `core` |
+| `agent` | `domain`, `capability`, `core`, `scheduler`, `diagram` |
+| `ui` | `domain`, `design-system`, `diagram` |
+| `apps/api` | `domain`, `capability`, `core`, `scheduler`, `learner-store`, `auth`, `course`, `agent`, `diagram`, `ui` |
+| `apps/web` | `domain`, `capability`, `core`, `design-system`, `diagram`, `ui` |
+| `apps/gallery` | `domain`, `design-system`, `diagram`, `ui` |
 | `apps/infra` | `api`, `web` |
 
 Six rules run in `pnpm lint:arch`:
@@ -815,7 +817,7 @@ When the stage ships, the skill gains a part on showing beats: one scene at a ti
 | MCP `2026-07-28` only, the Skills extension, CIMD vs DCR | Uneven client support; an older client can't connect | Prompt fallback for the skill; both registration paths |
 | Drizzle release candidate | Schema API changes | Generated SQL is committed, and the tests run it |
 | Cloudflare Email Sending | Needs the Workers Paid plan for learners' addresses | Behind our own `Mailer`, so another sender is one Layer |
-| `effect-diagram` | Vendored from a branch until its next release | Built packages in `vendor/`, wired by `overrides`, so going back to npm is one change |
+| `effect-diagram` 3.0.0 | Its `Board` and Effect UI views are marked experimental | Pin exactly; the stage falls back to our own `Graph`, and then to words, when it can't draw |
 | MCP Apps | Uneven client support; inline size and fullscreen vary | The Session page is the main surface, and inline is extra |
 | `@effect/ui-native` | Young; no line drawing, and the gallery's browser drawing isn't a phone | Contracts shared with the web; a simulator pass before iOS ships |
 | Corpus ingestion (M3) | Wrong reference units break citations | A splitter per edition with tests; citations checked on every beat |
@@ -836,7 +838,7 @@ The v3 rebuild changed the order: one clean backend first, then the components f
 
 One is open: how an agent hears of an answer given on the page, now that `read_answer` polling is gone. It is settled with the tools that show a picture.
 
-Settled on 2026-12-15: claude.ai works in the first release, so OAuth is in M0; one Durable Object per learner, with Postgres as the fallback; beats come from our own model or the learner's agent; the frontend is Effect UI with our own code morph; and the Diagram scene waits for `effect-diagram`'s release. (The release is still to come: its build is vendored, and `DiagramScene` draws with our own `Graph` until it's adopted.)
+Settled on 2026-12-15: claude.ai works in the first release, so OAuth is in M0; one Durable Object per learner, with Postgres as the fallback; beats come from our own model or the learner's agent; the frontend is Effect UI with our own code morph; and the Diagram scene waits for `effect-diagram`'s release. (It came out as 3.0.0. `DiagramScene` draws with it on the web, and with our own `Graph` on iOS.)
 
 Settled on 2026-12-16: a paid plan covers beats from our own model, and beats from the learner's own agent over MCP stay free; the tutor is open core, so the code is public and we sell the hosted service; course owners see counts only, never a learner's answers or levels; the catalogue starts with public-domain translations that have standard reference units, such as Jowett's Plato with Stephanus numbers; and each course's owner decides whether it also carries the original language.
 
@@ -852,7 +854,6 @@ Settled on 2026-12-19: the [v3 architecture](v3-architecture.md), with MCP `2026
 - Durable Object pricing and the free-plan storage figure, which disagree between Cloudflare pages.
 - How claude.ai shows an MCP App: inline size, fullscreen, and whether it reloads between beats.
 - Whether Alchemy's local dev runs Vectorize, or dev stages need a shared remote index.
-- `effect-diagram`'s npm release, against the vendored build.
 - `@effect/ui-native` in a simulator: line breaks, sheets, menus, haptics.
 
 Closed: no lane for older MCP versions, so nothing runs `McpServer` inside a Durable Object; Better Auth magic links work on D1; `/api` reaches the API Worker through the service binding; SKILL.md is our own words, so Jane Street's licence doesn't bind it; the repository has an MIT licence, an `.env.example` for its two inputs and no domain in the code.
