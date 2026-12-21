@@ -16,6 +16,7 @@ import {
   type SessionSlots,
   type SessionView,
   sessionView,
+  INSPECTOR_LABEL,
   STAGE_HEIGHT,
   STARTING
 } from "./session-shell.logic.ts"
@@ -44,27 +45,36 @@ export const SessionShell = <M>(
   const { state } = o
   const view = sessionView(o)
   const starting = state._tag === "Starting"
-  return stack(h.div.class("c-sess"), { gap: 4 })
-    .attrs({ "data-layout": o.layout, "data-session": state._tag })
+  const inspector = view.inspector && slots.inspector !== undefined
+  return stack(h.div.class("c-sess"), { gap: 3 })
+    .attrs({ "data-layout": o.layout, "data-session": state._tag, "data-inspector": inspector ? "" : undefined })
     .children(
       SessionBar(h, view.bar),
-      view.band !== undefined && Band(h, view.band),
-      view.replay !== undefined && ReplayBanner(h, view.replay),
-      state._tag === "LeasedElsewhere" && LeaseNotice(h, state),
-      view.stage === undefined
-        ? slots.summary !== undefined &&
-            Box(h, { pad: 6, surface: "surface", line: true, radius: 3 })
-              .class("c-sess-summary")
-              .children(slots.summary)
-        : Stage(
-            h,
-            view.stage,
-            starting ? Skeleton(h, { height: STAGE_HEIGHT }) : slots.scene,
-            Foot(h, view, starting, slots.change)
+      // The work and the panel beside it. The work keeps its place in the page whether the panel is open or not.
+      h.div
+        .class("c-sess-body")
+        .children(
+          stack(h.div.class("c-sess-main"), { gap: 3 }).children(
+            view.band !== undefined && Band(h, view.band),
+            view.replay !== undefined && ReplayBanner(h, view.replay),
+            state._tag === "LeasedElsewhere" && LeaseNotice(h, state),
+            view.stage === undefined
+              ? slots.summary !== undefined &&
+                  Box(h, { pad: 6, surface: "surface", line: true, radius: 3 })
+                    .class("c-sess-summary")
+                    .children(slots.summary)
+              : Stage(
+                  h,
+                  view.stage,
+                  starting ? Skeleton(h, { height: STAGE_HEIGHT }) : slots.scene,
+                  Foot(h, view, starting, slots.change)
+                ),
+            view.takesAnswers && slots.choices !== undefined && h.div.class("c-sess-answer").children(slots.choices),
+            view.answer !== undefined && Row(h, { justify: "center" }).children(AnswerBar(h, view.answer)),
+            view.keys.length > 0 && KeyHints(h, { form: "inline", keys: view.keys, mac: o.mac }),
+            Announce(h, { text: view.announcement })
           ),
-      view.takesAnswers && slots.choices !== undefined && h.div.class("c-sess-answer").children(slots.choices),
-      view.answer !== undefined && Row(h, { justify: "center" }).children(AnswerBar(h, view.answer)),
-      view.keys.length > 0 && KeyHints(h, { form: "inline", keys: view.keys, mac: o.mac }),
-      Announce(h, { text: view.announcement })
+          inspector && h.aside.class("c-sess-inspector").attr("aria-label", INSPECTOR_LABEL).children(slots.inspector)
+        )
     )
 }

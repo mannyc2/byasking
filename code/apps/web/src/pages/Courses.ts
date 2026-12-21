@@ -1,8 +1,8 @@
-import { NavLink, Pressable, Stack } from "@tutor/design-system/web"
+import { Pressable } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { type CourseResult, StartCourseState } from "@tutor/ui/corpus/logic"
-import { CourseBrowser, CourseCard, StartCourse } from "@tutor/ui/corpus/web"
-import { Section } from "@tutor/ui/web"
+import { CourseBrowser, StartCourse } from "@tutor/ui/corpus/web"
+import { CourseRoster, Section } from "@tutor/ui/web"
 import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
@@ -11,7 +11,7 @@ import { AppRoute } from "../routes.ts"
 import { BrowseCatalogue, CopyCourse, GetSharedCourse, StartOwnCourse } from "../services/catalogue.ts"
 import { ListCourses, ReadsLive } from "../services/queries.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
-import { browserState, ownCards, results, sharedCard } from "../services/coursesView.ts"
+import { browserState, ownRoster, results, sharedCard } from "../services/coursesView.ts"
 import { notThereYet } from "../services/http.ts"
 
 const CoursesMessage = UiSchema.TaggedEnum({
@@ -116,24 +116,7 @@ export const CoursesPage = CoursesDefinition.make({
     return Screen(h, "Courses")(
       offered !== undefined && Section(h, { title: "Start this course" }, startForm("fromSharedLink")),
       own.length > 0 &&
-        Section(
-          h,
-          { title: "Your courses" },
-          Stack(h, { gap: 4 }).children(
-            ownCards(own).map(({ key, ...card }) =>
-              h.div
-                .key(key)
-                .class("w-own")
-                .children(
-                  CourseCard(h, { ...card, layout: "row" }),
-                  NavLink(h, {
-                    label: "Edit in Studio",
-                    href: AppRoute.StudioCourse.href({ params: { courseId: CourseId.make(key) } })
-                  }).attr("aria-label", `Edit ${card.title} in Studio`)
-                )
-            )
-          )
-        ),
+        Section(h, { title: "Your courses" }, CourseRoster(h, { label: "Your courses", courses: ownRoster(own) })),
       Section(
         h,
         { title: "Courses to start" },

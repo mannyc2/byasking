@@ -296,6 +296,39 @@
   border-color: var(--n-line);
   box-shadow: none;
 }
+/*
+ * Tracing a skill: it rises, what it builds on and what it opens stay as they are, and the rest steps back, with the
+ * lines between them. The transition only runs on the way in, so moving from card to card doesn't flicker.
+ */
+.c-skill-trace {
+  min-height: 1.5em;
+}
+.c-skill-map .c-skill,
+.c-skill-map :is(.p-graph-gap, .p-edge-through) {
+  transition:
+    box-shadow var(--d-base) var(--ease),
+    transform var(--d-base) var(--ease),
+    border-color var(--d-quick) var(--ease),
+    opacity var(--d-base) var(--ease);
+}
+.c-skill-map[data-tracing] .c-skill[data-trace="apart"] {
+  opacity: var(--o-dimmed);
+}
+.c-skill-map[data-tracing] :is(.p-graph-gap, .p-edge-through) {
+  opacity: 0.5;
+}
+.c-skill[data-trace="active"] {
+  --rise: var(--sh-md);
+  transform: translateY(var(--lift));
+}
+.c-skill-map[data-tracing]
+  .c-skill:not([data-state], [data-locked]):is(
+    [data-trace="active"],
+    [data-trace="upstream"],
+    [data-trace="downstream"]
+  ) {
+  border-color: var(--n-text-quiet);
+}
 .c-skill-row {
   display: flex;
   align-items: center;

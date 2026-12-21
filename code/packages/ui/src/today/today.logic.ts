@@ -3,6 +3,7 @@ import { daysAway, timeWords } from "@tutor/design-system/options"
 import type { Agent, Level } from "@tutor/domain"
 import { DateTime } from "effect"
 import type { AgentActivityOptions } from "../agent-activity/agent-activity.logic.ts"
+import { isRosterCourse, type RosterCourse } from "../course-roster/course-roster.logic.ts"
 import type { DataListRow } from "../data-list/data-list.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"
 import { agentInside } from "../provenance/provenance.logic.ts"
@@ -26,6 +27,8 @@ export interface TodayReviews {
   readonly oldest: ReadonlyArray<TodayReview>
   /** When the next one comes. `null` when none is planned, as before the first check. */
   readonly next: DateTime.DateTime | null
+  /** The ones coming due later today, soonest first. */
+  readonly laterToday?: ReadonlyArray<TodayReview> | undefined
 }
 
 export interface TodayCourse {
@@ -34,7 +37,17 @@ export interface TodayCourse {
   readonly href: string
   /** The skill to teach next, or `null` once they're all taught. */
   readonly nextSkill: string | null
+  /** With these two, the courses are drawn as a roster that says how big each is and what's due in it. */
+  readonly skills?: number | undefined
+  readonly due?: number | undefined
+  /** Where the learner is in the next skill. */
+  readonly nextSkillLevel?: Level | undefined
+  /** The course's session. */
+  readonly sessionHref?: string | undefined
 }
+
+/** The desk beside the main button: what's due now, and what comes due later today. */
+export type DeskTab = "now" | "later"
 
 export interface TodayScreenOptions<M> {
   /** The learner's time now, in their zone. */
@@ -48,6 +61,11 @@ export interface TodayScreenOptions<M> {
   /** Starts the reviews, or goes on with the first course. */
   readonly onStart: M
   readonly onConnect: M
+  /**
+   * Which of the desk's lists is open, where it has both. The page owns it, so it keeps its place. `key` names its tabs:
+   * stable, and unique in the component that draws the screen.
+   */
+  readonly desk?: { readonly key: string; readonly tab: DeskTab; readonly onPick: (tab: DeskTab) => M } | undefined
 }
 
 const SHOWN = 3
@@ -84,12 +102,48 @@ export const startLabel = <M>({ courses, reviews }: TodayScreenOptions<M>): stri
 
 export const shownReviews = ({ oldest }: TodayReviews): ReadonlyArray<TodayReview> => oldest.slice(0, SHOWN)
 
+/** The soonest few of later today, as many as the oldest due. */
+export const shownLater = ({ laterToday = [] }: TodayReviews): ReadonlyArray<TodayReview> => laterToday.slice(0, SHOWN)
+
+/** The sentence under the heading while something is due: which one the main button starts on. */
+export const firstUpWords = ({ due, oldest }: TodayReviews): string | undefined => {
+  const first = oldest[0]
+  if (due === 0 || first === undefined) return undefined
+  return first.course === "" ? `First up is ${first.skill}.` : `First up is ${first.skill}, in ${first.course}.`
+}
+
+export const DESK_TABS: ReadonlyArray<{ readonly value: DeskTab; readonly label: string }> = [
+  { value: "now", label: "Due now" },
+  { value: "later", label: "Later today" }
+]
+
+/** What each of the desk's lists is called, for screen readers. */
+export const deskLabels: Record<DeskTab, string> = {
+  now: "The oldest reviews due",
+  later: "Reviews due later today"
+}
+
+/**
+ * The desk's lists that have something in them. With both, the page picks one with tabs. Without the page's say, it
+ * shows what's due now.
+ */
+export const deskLists = <M>({ desk, reviews }: TodayScreenOptions<M>): ReadonlyArray<DeskTab> => {
+  const lists = DESK_TABS.map(({ value }) => value).filter((tab) =>
+    tab === "now" ? shownReviews(reviews).length > 0 : shownLater(reviews).length > 0
+  )
+  return lists.length > 1 && desk === undefined ? ["now"] : lists
+}
+
 export const courseRow = ({ href, key, nextSkill, title }: TodayCourse): DataListRow<never> => ({
   key,
   title,
   href,
   detail: nextSkill === null ? "Every skill is taught" : `Next: ${nextSkill}`
 })
+
+/** The courses as a roster, once every one of them has its counts. Until then they're a plain list. */
+export const rosterOf = (courses: ReadonlyArray<TodayCourse>): ReadonlyArray<RosterCourse> | undefined =>
+  courses.every(isRosterCourse) ? courses.filter(isRosterCourse) : undefined
 
 /**
  * In place of everything else, for someone with no course yet. It sits right

@@ -9,7 +9,7 @@ import type {
   RetentionState,
   SkillState
 } from "@tutor/ui/dashboard/logic"
-import { DateTime } from "effect"
+import { DateTime, Schema } from "effect"
 import { inWords } from "../pages/parts.ts"
 import { AppRoute } from "../routes.ts"
 import { checkQuestion, VOIDED_WORDS } from "./history.ts"
@@ -42,6 +42,49 @@ export const courseMap = (
   })),
   edges: course.skills.flatMap(({ prerequisites, skillId }) => prerequisites.map((from) => ({ from, to: skillId })))
 })
+
+/** Which skills the map shows. Locked ones only show in all of them, since there's nothing to do with them yet. */
+export const SkillFilter = Schema.Literals(["all", "learning", "due", "mastered"])
+export type SkillFilter = typeof SkillFilter.Type
+
+export const skillFilters: ReadonlyArray<{ readonly value: SkillFilter; readonly label: string }> = [
+  { value: "all", label: "All" },
+  { value: "learning", label: "Learning" },
+  { value: "due", label: "Due" },
+  { value: "mastered", label: "Mastered" }
+]
+
+const inFilter = (state: SkillState, filter: SkillFilter): boolean => {
+  switch (filter) {
+    case "all":
+      return true
+    case "learning":
+      return state === "in_progress" || state === "at_target" || state === "placing"
+    default:
+      return state === filter
+  }
+}
+
+/** The words typed, each of which a skill's name has to have in it. */
+const wordsOf = (query: string) =>
+  query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "")
+
+/** The map with only the skills that pass, and the edges between two of those. */
+export const filteredMap = (
+  { edges, skills }: ReturnType<typeof courseMap>,
+  filter: SkillFilter,
+  query: string
+): ReturnType<typeof courseMap> => {
+  const words = wordsOf(query)
+  const shown = skills.filter(
+    ({ name, state }) => inFilter(state, filter) && words.every((word) => name.toLowerCase().includes(word))
+  )
+  const keys = new Set(shown.map(({ key }) => key))
+  return { skills: shown, edges: edges.filter(({ from, to }) => keys.has(from) && keys.has(to)) }
+}
 
 /** Newest first, as the lists show them. */
 const newestFirst = (checks: SkillHistory["checks"]) =>

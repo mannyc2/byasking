@@ -87,8 +87,8 @@ const heard = SessionDefinition.update("Heard", ($) => {
   // An agent's beat waits on its own side of the page. Only one our tutor showed joins the lesson here.
   if (model.teacher === "here") return $.evolve({ ...kept, ...withStage(model, live.value) })
   if (latest === undefined) {
-    const { hosted, now, onControl, wide } = model
-    return $.set({ ...freshModel, ...kept, hosted, now, onControl, wide })
+    const { hosted, inspector, inspectorTab, now, onControl, wide } = model
+    return $.set({ ...freshModel, ...kept, hosted, inspector, inspectorTab, now, onControl, wide })
   }
   if (latest.beatId === model.beatId) return $.evolve(kept)
   // A beat that's answered already has been heard, so a page opened again doesn't say it from the start.
@@ -251,6 +251,8 @@ export const update = SessionDefinition.update({
     open ? $.evolve({ panel }) : Equal.equals($.model.panel, panel) ? $.evolve({ panel: null }) : $.model,
   ToggledOutline: ($, { open }) => $.evolve({ outline: open }),
   ToggledBoard: ($, { open }) => $.evolve({ exploring: open }),
+  ToggledInspector: ($, { open }) => $.evolve({ inspector: open }),
+  PickedInspectorTab: ($, { tab }) => $.evolve({ inspectorTab: tab }),
   MovedPart: ($, { words }) => $.evolve(redraft($.model, { moves: [...$.model.draft.moves, words].slice(-8) })),
   PickedTeacher: pickedTeacher,
   StartedLesson: startedLesson,

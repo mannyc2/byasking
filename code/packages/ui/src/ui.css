@@ -305,8 +305,163 @@
   }
 }
 
+/* ---- Today: the plate with the one thing to do, and the desk of reviews beside it ---- */
+.c-today {
+  container: today / inline-size;
+}
+.c-today-focus {
+  display: grid;
+  gap: var(--sp-5);
+  align-items: stretch;
+}
+/* The plate stands off the page: it holds the one main button, so it's lifted higher than the sheets around it. */
+.c-today-plate {
+  justify-content: space-between;
+  min-width: 0;
+  padding: var(--sp-6);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-md);
+}
+.c-today-focus:not([data-desk]) > .c-today-plate {
+  max-width: 560px;
+}
 .c-today-start {
   align-self: flex-start;
+}
+/* The desk is one sheet: its tabs or its title ruled off at the top, and the rows on the same paper. */
+.c-today-desk {
+  min-width: 0;
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-xs);
+}
+.c-today-desk > .p-tabs {
+  gap: 0;
+}
+.c-today-desk .p-tab-list {
+  padding: var(--sp-1) var(--sp-3) 0;
+}
+.c-today-desk-title {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-5) 0;
+  border-bottom: 1px solid var(--n-line);
+}
+.c-today-desk .c-list {
+  background: none;
+  border: 0;
+  border-radius: 0 0 calc(var(--r-3) - 1px) calc(var(--r-3) - 1px);
+  box-shadow: none;
+}
+.c-today-desk .c-list > li {
+  padding-inline: var(--sp-5);
+}
+@container today (min-width: 720px) {
+  .c-today-focus[data-desk] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+
+/* ---- the course roster: one ruled sheet, its columns named once at the head ---- */
+.c-roster {
+  container: roster / inline-size;
+  width: 100%;
+}
+.c-roster-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.45fr) minmax(5.5rem, 0.55fr) auto;
+  column-gap: var(--sp-5);
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+  box-shadow: var(--sh-edge), var(--sh-xs);
+}
+.c-roster-head,
+.c-roster-rows,
+.c-roster-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.c-roster-head {
+  min-height: 40px;
+  padding: 0 var(--sp-5);
+  background: color-mix(in srgb, var(--n-sunken) 40%, var(--n-surface));
+  border-bottom: 1px solid var(--n-line);
+  border-radius: calc(var(--r-3) - 1px) calc(var(--r-3) - 1px) 0 0;
+}
+.c-roster-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.c-roster-row {
+  min-height: 76px;
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--n-line);
+}
+.c-roster-row:first-child {
+  border-top: 0;
+}
+.c-roster-course,
+.c-roster-next {
+  min-width: 0;
+}
+.c-roster-title {
+  font: var(--t-label);
+  font-size: 16px;
+  text-decoration-color: transparent;
+}
+.c-roster-title:hover {
+  text-decoration-color: currentColor;
+}
+.c-roster-actions {
+  justify-content: flex-end;
+}
+/* One width for Review, Resume and Play, so each row's Map sits in the same place. */
+.c-roster-go {
+  min-width: 7.25rem;
+  justify-content: center;
+}
+/* A phone, or a narrow column: each course stacks, its reviews beside its name and its ways in along the foot. */
+@container roster (max-width: 600px) {
+  .c-roster-sheet,
+  .c-roster-rows {
+    display: block;
+  }
+  .c-roster-head {
+    display: none;
+  }
+  .c-roster-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "course due"
+      "next next"
+      "actions actions";
+    gap: var(--sp-3) var(--sp-4);
+    align-items: start;
+  }
+  .c-roster-course {
+    grid-area: course;
+  }
+  .c-roster-next {
+    grid-area: next;
+  }
+  .c-roster-due {
+    grid-area: due;
+    justify-self: end;
+  }
+  .c-roster-actions {
+    grid-area: actions;
+    justify-content: flex-start;
+    margin-left: calc(-1 * var(--sp-2));
+  }
 }
 
 @media (hover: none) {

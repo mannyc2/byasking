@@ -13,6 +13,8 @@ import { GetDueReviews, ListCourses, ReadsLive } from "../services/queries.ts"
 import { Failure, Loading, Screen, statusOf } from "./parts.ts"
 import { screenOptions, startsOn } from "./Today.logic.ts"
 
+const DeskTab = Schema.Literals(["now", "later"])
+
 const TodayMessage = UiSchema.TaggedEnum({
   Ticked: { now: Schema.DateTimeZoned },
   PressedStart: {},
@@ -26,7 +28,8 @@ const TodayMessage = UiSchema.TaggedEnum({
   Copied: { way: ConnectWay },
   FailedCopy: {},
   CopyFaded: {},
-  ClosedConnect: {}
+  ClosedConnect: {},
+  PickedDesk: { tab: DeskTab }
 })
 type TodayMessage = typeof TodayMessage.Type
 
@@ -35,7 +38,9 @@ const TodayModel = Schema.Struct({
   starting: Schema.Boolean,
   connecting: Schema.Boolean,
   way: ConnectWay,
-  copied: Schema.Boolean
+  copied: Schema.Boolean,
+  /** Which of the desk's lists is open: what's due now, or what comes due later today. */
+  desk: DeskTab
 })
 type TodayModel = typeof TodayModel.Type
 
@@ -142,7 +147,7 @@ const start = TodayDefinition.update(($) => {
 
 /** What's due, the one thing to press, and the learner's courses. */
 export const Today = TodayDefinition.make({
-  init: () => ({ starting: false, connecting: false, way: "claude_code", copied: false }),
+  init: () => ({ starting: false, connecting: false, way: "claude_code", copied: false, desk: "now" }),
   onPropsChange: ({ now }) => (now === null ? undefined : TodayMessage.Ticked({ now })),
   update: {
     // The next review has come due, so the page that said nothing was is out of date.
@@ -170,7 +175,8 @@ export const Today = TodayDefinition.make({
     // The text stays there to select by hand.
     FailedCopy: ($) => $.model,
     CopyFaded: ($) => $.evolve({ copied: false }),
-    ClosedConnect: ($) => $.evolve({ connecting: false })
+    ClosedConnect: ($) => $.evolve({ connecting: false }),
+    PickedDesk: ($, { tab }) => $.evolve({ desk: tab })
   },
   // Only an answer of nobody is worth asking about again. One agent is enough, and a failure waits for the learner.
   subscriptions: ({ model, queries: { agents } }) => [
@@ -206,7 +212,11 @@ export const Today = TodayDefinition.make({
         h,
         screenOptions<TodayMessage>(
           { ...read.value, now, agents },
-          { onStart: TodayMessage.PressedStart(), onConnect: TodayMessage.PressedConnect() }
+          {
+            onStart: TodayMessage.PressedStart(),
+            onConnect: TodayMessage.PressedConnect(),
+            desk: { key: "desk", tab: model.desk, onPick: (tab) => TodayMessage.PickedDesk({ tab }) }
+          }
         )
       ),
       model.starting && unknown === undefined && Loading(h, "Checking which agents are connected."),

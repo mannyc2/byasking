@@ -89,8 +89,8 @@
     "title": "Today",
     "group": "Screens",
     "kind": "screen",
-    "summary": "What's due, one thing to press, and the courses. It's the first thing a learner sees.",
-    "code": ["TodayScreen(h, { now, teaching, reviews, courses, agent, onStart, onConnect })"],
+    "summary": "What's due and the one thing to press, beside a desk of the reviews themselves, then the courses as a roster. It's the first thing a learner sees.",
+    "code": ["TodayScreen(h, { now, teaching, reviews, courses, agent, onStart, onConnect, desk })"],
     "variants": [
       {
         "key": "courses",
@@ -115,6 +115,11 @@
         "description": "The oldest three, and a button that starts on them."
       },
       {
+        "id": "later",
+        "label": "Later today",
+        "description": "The desk's other tab: what comes due later today."
+      },
+      {
         "id": "teaching",
         "label": "An agent is teaching",
         "description": "One line on top, and a link to follow along."
@@ -123,6 +128,11 @@
         "id": "quiet",
         "label": "Nothing due",
         "description": "Says when the next one is. The button goes on with a course."
+      },
+      {
+        "id": "quiet-later",
+        "label": "Nothing due yet today",
+        "description": "The desk lists what comes due later today, with no tabs."
       },
       {
         "id": "fresh",
@@ -138,6 +148,29 @@
         "id": "empty-connected",
         "label": "No courses, connected",
         "description": "The agent makes the course, so ask it."
+      }
+    ],
+    "surfaces": ["web-desktop", "web-phone", "ios"],
+    "defaultViewport": "desktop"
+  },
+  {
+    "id": "course-roster",
+    "title": "CourseRoster",
+    "group": "Components",
+    "kind": "component",
+    "summary": "The learner's courses on one ruled sheet: how big each is, the skill it teaches next and how far along that is, what's due, and the ways in.",
+    "code": ["CourseRoster(h, { label, courses })"],
+    "variants": [],
+    "states": [
+      {
+        "id": "today",
+        "label": "On Today",
+        "description": "Map and the way into each session."
+      },
+      {
+        "id": "own",
+        "label": "With the studio",
+        "description": "The learner's own courses also open in the studio."
       }
     ],
     "surfaces": ["web-desktop", "web-phone", "ios"],
@@ -2442,7 +2475,7 @@
     "group": "Components",
     "kind": "component",
     "summary": "A course's skills in the order they build. The learner's own are dashed and never filled.",
-    "code": ["SkillMap(h, { key, label, layout: \"outline\", mode: \"editing\", now, skills, edges, menu })"],
+    "code": ["SkillMap(h, { key, label, layout: \"outline\", mode: \"editing\", now, skills, edges, menu, trace })"],
     "variants": [
       {
         "key": "layout",
@@ -2465,6 +2498,11 @@
         "id": "view",
         "label": "Looking",
         "description": "Each skill but a locked one links to its page. Due carries the highlighter."
+      },
+      {
+        "id": "tracing",
+        "label": "Tracing a skill",
+        "description": "Pointing at a skill lights what it builds on and what it opens. The rest steps back."
       },
       {
         "id": "placing",

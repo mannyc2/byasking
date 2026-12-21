@@ -26,21 +26,40 @@ const visit = (answers: Record<string, () => Response> = {}) =>
     }
   })
 
+const tab = (name: string) => HtmlLocator.role("tab", { name })
+
 describe("Skill", () => {
-  it.effect("shows the level, how well it's remembered, what tripped the learner up, and the checks", () => {
+  it.effect("opens on the level and how well it's remembered, with the checks and what trips it up a tab away", () => {
     const { layer } = visit()
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(heading("Truth tables")).toExist()
       yield* play.expect(link("Logic")).toHaveAttributes({ href: "/courses/logic" })
+      yield* play.expect(tab("Overview")).toHaveAttributes({ "aria-selected": "true" })
       yield* play.expect(heading("Level")).toExist()
+      yield* play.expect(heading("Remembering it")).toExist()
       yield* play.expect(Locator.text("You'll very likely recall this today.", { exact: false })).toExist()
-      yield* play.expect(Locator.text("Reads or as exclusive")).toExist()
+      // The other two tabs' content waits for its tab.
+      yield* play.expect(Locator.text("Reads or as exclusive")).toBeAbsent()
+      yield* play.expect(Locator.text("A review question at level 2")).toBeAbsent()
+      expect(separatorsIn(play.root.text())).toEqual([])
+
+      yield* play.click(tab("Checks"))
+      yield* play.expect(tab("Checks")).toHaveAttributes({ "aria-selected": "true" })
       yield* play.expect(Locator.text("A review question at level 2")).toExist()
       yield* play.expect(Locator.text("A practice question at level 2")).toExist()
-      expect(play.root.head().title).toBe("Truth tables in Socratic tutor")
+      yield* play.expect(heading("Level")).toBeAbsent()
       expect(separatorsIn(play.root.text())).toEqual([])
+
+      yield* play.click(tab("Misconceptions"))
+      yield* play.expect(Locator.text("Reads or as exclusive")).toExist()
+      yield* play.expect(Locator.text("A review question at level 2")).toBeAbsent()
+      expect(separatorsIn(play.root.text())).toEqual([])
+
+      yield* play.click(tab("Overview"))
+      yield* play.expect(heading("Level")).toExist()
+      expect(play.root.head().title).toBe("Truth tables in Socratic tutor")
     }).pipe(Effect.provide(layer))
   })
 
@@ -73,6 +92,7 @@ describe("Skill", () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
+      yield* play.click(tab("Checks"))
       yield* play.click(button('Actions for the check "A practice question at level 2"'))
       yield* play.click(HtmlLocator.role("menuitem", { name: "Remove this grade" }))
       yield* play.expect(dialog("Remove this grade?")).toExist()
@@ -87,6 +107,7 @@ describe("Skill", () => {
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
+      yield* play.click(tab("Checks"))
       yield* play.click(button('Actions for the check "A review question at level 2"'))
       yield* play.click(HtmlLocator.role("menuitem", { name: "Change this grade" }))
       // Each grade's name carries what it means: "Wrong. What you said wasn't right."

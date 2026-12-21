@@ -43,8 +43,67 @@
 }
 /* On a phone the stage takes the height that's left, so the captions sit at its foot, over the answer. */
 .c-sess[data-layout="phone"],
-.c-sess[data-layout="phone"] > .c-stage {
+.c-sess[data-layout="phone"] > .c-sess-body,
+.c-sess[data-layout="phone"] .c-sess-main,
+.c-sess[data-layout="phone"] .c-sess-main > .c-stage {
   flex: 1 1 auto;
+}
+
+/* ---- the work, and the panel beside it ---- */
+.c-sess-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+.c-sess[data-layout="phone"] > .c-sess-body {
+  display: flex;
+  flex-direction: column;
+}
+.c-sess-main {
+  min-width: 0;
+}
+/* The panel and its button only come with room for them: shut, the stage keeps the whole width. */
+.c-sess .c-sess-panel-toggle,
+.c-sess-inspector {
+  display: none;
+}
+@media (min-width: 1080px) {
+  .c-sess .c-sess-panel-toggle {
+    display: inline-flex;
+  }
+  .c-sess[data-inspector] {
+    max-width: none;
+  }
+  .c-sess[data-inspector] > .c-sess-body {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  /* A sheet of its own at the stage's side, held in view while the page scrolls. */
+  .c-sess[data-inspector] .c-sess-inspector {
+    position: sticky;
+    top: var(--sp-3);
+    display: block;
+    max-height: calc(100vh - 2 * var(--sp-3));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--n-surface);
+    border: 1px solid var(--n-line);
+    border-radius: var(--r-3);
+    box-shadow: var(--sh-edge), var(--sh-xs);
+  }
+}
+.c-sess-inspector .p-tabs {
+  gap: 0;
+}
+.c-sess-inspector .p-tab-list {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--sp-1) var(--sp-3) 0;
+  background: var(--n-surface);
+}
+.c-sess-inspector .p-tab-panel {
+  padding: var(--sp-4);
 }
 
 /* ---- the stage ---- */

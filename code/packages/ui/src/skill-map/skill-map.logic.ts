@@ -50,7 +50,19 @@ export interface SkillMapOptions<M> {
     readonly onToggle: (skill: string, open: boolean) => M
     readonly onPick: (skill: string, action: ItemAction) => M
   }
+  /** Pointing at a skill on the graph lights what it builds on and what it opens. The page owns which one. */
+  readonly trace?: SkillTrace<M>
 }
+
+export interface SkillTrace<M> {
+  /** The skill pointed at or focused. `null` with none. */
+  readonly skill: string | null
+  /** `null` once the pointer or the focus has left it. */
+  readonly onTrace: (skill: string | null) => M
+}
+
+/** Where a skill stands in the chain of the one traced. */
+export type TraceRole = "active" | "upstream" | "downstream" | "apart"
 
 const stateWords: Record<SkillState, string> = {
   locked: "Locked until what it needs is learned",
@@ -138,4 +150,63 @@ export const outlineMarks = (
     name: drawn?.state === "attention" ? undefined : drawn,
     words: skill.state === "due" ? { state: "attention" } : undefined
   }
+}
+
+/** Every skill reached by following the edges one way from `start`, however far. */
+const reach = (edges: ReadonlyArray<MapEdge>, start: string, forward: boolean): ReadonlySet<string> => {
+  const seen = new Set<string>()
+  const queue = [start]
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    for (const { from, to } of edges) {
+      const [here, there] = forward ? [from, to] : [to, from]
+      if (here === next && there !== start && !seen.has(there)) {
+        seen.add(there)
+        queue.push(there)
+      }
+    }
+  }
+  return seen
+}
+
+/** What a skill builds on, and what builds on it, all the way along. */
+export const chainOf = (edges: ReadonlyArray<MapEdge>, skill: string) => ({
+  upstream: reach(edges, skill, false),
+  downstream: reach(edges, skill, true)
+})
+
+/** The skill being traced, while it's on the map in view, on the graph, with nothing else going on. */
+export const tracedSkill = <M>(o: SkillMapOptions<M>): MapSkill | undefined =>
+  o.trace === undefined || o.layout === "outline" || (o.mode ?? "view") !== "view"
+    ? undefined
+    : o.skills.find(({ key }) => key === o.trace?.skill)
+
+/** Each skill's place in the traced chain. Empty while nothing is traced. */
+export const traceRoles = <M>(o: SkillMapOptions<M>): ReadonlyMap<string, TraceRole> => {
+  const traced = tracedSkill(o)
+  if (traced === undefined) return new Map()
+  const { downstream, upstream } = chainOf(o.edges, traced.key)
+  return new Map(
+    o.skills.map(({ key }): [string, TraceRole] => [
+      key,
+      key === traced.key ? "active" : upstream.has(key) ? "upstream" : downstream.has(key) ? "downstream" : "apart"
+    ])
+  )
+}
+
+/** Up to three skills by name, and more as a count. */
+const namesOrCount = (o: Pick<SkillMapOptions<unknown>, "skills">, keys: ReadonlySet<string>): string =>
+  keys.size <= 3 ? andList([...keys].map((key) => nameOf(o.skills, key))) : `${keys.size} skills`
+
+export const TRACE_HINT = "Point at a skill to see what it builds on and what it opens."
+
+/** The traced chain in words: "Validity builds on Truth tables. It opens Soundness." */
+export const traceWords = <M>(o: SkillMapOptions<M>): string => {
+  const traced = tracedSkill(o)
+  if (traced === undefined) return TRACE_HINT
+  const { downstream, upstream } = chainOf(o.edges, traced.key)
+  // Two sentences, since either list may have an "and" of its own.
+  const opens = downstream.size > 0 ? `opens ${namesOrCount(o, downstream)}.` : undefined
+  if (upstream.size === 0) return opens === undefined ? `${traced.name} stands on its own.` : `${traced.name} ${opens}`
+  const builds = `${traced.name} builds on ${namesOrCount(o, upstream)}.`
+  return opens === undefined ? builds : `${builds} It ${opens}`
 }

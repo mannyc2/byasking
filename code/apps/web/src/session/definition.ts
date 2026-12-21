@@ -45,6 +45,10 @@ export const Panel = UiSchema.TaggedEnum({
 })
 export type Panel = typeof Panel.Type
 
+/** The side panel's tabs: the beats so far, and what the one on the stage quotes. */
+export const InspectorTab = Schema.Literals(["beats", "source"])
+export type InspectorTab = typeof InspectorTab.Type
+
 /** What the tutor's guess goes by in a menu or a panel, since it has no part of its own on the stage. */
 export const GUESS = "tutor's guess"
 
@@ -85,6 +89,9 @@ export const SessionModel = Schema.Struct({
   /** The keyboard is on one of the page's own controls, which needs the space bar itself. */
   onControl: Schema.Boolean,
   wide: Schema.Boolean,
+  /** The panel beside the stage on a wide window, with the beats so far and the stage's sources. Shut at first. */
+  inspector: Schema.Boolean,
+  inspectorTab: InspectorTab,
   /** The learner's time, in this browser's zone. `null` until the first tick. */
   now: Schema.NullOr(Schema.DateTimeZoned)
 })
@@ -113,6 +120,8 @@ export const freshModel: SessionModel = {
   reached: false,
   onControl: false,
   wide: true,
+  inspector: false,
+  inspectorTab: "beats",
   now: null
 }
 
@@ -148,6 +157,8 @@ export const SessionMessage = UiSchema.TaggedEnum({
   Toggled: { panel: Panel, open: Schema.Boolean },
   ToggledOutline: { open: Schema.Boolean },
   ToggledBoard: { open: Schema.Boolean },
+  ToggledInspector: { open: Schema.Boolean },
+  PickedInspectorTab: { tab: InspectorTab },
   MovedPart: { words: Schema.String },
   PickedTeacher: { teacher: Teacher },
   /** Starts a lesson with our own tutor without saying what it's to be about. */

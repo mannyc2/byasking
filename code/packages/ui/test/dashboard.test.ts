@@ -182,6 +182,76 @@ describe("SkillMap", () => {
   })
 })
 
+describe("SkillMap, tracing a chain", () => {
+  // a and x come before c by way of b; d builds on c; y stands apart.
+  const edges = [
+    { from: "a", to: "b" },
+    { from: "b", to: "c" },
+    { from: "x", to: "c" },
+    { from: "c", to: "d" }
+  ]
+  const skills = ["a", "b", "c", "d", "x", "y"].map((key) => ({ ...skill(key.toUpperCase(), "in_progress"), key }))
+  const traced = (
+    key: string | null,
+    over: Partial<logic.SkillMapOptions<Sent>> = {}
+  ): logic.SkillMapOptions<Sent> => ({
+    key: "map",
+    label: "The chain",
+    layout: "graph",
+    now,
+    skills,
+    edges,
+    trace: { skill: key, onTrace: (picked) => said(`trace ${picked}`) },
+    ...over
+  })
+
+  it("follows the edges all the way up and all the way down", () => {
+    const { downstream, upstream } = logic.chainOf(edges, "c")
+    expect([...upstream].sort()).toEqual(["a", "b", "x"])
+    expect([...downstream]).toEqual(["d"])
+  })
+
+  it("gives each skill its place in the chain, only on the graph while looking", () => {
+    expect(Object.fromEntries(logic.traceRoles(traced("b")))).toEqual({
+      a: "upstream",
+      b: "active",
+      c: "downstream",
+      d: "downstream",
+      x: "apart",
+      y: "apart"
+    })
+    expect(logic.traceRoles(traced(null)).size).toBe(0)
+    expect(logic.traceRoles(traced("b", { layout: "outline" })).size).toBe(0)
+    expect(logic.traceRoles(traced("b", { mode: "editing" })).size).toBe(0)
+    // A skill a filter took off the map traces nothing.
+    expect(logic.traceRoles(traced("gone")).size).toBe(0)
+  })
+
+  it("says the chain in a sentence, naming a few and counting more", () => {
+    expect(logic.traceWords(traced(null))).toBe(logic.TRACE_HINT)
+    expect(logic.traceWords(traced("b"))).toBe("B builds on A. It opens C and D.")
+    expect(logic.traceWords(traced("y"))).toBe("Y stands on its own.")
+    expect(logic.traceWords(traced("a"))).toBe("A opens B, C and D.")
+    const fan = [...edges, { from: "y", to: "d" }]
+    expect(logic.traceWords(traced("d", { edges: fan }))).toBe("D builds on 5 skills.")
+  })
+
+  it.effect("on the web, steps back what's apart from the traced skill and says its chain", () =>
+    Effect.gen(function* () {
+      const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, traced("b")))
+      const roleOf = (role: string) =>
+        Locator.make(`a ${role} skill`, (root) =>
+          Locator.elements(root).filter((node) => node.attrs?.["data-trace"] === role)
+        )
+      yield* play.expect(roleOf("active")).toHaveCount(1)
+      yield* play.expect(roleOf("upstream")).toHaveCount(1)
+      yield* play.expect(roleOf("downstream")).toHaveCount(2)
+      yield* play.expect(roleOf("apart")).toHaveCount(2)
+      yield* play.expect(Locator.text("B builds on A. It opens C and D.")).toExist()
+    }).pipe(Effect.scoped, inBrowser)
+  )
+})
+
 describe("LevelLadder", () => {
   it("runs top first, marks only where the learner is, and puts the checklist under the next rung", () => {
     const o = {

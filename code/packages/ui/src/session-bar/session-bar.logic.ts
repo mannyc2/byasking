@@ -12,7 +12,20 @@ export interface SessionBarOptions<M> {
   readonly onEnd?: M | undefined
   /** The session's own page, from a small frame inside a chat. */
   readonly fullscreenHref?: string | undefined
+  /** The panel beside the stage, on a wide window. Only the web has one; a phone has no room for it. */
+  readonly panel?: { readonly open: boolean; readonly onToggle: (open: boolean) => M } | undefined
 }
+
+export const panelButton = <M>({
+  onToggle,
+  open
+}: NonNullable<SessionBarOptions<M>["panel"]>): PressableOptions<M> => ({
+  label: "Panel",
+  emphasis: "bare",
+  size: "small",
+  pressed: open,
+  onPress: onToggle(!open)
+})
 
 export const endButton = <M>(onPress: M): PressableOptions<M> => ({
   label: "End session",

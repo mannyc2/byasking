@@ -14,6 +14,7 @@ import { Citation, LiveDot } from "@tutor/ui/web"
 import { isAnswer, selectionOf } from "./answer.ts"
 import type { Board } from "./Board.ts"
 import { Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
+import { Inspector } from "./inspector.ts"
 import { SceneView } from "./scene.ts"
 import type { Showing } from "./showing.ts"
 import { whyPanel } from "./why.ts"
@@ -179,6 +180,7 @@ export const LessonView = (
   const steer = model.teacher === "here" || standing === "Replaying" ? null : live.stage.steer
   const drawn = Option.getOrUndefined(AsyncResult.value(board))
   return Stack(h, { gap: 4 })
+    .attr("data-inspector", model.inspector ? "" : undefined)
     .on("focusin", () => Message.MovedFocus({ onControl: true }))
     .on("focusout", ({ within }) => (within ? undefined : Message.MovedFocus({ onControl: false })))
     .children(
@@ -201,7 +203,8 @@ export const LessonView = (
                     event._tag === "ToggledSteer"
                       ? Message.Toggled({ panel: Panel.Steer(), open: event.open })
                       : Message.Steered({ signal: steers[event.steer] })
-                }
+                },
+            panel: { open: model.inspector, onToggle: (open) => Message.ToggledInspector({ open }) }
           },
           label: scene.label,
           beat: on.beat,
@@ -213,11 +216,16 @@ export const LessonView = (
         {
           scene: SceneView(h, model, shown, board),
           change: levelChange(h, model),
-          choices: choices(h, model, shown)
+          choices: choices(h, model, shown),
+          ...(model.inspector ? { inspector: Inspector(h, model, shown) } : {})
         }
       ),
       keptRoom(h, model, shown),
-      more.length > 0 && Row(h, { gap: 3, wrap: true }).children(more.map((cited) => Citation(h, cited))),
+      // The open panel quotes these in full beside the stage, so they aren't listed twice.
+      more.length > 0 &&
+        Row(h, { gap: 3, wrap: true })
+          .class("w-sess-more")
+          .children(more.map((cited) => Citation(h, cited))),
       Text(h, { role: "small", tone: "quiet" })
         .attr("role", "status")
         .children(steer === null ? "" : steered[steer.signal]),

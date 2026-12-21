@@ -1,6 +1,7 @@
 import type { CourseList } from "@tutor/core/capabilities/courses"
 import type { CourseId } from "@tutor/domain"
 import type { CourseBrowserState, CourseCardOptions, CourseResult } from "@tutor/ui/corpus/logic"
+import type { RosterCourse } from "@tutor/ui/logic"
 import { AsyncResult } from "effect/reactivity"
 import { AppRoute } from "../routes.ts"
 import type { CatalogueEntry } from "./catalogue.ts"
@@ -26,6 +27,20 @@ export const ownCards = (courses: ReadonlyArray<Own>): ReadonlyArray<CourseResul
     owner: "You",
     progress: progressOf(course),
     href: AppRoute.Course.href({ params: { courseId: course.courseId } })
+  }))
+
+/** The learner's own courses as roster rows: each opens its map, its session and the studio. */
+export const ownRoster = (courses: ReadonlyArray<Own>): ReadonlyArray<RosterCourse> =>
+  courses.map(({ courseId, due, nextSkill, skills, title }) => ({
+    key: courseId,
+    title,
+    href: AppRoute.Course.href({ params: { courseId } }),
+    skills,
+    due,
+    nextSkill: nextSkill?.name ?? null,
+    nextSkillLevel: nextSkill?.level,
+    sessionHref: AppRoute.Session.href({ params: { courseId } }),
+    studioHref: AppRoute.StudioCourse.href({ params: { courseId } })
   }))
 
 /** A shared course as a card. One the learner has opens it; one they don't offers to start it. */

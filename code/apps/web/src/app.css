@@ -125,9 +125,108 @@
   color: var(--n-text-quiet);
 }
 
-/* A course of the learner's own, with the way into the studio under its card. */
-.w-own {
+/* A course's map: its controls on one line over it, wrapping on a narrow window. */
+.w-map-tools {
+  width: 100%;
+}
+/* A fixed width, so the row around it can size itself: a percentage here would be circular. */
+.w-map-find {
+  width: 240px;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .w-map-find {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+/* The session page: who teaches, over the lesson. Held close together so a lesson fits a laptop's window. */
+.w-sess-frame {
+  width: 100%;
+  max-width: 1168px;
+  margin: 0 auto;
+  padding: var(--sp-2) var(--sp-4) var(--sp-5);
+}
+.w-sess-frame > .p-tabs {
+  gap: var(--sp-3);
+}
+/* With the panel open there's a column more to fit. */
+@media (min-width: 1080px) {
+  .w-sess-frame[data-inspector] {
+    max-width: 1440px;
+    padding-inline: var(--sp-6);
+  }
+}
+
+/* ---- the panel beside the session's stage ---- */
+@media (min-width: 1080px) {
+  /* The open panel quotes the beat's sources in full, so they aren't listed again under the stage. */
+  [data-inspector] > .w-sess-more {
+    display: none;
+  }
+}
+/* The beats so far: a numbered ledger, the one on the stage filled in the action's ink. */
+.w-insp-beats,
+.w-insp-sources {
   display: grid;
-  gap: var(--sp-2);
-  justify-items: start;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-insp-sources {
+  gap: var(--sp-5);
+}
+.w-insp-beat {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--r-2);
+  cursor: pointer;
+  transition: background-color var(--d-quick) var(--ease);
+}
+.w-insp-beat:hover {
+  background: var(--wash);
+}
+.w-insp-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  font: var(--t-small);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text-quiet);
+  background: var(--n-surface);
+  border: 1.5px solid var(--n-line-strong);
+  border-radius: 50%;
+}
+.w-insp-beat[aria-current] .w-insp-step {
+  color: var(--n-on-action);
+  background: var(--n-action);
+  border-color: var(--n-action);
+  box-shadow: 0 0 0 3px var(--wash-strong);
+}
+.w-insp-words {
+  min-width: 0;
+}
+.w-insp-beat[aria-current] .w-insp-words > :first-child {
+  font-weight: 600;
+}
+.w-insp-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }

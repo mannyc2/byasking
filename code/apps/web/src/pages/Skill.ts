@@ -1,12 +1,13 @@
 import type { CourseView } from "@tutor/core/views"
-import { Heading, Stack, stack, Text } from "@tutor/design-system/web"
+import { Stack, Tabs, Text } from "@tutor/design-system/web"
 import { CourseId, Level, levelMeanings, SkillId } from "@tutor/domain"
 import { MISCONCEPTIONS_EMPTY, type RaiseLevelState } from "@tutor/ui/dashboard/logic"
 import { LevelLadder, Misconceptions, RaiseLevel as RaiseLevelBox, RetentionCurve } from "@tutor/ui/dashboard/web"
 import { EmptyState, Section } from "@tutor/ui/web"
 import { Effect, Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Head, UiSchema } from "effect/ui"
+import type { HttpClient } from "effect/http"
+import { Command, Component, Head, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { RaiseLevel, RaiseOutcome } from "../services/levels.ts"
@@ -23,7 +24,18 @@ const Raise = Schema.TaggedUnion({
   Stale: {}
 })
 
+/** The page's three views of a skill: where it stands and how well it's kept, the checks, and what trips it up. */
+const SkillTab = Schema.Literals(["overview", "checks", "misconceptions"])
+type SkillTab = typeof SkillTab.Type
+
+const skillTabs: ReadonlyArray<{ readonly value: SkillTab; readonly label: string }> = [
+  { value: "overview", label: "Overview" },
+  { value: "checks", label: "Checks" },
+  { value: "misconceptions", label: "Misconceptions" }
+]
+
 const SkillMessage = UiSchema.TaggedEnum({
+  PickedTab: { tab: SkillTab },
   PressedRaise: {},
   Answered: { outcome: RaiseOutcome },
   FailedRaise: {},
@@ -35,6 +47,7 @@ const SkillMessage = UiSchema.TaggedEnum({
 })
 
 const SkillModel = Schema.Struct({
+  tab: SkillTab,
   raise: Raise,
   /** The request didn't get an answer. */
   failed: Schema.Boolean,
@@ -70,13 +83,28 @@ const raiseState = (raise: typeof Raise.Type): RaiseLevelState =>
     ? { _tag: "Refused", missing: { to: raise.to, requirements: requirementsOf(raise.missing) } }
     : raise
 
+/**
+ * SAFETY: the checks read and write through the app's HttpClient, which main.ts provides at the root for every page,
+ * as Settings' tabs do. The design system's Tabs takes a panel that needs nothing, so the requirement is dropped here
+ * and met by the root.
+ */
+const rootServed = <M>(content: View.Content<M, HttpClient.HttpClient>) => content as unknown as View.Content<M, never>
+
 const DISPUTED =
   "Noted. The tutor records what trips you up, so tell your agent about it at the start of your next session."
 
 /** One skill: its level and how to raise it, how well it's remembered, what trips the learner up, and the checks. */
 export const SkillPage = SkillDefinition.make({
-  init: () => ({ raise: Raise.cases.Idle.make({}), failed: false, menuOpen: null, detailsOpen: null, disputed: null }),
+  init: () => ({
+    tab: "overview",
+    raise: Raise.cases.Idle.make({}),
+    failed: false,
+    menuOpen: null,
+    detailsOpen: null,
+    disputed: null
+  }),
   update: {
+    PickedTab: ($, { tab }) => $.evolve({ tab, menuOpen: null }),
     PressedRaise: ($) => {
       const skill = skillOf($.queries, $.props.skillId)
       if (Option.isNone(skill) || $.model.raise._tag === "Requesting") return $.model
@@ -153,7 +181,7 @@ export const SkillPage = SkillDefinition.make({
     const { level, name } = skill.value
     const raise = raiseState(model.raise)
     const items = misconceptionsOf(skill.value, history.value)
-    return Screen(h, { title: name, description: `Level ${level}: ${levelMeanings[level]}.`, back })(
+    const overview = Stack(h, { gap: 8 }).children(
       Section(
         h,
         { title: "Level" },
@@ -178,34 +206,41 @@ export const SkillPage = SkillDefinition.make({
         h,
         { title: "Remembering it" },
         RetentionCurve(h, { skill: name, now, state: retentionOf(skill.value, history.value, now) })
-      ),
-      Section(
+      )
+    )
+    const misconceptions =
+      items.length === 0
+        ? EmptyState(h, { ...MISCONCEPTIONS_EMPTY, level: 3 })
+        : Stack(h, { gap: 4 }).children(
+            Misconceptions(h, {
+              key: "misconceptions",
+              label: `Misconceptions in ${name}`,
+              now,
+              items,
+              detailsOpen: model.detailsOpen,
+              onDetails: (item, open) => SkillMessage.OpenedDetails({ item, open }),
+              menuOpen: model.menuOpen,
+              onMenu: (item, open) => SkillMessage.OpenedMenu({ item, open }),
+              onPick: (item, action) => SkillMessage.PickedAction({ item, action })
+            }),
+            model.disputed !== null && Text(h).attr("role", "status").children(DISPUTED)
+          )
+    // The checks are a component of their own, with their own services.
+    const checks = rootServed(
+      Evidence(h, { key: `evidence:${courseId}:${skillId}`, props: { courseId, skillId, skill: name, now } })
+    )
+    return Screen(h, { title: name, description: `Level ${level}: ${levelMeanings[level]}.`, back })(
+      Tabs(
         h,
-        { title: "What trips you up" },
-        items.length === 0
-          ? EmptyState(h, { ...MISCONCEPTIONS_EMPTY, level: 3 })
-          : Stack(h, { gap: 4 }).children(
-              Misconceptions(h, {
-                key: "misconceptions",
-                label: `Misconceptions in ${name}`,
-                now,
-                items,
-                detailsOpen: model.detailsOpen,
-                onDetails: (item, open) => SkillMessage.OpenedDetails({ item, open }),
-                menuOpen: model.menuOpen,
-                onMenu: (item, open) => SkillMessage.OpenedMenu({ item, open }),
-                onPick: (item, action) => SkillMessage.PickedAction({ item, action })
-              }),
-              model.disputed !== null && Text(h).attr("role", "status").children(DISPUTED)
-            )
-      ),
-      // A section by hand, since the checks are a component of their own with their own services.
-      stack(h.section, { gap: 4 })
-        .attr("aria-label", "Checks")
-        .children(
-          Heading(h, 2).children("Checks"),
-          Evidence(h, { key: `evidence:${courseId}:${skillId}`, props: { courseId, skillId, skill: name, now } })
-        )
+        {
+          key: "skill",
+          label: name,
+          value: model.tab,
+          tabs: skillTabs,
+          onPick: (tab) => SkillMessage.PickedTab({ tab })
+        },
+        model.tab === "overview" ? overview : model.tab === "checks" ? checks : misconceptions
+      )
     )
   }
 }).pipe(Component.provide(RaiseLevel.layer.pipe(Layer.provideMerge(ReadsLive))))

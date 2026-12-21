@@ -69,6 +69,8 @@ export interface SessionSlots<Content> {
   readonly choices?: Content
   /** The `SessionSummary`, which takes the stage's place once the session has ended. */
   readonly summary?: Content
+  /** What the panel beside the stage holds, while `bar.panel` has it open. Only a wide window shows it. */
+  readonly inspector?: Content
 }
 
 /** What the stage allows in each state. Give the scene the same. */
@@ -105,6 +107,9 @@ const band = <M>(state: SessionState<M>): BandOptions<M> | undefined => {
 }
 
 export const STARTING = "Starting the session"
+
+/** What the panel beside the stage is called, for screen readers. */
+export const INSPECTOR_LABEL = "Beats and sources"
 
 /** The space held for the first scene. */
 export const STAGE_HEIGHT = 200
@@ -143,6 +148,8 @@ export interface SessionView<M> {
   readonly answer: AnswerBarOptions<M> | undefined
   readonly keys: ReadonlyArray<KeyHint>
   readonly announcement: string
+  /** The panel beside the stage is open. */
+  readonly inspector: boolean
 }
 
 /** Which parts each state shows. */
@@ -156,15 +163,18 @@ export const sessionView = <M>(o: SessionShellOptions<M>): SessionView<M> => {
   const takesAnswers = teaching && !earlier
   // Only these two can stop in the middle of a sentence.
   const revealed = _tag === "Playing" || _tag === "Paused" ? o.revealed : undefined
-  const { fullscreenHref, onEnd, source, steer, title } = bar
+  const { fullscreenHref, onEnd, panel, source, steer, title } = bar
   return {
     bar: {
       title,
       source,
       steer: takesAnswers ? steer : undefined,
       // In a chat the conversation goes on around it, so ending it is said there.
-      ...(inline ? { fullscreenHref } : { onEnd: ended ? undefined : onEnd })
+      ...(inline ? { fullscreenHref } : { onEnd: ended ? undefined : onEnd }),
+      // Only a desktop window has room beside the stage, and once the session is over there's no stage to be beside.
+      ...(layout === "desktop" && !ended && panel !== undefined ? { panel } : {})
     },
+    inspector: layout === "desktop" && !ended && panel?.open === true,
     band: band(state),
     replay:
       state._tag === "Replaying" ? { current: steps.current, count: steps.count, onReturn: state.onReturn } : undefined,

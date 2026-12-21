@@ -8,6 +8,7 @@ import type { Exhibit } from "../core/exhibit.ts"
 export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   "session-stage": () => import("./session-stage.exhibit.ts").then((m) => m.sessionStageExhibit),
   "today-screen": () => import("./today.exhibit.ts").then((m) => m.todayScreenExhibit),
+  "course-roster": () => import("./course-roster.exhibit.ts").then((m) => m.courseRosterExhibit),
   caption: () => import("./caption.exhibit.ts").then((m) => m.captionExhibit),
   "stated-guess": () => import("./stated-guess.exhibit.ts").then((m) => m.statedGuessExhibit),
   "item-menu": () => import("./item-menu.exhibit.ts").then((m) => m.itemMenuExhibit),

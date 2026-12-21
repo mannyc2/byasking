@@ -168,6 +168,33 @@ describe("a lesson from its first beat to the next", () => {
     })
   )
 
+  it.effect("opens a panel of the beats so far and what the stage quotes, and replays a beat from it", () =>
+    Effect.gen(function* () {
+      const { play, store, tell } = yield* lesson
+      const panel = HtmlLocator.role("complementary", { name: "Beats and sources" })
+      const inPanel = (locator: Locator.Locator) => Locator.inside(panel, locator)
+      // Shut at first, so the stage has the whole width.
+      yield* play.expect(panel).toBeAbsent()
+      yield* tell(store.showBeat(shows(2, "The diagonal")))
+      yield* TestClock.adjust("1 millis")
+      yield* play.click(button("Panel"))
+      yield* play.expect(button("Panel")).toHaveAttribute("aria-pressed", "true")
+      yield* play.expect(inPanel(HtmlLocator.role("tab", { name: "Beats" }))).toHaveAttribute("aria-selected", "true")
+      const first = inPanel(HtmlLocator.role("button", { name: /^The square/ }))
+      const latest = inPanel(HtmlLocator.role("button", { name: /^The diagonal/ }))
+      yield* play.expect(latest).toHaveAttribute("aria-current", "step")
+      yield* play.click(first)
+      yield* play.expect(heading("The square")).toExist()
+      yield* play.expect(first).toHaveAttribute("aria-current", "step")
+
+      yield* play.click(inPanel(HtmlLocator.role("tab", { name: "Source" })))
+      yield* play.expect(inPanel(Locator.text("Meno 82e"))).toExist()
+      yield* play.expect(inPanel(Locator.text("“And how much is four times four?”"))).toExist()
+      yield* play.click(button("Panel"))
+      yield* play.expect(panel).toBeAbsent()
+    })
+  )
+
   it.effect("steers the tutor from the menu", () =>
     Effect.gen(function* () {
       const { play, store } = yield* lesson

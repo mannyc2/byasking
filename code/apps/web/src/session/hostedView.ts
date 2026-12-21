@@ -20,9 +20,10 @@ type H = Html.H<M>
 type Content = View.Content<M, never>
 
 /** The two ways to be taught here, over the one that's picked. The shell leaves the edge of a session page to it. */
-export const TeacherTabs = (h: H, { teacher }: SessionModel, panel: Content): Content =>
+export const TeacherTabs = (h: H, { inspector, teacher }: SessionModel, panel: Content): Content =>
   h.div
-    .style({ width: "100%", maxWidth: "1168px", margin: "0 auto", padding: "var(--sp-3) var(--sp-4) var(--sp-6)" })
+    .class("w-sess-frame")
+    .attr("data-inspector", inspector ? "" : undefined)
     .children(
       Tabs(
         h,

@@ -7,6 +7,7 @@ import { vi } from "vitest"
 import { AppRoute } from "../src/routes.ts"
 import { address, courses, dueReviews, refused } from "./support/api.ts"
 import { button, dialog, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
+import { separatorsIn } from "./support/records.ts"
 
 const AGENTS = "/api/agents"
 const connecting = dialog("Connect an agent")
@@ -186,6 +187,38 @@ describe("Today, with no course yet", () => {
       yield* play.expect(heading("Start your first course")).toBeAbsent()
     }).pipe(Effect.provide(open("/", { answers: { ...none, [AGENTS]: () => refused(500) } }).layer))
   )
+})
+
+describe("Today's desk and courses", () => {
+  it.effect("puts what's due now and what comes due later today on two tabs, and lists the courses as a roster", () => {
+    const later = {
+      courseId: "logic",
+      skillId: "validity",
+      name: "Validity",
+      level: 0,
+      dueAt: "2026-12-19T15:00:00.000Z"
+    }
+    const answers = { "/api/reviews/due": () => Response.json({ ...dueReviews, dueLaterToday: [later] }) }
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
+      const play = yield* openApp
+      const tab = (name: string) => HtmlLocator.role("tab", { name })
+      yield* play.expect(tab("Due now")).toHaveAttributes({ "aria-selected": "true" })
+      yield* play.expect(HtmlLocator.role("list", { name: "The oldest reviews due" })).toExist()
+      yield* play.expect(Locator.text("First up is Area, in Geometry.")).toExist()
+      yield* play.click(tab("Later today"))
+      yield* play.expect(HtmlLocator.role("list", { name: "Reviews due later today" })).toExist()
+      yield* play.expect(Locator.text("17:00")).toExist()
+
+      const roster = HtmlLocator.role("list", { name: "Your courses" })
+      yield* play.expect(Locator.inside(roster, link("Map of Logic"))).toHaveAttributes({ href: "/courses/logic" })
+      yield* play
+        .expect(Locator.inside(roster, link("Review Geometry")))
+        .toHaveAttributes({ href: "/sessions/geometry" })
+      yield* play.expect(Locator.inside(roster, Locator.text("2 skills"))).toExist()
+      expect(separatorsIn(play.root.text())).toEqual([])
+    }).pipe(Effect.provide(open("/", { answers }).layer))
+  })
 })
 
 describe("Today, as time passes", () => {

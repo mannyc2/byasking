@@ -6,6 +6,9 @@ import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit
 import { mapEdges, mapSkills } from "./cont-dashboard-samples.exhibit.ts"
 import { now } from "./samples.ts"
 
+/** Pointing at a skill traces its chain: the gallery holds Recollection traced, between what it builds on and opens. */
+const TRACED = "recollection"
+
 const modeOf = (state: string): SkillMapMode =>
   state === "placing" ? "placing" : state === "editing" || state === "menu" ? "editing" : "view"
 
@@ -21,6 +24,10 @@ const skillMap = <M>(ctx: RenderContext<M>): SkillMapOptions<M> => ({
     open: ctx.state === "menu" ? "square" : null,
     onToggle: (_, open) => ctx.onSync({ state: open ? "menu" : "editing" }),
     onPick: () => ctx.onSync({ state: "editing" })
+  },
+  trace: {
+    skill: ctx.state === "tracing" ? TRACED : null,
+    onTrace: (skill) => ctx.onSync({ state: skill === null ? "view" : "tracing" })
   }
 })
 
@@ -30,7 +37,7 @@ export const skillMapExhibit = defineExhibit({
   group: "Components",
   kind: "component",
   summary: "A course's skills in the order they build. The learner's own are dashed and never filled.",
-  code: ['SkillMap(h, { key, label, layout: "outline", mode: "editing", now, skills, edges, menu })'],
+  code: ['SkillMap(h, { key, label, layout: "outline", mode: "editing", now, skills, edges, menu, trace })'],
   variants: [
     {
       key: "layout",
@@ -47,6 +54,11 @@ export const skillMapExhibit = defineExhibit({
       id: "view",
       label: "Looking",
       description: "Each skill but a locked one links to its page. Due carries the highlighter."
+    },
+    {
+      id: "tracing",
+      label: "Tracing a skill",
+      description: "Pointing at a skill lights what it builds on and what it opens. The rest steps back."
     },
     {
       id: "placing",
