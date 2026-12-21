@@ -17,6 +17,8 @@ import {
   SessionMessage as Message,
   type SessionModel
 } from "./definition.ts"
+import { askForFinal, done } from "./closing.ts"
+import { runOf } from "./run.ts"
 import { liveNow, type Showing, showing, talksHere } from "./showing.ts"
 import { BEGIN, inWords, isGoing, isHere, lessonOf, saying, sayingAgain, steerWords, told } from "./talk.ts"
 
@@ -60,10 +62,7 @@ const whyNotSent = (status: number): string => {
   }
 }
 
-const callFailed = {
-  steer: "The tutor didn't get that. Try again.",
-  remove: "That's still on the map. Try again."
-}
+const callFailed = { steer: "The tutor didn't get that. Try again.", remove: "That's still on the map. Try again." }
 
 /** The level that moved since the screen last looked, if one did. */
 const movedLevel = (levels: SessionModel["levels"], { skills }: CourseView): SessionModel["news"] => {
@@ -131,6 +130,7 @@ const heard = SessionDefinition.update("Heard", ($) => {
   const beat = caughtUp(model, live.value, $.props.still)
   return $.evolve({
     ...beat,
+    run: runOf(model.run, model.levels, live.value),
     levels: Object.fromEntries(course.skills.map(({ level, skillId }) => [skillId, level])),
     reached: model.reached || connected,
     news: news ?? ("beatId" in beat ? aged(model.news) : model.news)
@@ -275,5 +275,7 @@ export const update = SessionDefinition.update({
   Toggled: ($, { open, panel }) =>
     open ? $.evolve({ panel }) : Equal.equals($.model.panel, panel) ? $.evolve({ panel: null }) : $.model,
   ToggledOutline: ($, { open }) => $.evolve({ outline: open }),
-  PressedRetry: ($) => $.run(ConnectAgain.make())
+  PressedRetry: ($) => $.run(ConnectAgain.make()),
+  PressedDone: done,
+  PressedFinal: askForFinal
 })

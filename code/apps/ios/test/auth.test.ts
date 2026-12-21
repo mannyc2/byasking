@@ -2,12 +2,14 @@ import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { CourseId } from "@tutor/domain"
 import { Effect, Option } from "effect"
-import { Locator } from "effect/ui/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import { IosRoute } from "../src/routes.ts"
+import { AGE_GATE_KEY } from "../src/services/ageGate.ts"
 import { Auth } from "../src/services/auth.ts"
 import { BOOKMARK_HEADER } from "../src/services/authHttp.ts"
 import { AUTH_CALLBACK } from "../src/routes.ts"
 import { callbackFor, DEVICE_GRANT_TYPE } from "../src/services/signIn.ts"
+import { Preferences } from "../src/services/storage.ts"
 import { type Answer, BOOKMARK, goTo, named, openApp, phone, TOKEN, unreachable } from "./support/phone.ts"
 
 const press = (label: string) => (play: Effect.Success<typeof openApp>) =>
@@ -163,6 +165,68 @@ describe("signing in", () => {
       yield* press("Sign in with this token")(play)
       yield* play.expect(Locator.text("Today")).toExist()
       expect(topOf(play)._tag).toBe("Today")
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
+
+  it.live("keeps the age gate's answer on this device and tells the server once the learner is in", () => {
+    const told = () => new Response(null, { status: 204 })
+    const { api: fake, layer } = phone({ answer: api({ "/api/account/age-gate": told }) })
+    return Effect.gen(function* () {
+      const play = yield* openApp
+      yield* passAgeGate(play)
+      // Not before anyone is signed in.
+      expect(fake.count("/api/account/age-gate")).toBe(0)
+      yield* press("Paste a token")(play)
+      yield* type("Personal token", TOKEN)(play)
+      yield* press("Sign in with this token")(play)
+      yield* play.expect(Locator.text("Today")).toExist()
+      yield* TestHost.settle
+      expect(fake.count("/api/account/age-gate")).toBe(1)
+      const [sent] = fake.sent("/api/account/age-gate")
+      // The month, never the day, and where the phone is set to.
+      expect(JSON.parse(sent!.body!)).toEqual({ birthYear: 1990, birthMonth: 4, countryCode: "GB" })
+      expect(sent!.headers["authorization"]).toBe(`Bearer ${TOKEN}`)
+      const kept = yield* Effect.flatMap(Preferences, (preferences) => preferences.get(AGE_GATE_KEY))
+      expect(JSON.parse(Option.getOrThrow(kept)).accounts["ada@example.com"]).toEqual({
+        birthYear: 1990,
+        birthMonth: 4,
+        countryCode: "GB"
+      })
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
+
+  it.live("doesn't ask the age again on a device that answered it, and lets someone else answer", () => {
+    const answer = { birthYear: 1990, birthMonth: 4, countryCode: "GB" }
+    const saved = { [AGE_GATE_KEY]: JSON.stringify({ last: answer, accounts: { "ada@example.com": answer } }) }
+    const { layer } = phone({ answer: api(), saved })
+    return Effect.gen(function* () {
+      const play = yield* openApp
+      yield* play.expect(named("Email")).toExist()
+      yield* play.expect(Locator.text("When were you born?")).toBeAbsent()
+      yield* play.expect(named("Show a code")).toExist()
+      yield* press("Someone else signing in? Give your date of birth")(play)
+      yield* play.expect(Locator.text("When were you born?")).toExist()
+      yield* type("Date of birth", "2024-01-01")(play)
+      yield* press("Continue")(play)
+      yield* play.expect(Locator.text("You can't make an account yet")).toExist()
+      yield* play.expect(named("Email")).toBeAbsent()
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
+
+  it.live("signs in all the same when the server has no age-gate route", () => {
+    const { api: fake, layer } = phone({ answer: api() })
+    return Effect.gen(function* () {
+      const play = yield* openApp
+      yield* passAgeGate(play)
+      yield* press("Paste a token")(play)
+      yield* type("Personal token", TOKEN)(play)
+      yield* press("Sign in with this token")(play)
+      yield* play.expect(Locator.text("Today")).toExist()
+      yield* TestHost.settle
+      // Asked, and answered 404: nothing to say about it.
+      expect(fake.count("/api/account/age-gate")).toBe(1)
+      expect(topOf(play)._tag).toBe("Today")
+      yield* play.expect(Locator.text("Something went wrong")).toBeAbsent()
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 

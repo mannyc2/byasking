@@ -55,9 +55,40 @@ const setting = (name: string) =>
   Config.option(Config.String(name)).pipe(Config.map(Option.filter((value) => value.trim() !== "")))
 
 /**
+ * What billing runs on: Stripe's two secrets and the paid plan's price, all three or none, and the plan's monthly budget
+ * in cents if it isn't the default. Half of Stripe would sell a plan that never starts, so a deploy with it stops.
+ */
+const billingSettings = Effect.gen(function* () {
+  const stripe = {
+    STRIPE_SECRET_KEY: yield* setting("STRIPE_SECRET_KEY"),
+    STRIPE_WEBHOOK_SECRET: yield* setting("STRIPE_WEBHOOK_SECRET"),
+    STRIPE_PRO_PRICE_ID: yield* setting("STRIPE_PRO_PRICE_ID")
+  }
+  const missing = Object.entries(stripe).flatMap(([name, value]) => (Option.isNone(value) ? [name] : []))
+  if (missing.length === 1 || missing.length === 2) {
+    return yield* Effect.die(new Error(`Stripe needs ${missing.join(" and ")} as well. Set all three, or none.`))
+  }
+  const cap = yield* setting("BILLING_PRO_CAP_CENTS")
+  if (Option.isSome(cap) && !/^\d+$/.test(cap.value)) {
+    return yield* Effect.die(new Error(`BILLING_PRO_CAP_CENTS is "${cap.value}", and must be a whole number of cents.`))
+  }
+  return {
+    ...Option.match(Option.all(stripe), {
+      onNone: () => ({}),
+      onSome: ({ STRIPE_PRO_PRICE_ID, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET }) => ({
+        STRIPE_SECRET_KEY: Redacted.make(STRIPE_SECRET_KEY),
+        STRIPE_WEBHOOK_SECRET: Redacted.make(STRIPE_WEBHOOK_SECRET),
+        STRIPE_PRO_PRICE_ID
+      })
+    }),
+    ...Option.match(cap, { onNone: () => ({}), onSome: (cents) => ({ BILLING_PRO_CAP_CENTS: cents }) })
+  }
+})
+
+/**
  * The Worker's settings beyond its bindings, read from the deployer's environment when it deploys: which scheduler
- * the learners' objects run (`ladder` unless SCHEDULER says `fsrs6`), the platform's model key if the stage has one, and
- * the hosted tutor's model if it isn't the default. A setting that isn't there is left out, never set empty.
+ * the learners' objects run (`ladder` unless SCHEDULER says `fsrs6`), the platform's model key if the stage has one, the
+ * hosted tutor's model if it isn't the default, and billing's. A setting that isn't there is left out, never set empty.
  */
 export const deployedSettings = Effect.gen(function* () {
   const scheduler = Option.getOrElse(yield* setting("SCHEDULER"), () => "ladder")
@@ -71,6 +102,7 @@ export const deployedSettings = Effect.gen(function* () {
   return {
     SCHEDULER: scheduler,
     ...Option.match(anthropicKey, { onNone: () => ({}), onSome: (key) => ({ ANTHROPIC_API_KEY: Redacted.make(key) }) }),
-    ...Option.match(agentModel, { onNone: () => ({}), onSome: (model) => ({ AGENT_MODEL: model }) })
+    ...Option.match(agentModel, { onNone: () => ({}), onSome: (model) => ({ AGENT_MODEL: model }) }),
+    ...(yield* billingSettings)
   }
 })

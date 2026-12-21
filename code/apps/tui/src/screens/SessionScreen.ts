@@ -1,10 +1,14 @@
 import { Stack } from "@tutor/design-system/tui"
 import { PageScroll } from "@tutor/ui/dashboard/tui"
 import { LiveDot } from "@tutor/ui/tui"
-import { Duration, Effect, Schedule, Stream } from "effect"
+import { DateTime, Duration, Effect, Option, Schedule, Stream } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { Subscription } from "effect/ui"
 import { freshModel, SessionDefinition, SessionMessage as Message, type Turn } from "../session/definition.ts"
+import { Ended } from "../session/ended.ts"
+import { finalStageOf } from "../session/final.ts"
 import { Overview } from "../session/overview.ts"
+import { hasEnded } from "../session/run.ts"
 import { liveNow, showing } from "../session/showing.ts"
 import { update } from "../session/update.ts"
 import { LessonView } from "../session/view.ts"
@@ -58,7 +62,15 @@ export const SessionScreen = SessionDefinition.make({
     if (now === undefined) {
       return root.children(Screen(h, "Session", LiveDot(h, { words: "Connecting", connecting: true })))
     }
+    // Without the learner's record there's no knowing where the final check stands, so it's left out until it comes.
+    const events = Option.getOrElse(AsyncResult.value(h.queries.history), () => [])
+    const ready = {
+      course: now.course,
+      final: finalStageOf(now.course, events, DateTime.toUtc(h.props.now)),
+      now: h.props.now
+    }
+    if (hasEnded(model.run, now)) return root.children(Ended(h, model, model.run, ready))
     const shown = showing(model, now)
-    return root.children(shown === undefined ? Overview(h, model, now) : LessonView(h, model, shown, h.props))
+    return root.children(shown === undefined ? Overview(h, model, now, ready) : LessonView(h, model, shown, h.props))
   }
 })

@@ -15,6 +15,7 @@ import {
 } from "../src/background/deleteAccount.ts"
 import { runSweep } from "../src/background/sweep.ts"
 import { FailureCounter, type FailurePoint } from "../src/errorReporter.ts"
+import { BillingMemory, billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { CryptoTest, directoryD1 } from "./support/harness.ts"
 
 const NOW = Date.UTC(2026, 11, 19, 3)
@@ -69,7 +70,8 @@ const world = (nextOf: (learnerId: LearnerId) => number | null = () => null) => 
       endSessions: (userId) => Effect.sync(() => (seen.revoked.push(`sessions ${userId}`), 1))
     }),
     Layer.succeed(FailureCounter, { writeDataPoint: (point) => void seen.points.push(point) }),
-    Layer.succeed(Console.Console, recording)
+    Layer.succeed(Console.Console, recording),
+    BillingMemory
   ).pipe(Layer.provideMerge(CryptoTest))
   return { seen, broken, layer }
 }
@@ -95,8 +97,12 @@ describe("deleting an account", () => {
       expect(seen.calls).toEqual([])
 
       yield* directory.upsertAlarm({ learnerId, jurisdiction: "g", nextAt: later("1 day"), reason: "review_due" })
+      yield* seedBilling(learnerId)
+      expect(yield* billingOf(learnerId)).toEqual(SEEDED_BILLING)
       yield* TestClock.adjust("7 days")
       expect(yield* runAccountDeletion(learnerId)).toBe("deleted")
+      // Their plan, their spend and their age answer go with them.
+      expect(yield* billingOf(learnerId)).toEqual(NO_BILLING)
       expect(seen.revoked).toEqual(["grants user_grace", "sessions user_grace"])
       expect(seen.calls).toEqual([`wipeAll ${learnerId}`])
       expect(yield* directory.findByLearnerId(learnerId)).toEqual(Option.none())

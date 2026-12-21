@@ -3,6 +3,7 @@ import type { OpenTui } from "@effect/ui-opentui"
 import { Pressable, Row, Scroll, Shortcuts, Stack, Text } from "@tutor/design-system/tui"
 import type { Agent } from "@tutor/domain"
 import type { CourseView } from "@tutor/core/views"
+import type { DateTime } from "effect"
 import { agentNames } from "@tutor/ui/logic"
 import { KeyHints } from "@tutor/ui/session-stage/tui"
 import { AnswerBar, LiveDot, PageHeader, Section } from "@tutor/ui/tui"
@@ -10,6 +11,9 @@ import { BACK, HELP } from "../keys.ts"
 import type { LiveCourse } from "../live.ts"
 import { inWords } from "../views/skill.ts"
 import { SessionMessage as Message, type SessionModel, type Turn } from "./definition.ts"
+import { Final } from "./ended.ts"
+import type { FinalStage } from "./final.ts"
+import { Sources, SOURCES_KEY, sourcesKey } from "./sources.ts"
 import { BEGIN, isGoing, isHere, toolWords } from "./talk.ts"
 import { ANSWER } from "./update.ts"
 
@@ -51,7 +55,12 @@ const Exchange = (h: H, { id, reply, said, state, tool }: Turn) => {
     )
 }
 
-export const Overview = (h: H, model: SessionModel, { connected, course }: LiveCourse) => {
+export const Overview = (
+  h: H,
+  model: SessionModel,
+  { connected, course }: LiveCourse,
+  ready: { readonly final: FinalStage | null; readonly now: DateTime.Zoned }
+) => {
   const { activeAgent } = course
   const here = isHere(activeAgent)
   const { talk } = model
@@ -59,13 +68,14 @@ export const Overview = (h: H, model: SessionModel, { connected, course }: LiveC
   return Stack(h, { gap: 4 })
     .style({ flexGrow: 1, flexShrink: 1 })
     .children(
-      Shortcuts(h, "keys", here ? [{ ...ANSWER_KEY, onPress: Message.PressedAnswer() }] : []),
+      Shortcuts(h, "keys", [...(here ? [{ ...ANSWER_KEY, onPress: Message.PressedAnswer() }] : []), sourcesKey(model)]),
       PageHeader(h, { title: course.title }),
       // With nobody teaching there is nothing live to show, but a socket on its way back still says so.
       (!connected || !here) &&
         Row(h).children(LiveDot(h, { words: connected ? "Live" : "Connecting", connecting: !connected })),
       talk.length === 0 &&
         Text(h, { tone: "quiet" }).attr("role", "status").style({ flexShrink: 0 }).children(standing(activeAgent)),
+      talk.length === 0 && Final(h, model, { ...ready, course }),
       talk.length === 0
         ? Scroll(h, { label: "Skills" })
             .key("skills")
@@ -98,6 +108,7 @@ export const Overview = (h: H, model: SessionModel, { connected, course }: LiveC
           onUpdate: (text) => Message.Typed({ text }),
           onSubmit: Message.PressedSend()
         }),
-      KeyHints(h, { form: "inline", keys: [...(here ? [ANSWER_KEY] : []), BACK, HELP] })
+      KeyHints(h, { form: "inline", keys: [...(here ? [ANSWER_KEY] : []), SOURCES_KEY, BACK, HELP] }),
+      Sources(h, model, course.courseId, { cited: null, near: course.nextSkill?.name ?? null })
     )
 }

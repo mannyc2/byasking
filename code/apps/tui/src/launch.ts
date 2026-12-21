@@ -5,7 +5,7 @@ import { DateTime, Effect, Queue, Stream } from "effect"
 import { Renderer, RouterStack } from "effect/ui"
 import { App } from "./App.ts"
 import { appLayer } from "./layers.ts"
-import { CurrentLook, type Look } from "./look.ts"
+import { CurrentLook, type Look, type Theme, themeOf } from "./look.ts"
 import { TuiRoute } from "./routes.ts"
 import { openTerminal, terminalContext } from "./terminal/run.ts"
 
@@ -29,7 +29,7 @@ const backgrounds = (renderer: OT.CliRenderer, first: Background) =>
   )
 
 const paletteFor = (look: Look, background: Background): Palette =>
-  paletteOf(look.theme === "system" ? background : look.theme, colorDepth(process.env))
+  paletteOf(themeOf(look.theme, background), colorDepth(process.env))
 
 const running = Effect.gen(function* () {
   const renderer = yield* openTerminal
@@ -49,7 +49,7 @@ const running = Effect.gen(function* () {
   yield* Effect.promise(() => renderer.closed)
 })
 
-/** Runs the app from `url`. The terminal is as it was once this ends, however it ends. */
-export const launch = (url: string) =>
+/** Runs the app from `url`, in `theme` if one was asked for. The terminal is as it was once this ends, however it ends. */
+export const launch = (url: string, theme?: Theme) =>
   // @effect-diagnostics-next-line strictEffectProvide:off -- where the app starts
-  Effect.scoped(running).pipe(Effect.provide(appLayer(url)))
+  Effect.scoped(running).pipe(Effect.provide(appLayer(url, theme)))

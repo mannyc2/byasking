@@ -13,6 +13,7 @@ describe("Course", () => {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(heading("Logic")).toExist()
+      yield* play.expect(link("Edit in Studio")).toHaveAttributes({ href: "/studio/logic" })
       yield* play.expect(inPage(link("Today"))).toHaveAttributes({ href: "/" })
       yield* play.expect(Locator.text("Next up: Validity.")).toExist()
       yield* play.expect(link("Truth tables")).toHaveAttributes({ href: "/courses/logic/skills/truth-tables" })

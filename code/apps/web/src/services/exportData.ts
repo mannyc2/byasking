@@ -1,8 +1,10 @@
 import { EventRecord } from "@tutor/domain"
 import { DateTime, Effect, Schema } from "effect"
+import { HttpClient } from "effect/http"
 import { Command, Component } from "effect/ui"
 import { ApiClient, ApiFailed } from "./apiClient.ts"
 import { allEvents } from "./history.ts"
+import { get, notThereYet, textCall } from "./http.ts"
 
 /** The file's name, as the browser saves it. */
 export const EXPORT_FILE = "socratic-tutor-export.json"
@@ -32,7 +34,16 @@ const saveAs = (url: string, name: string) => {
 export const PreparedExport = Schema.Struct({ url: Schema.String, expiresAt: Schema.DateTimeUtc })
 export type PreparedExport = typeof PreparedExport.Type
 
-/** Reads everything recorded about the learner, makes it a file, and saves it. */
+/**
+ * The server's own file: everything it keeps, the stage and the diagrams too. It asks for a sign-in from the last ten
+ * minutes, and answers 403 without one.
+ */
+export const SERVER_EXPORT = "/api/account/export.json"
+
+/**
+ * Reads everything recorded about the learner, makes it a file, and saves it. The server's file comes first. A server
+ * without that route yet gets the file made here from the events.
+ */
 export class PrepareExport extends Command.Service<PrepareExport>()("tutor/web/PrepareExport", {
   success: PreparedExport,
   error: ApiFailed,
@@ -40,16 +51,25 @@ export class PrepareExport extends Command.Service<PrepareExport>()("tutor/web/P
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      ApiClient,
-      (client) => () =>
-        Effect.gen(function* () {
-          const events = yield* Effect.provideService(allEvents, ApiClient, client)
-          const now = yield* DateTime.now
-          const file = new Blob([exportText(events, now)], { type: "application/json" })
-          const url = URL.createObjectURL(file)
-          saveAs(url, EXPORT_FILE)
-          return { url, expiresAt: DateTime.add(now, KEPT) }
-        })
+      Effect.all([ApiClient, HttpClient.HttpClient]),
+      ([client, http]) =>
+        () =>
+          Effect.gen(function* () {
+            const now = yield* DateTime.now
+            const fromEvents = Effect.map(Effect.provideService(allEvents, ApiClient, client), (events) =>
+              exportText(events, now)
+            )
+            const text = yield* Effect.provideService(textCall(get(SERVER_EXPORT)), HttpClient.HttpClient, http).pipe(
+              Effect.catchIf(
+                ({ status }) => notThereYet(status),
+                () => fromEvents
+              )
+            )
+            const file = new Blob([text], { type: "application/json" })
+            const url = URL.createObjectURL(file)
+            saveAs(url, EXPORT_FILE)
+            return { url, expiresAt: DateTime.add(now, KEPT) }
+          })
     )
   )
 }

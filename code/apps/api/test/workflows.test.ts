@@ -16,6 +16,7 @@ import { corpusIngestWorkflow, type CorpusIngestParams, SourceUploads } from "..
 import { deleteAccountWorkflow, deletionInstanceId, SignInRecords } from "../src/workflows/deleteAccountWorkflow.ts"
 import { onCron, scheduledSweep, SWEEP_CRON } from "../src/workflows/scheduled.ts"
 import { memorySteps, StepJournal, WorkflowSteps } from "../src/workflows/steps.ts"
+import { BillingMemory, billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { catalogueD1, CryptoTest, directoryD1 } from "./support/harness.ts"
 
 const NOW = Date.UTC(2026, 11, 20, 3)
@@ -63,7 +64,8 @@ const accounts = () => {
     }),
     Layer.succeed(SignInRecords, { forget: (userId) => Effect.sync(() => (seen.forgotten.push(userId), 4)) }),
     Layer.succeed(FailureCounter, { writeDataPoint: (point) => void seen.points.push(point) }),
-    Layer.succeed(Console.Console, recording)
+    Layer.succeed(Console.Console, recording),
+    BillingMemory
   ).pipe(Layer.provideMerge(CryptoTest))
   return { seen, broken, layer }
 }
@@ -92,6 +94,7 @@ describe("the account deletion workflow", () => {
     const { layer, seen } = accounts()
     return Effect.gen(function* () {
       const learnerId = yield* dueLearner("user_ada")
+      yield* seedBilling(learnerId)
       const report = yield* deleteAccountWorkflow({ learnerId })
       expect(report).toEqual({
         outcome: "deleted",
@@ -108,6 +111,8 @@ describe("the account deletion workflow", () => {
       const directory = yield* AccountDirectory
       expect(yield* directory.findByLearnerId(learnerId)).toEqual(Option.none())
       expect(yield* directory.isTombstoned(learnerId)).toBe(true)
+      // Billing keeps nothing of them: no plan, no spend, no age answer.
+      expect(yield* billingOf(learnerId)).toEqual(NO_BILLING)
 
       const audit = JSON.parse(seen.lines.at(-1) ?? "{}")
       expect(audit).toMatchObject({ event: "account_deleted", learnerId, grantsRevoked: 3, tablesWiped: 14 })
@@ -126,8 +131,11 @@ describe("the account deletion workflow", () => {
       const { layer, seen, broken } = accounts()
       return Effect.gen(function* () {
         const learnerId = yield* dueLearner("user_bob")
+        yield* seedBilling(learnerId)
         yield* Ref.set(broken, [learnerId])
         expect(Exit.isFailure(yield* Effect.exit(deleteAccountWorkflow({ learnerId })))).toBe(true)
+        // Stopped before the directory let go, so billing is still there for the resumed run to forget.
+        expect(yield* billingOf(learnerId)).toEqual(SEEDED_BILLING)
         expect(yield* journal).toEqual([
           "ran verify grace elapsed",
           "ran revoke grants and sessions",
@@ -144,6 +152,7 @@ describe("the account deletion workflow", () => {
           "ran forget directory entry",
           "ran write audit event"
         ])
+        expect(yield* billingOf(learnerId)).toEqual(NO_BILLING)
         // Grants were revoked once: the resumed run took the first run's answer.
         expect(seen.revoked).toEqual(["grants user_bob", "sessions user_bob"])
       }).pipe(Effect.provide(Layer.mergeAll(memorySteps, layer)))
@@ -228,6 +237,7 @@ const catalogue = () => {
   const layer = Layer.mergeAll(
     catalogueOver(catalogueD1().d1),
     Layer.succeed(SourceUploads, {
+      write: (key, text) => Effect.sync(() => void uploads.set(key, text)),
       read: (key) => Effect.sync(() => Option.fromUndefinedOr(uploads.get(key))),
       remove: (key) => Effect.sync(() => void (uploads.delete(key), removed.push(key)))
     })

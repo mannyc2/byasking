@@ -16,15 +16,22 @@ const MORNING = Date.parse("2026-12-19T10:20:00Z")
 const shell = (answers: Record<string, Answer> = {}, files: Readonly<Record<string, string>> = signedIn) => {
   const tutor = fakeTutor(answers)
   const opened: Array<string> = []
+  const themes: Array<string | undefined> = []
   const layer = Layer.merge(
     ApiLive,
-    Layer.succeed(Launcher, { open: (url) => Effect.sync(() => void opened.push(url)) })
+    Layer.succeed(Launcher, {
+      open: (url, theme) =>
+        Effect.sync(() => {
+          opened.push(url)
+          themes.push(theme)
+        })
+    })
   ).pipe(
     Layer.provideMerge(platform(tutor, files)),
     Layer.provideMerge(NodeServices.layer),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({})))
   )
-  return { tutor, opened, layer }
+  return { tutor, opened, themes, layer }
 }
 
 const output = Effect.map(TestConsole.logLines, (lines) => lines.map(String).join("\n"))
@@ -38,6 +45,17 @@ describe("byasking", () => {
       yield* runArgs([]).pipe(Effect.provide(nobody.layer))
       expect([here.opened, nobody.opened]).toEqual([["/"], ["/login"]])
     })
+  })
+
+  it.effect("opens in the theme --theme asks for, and in the kept one without it", () => {
+    const { layer, themes } = shell()
+    return Effect.gen(function* () {
+      yield* runArgs(["--theme", "dark"])
+      yield* runArgs(["start", "meno", "--theme", "system"])
+      yield* runArgs([])
+      expect(themes).toEqual(["dark", "system", undefined])
+      expect(yield* Effect.flip(runArgs(["--theme", "sepia"]))).toBeDefined()
+    }).pipe(Effect.provide(layer))
   })
 
   it.effect("status says who is signed in and what waits, and never the token", () => {

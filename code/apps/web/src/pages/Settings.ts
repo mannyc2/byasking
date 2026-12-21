@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html"
 import { AppRoute, SettingsTab } from "../routes.ts"
 import { AgentsTab } from "../services/settings/AgentsTab.ts"
 import { AppearanceTab } from "../services/settings/AppearanceTab.ts"
+import { BillingTab } from "../services/settings/BillingTab.ts"
 import { DeleteTab } from "../services/settings/DeleteTab.ts"
 import { ExportTab } from "../services/settings/ExportTab.ts"
 import { KeyTab } from "../services/settings/KeyTab.ts"
@@ -22,7 +23,8 @@ const tabs: ReadonlyArray<{ readonly value: SettingsTab; readonly label: string 
   { value: "delete", label: "Delete your account" },
   { value: "nudges", label: "Nudges" },
   { value: "appearance", label: "Appearance" },
-  { value: "key", label: "Tutor key" }
+  { value: "key", label: "Tutor key" },
+  { value: "billing", label: "Plan & billing" }
 ]
 
 const titleOf = (tab: SettingsTab) => tabs.find(({ value }) => value === tab)?.label ?? "Settings"
@@ -74,6 +76,8 @@ export const Settings = Html.component({
           return AppearanceTab(h, { key })
         case "key":
           return KeyTab(h, { key })
+        case "billing":
+          return BillingTab(h, { key, props: { now } })
       }
     })()
     return Screen(

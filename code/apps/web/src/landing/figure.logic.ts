@@ -19,12 +19,12 @@ import {
   smallSquares
 } from "./sandbox.logic.ts"
 
-/** One small square, in px. */
-const UNIT = 30
-const LEFT = 40
-const TOP = 16
+/** One small square, in px: large enough that its small squares can be counted at a glance. */
+const UNIT = 42
+const LEFT = 44
+const TOP = 20
 export const FIGURE_WIDTH = LEFT + LONGEST_SIDE * UNIT + 120
-export const FIGURE_HEIGHT = TOP + LONGEST_SIDE * UNIT + 32
+export const FIGURE_HEIGHT = TOP + LONGEST_SIDE * UNIT + 40
 
 /**
  * The tutor look's palette names for each signal's line, fill and text: `categorical` and `sequential` in the order
@@ -36,7 +36,7 @@ const INK = {
   conflict: { line: "categorical.6", fill: "sequential.12", text: "danger" }
 } as const
 
-const LABEL: Text.Font = { family: family.ui, size: 14, weight: 600, lineHeight: 20 / 14 }
+const LABEL: Text.Font = { family: family.ui, size: 16, weight: 600, lineHeight: 22 / 16 }
 
 const at = (x: number, y: number) => Scene.point(LEFT + x * UNIT, TOP + y * UNIT)
 
@@ -107,7 +107,7 @@ const tried = (side: number): ReadonlyArray<Scene.Mark> => {
     ...cells("count", side, { stroke: INK.conflict.line, strokeWidth: 1, opacity: 0.4 }),
     ...FIRST,
     square("yours", side, { stroke: "accent", strokeWidth: 2, dash: [6, 4], fill: "none" }, "Your square"),
-    label("yours/side", numberWords(side), [LEFT + (side * UNIT) / 2, TOP + side * UNIT + 22], "middle", "text"),
+    label("yours/side", numberWords(side), [LEFT + (side * UNIT) / 2, TOP + side * UNIT + 26], "middle", "text"),
     label(
       "count/area",
       `area ${numberWords(areaOf(side))}`,

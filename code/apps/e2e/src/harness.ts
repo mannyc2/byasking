@@ -3,14 +3,15 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { AppRoutes } from "@tutor/api/app"
 import { learnerOf } from "@tutor/api/auth/d1Session"
-import { hourlySweep } from "./background.ts"
+import { hourlySweep, runIngests } from "./background.ts"
 import { globalDatabase, isPerson, type Person, USERS } from "./directory.ts"
-import { type ModelBlock, type ModelCall, outsideWorld } from "./fakes.ts"
+import { type ModelBlock, type ModelCall, type ModelUsage, outsideWorld } from "./fakes.ts"
 import { learnerObjects, type SchedulerKind } from "./learners.ts"
 import { type Outside, type StackParts, stackServices } from "./stackLayer.ts"
 
 export { type Person, USERS } from "./directory.ts"
-export { type Outside, PLATFORM_KEY } from "./stackLayer.ts"
+export { STRIPE_PAGE } from "./fakes.ts"
+export { type Outside, PLATFORM_KEY, STRIPE_WEBHOOK_SECRET } from "./stackLayer.ts"
 
 export const ORIGIN = "https://tutor-dev.tutor.test"
 
@@ -21,6 +22,10 @@ export interface StackOptions {
   readonly scheduler?: SchedulerKind
   /** How the model answers each call, by the call and its number from 1. */
   readonly model?: (call: ModelCall, n: number) => ReadonlyArray<ModelBlock>
+  /** The tokens each model call reports, by the call and its number from 1. Ten in and five out unless this says so. */
+  readonly usage?: (call: ModelCall, n: number) => ModelUsage
+  /** Settings over the stage's own, such as `BILLING_PRO_CAP_CENTS`. */
+  readonly env?: Readonly<Record<string, string>>
 }
 
 /** Builds the stack: its clock first, set to {@link START}, then the fakes, the services over them, and the routes. */
@@ -29,15 +34,24 @@ const assemble = (options: StackOptions) =>
     const clockRuntime = ManagedRuntime.make(TestClock.layer())
     const clock = yield* clockRuntime.contextEffect
     yield* TestClock.setTime(START).pipe(Effect.provideContext(clock))
-    const world = outsideWorld(options.model ?? (() => [{ type: "text", text: "Hello." }]))
-    const outside: Outside = { links: [], failures: [], lines: [], model: world.calls }
+    const world = outsideWorld(options.model ?? (() => [{ type: "text", text: "Hello." }]), options.usage)
+    const outside: Outside = {
+      links: [],
+      failures: [],
+      lines: [],
+      model: world.calls,
+      stripe: world.stripe,
+      ingests: [],
+      uploads: new Map()
+    }
     const parts = {
       clock,
       global: globalDatabase(),
       objects: learnerObjects(clock, options.scheduler ?? "ladder"),
       world,
       outside,
-      signedIn: new Map<string, number>()
+      signedIn: new Map<string, number>(),
+      env: options.env ?? {}
     } satisfies StackParts
     const runtime = ManagedRuntime.make(stackServices(parts))
     const services = yield* runtime.contextEffect
@@ -119,6 +133,8 @@ const driving = ({
       }),
     /** One firing of the hourly cron, deletion workflows and all. */
     sweep: () => run(hourlySweep),
+    /** Runs every corpus ingest an upload has started since the last time, as Cloudflare would. Answers their reports. */
+    ingest: () => run(runIngests(outside.ingests.splice(0))),
     dispose: () =>
       runtime
         .dispose()

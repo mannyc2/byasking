@@ -45,6 +45,8 @@ export const SignInModel = Schema.Struct({
   step: Step,
   birth: Schema.String,
   age: Age,
+  /** Whether the answer kept on this device let the gate be skipped, or was set aside to answer again. */
+  kept: Schema.Literals(["none", "used", "ignored"]),
   email: Schema.String,
   link: Link,
   waiting: Waiting,
@@ -59,6 +61,8 @@ export type SignInModel = typeof SignInModel.Type
 export const SignInMessage = UiSchema.TaggedEnum({
   TypedBirth: { value: Schema.String },
   PressedContinue: {},
+  KnewAge: {},
+  PressedAgeAgain: {},
   TypedEmail: { email: Schema.String },
   PressedSend: {},
   LinkAnswered: { outcome: LinkOutcome, again: Schema.Boolean },

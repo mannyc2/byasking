@@ -1,6 +1,8 @@
+import { TestDevice } from "@effect/ui-native/testing"
 import { Effect } from "effect"
 import { Locator } from "effect/ui/testing"
-import type { Answer } from "./phone.ts"
+import { IosRoute, type SettingsTab } from "../../src/routes.ts"
+import { type Answer, button, openApp, phone, tab, TOKEN } from "./phone.ts"
 
 export const EMAIL = "ada@example.com"
 
@@ -12,10 +14,36 @@ type ServerOptions = {
   readonly grants?: boolean
   /** Writes that need a fresh sign-in answer 403 until this is true. */
   readonly freshSignIn?: boolean
+  /** What `/api/billing/plan` and `/api/billing/usage` answer: a plan, or a status when billing isn't there. */
+  readonly billing?: Record<string, unknown> | number
 }
 
+const BUDGET = { usedMicroCents: 150_000_000, capMicroCents: 500_000_000, percentUsed: 30 }
+
+/** A Pro plan that renews, a third of its budget spent, on the server's own key. */
+export const proPlan = (spend: Record<string, unknown> = {}) => ({
+  plan: "pro",
+  status: "active",
+  currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+  cancelAtPeriodEnd: false,
+  manageable: true,
+  period: { monthKey: "2026-12", startsAt: "2026-12-01T00:00:00.000Z", endsAt: "2027-01-01T00:00:00.000Z" },
+  spend: { ...BUDGET, warningAt80: false, exhausted: false, byoActive: false, ...spend }
+})
+
+const usageOf = (plan: Record<string, unknown>) => ({
+  period: plan["period"],
+  spend: plan["spend"],
+  sources: [
+    { source: "chat", calls: 12, inputTokens: 40_000, outputTokens: 9_000, microCents: 110_000_000 },
+    { source: "grader", calls: 4, inputTokens: 8_000, outputTokens: 1_000, microCents: 40_000_000 },
+    { source: "beat_writer", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
+    { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
+  ]
+})
+
 /** The API Worker's settings routes, in their own shapes (`settingsRoutes.ts`), over state the test can read. */
-export const settingsServer = ({ freshSignIn = true, grants = true }: ServerOptions = {}) => {
+export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants = true }: ServerOptions = {}) => {
   const state = {
     settings: {
       timeZone: "Europe/Athens",
@@ -93,6 +121,14 @@ export const settingsServer = ({ freshSignIn = true, grants = true }: ServerOpti
       }
       case "GET /api/grants":
         return grants ? Response.json({ grants: state.grants }) : Response.json({ error: "not_found" }, { status: 404 })
+      case "GET /api/billing/plan":
+        return typeof billing === "number"
+          ? Response.json({ error: "unavailable" }, { status: billing })
+          : Response.json(billing)
+      case "GET /api/billing/usage":
+        return typeof billing === "number"
+          ? Response.json({ error: "unavailable" }, { status: billing })
+          : Response.json(usageOf(billing))
       case "GET /api/keys/anthropic":
         return Response.json(state.key)
       case "PUT /api/keys/anthropic": {
@@ -149,3 +185,40 @@ export const onTop = (locator: Locator.Locator) =>
     const shown = new Set(reachable(root))
     return locator.all(root).filter((node) => shown.has(node))
   })
+
+export type Server = Pick<ReturnType<typeof settingsServer>, "answer">
+export type Opened = {
+  readonly play: Effect.Success<typeof openApp>
+  readonly device: TestDevice.TestDevice
+  readonly api: ReturnType<typeof phone>["api"]
+}
+
+export const tap = { x: 0, y: 0 }
+
+/** Signed in, on Settings' list, through its tab. */
+export const inSettings = <A, E, R>(server: Server, body: (opened: Opened) => Effect.Effect<A, E, R>) => {
+  const { api, layer } = phone({ answer: server.answer, token: TOKEN })
+  return Effect.gen(function* () {
+    const play = yield* openApp
+    yield* play.fire(tab("Settings"), "press", tap)
+    yield* play.expect(button("Profile")).toExist()
+    const device = yield* TestDevice.TestDevice
+    return yield* body({ play, device, api })
+  }).pipe(Effect.scoped, Effect.provide(layer))
+}
+
+export const top = ({ play }: Opened) => play.root.model()?.stack.at(-1)?.route
+
+export const sectionRoute = (tabName?: SettingsTab) =>
+  IosRoute.Settings({ search: tabName === undefined ? {} : { tab: tabName } })
+
+/** From the list into a section by its row. */
+export const open = (opened: Opened, label: string) => opened.play.fire(button(label), "press", tap)
+
+export const bodies = (opened: Opened, method: string, path: string) =>
+  opened.api
+    .sent(path)
+    .flatMap((sent) => (sent.method === method && sent.body !== undefined ? [JSON.parse(sent.body)] : []))
+
+export const calls = (opened: Opened, method: string, path: string) =>
+  opened.api.sent(path).filter((sent) => sent.method === method).length

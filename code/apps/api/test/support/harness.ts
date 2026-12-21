@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { ConfigProvider, DateTime, Effect, Layer, ManagedRuntime, Option, Redacted, Stream } from "effect"
+import { ConfigProvider, DateTime, Effect, Layer, ManagedRuntime, Option, Redacted } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as D1Client from "@effect/sql-d1/D1Client"
-import { type AgentStreamEvent, TutorAgent } from "@tutor/agent"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
 import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
+import { BILLING_MIGRATIONS_DIR } from "@tutor/billing/db/memory"
 import { COURSE_MIGRATIONS_DIR } from "@tutor/course/db/memory"
 import { AppRoutes } from "../../src/app.ts"
 import { CsrfService } from "../../src/auth/csrf.ts"
@@ -21,7 +21,11 @@ import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../../src/
 import { UnsubscribeTokens } from "../../src/mail.ts"
 import { KvTable, tableBackend } from "../../src/oauthStore.ts"
 import {
+  AgentLive,
+  AgentSettingsLive,
+  billingOver,
   catalogueOver,
+  directoryOver,
   EdgeLimiter,
   type LearnerAddress,
   LearnerBoards,
@@ -29,6 +33,11 @@ import {
   type User,
   WebAccounts
 } from "../../src/services.ts"
+import {
+  CorpusIngestStarter,
+  type CorpusIngestParams,
+  SourceUploads
+} from "../../src/workflows/corpusIngestWorkflow.ts"
 import { fakeD1 } from "./fakeD1.ts"
 import { learnerObjects } from "./learners.ts"
 import { nodeSql } from "./nodeSql.ts"
@@ -48,7 +57,15 @@ export const TEST_ENV = {
 export type TestEnv = Partial<typeof TEST_ENV> & {
   readonly TOKEN_EDGE_KEY_VERSION?: string
   readonly TOKEN_EDGE_KEY_PREVIOUS?: string
+  readonly ANTHROPIC_API_KEY?: string
+  readonly STRIPE_SECRET_KEY?: string
+  readonly STRIPE_WEBHOOK_SECRET?: string
+  readonly STRIPE_PRO_PRICE_ID?: string
+  readonly BILLING_PRO_CAP_CENTS?: string
 }
+
+/** Every setting the services read, from the environment a test gives and never the machine's own. */
+const SettingsTest = (env: TestEnv = {}) => ConfigProvider.layer(ConfigProvider.fromUnknown({ ...TEST_ENV, ...env }))
 
 export const ConfigTest = (env: TestEnv = {}) =>
   WorkerConfig.layerConfig.pipe(
@@ -76,38 +93,21 @@ export const fakeHttp = (answer: (request: Request) => Response) => {
   return { layer, requests }
 }
 
-/** A fake D1 with the directory's generated migrations, the same files Alchemy applies on deploy. */
-export const directoryD1 = () => {
+/** A fake D1 with the generated migrations in `directory`, the same files Alchemy applies on deploy, in order. */
+const migratedD1 = (directory: string) => () => {
   const fake = fakeD1()
-  for (const name of readdirSync(AUTH_MIGRATIONS_DIR, { withFileTypes: true })) {
-    if (name.isDirectory())
-      void fake.d1.exec(readFileSync(join(AUTH_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
+  for (const name of readdirSync(directory, { withFileTypes: true }).toSorted((a, b) => a.name.localeCompare(b.name))) {
+    if (name.isDirectory()) void fake.d1.exec(readFileSync(join(directory, name.name, "migration.sql"), "utf8"))
   }
   return fake
 }
 
-/** The shared catalogue over a fake D1 with its own migrations, the files a deploy applies. */
-export const catalogueD1 = () => {
-  const fake = fakeD1()
-  for (const name of readdirSync(COURSE_MIGRATIONS_DIR, { withFileTypes: true }).toSorted((a, b) =>
-    a.name.localeCompare(b.name)
-  )) {
-    if (name.isDirectory())
-      void fake.d1.exec(readFileSync(join(COURSE_MIGRATIONS_DIR, name.name, "migration.sql"), "utf8"))
-  }
-  return fake
-}
-
-/** A hosted agent that answers every turn with nothing but its end. */
-export const QuietAgent = Layer.succeed(TutorAgent, {
-  turn: () =>
-    Stream.make<ReadonlyArray<AgentStreamEvent>>({
-      _tag: "Done",
-      finishReason: "stop",
-      inputTokens: 0,
-      outputTokens: 0
-    })
-})
+/** The directory's database. */
+export const directoryD1 = migratedD1(AUTH_MIGRATIONS_DIR)
+/** The shared catalogue's. */
+export const catalogueD1 = migratedD1(COURSE_MIGRATIONS_DIR)
+/** Billing's. */
+export const billingD1 = migratedD1(BILLING_MIGRATIONS_DIR)
 
 /** A step-up that always finds a sign-in from just now. */
 export const FreshSignIn = StepUpGuard.layer.pipe(
@@ -137,12 +137,18 @@ export const makeTestApp = (
     links: [] as Array<{ readonly email: string; readonly callbackPath: string }>,
     live: [] as Array<{ readonly learner: LearnerAddress; readonly request: HttpServerRequest.HttpServerRequest }>,
     failures: [] as Array<FailurePoint>,
-    limited: [] as Array<string>
+    limited: [] as Array<string>,
+    /** Corpus ingests the upload route started, in order. */
+    ingests: [] as Array<{ readonly instanceId: string; readonly params: CorpusIngestParams }>,
+    /** Texts waiting in the corpus bucket, by key. */
+    uploads: new Map<string, Uint8Array>()
   }
   const learners = learnerObjects(() => {
     seen.objectCalls++
   })
   const turnstile = fakeHttp(() => Response.json({ success: options.turnstile ?? true }))
+  // Stripe and the model, which no test here reaches: the routes that call them have tests of their own.
+  const outside = fakeHttp(() => Response.json({ success: true }))
   const event = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext
 
   const Bindings = Layer.mergeAll(
@@ -171,9 +177,17 @@ export const makeTestApp = (
       sendMagicLink: (link) => Effect.sync(() => void seen.links.push(link)),
       routes: Effect.succeed(HttpServerResponse.text("auth"))
     }),
-    QuietAgent,
     FreshSignIn,
-    UnsubscribeTokens.layer(Redacted.make("unsubscribe-test-secret"))
+    UnsubscribeTokens.layer(Redacted.make("unsubscribe-test-secret")),
+    directoryOver(d1),
+    Layer.succeed(SourceUploads, {
+      write: (key, text) => Effect.sync(() => void seen.uploads.set(key, text)),
+      read: (key) => Effect.sync(() => Option.fromUndefinedOr(seen.uploads.get(key))),
+      remove: (key) => Effect.sync(() => void seen.uploads.delete(key))
+    }),
+    Layer.succeed(CorpusIngestStarter, {
+      start: (instance) => Effect.sync(() => (seen.ingests.push(instance), { instanceId: instance.instanceId }))
+    })
   )
   const Services = Layer.mergeAll(
     ErrorReporterLive,
@@ -181,8 +195,16 @@ export const makeTestApp = (
     CsrfService.layer,
     TurnstileVerifier.layer.pipe(Layer.provide(turnstile.layer)),
     TokenVerifierLive,
-    catalogueOver(catalogueD1().d1)
-  ).pipe(Layer.provideMerge(Bindings), Layer.provideMerge(ConfigTest(options.env)), Layer.provideMerge(CryptoTest))
+    AgentLive,
+    AgentSettingsLive
+  ).pipe(
+    Layer.provideMerge(Layer.mergeAll(catalogueOver(catalogueD1().d1), billingOver(billingD1().d1))),
+    Layer.provideMerge(Bindings),
+    Layer.provideMerge(ConfigTest(options.env)),
+    Layer.provideMerge(CryptoTest),
+    Layer.provideMerge(outside.layer),
+    Layer.provideMerge(SettingsTest(options.env))
+  )
 
   const runtime = ManagedRuntime.make(Services)
   const app = runtime.runPromise(

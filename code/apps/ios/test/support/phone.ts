@@ -5,8 +5,10 @@ import * as Socket from "effect/socket/Socket"
 import { Router, RouterStack } from "effect/ui"
 import { Locator, Play, TestHost } from "effect/ui/testing"
 import { IosApp } from "../../src/App.ts"
+import { DeviceRegion } from "../../src/services/ageGate.ts"
 import { layerServices } from "../../src/main.ts"
 import { type IosRoute, IosRoute as Routes } from "../../src/routes.ts"
+import { AudioLog } from "../../src/services/audio.ts"
 import { HapticLog } from "../../src/services/haptics.ts"
 import { Preferences, SecureStore } from "../../src/services/storage.ts"
 
@@ -109,10 +111,12 @@ type Phone = {
   readonly dialled?: (socket: FakeSocket) => void
   /** Preferences already kept, by key. */
   readonly saved?: Record<string, string>
+  /** The region the phone is set to. */
+  readonly region?: string | undefined
 }
 
 /** What `index.ts` gives the app, with memory for the Keychain, a fake API and scripted sockets, on a simulated iPhone. */
-export const phone = ({ answer, dialled, saved = {}, token }: Phone) => {
+export const phone = ({ answer, dialled, region = "GB", saved = {}, token }: Phone) => {
   const api = fakeApi(answer)
   const { layer: sockets, sockets: dialledSockets } = fakeSockets(dialled)
   const preferences = Preferences.layerMemory(saved)
@@ -121,9 +125,10 @@ export const phone = ({ answer, dialled, saved = {}, token }: Phone) => {
     vault: SecureStore.layerMemory(token === undefined ? {} : { bearer: token }),
     preferences,
     haptics: HapticLog.layer,
-    sockets
+    sockets,
+    audio: AudioLog.layer
   })
-  const layer = Layer.mergeAll(services, HapticLog.layer).pipe(
+  const layer = Layer.mergeAll(services, HapticLog.layer, AudioLog.layer, Layer.succeed(DeviceRegion, region)).pipe(
     Layer.provideMerge(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
   )
   return { api, sockets: dialledSockets, layer }

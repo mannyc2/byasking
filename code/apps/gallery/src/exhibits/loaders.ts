@@ -127,5 +127,10 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   "course-card": () => import("./cont-corpus-course-card.exhibit.ts").then((m) => m.courseCardExhibit),
   "course-browser": () => import("./cont-corpus-course-browser.exhibit.ts").then((m) => m.courseBrowserExhibit),
   "report-course": () => import("./cont-corpus-report-course.exhibit.ts").then((m) => m.reportCourseExhibit),
-  "start-course": () => import("./cont-corpus-start-course.exhibit.ts").then((m) => m.startCourseExhibit)
+  "start-course": () => import("./cont-corpus-start-course.exhibit.ts").then((m) => m.startCourseExhibit),
+  "code-morph": () => import("./wave4-morph-narration.exhibit.ts").then((m) => m.codeMorphExhibit),
+  "narration-bar": () => import("./wave4-morph-narration.exhibit.ts").then((m) => m.narrationBarExhibit),
+  selectable: () => import("./wave4-interactions.exhibit.ts").then((m) => m.selectableExhibit),
+  "drag-area": () => import("./wave4-interactions.exhibit.ts").then((m) => m.dragAreaExhibit),
+  "code-line-editable": () => import("./wave4-interactions.exhibit.ts").then((m) => m.editableCodeLineExhibit)
 }

@@ -4,6 +4,7 @@
  */
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Mac } from "effect/crypto"
+import type { LearnerId } from "@tutor/domain"
 import { BillingRepo } from "./db/repo.ts"
 import { BillingUnavailable, WebhookRejected } from "./errors.ts"
 import { StripeConfig } from "./stripeConfig.ts"
@@ -28,6 +29,15 @@ const decodeAny = Schema.decodeUnknownEffect(Schema.fromJsonString(AnyEvent))
 const decodePlanEvent = Schema.decodeUnknownEffect(Schema.fromJsonString(PlanEvent))
 const unreadable = () => new WebhookRejected({ problem: "unreadable" })
 
+/**
+ * Whether a learner an event names still has an account. Stripe goes on sending events about a subscription after its
+ * learner is deleted, and one of those mustn't write them down again. Everyone does, unless the directory is provided.
+ */
+export const KnownLearner = Context.Reference<(learnerId: LearnerId) => Effect.Effect<boolean>>(
+  "@tutor/billing/webhook/KnownLearner",
+  { defaultValue: () => () => Effect.succeed(true) }
+)
+
 export class StripeWebhook extends Context.Service<
   StripeWebhook,
   {
@@ -42,6 +52,7 @@ export class StripeWebhook extends Context.Service<
     StripeWebhook,
     Effect.gen(function* () {
       const config = yield* StripeConfig
+      const isKnown = yield* KnownLearner
       const repo = yield* BillingRepo
       const mac = yield* Mac.Mac
 
@@ -49,6 +60,7 @@ export class StripeWebhook extends Context.Service<
       const holderOf = Effect.fnUntraced(function* (event: PlanEvent) {
         const { customerId, learnerId } = subjectOf(event)
         if (Option.isSome(learnerId)) {
+          if (!(yield* isKnown(learnerId.value))) return Option.none()
           return Option.some({ learnerId: learnerId.value, held: yield* repo.subscriptionOf(learnerId.value) })
         }
         if (Option.isNone(customerId)) return Option.none()

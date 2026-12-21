@@ -78,6 +78,10 @@ describe("Settings", () => {
       yield* play.expect(text("Your tutor key can't be changed here yet.")).toExist()
       yield* play.click(tab("Nudges"))
       yield* play.expect(text("Nudges can't be changed here yet.")).toExist()
+      // A server with no billing yet says so, and points at the key the tutor runs on meanwhile.
+      yield* play.click(tab("Plan & billing"))
+      yield* play.expect(tab("Plan & billing")).toHaveAttributes({ "aria-selected": "true" })
+      yield* play.expect(text("Plans aren't open on this server yet.")).toExist()
       expect(separatorsIn(play.root.text())).toEqual([])
     }).pipe(Effect.provide(layer))
   })
@@ -107,6 +111,35 @@ describe("Settings", () => {
       expect(page.saved).toEqual([{ href: "blob:https://tutor.test/export", download: "socratic-tutor-export.json" }])
       yield* play.click(link("Download export"))
       expect(page.saved).toHaveLength(2)
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("saves the server's own export when it has one, and asks for a fresh sign-in when it wants one", () => {
+    const page = fakePage()
+    const file = JSON.stringify({ exportedAt: "2026-12-19T09:00:00.000Z", learner: {}, events: [] })
+    const answers: Record<string, () => Response> = { "/api/account/export.json": () => new Response(file) }
+    const { api, layer } = open("/settings?tab=export", { answers })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
+      const play = yield* openApp
+      yield* play.click(button("Prepare an export"))
+      yield* play.expect(link("Download export")).toExist()
+      expect(api.count("/api/account/export.json")).toBe(1)
+      // The server's file is the whole of it, so the events aren't read again here.
+      expect(api.count("/api/export")).toBe(0)
+      expect(page.saved).toHaveLength(1)
+
+      answers["/api/account/export.json"] = () =>
+        Response.json({ error: "step_up_required", reason: "manage", maxAgeSeconds: 600 }, { status: 403 })
+      const stale = yield* openApp
+      yield* stale.click(button("Prepare an export"))
+      yield* stale.expect(text("Exporting needs a sign-in from the last ten minutes.")).toExist()
+      yield* stale.expect(link("Sign in again")).toHaveAttributes({
+        href: "/sign-in?return_to=%2Fsettings%3Ftab%3Dexport",
+        rel: "external"
+      })
+      yield* stale.expect(HtmlLocator.role("alert")).toBeAbsent()
+      expect(separatorsIn(stale.root.text())).toEqual([])
     }).pipe(Effect.provide(layer))
   })
 

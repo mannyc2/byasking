@@ -23,6 +23,7 @@ import { ExportSection } from "./settings/ExportSection.ts"
 import { KeySection } from "./settings/KeySection.ts"
 import { SettingsList } from "./settings/List.ts"
 import { NudgesSection } from "./settings/NudgesSection.ts"
+import { PlanSection } from "./settings/PlanSection.ts"
 import { ProfileSection } from "./settings/ProfileSection.ts"
 import { TokensSection } from "./settings/TokensSection.ts"
 
@@ -53,6 +54,8 @@ const section = <M>(s: Native.H<M>, tab: SettingsTab, now: DateTime.Zoned) => {
       return AppearanceSection(s, { key })
     case "key":
       return KeySection(s, { key })
+    case "plan":
+      return PlanSection(s, { key, props: { now } })
   }
 }
 

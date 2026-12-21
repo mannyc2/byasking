@@ -36,6 +36,20 @@ const Message = UiSchema.TaggedEnum({
   StartedOver: {}
 })
 
+/** Each choice's square, small, so the tile shows what it would make: a side of 4, of 3, or the tilted one. */
+const hint = <M>(h: Html.H<M>, value: string) => {
+  const side = value === "4" ? 24 : value === "3" ? 18 : 0
+  return h.svg
+    .class("l-tile-hint")
+    .attrs({ viewBox: "0 0 28 28", "aria-hidden": "true" })
+    .children(
+      side === 0
+        ? h.polygon.class("l-tile-shape").attr("points", "14,2 26,14 14,26 2,14")
+        : h.rect.class("l-tile-shape").attrs({ x: "2", y: "2", width: String(side), height: String(side) }),
+      h.rect.class("l-tile-first").attrs({ x: "2", y: "2", width: "12", height: "12" })
+    )
+}
+
 /** Whether a choice on the stage is one the learner already gave, so it's drawn as theirs. */
 const gave = (model: SandboxModel, value: string): boolean => {
   const read = readAnswer(value)
@@ -78,7 +92,7 @@ export const Sandbox = Html.component({
     return h.div.class("l-sandbox").children(
       Scene(h, { label: "The lesson" }).children(
         SceneBody(h).children(
-          h.figure.class("l-figure").children(drawing),
+          h.figure.class("l-figure").attr("data-beat", beat).children(drawing),
           Caption(h, captionOf(model)),
           beat === "missed" &&
             model.reading !== "" &&
@@ -103,7 +117,7 @@ export const Sandbox = Html.component({
           beat !== "found" &&
             Stack(h, { gap: 4 }).children(
               h.div
-                .class("c-choice-nodes")
+                .class("c-choice-nodes l-tiles")
                 .attrs({ role: "group", "aria-label": QUESTION, "data-form": "onStage" })
                 .children(
                   CHOICES.map(({ label, value }) =>
@@ -111,7 +125,10 @@ export const Sandbox = Html.component({
                       label,
                       onPress: Message.Picked({ value }),
                       signal: gave(model, value) ? { state: "own" } : undefined
-                    }).key(value)
+                    })
+                      .key(value)
+                      .class("l-tile")
+                      .children(hint(h, value))
                   )
                 ),
               AnswerBar(h, {

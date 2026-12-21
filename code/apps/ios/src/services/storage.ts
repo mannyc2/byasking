@@ -27,7 +27,8 @@ export interface KeychainOptions {
 /** `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, as expo-secure-store numbers it. */
 const AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY = 1
 
-const field = (value: unknown, key: string): unknown =>
+/** A property of something a native module handed over, or nothing. */
+export const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined
 
 const isKeychain = (value: unknown): value is KeychainModule =>

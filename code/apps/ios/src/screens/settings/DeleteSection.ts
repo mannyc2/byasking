@@ -1,7 +1,8 @@
 /**
  * Deleting the account. iOS asks first, in its own alert, with what goes and
- * until when it can be cancelled. Once it's scheduled the phone signs out;
- * signing in again before the day it goes shows Cancel deletion here.
+ * until when it can be cancelled. Once it's scheduled the learner stays
+ * signed in, as on the web: this section says the day it goes, with Cancel
+ * deletion until then.
  */
 import { Native } from "@effect/ui-native"
 import { Alert } from "@effect/ui-native/kit"
@@ -15,7 +16,7 @@ import { Command, Component, UiSchema } from "effect/ui"
 import { GetMe } from "../../services/queries.ts"
 import { DeleteAccount, SettingsLive, UndoDelete } from "../../services/settings.ts"
 import { type AccountStatus, GetAccountStatus } from "../../services/settingsApi.ts"
-import { RequestLink, SignOut } from "../../services/signIn.ts"
+import { RequestLink } from "../../services/signIn.ts"
 import { failedWords, Loaded, needsFreshSignIn } from "./common.ts"
 
 /** Days between confirming and the account being gone, as the API Worker waits them. */
@@ -52,7 +53,7 @@ type Local = typeof Local.Type
 
 const alertMessage = (now: DateTime.Zoned) => {
   const lastDay = timeWords({ at: DateTime.add(now, { days: GRACE_DAYS }), now, form: "date" })
-  return `${consequences.join(". ")}. You can cancel until ${lastDay} by signing in again. This iPhone signs out now.`
+  return `${consequences.join(". ")}. You can cancel here until ${lastDay}.`
 }
 
 const confirm = (now: DateTime.Zoned) =>
@@ -101,8 +102,8 @@ export const DeleteSection = Native.component({
               )
             )
           : $.model,
-      // Scheduled: the phone lets go of the account, and the app opens sign-in.
-      Scheduled: ($) => $.set(Local.cases.Server.make({})).run(SignOut.make().pipe(Command.asNoop)),
+      // Scheduled: the server's status says until when, and Cancel deletion stands in for Delete.
+      Scheduled: () => Local.cases.Server.make({}),
       Refused: ($, { status }) =>
         needsFreshSignIn(status)
           ? Local.cases.StepUp.make({ stepUp: StepUp.cases.Idle.make({}) })
@@ -173,4 +174,4 @@ export const DeleteSection = Native.component({
       )
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(SettingsLive, GetMe.layer, SignOut.layer, RequestLink.layer)))
+  .pipe(Component.provide(Layer.mergeAll(SettingsLive, GetMe.layer, RequestLink.layer)))

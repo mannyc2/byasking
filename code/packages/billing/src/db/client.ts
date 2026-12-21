@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect"
+import * as Reactivity from "effect/reactivity/Reactivity"
 import type { SqlError } from "effect/sql/SqlError"
 import * as D1Client from "@effect/sql-d1/D1Client"
 import type { EmptyRelations } from "drizzle-orm"
@@ -51,4 +52,11 @@ export class BillingDb extends Context.Service<
   static readonly layer = Layer.effect(BillingDb, BillingDb.make).pipe(
     Layer.provide(Layer.merge(D1Drizzle.DefaultServices, EffectLogger.layer))
   )
+
+  /** The database behind a D1 binding. Its queries aren't logged: their values name learners and Stripe's customers. */
+  static readonly layerD1 = (database: D1Database) =>
+    Layer.effect(
+      BillingDb,
+      Effect.provideServiceEffect(BillingDb.make, D1Client.D1Client, D1Client.make({ db: database }))
+    ).pipe(Layer.provide([D1Drizzle.DefaultServices, Reactivity.layer]))
 }

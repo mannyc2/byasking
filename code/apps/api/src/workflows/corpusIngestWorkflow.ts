@@ -33,10 +33,22 @@ export type CorpusIngestParams = typeof CorpusIngestParams.Type
 export class SourceUploads extends Context.Service<
   SourceUploads,
   {
+    readonly write: (key: string, text: Uint8Array) => Effect.Effect<void>
     readonly read: (key: string) => Effect.Effect<Option.Option<Uint8Array>>
     readonly remove: (key: string) => Effect.Effect<void>
   }
 >()("@tutor/api/workflows/corpusIngestWorkflow/SourceUploads") {}
+
+/** Starts an instance of the workflow below and answers at once. Cloudflare Workflows deployed, the workflow itself in tests. */
+export class CorpusIngestStarter extends Context.Service<
+  CorpusIngestStarter,
+  {
+    readonly start: (instance: {
+      readonly instanceId: string
+      readonly params: CorpusIngestParams
+    }) => Effect.Effect<{ readonly instanceId: string }>
+  }
+>()("@tutor/api/workflows/corpusIngestWorkflow/CorpusIngestStarter") {}
 
 /** Why a text wasn't taken in. None of these is retried: sending the same upload again fails the same way. */
 export type IngestRefusal =

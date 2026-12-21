@@ -31,11 +31,21 @@ describe("routes", () => {
     expect(AppRoute.Studio.href()).toBe("/studio")
     expect(AppRoute.StudioCourse.href({ params: { courseId: CourseId.make("plato-meno") } })).toBe("/studio/plato-meno")
     expect(signInHref(AppRoute.Landing.href())).toBe("/sign-in?return_to=%2Fwelcome")
+    // Only the EU is asked for by name.
+    expect(signInHref("/", "e")).toBe("/sign-in?return_to=%2F&jurisdiction=e")
+    expect(signInHref("/", "g")).toBe("/sign-in?return_to=%2F")
+    expect(AppRoute.Settings.href({ search: { tab: "billing" } })).toBe("/settings?tab=billing")
+    expect(AppRoute.Device.href({ search: { user_code: "WDJBMJHT" } })).toBe("/device?user_code=WDJBMJHT")
   })
 
   it("reads each page's search, and leaves a default out of the address", () => {
     expect(parsed("/history?course=logic&kind=wrong").search).toEqual({ course: "logic", kind: "wrong" })
     expect(parsed("/settings?tab=appearance").search).toEqual({ tab: "appearance" })
+    expect(parsed("/settings?tab=billing").search).toEqual({ tab: "billing" })
+    // The server's own link to the page names the code `code`.
+    expect(parsed("/device?code=WDJB-MJHT")).toMatchObject({ _tag: "Device", search: { code: "WDJB-MJHT" } })
+    expect(parsed("/device?user_code=WDJBMJHT").search).toEqual({ user_code: "WDJBMJHT" })
+    expect(parsed("/sign-in?return_to=%2F&jurisdiction=e").search).toEqual({ return_to: "/", jurisdiction: "e" })
     expect(parsed("/reader/meno/jowett?ref=82b").search).toEqual({ ref: "82b" })
     expect(parsed("/courses?q=virtue").search).toEqual({ q: "virtue" })
     // A tab or kind that isn't one falls back to the first, rather than to a missing page.
@@ -56,6 +66,9 @@ describe("routes", () => {
       "/history?course=logic&kind=wrong",
       "/reader/meno/jowett?ref=82b",
       "/settings?tab=key",
+      "/settings?tab=billing",
+      "/device",
+      "/device?user_code=WDJBMJHT",
       "/welcome",
       "/studio",
       "/studio/plato-meno"

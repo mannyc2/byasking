@@ -2,6 +2,7 @@
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import * as Socket from "effect/socket/Socket"
+import { Browser } from "../../src/browser.ts"
 import * as wire from "./wire.ts"
 
 /** One request as the server got it. */
@@ -86,9 +87,14 @@ const usual: Readonly<Record<string, Answer>> = {
   "GET /api/account/status": () => ({ status: "active", deleteAfter: null })
 }
 
-/** A server that answers as usual, except where a test says otherwise. The test may change its answers as it goes. */
+/**
+ * A server that answers as usual, except where a test says otherwise. The test may change its answers as it goes.
+ * The computer's browser comes with it: `browsed` is what it was asked to open, and with `screen` off it opens nothing.
+ */
 export const fakeTutor = (answers: Record<string, Answer> = {}) => {
   const asked: Array<Asked> = []
+  const browsed: Array<string> = []
+  const computer = { screen: true }
   const sockets: Array<FakeSocket> = []
   const http = HttpClient.make((request, url) =>
     Effect.gen(function* () {
@@ -114,10 +120,13 @@ export const fakeTutor = (answers: Record<string, Answer> = {}) => {
       sockets.push(socket)
       queueMicrotask(() => socket.opens())
       return socket
+    }),
+    Layer.succeed(Browser, {
+      open: (url) => Effect.sync(() => (computer.screen ? browsed.push(url) > 0 : false))
     })
   )
   const to = (method: string, path: string) => asked.filter((each) => each.method === method && each.path === path)
-  return { asked, sockets, layer, answers, to }
+  return { asked, sockets, layer, answers, to, browsed, computer }
 }
 
 const textOf = (request: HttpClientRequest.HttpClientRequest) =>

@@ -106,8 +106,8 @@ describe("Wave 4's interaction exhibits", () => {
       "signal"
     ])
     expect(dragAreaExhibit.states.map(({ id }) => id)).toEqual(["idle", "dragging", "over-target", "dropped"])
-    // The gallery's browser preview of iOS draws the Selectable. The other two have their iOS views, which it can't draw yet.
-    expect(selectableExhibit.surfaces).toEqual(SURFACES)
+    // The gallery's browser preview of iOS draws all three, the DragArea's moves by a press on each end.
+    for (const exhibit of EXHIBITS) expect(exhibit.surfaces, exhibit.id).toEqual(SURFACES)
   })
 
   it.effect(

@@ -11,6 +11,7 @@ import type { DateTime } from "effect"
 import { BACK, HELP } from "../keys.ts"
 import { Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
 import { SceneView } from "./scene.ts"
+import { Sources, sourcesKey } from "./sources.ts"
 import type { Showing } from "./showing.ts"
 import { chosen, isGoing, pointedAt, toolWords } from "./talk.ts"
 import { ANSWER, isAnswer } from "./update.ts"
@@ -52,6 +53,7 @@ const keysFor = (model: SessionModel, shown: Showing, still: boolean): ReadonlyA
     ...(scene._tag === "Diagram" && scene.nodes.length > 0
       ? [{ key: "o", label: "In words", onPress: Message.ToggledOutline({ open: !model.outline }) }]
       : []),
+    sourcesKey(model),
     // An open menu or panel closes on the same key, and that comes first.
     ...(replaying && model.panel === null
       ? [{ key: "Escape", label: "Return to now", onPress: Message.Returned() }]
@@ -184,6 +186,7 @@ interface LessonProps {
 }
 
 export const LessonView = (h: H, model: SessionModel, shown: Showing, { now, still }: LessonProps) => {
+  const sources = { cited: shown.on.citations[0]?.title ?? null, near: shown.on.title }
   const { agent, count, index, live, on, revealed, says, scene, standing, turn } = shown
   const [source, ...more] = citations(model, shown)
   const { steer } = live.stage
@@ -232,6 +235,7 @@ export const LessonView = (h: H, model: SessionModel, shown: Showing, { now, sti
         steer !== null &&
         Text(h, { tone: "quiet" }).attr("role", "status").children(steered[steer.signal]),
       model.notice !== null && Text(h).attr("role", "alert").children(model.notice),
-      Why(h, model, shown, now)
+      Why(h, model, shown, now),
+      Sources(h, model, live.course.courseId, sources)
     )
 }

@@ -5,16 +5,18 @@
  */
 import "../landing/landing.css"
 import { CourseId } from "@tutor/domain"
-import { Heading, NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/web"
+import { Heading, NavLink, Stack, Text } from "@tutor/design-system/web"
 import { Effect, Schema } from "effect"
 import { Command, Component, Head, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { ConnectShowcase } from "../landing/connectShowcase.ts"
+import { BrandMark } from "../landing/glyphs.ts"
+import { Hero, Masthead } from "../landing/hero.ts"
 import { Sandbox } from "../landing/sandbox.web.ts"
 import { Surface } from "../landing/surfaces.logic.ts"
 import { OPEN_SOURCE } from "../landing/trust.logic.ts"
 import { TrustSection } from "../landing/trustSection.ts"
-import { AppRoute, signInHref } from "../routes.ts"
+import { AppRoute, Jurisdiction, signInHref } from "../routes.ts"
 
 const Message = UiSchema.TaggedEnum({
   PressedTry: {},
@@ -24,7 +26,8 @@ const Message = UiSchema.TaggedEnum({
   Copied: { text: Schema.String },
   FailedCopy: {},
   CopyFaded: {},
-  ToggledOutline: { open: Schema.Boolean }
+  ToggledOutline: { open: Schema.Boolean },
+  PickedJurisdiction: { jurisdiction: Jurisdiction }
 })
 
 const LandingModel = Schema.Struct({
@@ -33,7 +36,9 @@ const LandingModel = Schema.Struct({
   copied: Schema.NullOr(Schema.String),
   outlineOpen: Schema.Boolean,
   /** The site the page came from: the address agents are given. */
-  origin: Schema.String
+  origin: Schema.String,
+  /** Where a visitor's new store is asked for, which every sign-in on the page carries. */
+  jurisdiction: Jurisdiction
 })
 
 const TryRef = Html.ref("Landing.try", "section")
@@ -58,6 +63,20 @@ const Fade = Command.make("FadeCopied", { mode: "switch" }, () =>
 
 /** The Meno in the catalogue, offered to start. */
 const MENO_COURSE = AppRoute.Courses.href({ search: { start: CourseId.make("plato-meno") } })
+const BILLING = AppRoute.Settings.href({ search: { tab: "billing" } })
+const TODAY = AppRoute.Today.href()
+
+/** Each plan's one thing to do: for a visitor, by way of sign-in, which leaves the app. */
+const planActions = (signedIn: boolean, signIn: (to: string) => string) =>
+  signedIn
+    ? {
+        Free: { label: "Open your courses", href: AppRoute.Courses.href({ search: {} }), external: false },
+        Hosted: { label: "See Plan & billing", href: BILLING, external: false }
+      }
+    : {
+        Free: { label: "Start free", href: signIn(TODAY), external: true },
+        Hosted: { label: "Sign in to choose Hosted", href: signIn(BILLING), external: true }
+      }
 
 export const LandingPage = Html.component({
   name: "LandingPage",
@@ -66,7 +85,13 @@ export const LandingPage = Html.component({
   model: LandingModel,
   message: Message
 }).make({
-  init: () => ({ surface: "claude-code", copied: null, outlineOpen: false, origin: siteOrigin() }),
+  init: () => ({
+    surface: "claude-code" as const,
+    copied: null,
+    outlineOpen: false,
+    origin: siteOrigin(),
+    jurisdiction: "g" as const
+  }),
   update: {
     // Focus takes the page to the section, and a keyboard or a screen reader starts there.
     PressedTry: ($) => $.run(HtmlCommand.focus(TryRef, () => Component.noop)),
@@ -77,88 +102,95 @@ export const LandingPage = Html.component({
     Copied: ($, { text }) => $.evolve({ copied: text }).run(Fade.make()),
     FailedCopy: ($) => $.model,
     CopyFaded: ($) => $.evolve({ copied: null }),
-    ToggledOutline: ($, { open }) => $.evolve({ outlineOpen: open })
+    ToggledOutline: ($, { open }) => $.evolve({ outlineOpen: open }),
+    PickedJurisdiction: ($, { jurisdiction }) => $.evolve({ jurisdiction })
   },
   head: () => [Head.title("Learn by being asked")],
   view: (h, model) => {
     const { now, signedIn } = h.props
-    const signIn = signInHref(AppRoute.Today.href())
-    const account = signedIn
-      ? NavLink(h, { label: "Go to today's reviews", href: AppRoute.Today.href(), emphasis: "plain" })
-      : NavLink(h, { label: "Sign in", href: signIn, emphasis: "plain" }).attr("rel", "external")
+    const signIn = (to: string) => signInHref(to, model.jurisdiction)
     return h.div.class("l-page").children(
-      h.header.class("l-bar").children(Text(h, { role: "label" }).children("Socratic tutor"), account),
+      Masthead(h, { signedIn, signInHref: signIn(TODAY), todayHref: TODAY }),
       h.main
         .class("l-main")
         .attrs({ id: "main", tabindex: "-1" })
         .children(
-          Stack(h, { gap: 6 })
-            .class("l-hero")
-            .children(
-              Heading(h, 1).children("Teaches by asking."),
-              Text(h, { role: "reading" })
-                .class("l-lede")
-                .children(
-                  "Keeps every check, level and review in your own store, from any agent or right in the browser."
-                ),
-              Row(h, { gap: 3, wrap: true }).children(
-                Pressable(h, { label: "Try a 60-second lesson", emphasis: "primary", onPress: Message.PressedTry() }),
-                !signedIn && NavLink(h, { label: "Sign in", href: signIn, emphasis: "plain" }).attr("rel", "external"),
-                Pressable(h, { label: "Connect Claude Code", onPress: Message.PressedConnect() })
-              )
-            ),
+          h.div.class("l-wrap").children(
+            Hero(h, {
+              signedIn,
+              signInHref: signIn(TODAY),
+              onTry: Message.PressedTry(),
+              onConnect: Message.PressedConnect()
+            })
+          ),
           h.section
-            .class("l-section")
+            .class("l-section l-wrap")
             .ref(TryRef)
             .attrs({ id: "try", tabindex: "-1", "aria-labelledby": "try-title" })
             .children(
-              Stack(h, { gap: 2 }).children(
-                Heading(h, 2).attr("id", "try-title").children("Try a lesson from the Meno"),
-                Text(h, { tone: "quiet" }).children(
-                  "Socrates asks a boy which side doubles a square. Answer on the stage as you would in a session. ",
-                  "Nothing here is saved, and nothing you type leaves this page."
-                )
-              ),
+              Stack(h, { gap: 3 })
+                .class("l-section-head")
+                .children(
+                  Heading(h, 2).attr("id", "try-title").children("Try a lesson from the Meno"),
+                  Text(h, { role: "reading", tone: "quiet" }).children(
+                    "Socrates asks a boy which side doubles a square. Answer on the stage as you would in a session. ",
+                    "Nothing here is saved, and nothing you type leaves this page."
+                  )
+                ),
               Sandbox(h, {
                 key: "sandbox",
                 props: {
                   now,
                   course: signedIn
                     ? { label: "Start the Meno course", href: MENO_COURSE, external: false }
-                    : { label: "Sign in to start the Meno course", href: signInHref(MENO_COURSE), external: true }
+                    : { label: "Sign in to start the Meno course", href: signIn(MENO_COURSE), external: true }
                 }
               })
             ),
+          // The ways in sit on ink, a band across the whole width, so the page has somewhere to turn.
           h.section
-            .class("l-section")
+            .class("l-band")
             .ref(ConnectRef)
-            .attrs({ id: "connect", tabindex: "-1", "aria-label": "Ways to learn" })
+            .attrs({ id: "connect", tabindex: "-1", "aria-label": "Ways to learn", "data-theme": "dark" })
             .children(
-              ConnectShowcase(h, {
-                surface: model.surface,
-                origin: model.origin,
-                copied: model.copied,
-                onPick: (surface) => Message.PickedSurface({ surface }),
-                onCopy: (text) => Message.PressedCopy({ text })
-              })
+              h.div.class("l-wrap").children(
+                ConnectShowcase(h, {
+                  surface: model.surface,
+                  origin: model.origin,
+                  copied: model.copied,
+                  onPick: (surface) => Message.PickedSurface({ surface }),
+                  onCopy: (text) => Message.PressedCopy({ text })
+                })
+              )
             ),
           h.section
-            .class("l-section")
+            .class("l-section l-wrap")
             .attrs({ id: "trust", "aria-label": "Privacy and pricing" })
             .children(
               TrustSection(h, {
                 outlineOpen: model.outlineOpen,
-                onToggleOutline: (open) => Message.ToggledOutline({ open })
+                onToggleOutline: (open) => Message.ToggledOutline({ open }),
+                signedIn,
+                jurisdiction: model.jurisdiction,
+                onPickJurisdiction: (jurisdiction) => Message.PickedJurisdiction({ jurisdiction }),
+                signInHref: signIn(TODAY),
+                planActions: planActions(signedIn, signIn)
               })
             )
         ),
       h.footer
         .class("l-foot")
         .children(
-          Text(h, { role: "small", tone: "quiet" }).children(OPEN_SOURCE),
-          signedIn
-            ? NavLink(h, { label: "Go to today's reviews", href: AppRoute.Today.href() })
-            : NavLink(h, { label: "Sign in", href: signIn }).attr("rel", "external")
+          h.div
+            .class("l-foot-inner l-wrap")
+            .children(
+              h.span
+                .class("l-foot-brand")
+                .children(BrandMark(h), Text(h, { role: "small", tone: "quiet" }).children(OPEN_SOURCE)),
+              signedIn
+                ? NavLink(h, { label: "Go to today's reviews", href: TODAY })
+                : NavLink(h, { label: "Sign in", href: signIn(TODAY) }).attr("rel", "external")
+            )
         )
     )
   }

@@ -19,6 +19,10 @@ const marked = (state: string) => Locator.inside(Locator.tag("figure"), Locator.
 const SEPARATED = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
 
 const signedOut = () => open("/welcome", { email: null }).layer
+const preview = HtmlLocator.role("region", { name: "A preview of the stage" })
+const inPreview = (locator: Locator.Locator) => Locator.inside(preview, locator)
+const pageLinks = HtmlLocator.role("navigation", { name: "On this page" })
+const pricing = (locator: Locator.Locator) => Locator.inside(Locator.attr("id", "pricing"), locator)
 
 /** The page as read: the text of everything but the drawings' style sheets. */
 const shownText = (root: {
@@ -51,7 +55,7 @@ describe("the landing page", () => {
       yield* play
         .expect(Locator.inside(HtmlLocator.role("banner"), link("Sign in")))
         .toHaveAttributes({ href: "/sign-in?return_to=%2F", rel: "external" })
-      yield* play.expect(button("Try a 60-second lesson")).toExist()
+      yield* play.expect(button("Try the Meno puzzle")).toExist()
       yield* play.expect(button("Connect Claude Code")).toExist()
       yield* play.expect(heading("Try a lesson from the Meno")).toExist()
       yield* play.expect(heading("One store, wherever you learn")).toExist()
@@ -73,7 +77,7 @@ describe("the landing page", () => {
   it.effect("takes the lesson's button to the lesson, and Connect to the Claude Code tab", () =>
     Effect.gen(function* () {
       const play = yield* start
-      yield* play.click(button("Try a 60-second lesson"))
+      yield* play.click(button("Try the Meno puzzle"))
       yield* play.expect(HtmlLocator.role("region", { name: "Try a lesson from the Meno" })).toBeFocused()
       yield* play.click(tab("Terminal"))
       yield* play.expect(tab("Terminal")).toHaveAttributes({ "aria-selected": "true" })
@@ -81,6 +85,111 @@ describe("the landing page", () => {
       yield* play.expect(HtmlLocator.role("region", { name: "Ways to learn" })).toBeFocused()
       yield* play.expect(tab("Claude Code")).toHaveAttributes({ "aria-selected": "true" })
     }).pipe(Effect.provide(signedOut()))
+  )
+
+  it.effect("keeps the page's sections a press away, from a bar that stays", () =>
+    Effect.gen(function* () {
+      const play = yield* start
+      for (const [name, href] of [
+        ["Try it", "#try"],
+        ["Surfaces", "#connect"],
+        ["How it works", "#trust"],
+        ["Pricing", "#pricing"]
+      ] as const) {
+        yield* play.expect(Locator.inside(pageLinks, link(name))).toHaveAttributes({ href })
+      }
+      yield* play.expect(link("Socratic tutor")).toHaveAttributes({ href: "#main" })
+      yield* play.expect(HtmlLocator.role("list", { name: "What the tutor does" })).toExist()
+    }).pipe(Effect.provide(signedOut()))
+  )
+
+  it.effect("shows the stage on the first screen, in three modes a visitor can press", () =>
+    Effect.gen(function* () {
+      const play = yield* start
+      yield* play.expect(inPreview(tab("Geometry"))).toHaveAttributes({ "aria-selected": "true" })
+      yield* play.expect(inPreview(tab("Code morph"))).toHaveAttributes({ "aria-selected": "false" })
+      // A phrase of the caption and the part of the drawing it names light each other.
+      const drawing = inPreview(
+        HtmlLocator.role("img", { name: "A square with sides of 2, its diagonal drawn across it" })
+      )
+      yield* play.expect(drawing).toHaveAttributes({ "data-lit": "diagonal" })
+      yield* play.expect(inPreview(button("the first square's diagonal"))).toHaveAttributes({ "aria-pressed": "true" })
+      yield* play.click(inPreview(button("the tilted square holds 8")))
+      yield* play.expect(inPreview(button("the tilted square holds 8"))).toHaveAttributes({ "aria-pressed": "true" })
+      yield* play.expect(inPreview(button("the first square's diagonal"))).toHaveAttributes({ "aria-pressed": "false" })
+      yield* play
+        .expect(
+          inPreview(HtmlLocator.role("img", { name: "A tilted square on the diagonal, made of four half squares" }))
+        )
+        .toHaveAttributes({ "data-lit": "tilted" })
+      // The code walks a step at a time, its caption with it.
+      yield* play.click(inPreview(tab("Code morph")))
+      yield* play.expect(inPreview(button("Step 1"))).toHaveAttributes({ "aria-pressed": "true" })
+      yield* play.expect(inPreview(Locator.text("holds 4. What side holds", { exact: false }))).toExist()
+      yield* play.click(inPreview(button("Step 3")))
+      yield* play.expect(inPreview(button("Step 3"))).toHaveAttributes({ "aria-pressed": "true" })
+      yield* play.expect(inPreview(button("Step 1"))).toHaveAttributes({ "aria-pressed": "false" })
+      yield* play.expect(inPreview(Locator.text("squared is 8", { exact: false }))).toExist()
+      expect(shownText(play.root).match(SEPARATED)?.[0]).toBeUndefined()
+      // A premise pressed is asked about, with a question and not a verdict.
+      yield* play.click(inPreview(tab("Argument map")))
+      yield* play.expect(inPreview(Locator.text("Press a premise, and the tutor asks about it."))).toExist()
+      yield* play.click(inPreview(button("If you know it, you need not seek it.")))
+      yield* play
+        .expect(inPreview(button("If you know it, you need not seek it.")))
+        .toHaveAttributes({ "aria-pressed": "true" })
+      yield* play
+        .expect(inPreview(Locator.text("Is knowing it the same as being able to say it?", { exact: false })))
+        .toExist()
+      yield* play.click(inPreview(button("If you don't, you won't know it when you find it.")))
+      yield* play
+        .expect(inPreview(Locator.text("Did the boy know the diagonal when he found it?", { exact: false })))
+        .toExist()
+      expect(shownText(play.root).match(SEPARATED)?.[0]).toBeUndefined()
+    }).pipe(Effect.provide(signedOut()))
+  )
+
+  it.effect("signs a visitor in to the EU when they pick it, on every way to sign in", () =>
+    Effect.gen(function* () {
+      const play = yield* start
+      const where = HtmlLocator.role("radiogroup", { name: "Where your store is kept" })
+      yield* play.expect(Locator.inside(where, HtmlLocator.role("radio", { name: "Global" }))).toHaveAttributes({
+        "aria-checked": "true"
+      })
+      yield* play.expect(link("Make your store")).toHaveAttributes({ href: "/sign-in?return_to=%2F" })
+      yield* play.click(Locator.inside(where, HtmlLocator.role("radio", { name: "EU" })))
+      yield* play.expect(Locator.inside(where, HtmlLocator.role("radio", { name: "EU" }))).toHaveAttributes({
+        "aria-checked": "true"
+      })
+      yield* play
+        .expect(link("Make your store"))
+        .toHaveAttributes({ href: "/sign-in?return_to=%2F&jurisdiction=e", rel: "external" })
+      yield* play
+        .expect(Locator.inside(HtmlLocator.role("banner"), link("Sign in")))
+        .toHaveAttributes({ href: "/sign-in?return_to=%2F&jurisdiction=e" })
+      yield* play
+        .expect(pricing(link("Sign in to choose Hosted")))
+        .toHaveAttributes({ href: "/sign-in?return_to=%2Fsettings%3Ftab%3Dbilling&jurisdiction=e" })
+    }).pipe(Effect.provide(signedOut()))
+  )
+
+  it.effect("prices both plans without made-up numbers, with a way in from each", () =>
+    Effect.gen(function* () {
+      const play = yield* start
+      yield* play.expect(pricing(heading("Free"))).toExist()
+      yield* play.expect(pricing(heading("Hosted"))).toExist()
+      yield* play.expect(pricing(link("Start free"))).toHaveAttributes({ href: "/sign-in?return_to=%2F" })
+      expect(Locator.textOf(play.root.all(Locator.attr("id", "pricing"))[0] as never)).not.toMatch(/[$€£]\d/)
+    }).pipe(Effect.provide(signedOut()))
+  )
+
+  it.effect("sends a signed-in learner from the plans to their courses and to Plan & billing", () =>
+    Effect.gen(function* () {
+      const play = yield* start
+      yield* play.expect(pricing(link("Open your courses"))).toHaveAttributes({ href: "/courses" })
+      yield* play.expect(pricing(link("See Plan & billing"))).toHaveAttributes({ href: "/settings?tab=billing" })
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Where your store is kept" })).toBeAbsent()
+    }).pipe(Effect.provide(open("/welcome").layer))
   )
 
   it.effect("asks first, with a square of 2 drawn, and the level where it starts", () =>

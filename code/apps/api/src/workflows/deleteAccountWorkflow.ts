@@ -1,5 +1,6 @@
 import { Console, Context, DateTime, Effect, Option, Schema } from "effect"
 import { AccountDirectory } from "@tutor/auth"
+import { BillingRepo } from "@tutor/billing"
 import type { Jurisdiction } from "@tutor/core"
 import { LearnerId } from "@tutor/domain"
 import {
@@ -57,8 +58,9 @@ const nothing = { grantsRevoked: 0, sessionsEnded: 0, tablesWiped: 0, socketsClo
  * 2. Every OAuth grant the user gave an agent is revoked, and every web session ends.
  * 3. The learner's object deletes every row it has (personal tokens and keys among them), closes their live sockets
  *    and clears its alarm.
- * 4. The directory forgets the learner and their alarm and keeps a tombstone, and the sign-in records that hold their
- *    address go.
+ * 4. Billing forgets their plan, their spend and their age answer. Then the directory forgets the learner and their alarm
+ *    and keeps a tombstone, and the sign-in records that hold their address go. Billing is first: once the directory has
+ *    let go, no later instance would come back for what was left.
  * 5. One audit line says what was done, with counts and the learner's pseudonymous id: never an address or a user id.
  */
 export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function* ({ learnerId }: DeleteAccountParams) {
@@ -66,6 +68,7 @@ export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function
   const directory = yield* AccountDirectory
   const access = yield* AccountAccess
   const accounts = yield* LearnerAccounts
+  const billing = yield* BillingRepo
   const signIn = yield* SignInRecords
   const log = yield* Console.Console
 
@@ -99,6 +102,7 @@ export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function
   const forgotten = yield* steps.run(
     "forget directory entry",
     Effect.gen(function* () {
+      yield* billing.forget(learnerId)
       yield* directory.clearAlarm(learnerId)
       yield* directory.recordTombstone({ learnerId, jurisdiction, purgeAfter: TOMBSTONE_RETENTION })
       return { signInRecords: yield* signIn.forget(userId) }

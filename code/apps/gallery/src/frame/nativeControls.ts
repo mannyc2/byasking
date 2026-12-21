@@ -16,6 +16,7 @@ export const wordsOf = (value: unknown): string | undefined => (typeof value ===
 /** Props that say what a view is, or only matter to a real device. The rest is style. */
 export const notStyle = new Set([
   "accessible",
+  "accessibilityActions",
   "accessibilityElementsHidden",
   "accessibilityHint",
   "accessibilityLabel",
@@ -41,6 +42,7 @@ export const notStyle = new Set([
   "returnKeyType",
   "role",
   "secureTextEntry",
+  "spellCheck",
   "textAlignVertical",
   "value"
 ])

@@ -10,6 +10,7 @@ import { DeleteTab } from "./settings/DeleteTab.ts"
 import { ExportTab } from "./settings/ExportTab.ts"
 import { KeyTab } from "./settings/KeyTab.ts"
 import { NudgesTab } from "./settings/NudgesTab.ts"
+import { PlanTab } from "./settings/PlanTab.ts"
 import { ProfileTab } from "./settings/ProfileTab.ts"
 import { TokensTab } from "./settings/TokensTab.ts"
 
@@ -18,6 +19,7 @@ const tabs: ReadonlyArray<{ readonly value: SettingsTab; readonly label: string 
   { value: "agents", label: "Connected agents" },
   { value: "tokens", label: "Tokens" },
   { value: "key", label: "Tutor key" },
+  { value: "plan", label: "Plan and billing" },
   { value: "nudges", label: "Nudges" },
   { value: "appearance", label: "Appearance" },
   { value: "export", label: "Export your data" },
@@ -62,6 +64,7 @@ export const SettingsScreen = OpenTui.component({
           tab === "agents" && AgentsTab(h, { key, props: { now } }),
           tab === "tokens" && TokensTab(h, { key, props: { now } }),
           tab === "key" && KeyTab(h, { key }),
+          tab === "plan" && PlanTab(h, { key, props: { now } }),
           tab === "nudges" && NudgesTab(h, { key }),
           tab === "appearance" && AppearanceTab(h, { key }),
           tab === "export" && ExportTab(h, { key, props: { now } }),

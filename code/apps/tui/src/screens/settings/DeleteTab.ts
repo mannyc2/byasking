@@ -21,6 +21,9 @@ const Message = UiSchema.TaggedEnum({
   PressedRetry: {}
 })
 
+/** The server keeps a deleted account this long before it's gone, and a fresh sign-in can cancel it until then. */
+const GRACE_DAYS = 7
+
 const ReadAgain = Command.make("ReadAccountAgain", {}, () => Effect.as(GetAccountStatus.invalidate(), Component.noop))
 
 /** Deleting the account, after a grace period it can be undone in. Asking for it needs the website's fresh sign-in. */
@@ -90,6 +93,7 @@ export const DeleteTab = OpenTui.component({
           key: "delete",
           now: h.props.now,
           state,
+          graceDays: GRACE_DAYS,
           email: Option.getOrUndefined(AsyncResult.value(h.queries.me))?.email ?? "",
           onDelete: Message.PressedDelete(),
           onConfirm: Message.PressedConfirm(),

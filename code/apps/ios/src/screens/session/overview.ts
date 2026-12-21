@@ -13,7 +13,7 @@ import { SessionSummary, TutorWaiting } from "@tutor/ui/session-stage/native"
 import { DateTime } from "effect"
 import type { LiveCourse } from "../../services/live.ts"
 import { Loading, SkillList } from "../parts.ts"
-import { SessionMessage as Message, type SessionModel } from "./model.ts"
+import { SessionMessage as Message, type Ran, ranOf, type SessionModel } from "./model.ts"
 import { isHosted } from "./showing.ts"
 import { TopBar, TurnReply } from "./view.ts"
 
@@ -61,14 +61,11 @@ export const Overview = (h: H, model: SessionModel, { connected, course, stage }
 const minutesBetween = (from: DateTime.DateTime, to: DateTime.DateTime) =>
   Math.max(1, Math.round((DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 60_000))
 
-/** What the session came to, from its beats and how the course's levels moved while the screen was open. */
-export const summaryOf = (model: SessionModel, { course, stage }: LiveCourse): SessionSummaryContent => {
-  const worked = new Set(stage.beats.map(({ skillId }) => skillId))
+/** What the session came to, from what the screen saw of it and how the course's levels moved while it was open. */
+export const summaryOf = (model: SessionModel, ran: Ran, { course }: LiveCourse): SessionSummaryContent => {
+  const worked = new Set(ran.skills)
   const covered = course.skills.filter(({ skillId }) => worked.has(skillId))
   const before = model.before ?? {}
-  const first = stage.beats[0]
-  const last = stage.beats.at(-1)
-  const asked = stage.beats.slice(0, -1).filter(({ ask }) => ask !== null).length
   return {
     covered: covered.map(({ name }) => name),
     struggled: covered.filter(({ misconceptions }) => misconceptions.length > 0).map(({ name }) => name),
@@ -78,25 +75,27 @@ export const summaryOf = (model: SessionModel, { course, stage }: LiveCourse): S
       const from = before[skillId]
       return from === undefined || from === level ? [] : [{ skill: name, from, to: level }]
     }),
-    checks: asked + (stage.pendingAnswer === null ? 0 : 1),
-    minutes: first === undefined || last === undefined ? 0 : minutesBetween(first.createdAt, last.createdAt)
+    checks: ran.checks,
+    minutes: minutesBetween(ran.firstAt, ran.lastAt)
   }
 }
 
 /** The session closed while the screen was open: what it came to, and the way out. */
 export const Ended = (h: H, model: SessionModel, live: LiveCourse) => {
-  const last = live.stage.beats.at(-1)
+  const ran = ranOf(model.ran, live.stage)
   return Stack(h, { gap: 6 }).children(
     TopBar(h, false),
     PageHeader(h, { title: live.course.title }),
-    model.now === null || last === undefined
+    model.now === null
       ? Loading(h, "Loading what the session came to")
-      : SessionSummary(h, {
-          key: "summary",
-          size: "full",
-          summary: summaryOf(model, live),
-          made: { by: live.course.activeAgent ?? "hosted", at: last.createdAt, now: model.now },
-          onDone: Message.Closed()
-        })
+      : ran === null
+        ? Text(h, { tone: "quiet" }).prop("role", "status").children("The session ended before anything was shown.")
+        : SessionSummary(h, {
+            key: "summary",
+            size: "full",
+            summary: summaryOf(model, ran, live),
+            made: { by: live.course.activeAgent ?? "hosted", at: ran.lastAt, now: model.now },
+            onDone: Message.Closed()
+          })
   )
 }

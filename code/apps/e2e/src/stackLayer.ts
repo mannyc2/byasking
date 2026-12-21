@@ -1,6 +1,7 @@
 import { ConfigProvider, Console, type Context, DateTime, Effect, Layer, Option, Redacted, References } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { BillingDbMemory } from "@tutor/billing/db/memory"
 import { BeatCheck, CorpusSearchLive, CourseStoreLive, VectorIndex } from "@tutor/course"
 import { CourseDbMemory } from "@tutor/course/db/memory"
 import { CsrfService } from "@tutor/api/auth/csrf"
@@ -17,6 +18,7 @@ import { KvTable, tableBackend } from "@tutor/api/oauthStore"
 import {
   AgentLive,
   AgentSettingsLive,
+  billingWith,
   directoryOver,
   EdgeLimiter,
   LearnerBoards,
@@ -25,6 +27,7 @@ import {
   WebAccounts
 } from "@tutor/api/services"
 import { AccountAccessLive, signInRecordsOver } from "@tutor/api/workflows/bindings"
+import { CorpusIngestStarter, type CorpusIngestParams, SourceUploads } from "@tutor/api/workflows/corpusIngestWorkflow"
 import { type globalDatabase, isPerson, USERS } from "./directory.ts"
 import { type ModelCall, nodeSql, type outsideWorld } from "./fakes.ts"
 import type { learnerObjects } from "./learners.ts"
@@ -32,7 +35,13 @@ import type { learnerObjects } from "./learners.ts"
 /** The platform's own model key. A learner without a key of their own must never be lent it. */
 export const PLATFORM_KEY = "sk-ant-api03-platform-key-that-must-never-be-lent"
 
-/** The Worker's settings on a developer's stage, with the platform key set so a fallback to it would show. */
+/** The secret Stripe signs its webhooks with, for a test to sign one as Stripe would. */
+export const STRIPE_WEBHOOK_SECRET = "whsec_e2e-webhook-secret"
+
+/**
+ * The Worker's settings on a developer's stage, with the platform key set so a fallback to it would show, and Stripe
+ * in test mode.
+ */
 const ENV = {
   TUTOR_DOMAIN: "tutor.test",
   STAGE: "dev",
@@ -40,7 +49,10 @@ const ENV = {
   TOKEN_EDGE_KEY: "e2e-token-edge-key-at-least-32-characters",
   TURNSTILE_SITE_KEY: "site-key",
   TURNSTILE_SECRET: "turnstile-secret",
-  ANTHROPIC_API_KEY: PLATFORM_KEY
+  ANTHROPIC_API_KEY: PLATFORM_KEY,
+  STRIPE_SECRET_KEY: "sk_test_e2e-stripe-secret-key",
+  STRIPE_WEBHOOK_SECRET,
+  STRIPE_PRO_PRICE_ID: "price_e2e_pro"
 }
 
 /** What the stack did that leaves it: magic links it mailed, failures it counted, lines it logged, model calls. */
@@ -49,6 +61,12 @@ export interface Outside {
   readonly failures: Array<FailurePoint>
   readonly lines: Array<string>
   readonly model: ReadonlyArray<ModelCall>
+  /** What was asked of Stripe. */
+  readonly stripe: ReadonlyArray<{ readonly path: string; readonly form: URLSearchParams }>
+  /** Corpus ingests an upload started, waiting for the workflow to run them. */
+  readonly ingests: Array<{ readonly instanceId: string; readonly params: CorpusIngestParams }>
+  /** The corpus bucket: texts waiting to be taken in, by key. */
+  readonly uploads: Map<string, Uint8Array>
 }
 
 /** The fakes and records the stack's services are made over. */
@@ -60,6 +78,8 @@ export interface StackParts {
   readonly outside: Outside
   /** When each person last signed in, by user id, on the stack's clock. */
   readonly signedIn: ReadonlyMap<string, number>
+  /** Settings over {@link ENV}, as a stage might set them. */
+  readonly env: Readonly<Record<string, string>>
 }
 
 /** The person a request's test cookie names, as Better Auth would find them from their session cookie. */
@@ -111,6 +131,15 @@ const bindings = ({ global, objects, outside, signedIn }: StackParts) => {
     UnsubscribeTokens.layer(Redacted.make("e2e-unsubscribe-secret")),
     directoryOver(global.d1),
     signInRecordsOver(global.d1),
+    Layer.succeed(SourceUploads, {
+      write: (key, text) => Effect.sync(() => void outside.uploads.set(key, text)),
+      read: (key) => Effect.sync(() => Option.fromUndefinedOr(outside.uploads.get(key))),
+      remove: (key) => Effect.sync(() => void outside.uploads.delete(key))
+    }),
+    // Cloudflare queues the instance and answers at once; the test runs the workflow when it chooses.
+    Layer.succeed(CorpusIngestStarter, {
+      start: (instance) => Effect.sync(() => (outside.ingests.push(instance), { instanceId: instance.instanceId }))
+    }),
     Layer.succeed(Console.Console, recording),
     // The drivers log every query at Info. Warnings and failures are what a run needs to show.
     Layer.succeed(References.MinimumLogLevel, "Warn")
@@ -124,7 +153,10 @@ const Catalogue = BeatCheck.layer.pipe(
   Layer.provide([CourseDbMemory, VectorIndex.none])
 )
 
-/** Every service the Worker runs its routes and background work with, over the fakes, on the stack's clock. */
+/**
+ * Every service the Worker runs its routes and background work with, over the fakes, on the stack's clock. Billing is on
+ * SQLite as the Worker has it on D1, and calls Stripe through the outside world.
+ */
 export const stackServices = (parts: StackParts) =>
   Layer.mergeAll(
     ErrorReporterLive,
@@ -134,14 +166,14 @@ export const stackServices = (parts: StackParts) =>
     TokenVerifierLive,
     AccountAccessLive,
     AgentLive,
-    AgentSettingsLive,
-    Catalogue
+    AgentSettingsLive
   ).pipe(
+    Layer.provideMerge(Layer.mergeAll(Catalogue, billingWith(BillingDbMemory))),
     Layer.provideMerge(bindings(parts)),
     Layer.provideMerge(WorkerConfig.layerConfig),
     Layer.provideMerge(Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(SecureRandom.layerWebCrypto),
     Layer.provideMerge(parts.world.layer),
-    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown(ENV))),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...ENV, ...parts.env }))),
     Layer.provideMerge(Layer.succeedContext(parts.clock))
   )

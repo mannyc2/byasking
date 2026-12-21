@@ -17,6 +17,7 @@ export const SettingsTab = Schema.Literals([
   "agents",
   "tokens",
   "key",
+  "plan",
   "nudges",
   "appearance",
   "export",

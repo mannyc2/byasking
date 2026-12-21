@@ -11,6 +11,7 @@ import { BOOKMARK, button, goTo, heading, inPage, link, morning, open, openApp }
 const alert = HtmlLocator.role("alert")
 const nav = HtmlLocator.role("navigation", { name: "Main" })
 const inNav = (name: string) => Locator.inside(nav, link(name))
+const tab = (name: string) => HtmlLocator.role("tab", { name })
 
 describe("App", () => {
   it.effect("opens on today's reviews, and moves to the course that was asked for", () => {
@@ -80,7 +81,13 @@ describe("App", () => {
       yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
       expect(play.root.head().title).toBe("Studio in Socratic tutor")
       yield* goTo(AppRoute.StudioCourse({ params: { courseId: CourseId.make("logic") } }))
-      yield* play.expect(heading("Course studio")).toExist()
+      // The real studio, on the course: its title, and a tab for each part of making it.
+      yield* play.expect(heading("Logic")).toExist()
+      yield* play.expect(heading("Course studio")).toBeAbsent()
+      yield* play.expect(tab("Skill map")).toHaveAttributes({ "aria-selected": "true" })
+      yield* play.expect(tab("Texts")).toHaveAttributes({ "aria-selected": "false" })
+      yield* play.expect(tab("Publish")).toHaveAttributes({ "aria-selected": "false" })
+      expect(play.root.head().title).toBe("Studio: Logic in Socratic tutor")
       yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
       yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses", "aria-current": false })
     }).pipe(Effect.provide(open("/studio").layer))

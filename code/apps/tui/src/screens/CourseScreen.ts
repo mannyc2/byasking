@@ -9,8 +9,11 @@ import { Command, Component, Router, UiSchema } from "effect/ui"
 import { ScreenKeys } from "../keys.ts"
 import { GetCourse, ListSources } from "../queries.ts"
 import { TuiRoute } from "../routes.ts"
+import { GetShared } from "../share.ts"
 import { courseMap } from "../views/skill.ts"
 import { Failure, isBroken, Loading, Screen } from "./parts.ts"
+import { ShareBox } from "./ShareBox.ts"
+import { SourcesPanel } from "./SourcesPanel.ts"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
 
@@ -18,12 +21,18 @@ const Message = UiSchema.TaggedEnum({
   PressedStart: {},
   PickedLayout: { layout: MapLayout },
   PressedToggle: {},
-  PressedRetry: {}
+  PressedRetry: {},
+  /** Opens the course's sources at the passage nearest its next skill, or closes them. */
+  PressedSources: {},
+  ClosedSources: {}
 })
 
 const ReadAgain = Command.make("ReadCourseAgain", {}, () =>
   Effect.as(Effect.all([GetCourse.invalidate(), ListSources.invalidate()]), Component.noop)
 )
+
+/** Beside the course the sources need this much. A narrower terminal has them over it. */
+const SIDE_BY_SIDE = 100
 
 const layouts = [
   { value: "graph", label: "Map" },
@@ -34,22 +43,25 @@ const layouts = [
 export const CourseScreen = OpenTui.component({
   name: "CourseScreen",
   props: Schema.Struct({ courseId: CourseId, now: Schema.DateTimeZoned, columns: Schema.Int }),
-  model: Schema.Struct({ layout: MapLayout }),
+  model: Schema.Struct({ layout: MapLayout, sources: Schema.Boolean }),
   message: Message,
   queries: {
     course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
-    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) }
+    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) },
+    shared: { query: GetShared, args: ({ props }) => ({ courseId: props.courseId }) }
   }
 }).make({
-  init: () => ({ layout: "graph" }),
+  init: () => ({ layout: "graph", sources: false }),
   update: {
     PressedStart: ($) =>
       $.run(Router.push(TuiRoute, TuiRoute.Session({ params: { courseId: $.props.courseId } })).pipe(Command.asNoop)),
     PickedLayout: ($, { layout }) => $.evolve({ layout }),
     PressedToggle: ($) => $.evolve({ layout: $.model.layout === "graph" ? "outline" : "graph" }),
-    PressedRetry: ($) => $.run(ReadAgain.make())
+    PressedRetry: ($) => $.run(ReadAgain.make()),
+    PressedSources: ($) => $.evolve({ sources: !$.model.sources }),
+    ClosedSources: ($) => $.evolve({ sources: false })
   },
-  view: (h, { layout }) => {
+  view: (h, { layout, sources: reading }) => {
     const { columns, courseId, now } = h.props
     const { course: read, sources } = h.queries
     if (isBroken(read)) {
@@ -61,13 +73,13 @@ export const CourseScreen = OpenTui.component({
     const course = loaded.value
     const texts = Option.getOrElse(AsyncResult.value(sources), () => [])
     return Stack(h, { gap: 8 }).children(
-      ScreenKeys(h, "Course", { s: Message.PressedStart(), m: Message.PressedToggle() }),
+      ScreenKeys(h, "Course", { s: Message.PressedStart(), m: Message.PressedToggle(), t: Message.PressedSources() }),
       CourseHeader(h, {
         title: course.title,
         ...(course.nextSkill === null ? {} : { description: `Next up: ${course.nextSkill.name}.` }),
         viewer: "owner",
         owner: "You",
-        visibility: "private",
+        visibility: Option.getOrNull(AsyncResult.value(h.queries.shared))?.visibility ?? "private",
         version: course.version,
         onStart: Message.PressedStart()
       }),
@@ -115,7 +127,19 @@ export const CourseScreen = OpenTui.component({
               )
             )
           )
-        )
+        ),
+      Section(h, { title: "Sharing" }, ShareBox(h, { key: "share", props: { courseId, title: course.title } })),
+      SourcesPanel(h, {
+        key: "sources",
+        props: {
+          courseId,
+          open: reading,
+          cited: null,
+          near: course.nextSkill?.name ?? null,
+          form: columns >= SIDE_BY_SIDE ? "sideSheet" : "bottomSheet"
+        },
+        onEmit: { Closed: () => Message.ClosedSources() }
+      })
     )
   }
 })

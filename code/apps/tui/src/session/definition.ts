@@ -7,7 +7,9 @@ import { Confidence, CourseId, EventId, Level, SessionHandle, SkillId } from "@t
 import { BeatId, NodeId, SteerSignal } from "@tutor/domain/beat"
 import { Beat } from "@tutor/ui/session-stage/logic"
 import { SessionLive } from "../live.ts"
+import { GetHistory } from "../queries.ts"
 import { TurnEvent } from "../turn.ts"
+import { SessionRun } from "./run.ts"
 
 /** What the learner is about to send. Several of these can go together, and any one is enough. */
 export const Draft = Schema.Struct({
@@ -49,7 +51,9 @@ export const Panel = UiSchema.TaggedEnum({
   Steer: {},
   Source: { index: Schema.Int },
   Menu: { part: Schema.String },
-  Why: { part: Schema.String }
+  Why: { part: Schema.String },
+  /** The course's sources, at what the beat cites. */
+  Sources: {}
 })
 export type Panel = typeof Panel.Type
 
@@ -84,7 +88,9 @@ export const SessionModel = Schema.Struct({
   /** The socket has opened once, so a screen without one has lost it. */
   reached: Schema.Boolean,
   /** The exchanges with the tutor here, oldest first. They last as long as the screen does. */
-  talk: Schema.Array(Turn)
+  talk: Schema.Array(Turn),
+  /** What the screen saw of the session that's open, or that closed while it watched. */
+  run: Schema.NullOr(SessionRun)
 })
 export type SessionModel = typeof SessionModel.Type
 
@@ -106,7 +112,8 @@ export const freshModel: SessionModel = {
   levels: {},
   news: null,
   reached: false,
-  talk: []
+  talk: [],
+  run: null
 }
 
 export const SessionMessage = UiSchema.TaggedEnum({
@@ -142,7 +149,11 @@ export const SessionMessage = UiSchema.TaggedEnum({
   CallFailed: { doing: Schema.Literals(["steer", "remove"]) },
   Toggled: { panel: Panel, open: Schema.Boolean },
   ToggledOutline: { open: Schema.Boolean },
-  PressedRetry: {}
+  PressedRetry: {},
+  /** Leaves what a closed session came to, for the course as it is now. */
+  PressedDone: {},
+  /** Asks for the final check. */
+  PressedFinal: {}
 })
 export type SessionMessage = typeof SessionMessage.Type
 
@@ -163,6 +174,8 @@ export const SessionDefinition = OpenTui.component({
       query: SessionLive,
       args: ({ props }) => ({ courseId: props.courseId }),
       onChange: (live) => (AsyncResult.isSuccess(live) ? SessionMessage.Heard() : undefined)
-    }
+    },
+    /** The learner's record, for where the course stands with its final check. */
+    history: { query: GetHistory, args: () => ({}) }
   }
 })

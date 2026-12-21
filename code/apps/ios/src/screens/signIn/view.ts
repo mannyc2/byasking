@@ -127,6 +127,13 @@ export const SignInView = (h: H, model: SignInModel, { expired, now }: Props) =>
           .children(
             expired && Notice(h, { text: "Your sign-in ran out.", detail: "Sign in again to pick up where you were." }),
             now !== null && Step(h, model, now),
+            model.kept === "used" &&
+              model.step === "email" &&
+              Pressable(h, {
+                label: "Someone else signing in? Give your date of birth",
+                emphasis: "bare",
+                onPress: SignInMessage.PressedAgeAgain()
+              }),
             model.age._tag === "Passed" && OtherWays(h, model)
           )
       )

@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import { type Context, Effect } from "effect"
 import type { Digest } from "effect/crypto"
 import type { AccountDirectory } from "@tutor/auth"
+import type { BillingRepo } from "@tutor/billing"
 import type { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
 import type { CourseStore } from "@tutor/core/ports/CourseStore"
 import type { AccountAccess, LearnerAccounts } from "../background/deleteAccount.ts"
@@ -9,6 +10,7 @@ import type { FailureCounter } from "../errorReporter.ts"
 import { onCloudflareSteps } from "./cloudflareSteps.ts"
 import {
   type CorpusIngestParams,
+  CorpusIngestStarter,
   corpusIngestWorkflow,
   type IngestReport,
   type SourceUploads
@@ -22,12 +24,13 @@ import {
 } from "./deleteAccountWorkflow.ts"
 import { onCron, SWEEP_CRON } from "./scheduled.ts"
 
-/** What the cron and the workflows run on: the directory, the learners' objects, the catalogue and the uploads. */
+/** What the cron and the workflows run on: the directory, the learners' objects, billing, the catalogue and the uploads. */
 export type BackgroundServices =
   | AccountDirectory
   | AccountAccess
   | LearnerAccounts
   | SignInRecords
+  | BillingRepo
   | FailureCounter
   | SourceUploads
   | CourseStore
@@ -72,5 +75,10 @@ export const registerBackground = Effect.fnUntraced(function* (
       )
     )
   )
-  return { deletion, ingest }
+  /** Starts an ingest for the upload route, and answers with its instance as soon as Cloudflare has it. */
+  const starter = CorpusIngestStarter.of({
+    start: ({ instanceId, params }) =>
+      Effect.map(ingest.create({ id: instanceId, params }), ({ id }) => ({ instanceId: id }))
+  })
+  return { deletion, ingest, starter }
 })
