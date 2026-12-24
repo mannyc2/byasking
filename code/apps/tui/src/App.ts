@@ -136,7 +136,7 @@ export const App = OpenTui.component({
                 s,
                 { covered, fills: shown._tag === "Session" },
                 TuiRoute.match(shown, {
-                  Today: () => TodayScreen(s, { key: "today", props: { now, covered } }),
+                  Today: () => TodayScreen(s, { key: "today", props: { now } }),
                   Courses: ({ search }) => CoursesScreen(s, { key: "courses", props: search }),
                   Course: ({ params }) => CourseScreen(s, { key: "course", props: { ...params, now, columns } }),
                   Skill: ({ params }) => SkillScreen(s, { key: "skill", props: { ...params, now } }),

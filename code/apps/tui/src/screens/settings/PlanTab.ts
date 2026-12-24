@@ -6,7 +6,8 @@ import { type DateTime, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { GetPlan, OpenBilling } from "../../account.ts"
 import { billingAction, budgetWarning, periodEnd, planName, spendOf, standing, startsOver } from "@tutor/client/plan"
-import { Away, AwayWords, copyAddress } from "../OnTheWeb.ts"
+import { copyText } from "../../clipboard.ts"
+import { Away, AwayWords } from "../OnTheWeb.ts"
 import { Loaded } from "./common.ts"
 
 const Page = Schema.Literals(["checkout", "portal", "settings"])
@@ -61,7 +62,7 @@ export const PlanTab = OpenTui.component({
     PressedCopy: ($) => {
       const { away } = $.model
       if (away === null) return $.model
-      return $.run(copyAddress(away, Message.Copied()))
+      return $.run(copyText(away.url, Message.Copied()))
     },
     Copied: ($) => $.evolve({ copied: true }),
     PressedRetry: ($) => $.evolve({ away: null }).run(ReadAgain.make())

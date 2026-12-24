@@ -2,7 +2,7 @@
  * Who can learn from one of the learner's own courses. Private and link only take effect at once. Public asks whether
  * they may share the texts they uploaded, then asks once more before it's listed.
  */
-import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
+import { OpenTui } from "@effect/ui-opentui"
 import { Visibility } from "@tutor/core/capabilities/catalogue"
 import { ApiFailed } from "@tutor/core/client"
 import { CourseId } from "@tutor/domain"
@@ -10,7 +10,8 @@ import { ShareCourseState } from "@tutor/ui/corpus/logic"
 import { ShareCourse } from "@tutor/ui/corpus/tui"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Command, UiSchema } from "effect/ui"
+import { copyText } from "../clipboard.ts"
 import { ListSources } from "../queries.ts"
 import { GetSite } from "../settings.ts"
 import { GetShared, PublishCourse } from "../share.ts"
@@ -127,14 +128,7 @@ export const ShareBox = ShareBoxDefinition.make({
     PressedCopy: ($) =>
       Option.match(AsyncResult.value($.queries.site), {
         onNone: () => $.model,
-        onSome: (origin) =>
-          $.run(
-            OpenTuiCommand.WriteClipboardText.make({ text: `${origin}/courses/${$.props.courseId}` }).pipe(
-              Command.map(({ status }) =>
-                status === "written" || status === "sent" ? Message.Copied() : Component.noop
-              )
-            )
-          )
+        onSome: (origin) => $.run(copyText(`${origin}/courses/${$.props.courseId}`, Message.Copied()))
       }),
     Copied: ($) => $.evolve({ copied: true }).run(Fade.make()),
     CopyFaded: ($) => $.evolve({ copied: false })

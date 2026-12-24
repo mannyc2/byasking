@@ -1,10 +1,11 @@
-import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
+import { OpenTui } from "@effect/ui-opentui"
 import { Disclosure, Pressable, SecretField, Stack } from "@tutor/design-system/tui"
 import type { DeviceCodeState } from "@tutor/ui/account/logic"
 import { DeviceCode } from "@tutor/ui/account/tui"
 import { Redacted, Schema } from "effect"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Router, UiSchema } from "effect/ui"
 import { DeviceCode as Code, SignInFailed } from "../auth.ts"
+import { copyText } from "../clipboard.ts"
 import { TuiRoute } from "../routes.ts"
 import { RequestCode, UseToken, WaitForApproval } from "../signIn.ts"
 import { Loading, Problem, Screen } from "./parts.ts"
@@ -87,15 +88,7 @@ export const LoginScreen = OpenTui.component({
       )
     },
     PressedCopy: ($) =>
-      $.model.state._tag === "Waiting"
-        ? $.run(
-            OpenTuiCommand.WriteClipboardText.make({ text: $.model.state.code.user_code }).pipe(
-              Command.map(({ status }) =>
-                status === "written" || status === "sent" ? Message.Copied() : Component.noop
-              )
-            )
-          )
-        : $.model,
+      $.model.state._tag === "Waiting" ? $.run(copyText($.model.state.code.user_code, Message.Copied())) : $.model,
     Copied: ($) => $.evolve({ copied: true }),
     PressedRestart: ($) => $.evolve({ state: State.cases.Asking.make({}) }).run(asking()),
     ToggledToken: ($, { open }) => $.evolve({ pasting: open }),

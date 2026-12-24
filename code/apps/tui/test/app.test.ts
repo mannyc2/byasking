@@ -52,6 +52,29 @@ describe("Getting around", () => {
   )
 })
 
+describe("Today, with no course yet", () => {
+  const noCourse = {
+    "GET /api/courses": () => ({ courses: [] }),
+    "GET /api/reviews/due": () => ({ dueNow: [], dueLaterToday: [], nextDueAt: null })
+  }
+
+  it.effect("lets the first agent in: copies the command, and asks until one has come", () => {
+    const { layer, tutor } = on("/", { ...noCourse, "GET /api/agents": () => ({ ...wire.agents, agents: [] }) })
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.click("Connect an agent")
+      yield* play.click("Copy")
+      yield* pass("1 second")
+      const { clipboard } = yield* TestOpenTuiEvents.TestOpenTuiHost
+      expect(clipboard.get("clipboard")).toContain("claude mcp add --transport http tutor https://tutor.example/mcp")
+      expect(play.root.text()).toContain("Copied")
+      tutor.answers["GET /api/agents"] = () => wire.agents
+      yield* pass("10 seconds")
+      expect(play.root.text()).toContain("Claude Code is connected")
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+})
+
 describe("Courses", () => {
   it.effect("searches the shared ones, and its letters and numbers don't press anything", () => {
     const { layer, tutor } = on("/courses")
