@@ -1,7 +1,7 @@
 /** A recording with a tick where each word starts. It lets anyone hear that a clock keeps time, with no voice to pay for. */
 import { Base64 } from "effect/encoding"
 import type { StageTimeline } from "../clock/schema.ts"
-import type { NarrationTrack } from "./port.ts"
+import type { NarrationTrack } from "./track.ts"
 
 const RATE = 8000
 const HEADER = 44

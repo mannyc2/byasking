@@ -4,7 +4,7 @@
  */
 import { Context, Effect, FiberHandle, Layer, Semaphore, type Stream, SubscriptionRef } from "effect"
 import { AudioPlayer, orSilent } from "../narration/player.ts"
-import type { NarrationTrack } from "../narration/port.ts"
+import type { NarrationTrack } from "../narration/track.ts"
 import { type ClockOptions, type StageMachine, stageMachine } from "./machine.ts"
 import type { PlaybackPace, StageClockState, StageTimeline } from "./schema.ts"
 
