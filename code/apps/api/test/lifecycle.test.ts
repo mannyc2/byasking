@@ -4,8 +4,10 @@ import { DateTime, Duration, Effect, Option, Ref } from "effect"
 import { AccountDirectory } from "@tutor/auth"
 import { LearnerId } from "@tutor/domain"
 import { TestClock } from "effect/testing"
-import { revokeAllGrants, runAccountDeletion, TOMBSTONE_RETENTION } from "../src/background/deleteAccount.ts"
+import { revokeAllGrants } from "../src/background/deleteAccount.ts"
 import { wakeDue } from "../src/background/sweep.ts"
+import { deleteAccountWorkflow, TOMBSTONE_RETENTION } from "../src/workflows/deleteAccountWorkflow.ts"
+import { inlineSteps, WorkflowSteps } from "../src/workflows/steps.ts"
 import { billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { seedShown, shownNames } from "./support/catalogue.ts"
 import { test } from "../../../packages/domain/test/effectTest.ts"
@@ -17,18 +19,25 @@ const later = (duration: Duration.Input) =>
 /** What the fakes answer for what they revoke and close. */
 const COUNTS = { grants: 2, sockets: 1 }
 
-describe("deleting an account", () => {
+/** The deletion as the sweep runs it when no workflow will start: in one go, with no steps kept. */
+const deleteInline = (learnerId: LearnerId) =>
+  deleteAccountWorkflow({ learnerId }).pipe(
+    Effect.provideService(WorkflowSteps, inlineSteps),
+    Effect.map(({ outcome }) => outcome)
+  )
+
+describe("deleting an account inline", () => {
   const { layer, seen, broken } = backgroundWorld(COUNTS)
 
   it.effect("waits for the grace to run out, then revokes, wipes and tombstones, and logs no one's address", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW)
       const directory = yield* AccountDirectory
-      expect(yield* runAccountDeletion(LearnerId.make("lrn_00000000000000000000000000000000"))).toBe("gone")
+      expect(yield* deleteInline(LearnerId.make("lrn_00000000000000000000000000000000"))).toBe("gone")
       const learnerId = yield* signUp("user_grace")
-      expect(yield* runAccountDeletion(learnerId)).toBe("cancelled")
+      expect(yield* deleteInline(learnerId)).toBe("cancelled")
       yield* directory.scheduleDeletion(learnerId, Duration.days(7))
-      expect(yield* runAccountDeletion(learnerId)).toBe("not_due")
+      expect(yield* deleteInline(learnerId)).toBe("not_due")
       expect(seen.calls).toEqual([])
 
       yield* directory.upsertAlarm({ learnerId, jurisdiction: "g", nextAt: later("1 day"), reason: "review_due" })
@@ -37,7 +46,7 @@ describe("deleting an account", () => {
       expect(yield* billingOf(learnerId)).toEqual(SEEDED_BILLING)
       expect(yield* shownNames).toEqual(["Ada"])
       yield* TestClock.adjust("7 days")
-      expect(yield* runAccountDeletion(learnerId)).toBe("deleted")
+      expect(yield* deleteInline(learnerId)).toBe("deleted")
       // Their plan, their spend and their age answer go with them.
       expect(yield* billingOf(learnerId)).toEqual(NO_BILLING)
       // And no course shows them.
@@ -61,7 +70,7 @@ describe("deleting an account", () => {
       })
       expect(seen.lines.join("\n")).not.toMatch(/user_grace|@/)
       // Again changes nothing: the learner is gone.
-      expect(yield* runAccountDeletion(learnerId)).toBe("gone")
+      expect(yield* deleteInline(learnerId)).toBe("gone")
       expect(seen.calls).toHaveLength(1)
       expect(Duration.toDays(TOMBSTONE_RETENTION)).toBeGreaterThan(30)
     }).pipe(Effect.provide(layer))
@@ -74,12 +83,12 @@ describe("deleting an account", () => {
       const learnerId = yield* signUp("user_halfway")
       yield* directory.scheduleDeletion(learnerId, Duration.zero)
       yield* Ref.set(broken, [learnerId])
-      expect((yield* Effect.exit(runAccountDeletion(learnerId)))._tag).toBe("Failure")
+      expect((yield* Effect.exit(deleteInline(learnerId)))._tag).toBe("Failure")
       expect(Option.map(yield* directory.findByLearnerId(learnerId), (row) => row.status)).toEqual(
         Option.some("deleting")
       )
       yield* Ref.set(broken, [])
-      expect(yield* runAccountDeletion(learnerId)).toBe("deleted")
+      expect(yield* deleteInline(learnerId)).toBe("deleted")
     }).pipe(Effect.provide(layer))
   )
 })

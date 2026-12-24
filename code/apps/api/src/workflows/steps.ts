@@ -1,4 +1,4 @@
-import { Context, Duration, Effect, Layer, Ref } from "effect"
+import { Context, Effect, Layer, Ref } from "effect"
 import { throughJson } from "../json.ts"
 
 /** How a step is retried: Cloudflare's own step config, which the in-memory runner records and leaves alone. */
@@ -20,15 +20,17 @@ export class WorkflowSteps extends Context.Service<
   WorkflowSteps,
   {
     readonly run: <A, E>(name: string, effect: Effect.Effect<A, E>, options?: StepOptions) => Effect.Effect<A, E>
-    readonly sleep: (name: string, duration: Duration.Input) => Effect.Effect<void>
   }
 >()("@tutor/api/workflows/steps/WorkflowSteps") {}
+
+/** Steps that only run, with nothing kept and nothing retried: for work done where there's no instance to resume. */
+export const inlineSteps = WorkflowSteps.of({ run: (_name, effect) => effect })
 
 /** One step as the in-memory runner saw it. */
 export interface StepRecord {
   readonly name: string
   /** `ran`: its effect succeeded. `failed`: it failed and kept nothing. `kept`: it answered from an earlier run. */
-  readonly outcome: "ran" | "failed" | "kept" | "slept"
+  readonly outcome: "ran" | "failed" | "kept"
 }
 
 /** What the in-memory runner did, in order, across every run of the workflow on it. */
@@ -41,8 +43,7 @@ const asStored = <A>(value: A): A => (value === undefined ? value : throughJson(
 
 /**
  * Steps in memory, deterministic, for tests and local runs: results are kept by name across runs of a workflow on the
- * same layer, exactly as a resumed instance keeps them, and the journal says what ran. Sleeping waits on the clock, so a
- * `TestClock` moves it on.
+ * same layer, exactly as a resumed instance keeps them, and the journal says what ran.
  */
 export const memorySteps: Layer.Layer<WorkflowSteps | StepJournal> = Layer.effect(
   WorkflowSteps,
@@ -68,9 +69,6 @@ export const memorySteps: Layer.Layer<WorkflowSteps | StepJournal> = Layer.effec
         return stored
       })
 
-    return WorkflowSteps.of({
-      run,
-      sleep: (name, duration) => Effect.andThen(Effect.sleep(duration), note(name, "slept"))
-    })
+    return WorkflowSteps.of({ run })
   })
 ).pipe(Layer.provideMerge(Layer.effect(StepJournal, Ref.make<ReadonlyArray<StepRecord>>([]))))

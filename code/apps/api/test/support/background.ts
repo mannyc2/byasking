@@ -29,8 +29,8 @@ interface Counts {
 
 /**
  * What the cron and the workflows run on: the directory on a fake D1, fake access, and learners' objects that wipe on
- * request, answer `wake` with the next alarm `nextOf` gives, and fail for anyone in `broken`. The objects speak the wire
- * the real stub does, so the client in between is the real one.
+ * request, answer `wake` with the next alarm `nextOf` gives, and fail for anyone in `broken`, as forgetting the sign-in
+ * records of a user in it does. The objects speak the wire the real stub does, so the client in between is the real one.
  */
 export const backgroundWorld = (
   { grants, sockets }: Counts,
@@ -64,7 +64,15 @@ export const backgroundWorld = (
       revokeGrants: (userId) => Effect.sync(() => (seen.revoked.push(`grants ${userId}`), grants)),
       endSessions: (userId) => Effect.sync(() => (seen.revoked.push(`sessions ${userId}`), 1))
     }),
-    Layer.succeed(SignInRecords, { forget: (userId) => Effect.sync(() => (seen.forgotten.push(userId), 4)) }),
+    Layer.succeed(SignInRecords, {
+      forget: (userId) =>
+        Effect.gen(function* () {
+          if ((yield* Ref.get(broken)).includes(userId))
+            return yield* Effect.die(`${userId}'s records can't be reached`)
+          seen.forgotten.push(userId)
+          return 4
+        })
+    }),
     Layer.succeed(FailureCounter, { writeDataPoint: (point) => void seen.points.push(point) }),
     Layer.succeed(Console.Console, recording),
     CatalogueMemory,
