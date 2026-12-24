@@ -1,30 +1,22 @@
 import { Context, Effect, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { AiError, type LanguageModel, type Model } from "effect/ai"
-import { type ByoKey, byoKey as ownKey, noByoKey, SpendGovernance } from "@tutor/billing/governance"
+import { type ByoKey, byoKey as ownKey, noByoKey, type Payer, SpendGovernance } from "@tutor/billing/governance"
 import type { TokenCounts } from "@tutor/billing/pricing"
 import type { SpendSnapshot, SpendSource } from "@tutor/billing/schema"
 import type { LearnerId } from "@tutor/domain"
 import { ClientMap, keyRef, PlatformKey } from "./clientMap.ts"
-import { EntitlementGate } from "./entitlement.ts"
 import { type AgentUse, type BudgetExhausted, type ByoKeyProblem, ByoKeyRejected, type NotEntitled } from "./errors.ts"
-
-/** Who pays for a hosted call: the learner's own key, or our key under their paid plan. */
-export type Payer = "byo" | "platform"
 
 /** A model to call, and the terms it was granted on. */
 export interface ModelGrant {
+  /** The learner's own key, or our key under their paid plan. */
   readonly payer: Payer
   readonly model: Layer.Layer<LanguageModel.LanguageModel | Model.ModelName | Model.ProviderName>
   /** Asks to spend on one more use: free on the learner's own key, against the plan's budget on ours. */
   readonly charge: (use: AgentUse) => Effect.Effect<void, NotEntitled | BudgetExhausted>
-  /** Counts what the tutor's own rounds spent, against the plan's budget when it was our key. */
-  readonly recordUsage: (tokens: number) => Effect.Effect<void>
-  /**
-   * Counts any one call by what it was for, and says where that leaves the month's budget. Only a grant under
-   * `SpendGovernance` has it, and then it is used for every call in place of `recordUsage`.
-   */
-  readonly record?: (source: SpendSource, tokens: TokenCounts) => Effect.Effect<SpendSnapshot>
+  /** Counts any one call by what it was for. On our key it says where that leaves the month's budget. */
+  readonly record: (source: SpendSource, tokens: TokenCounts) => Effect.Effect<Option.Option<SpendSnapshot>>
   /** A model failure as the learner should hear it: their own key's refusal becomes `ByoKeyRejected`. */
   readonly refine: <E>(error: E) => E | ByoKeyRejected
 }
@@ -62,26 +54,8 @@ const onTheirKey = (model: ModelGrant["model"]): ModelGrant => ({
   payer: "byo",
   model,
   charge: () => Effect.void,
-  recordUsage: () => Effect.void,
+  record: () => Effect.succeedNone,
   refine: refineByo
-})
-
-/** The model behind each key, and our own key if this server has one. */
-const models = Effect.gen(function* () {
-  const clients = yield* ClientMap
-  const platformKey = yield* PlatformKey
-  const digest = yield* Digest.Digest
-  const modelFor = (key: Redacted.Redacted<string>) =>
-    Effect.map(keyRef(key), (ref) => ({ model: clients.get(ref), name: ref.model })).pipe(
-      Effect.provideService(Digest.Digest, digest)
-    )
-  const ours = Effect.suspend(() =>
-    Option.match(platformKey, {
-      onNone: () => Effect.die(new Error("The hosted agent has no platform key here.")),
-      onSome: modelFor
-    })
-  )
-  return { modelFor, ours }
 })
 
 /**
@@ -99,43 +73,20 @@ export class ModelAccess extends Context.Service<
     ) => Effect.Effect<ModelGrant, ByoKeyRejected | NotEntitled | BudgetExhausted>
   }
 >()("@tutor/agent/modelAccess") {
-  /** Over `EntitlementGate`, which counts tokens: for tests and local work. */
+  /** Over `SpendGovernance`, which counts every call's cost against the paid plan's month. */
   static readonly layer = Layer.effect(
     ModelAccess,
     Effect.gen(function* () {
-      const gate = yield* EntitlementGate
-      const { modelFor, ours } = yield* models
-
-      const grant = Effect.fn("ModelAccess.grant")(function* (
-        learnerId: LearnerId,
-        byoKey: Option.Option<Redacted.Redacted<string>>,
-        use: AgentUse
-      ) {
-        if (Option.isSome(byoKey)) {
-          if (!isKey(byoKey.value)) return yield* new ByoKeyRejected({ problem: "malformed" })
-          return onTheirKey((yield* modelFor(byoKey.value)).model)
-        }
-        yield* gate.checkBudget(learnerId, use)
-        const { model } = yield* ours
-        return {
-          payer: "platform",
-          model,
-          charge: (next: AgentUse) => Effect.asVoid(gate.checkBudget(learnerId, next)),
-          recordUsage: (tokens: number) => gate.recordUsage(learnerId, tokens),
-          refine: <E>(error: E) => error
-        } satisfies ModelGrant
-      })
-
-      return ModelAccess.of({ grant })
-    })
-  )
-
-  /** Over `SpendGovernance`, which counts every call's cost against the paid plan's month: the deployed one. */
-  static readonly governed = Layer.effect(
-    ModelAccess,
-    Effect.gen(function* () {
       const governance = yield* SpendGovernance
-      const { modelFor, ours } = yield* models
+      const clients = yield* ClientMap
+      const platformKey = yield* PlatformKey
+      const digest = yield* Digest.Digest
+
+      /** The model behind a key, and its name. */
+      const modelFor = (key: Redacted.Redacted<string>) =>
+        Effect.map(keyRef(key), (ref) => ({ model: clients.get(ref), name: ref.model })).pipe(
+          Effect.provideService(Digest.Digest, digest)
+        )
 
       const grant = Effect.fn("ModelAccess.grant")(function* (
         learnerId: LearnerId,
@@ -148,7 +99,9 @@ export class ModelAccess extends Context.Service<
         })
         const payer = yield* governance.authorize(learnerId, standing, use)
         if (Option.isSome(byoKey)) return onTheirKey((yield* modelFor(byoKey.value)).model)
-        const { model, name } = yield* ours
+        if (Option.isNone(platformKey))
+          return yield* Effect.die(new Error("The hosted agent has no platform key here."))
+        const { model, name } = yield* modelFor(platformKey.value)
         return {
           payer,
           model,
@@ -157,9 +110,8 @@ export class ModelAccess extends Context.Service<
             governance
               .authorize(learnerId, noByoKey, next)
               .pipe(Effect.catchTag("ByoKeyRejected", Effect.die), Effect.asVoid),
-          recordUsage: () => Effect.void,
           record: (source: SpendSource, tokens: TokenCounts) =>
-            governance.record({ learnerId, payer, source, model: name, tokens }),
+            Effect.asSome(governance.record({ learnerId, payer, source, model: name, tokens })),
           refine: <E>(error: E) => error
         } satisfies ModelGrant
       })

@@ -1,16 +1,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { practice, saved, tags, turn, verdict } from "./support/turns.ts"
-import { Effect, Layer, Option, Ref } from "effect"
+import { Effect, Option, Redacted, Ref } from "effect"
 import { AiError, Prompt } from "effect/ai"
 import { AgentSettings, defaultAgentSettings } from "../src/clientMap.ts"
 import { ByoKeyRejected } from "../src/errors.ts"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
-import { ByoKeys, ModelAccess, type ModelGrant } from "../src/modelAccess.ts"
-import { ChatThreadStore } from "../src/threadStore.ts"
 import { trimThread } from "../src/prompt.ts"
-import { TutorAgent } from "../src/tutorAgent.ts"
-import { aiError, finish, json, type Script, scripted, text, toolCall } from "./support/scripted.ts"
-import { checksOf, Learner, openSession, tables } from "./support/world.ts"
+import { aiError, finish, json, text, toolCall } from "./support/scripted.ts"
+import { spentBy, staged, StageLearner } from "./support/stage.ts"
+import { checksOf, openSession, tables } from "./support/world.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const beat = {
@@ -27,46 +25,31 @@ const beat = {
   },
   cues: []
 }
-/** The hosted agent on a scripted model, paid for by us: what it was sent and what it counted. */
-const hosted = (script: Script, grantWith: (grant: ModelGrant) => ModelGrant = (grant) => grant) =>
-  Effect.gen(function* () {
-    const model = yield* scripted(script)
-    const spent = yield* Ref.make(0)
-    const grant: ModelGrant = grantWith({
-      payer: "platform",
-      model: model.layer,
-      charge: () => Effect.void,
-      recordUsage: (tokens) => Ref.update(spent, (sum) => sum + tokens),
-      refine: (error) => error
-    })
-    const access = Layer.succeed(ModelAccess, { grant: () => Effect.succeed(grant) })
-    const layer = TutorAgent.layer.pipe(
-      Layer.provideMerge(Layer.mergeAll(access, ByoKeys.none, ChatThreadStore.memory))
-    )
-    return { layer, sent: model.sent, spent }
-  })
+const theirs = (key: string) => Option.some(Redacted.make(key))
 
 const texts = (events: ReadonlyArray<AgentStreamEvent>) =>
   events.flatMap((event) => (event._tag === "TextDelta" ? [event.text] : [])).join("")
 
-const test = testOver(Learner)
+const test = testOver(StageLearner)
 
 describe("TutorAgent", () => {
   test("streams a turn, runs the hosted tools, draws a beat and keeps the thread", function* () {
-    const world = yield* hosted({
+    const world = yield* staged(yield* openSession, {
       stream: [
         [toolCall("c1", "list_courses", {}), finish("tool-calls")],
         [...text("t1", "Hello! ", "What is true AND false?"), finish("stop")]
       ],
       generate: [json(beat)]
     })
-    const [events, thread] = yield* Effect.all([turn("Teach me logic."), saved]).pipe(Effect.provide(world.layer))
+    const [events, thread, spent] = yield* Effect.all([turn("Teach me logic."), saved, spentBy]).pipe(
+      Effect.provide(world.layer)
+    )
     expect(tags(events)).toEqual(["ToolCall", "ToolResult", "TextDelta", "TextDelta", "BeatReady", "Done"])
     expect(events[0]).toEqual({ _tag: "ToolCall", id: "c1", name: "list_courses" })
     expect(events[1]).toEqual({ _tag: "ToolResult", id: "c1", name: "list_courses", ok: true })
     expect(texts(events)).toBe("Hello! What is true AND false?")
     expect(events.at(-1)).toEqual({ _tag: "Done", finishReason: "stop", inputTokens: 20, outputTokens: 10 })
-    expect(yield* Ref.get(world.spent)).toBe(30)
+    expect(spent.calls).toEqual({ chat: 2, beat_writer: 1 })
 
     const sent = yield* Ref.get(world.sent)
     const system = sent[0]?.prompt.content[0]
@@ -81,7 +64,7 @@ describe("TutorAgent", () => {
   test("carries the thread into the next turn, and grades the learner's own words", function* () {
     const sessionId = yield* openSession
     const answer = practice(7, sessionId)
-    const world = yield* hosted({
+    const world = yield* staged(sessionId, {
       stream: [
         [...text("t1", "What is true AND false?"), finish("stop")],
         [toolCall("c2", "record_answer", answer), finish("tool-calls")],
@@ -110,7 +93,7 @@ describe("TutorAgent", () => {
 
   test("stops at the step cap", function* () {
     const calls = [1, 2, 3].map((n) => [toolCall(`c${n}`, "list_courses", {}), finish("tool-calls")])
-    const world = yield* hosted({ stream: calls })
+    const world = yield* staged(yield* openSession, { stream: calls })
     const events = yield* turn("Loop.").pipe(
       Effect.provide(world.layer),
       Effect.provideService(AgentSettings, { ...defaultAgentSettings, maxSteps: 2, beats: false })
@@ -122,7 +105,7 @@ describe("TutorAgent", () => {
   test("ends with Failed and keeps nothing when a tool fails", function* () {
     const sessionId = yield* openSession
     const answer = practice(8, sessionId, "Q?")
-    const world = yield* hosted({
+    const world = yield* staged(sessionId, {
       stream: [[toolCall("c1", "record_answer", answer), finish("tool-calls")]],
       generate: [json(verdict, "content-filter")]
     })
@@ -134,30 +117,25 @@ describe("TutorAgent", () => {
   })
 
   test("tells the learner their own key was refused, and a model failure in plain words", function* () {
+    const sessionId = yield* openSession
     const refused = aiError(new AiError.AuthenticationError({ kind: "InvalidKey" }))
-    const byo = yield* hosted({ stream: [refused] }, (grant) => ({
-      ...grant,
-      payer: "byo",
-      refine: (error) => (AiError.isAiError(error) ? new ByoKeyRejected({ problem: "invalid" }) : error)
-    }))
+    const byo = yield* staged(sessionId, { stream: [refused] }, { byoKey: theirs("sk-ant-learner-0123456789abcdef") })
     const [failed] = yield* turn("Hi.").pipe(Effect.provide(byo.layer))
     expect(failed).toMatchObject({ _tag: "Failed", error: "ByoKeyRejected" })
 
-    const ours = yield* hosted({ stream: [refused] })
+    const ours = yield* staged(sessionId, { stream: [refused] })
     const [down] = yield* turn("Hi.").pipe(Effect.provide(ours.layer))
     expect(down).toMatchObject({ _tag: "Failed", error: "ModelUnavailable" })
     expect(JSON.stringify(down)).not.toContain("InvalidKey")
   })
 
   test("ends with Failed before any call when no model is granted", function* () {
-    const access = Layer.succeed(ModelAccess, {
-      grant: () => Effect.fail(new ByoKeyRejected({ problem: "malformed" }))
-    })
-    const layer = TutorAgent.layer.pipe(Layer.provide(Layer.mergeAll(access, ByoKeys.none, ChatThreadStore.memory)))
+    const { layer, sent } = yield* staged(yield* openSession, {}, { byoKey: theirs("not-a-key") })
     const events = yield* turn("Hi.").pipe(Effect.provide(layer))
     expect(events).toEqual([
       { _tag: "Failed", error: "ByoKeyRejected", message: new ByoKeyRejected({ problem: "malformed" }).message }
     ])
+    expect(yield* Ref.get(sent)).toEqual([])
   })
 
   it("keeps whole exchanges when it trims a thread", () => {

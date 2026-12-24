@@ -117,13 +117,13 @@ export const HostedStoresLive = Layer.effect(
 )
 
 /**
- * The hosted tutor, drawing on the learner's own stage. Who pays is `ModelAccess.governed`'s to say: a learner with a key
+ * The hosted tutor, drawing on the learner's own stage. Who pays is `ModelAccess`'s to say: a learner with a key
  * of their own runs on that key alone, one on the paid plan runs on the platform's under the month's budget, and anyone
  * else is told to add a key or upgrade. Threads are kept in the isolate. What the studio asks the model is paid for the
  * same way.
  */
-export const AgentLive = Layer.mergeAll(TutorAgent.withStage, CourseAuthor.layer).pipe(
-  Layer.provide(ModelAccess.governed),
+export const AgentLive = Layer.mergeAll(TutorAgent.layer, CourseAuthor.layer).pipe(
+  Layer.provide(ModelAccess.layer),
   Layer.provide([ClientMap.layer, PlatformKey.layerConfig, ChatThreadStore.memory]),
   Layer.provide([HostedStoresLive, ByoKeysLive, WebAppLive])
 )

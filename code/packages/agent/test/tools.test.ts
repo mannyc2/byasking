@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { apiContracts, toolContracts } from "@tutor/core"
-import { agentContracts, agentTools, isHostable, RECOVERABLE, talkTools } from "../src/tools.ts"
+import { agentContracts, agentTools, isHostable, RECOVERABLE } from "../src/tools.ts"
 
 const names = Object.keys(agentTools.tools).sort()
 /** Every tool in `@tutor/core` that manages the account, sorted. A new one belongs here, and never in the agent. */
@@ -33,24 +33,6 @@ describe("agentTools", () => {
       "show_diagram",
       "start_session",
       "update_stage",
-      "whoami"
-    ])
-  })
-
-  it("is only the learner's record where there is no stage to draw on", () => {
-    expect(Object.keys(talkTools.tools).sort()).toEqual([
-      "cancel_job",
-      "create_course",
-      "end_session",
-      "get_course",
-      "get_due_reviews",
-      "get_job",
-      "get_skill_history",
-      "import_session",
-      "list_courses",
-      "record_answer",
-      "request_level_change",
-      "start_session",
       "whoami"
     ])
   })

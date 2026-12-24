@@ -45,7 +45,7 @@ const requests = (sent: ReadonlyArray<{ readonly prompt: unknown }>) => sent.map
 
 const test = testOver(StageLearner)
 
-describe("TutorAgent.withStage", () => {
+describe("TutorAgent on the stage", () => {
   test("shows a diagram, streams it as it is stored, and draws nothing of its own on top", function* () {
     const sessionId = yield* openSession
     const world = yield* staged(sessionId, {

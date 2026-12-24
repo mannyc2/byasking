@@ -99,9 +99,6 @@ const stageTools = [
 
 const hostable = (contract: ToolContract & Describes) => isHostable(contract)
 
-/** The tools of a hosted agent that only talks: there is no stage, diagram store or catalogue where it runs. */
-export const talkContracts = [...hostedCore, recordAnswer].filter(hostable)
-
 /** The hosted agent's tools, checked again here, so a manage or outbound tool added to a list above never gets in. */
 export const agentContracts = [...hostedCore, recordAnswer, ...stageTools].filter(hostable)
 
@@ -112,16 +109,14 @@ export const agentContracts = [...hostedCore, recordAnswer, ...stageTools].filte
  */
 export const RECOVERABLE: ReadonlySet<string> = new Set(stageTools.map((contract) => contract.contractName))
 
-/** The hosted agent's toolkits, built by `@tutor/capability` like every other surface. */
-export const TalkTools = toToolkit(talkContracts)
+/** The hosted agent's toolkit, built by `@tutor/capability` like every other surface. */
 export const AgentTools = toToolkit(agentContracts)
 
-/** The toolkits to hand `LanguageModel`. */
-export const talkTools = TalkTools.toolkit
+/** The toolkit to hand `LanguageModel`. */
 export const agentTools = AgentTools.toolkit
 
-/** What answers the tools of an agent that only talks: the core capabilities, and the graded `record_answer`. */
-export const TalkCapabilities = Layer.mergeAll(
+/** What answers every hosted tool. Over the catalogue and the site's address; the stores come with each turn. */
+export const AgentCapabilities = Layer.mergeAll(
   WhoAmI,
   Courses,
   Reviews,
@@ -129,12 +124,7 @@ export const TalkCapabilities = Layer.mergeAll(
   Levels,
   FollowJobs,
   ImportSession,
-  RecordAnswerLive
-)
-
-/** What answers every hosted tool. Over the catalogue and the site's address; the stores come with each turn. */
-export const AgentCapabilities = Layer.mergeAll(
-  TalkCapabilities,
+  RecordAnswerLive,
   DiagramCapabilities,
   StageCapabilities,
   CorpusCapabilities

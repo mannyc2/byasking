@@ -1,11 +1,10 @@
 import { describe, expect } from "@effect/vitest"
 import { practice, saved, tags, verdict, turn } from "./support/turns.ts"
 import { DateTime, Effect, Option, Redacted, Ref } from "effect"
-import { noByoKey, SpendGovernance } from "@tutor/billing/governance"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { finish, json, text, toolCall } from "./support/scripted.ts"
-import { billing, staged, StageLearner } from "./support/stage.ts"
-import { caller, checksOf, openSession, tables } from "./support/world.ts"
+import { billing, spentBy, staged, StageLearner } from "./support/stage.ts"
+import { checksOf, openSession, tables } from "./support/world.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const drawn = {
@@ -23,12 +22,6 @@ const drawn = {
 /** What `finish` costs on Haiku 5.5 by default: ten tokens in at 10 micro-cents, five out at 50. */
 const CALL = 350
 
-const spentBy = Effect.flatMap(SpendGovernance, (governance) => governance.usage(caller.learnerId, noByoKey)).pipe(
-  Effect.map(({ sources, spend }) => ({
-    total: spend.usedMicroCents,
-    calls: Object.fromEntries(sources.filter(({ calls }) => calls > 0).map(({ calls, source }) => [source, calls]))
-  }))
-)
 const notices = (events: ReadonlyArray<AgentStreamEvent>) => events.filter((event) => event._tag === "SpendNotice")
 
 const test = testOver(StageLearner)

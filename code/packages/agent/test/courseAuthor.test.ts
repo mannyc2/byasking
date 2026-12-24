@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Fiber, Layer, Ref, Result } from "effect"
+import { Effect, Fiber, Layer, Option, Ref, Result } from "effect"
 import { AiError } from "effect/ai"
 import { TestClock } from "effect/testing"
 import type { TextDescription } from "@tutor/core/capabilities/authoring"
@@ -44,7 +44,11 @@ const world = (script: Script, over: Partial<ModelGrant> = {}) =>
       payer: "platform",
       model: model.layer,
       charge: () => Effect.void,
-      recordUsage: (tokens) => Ref.update(spent, (sum) => sum + tokens),
+      record: (_, { input, output }) =>
+        Effect.as(
+          Ref.update(spent, (sum) => sum + input + output),
+          Option.none()
+        ),
       refine: (error) => error,
       ...over
     }
