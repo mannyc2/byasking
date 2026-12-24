@@ -2,7 +2,7 @@
 export { ChoiceAnswer } from "../choice-answer/choice-answer.tui.ts"
 export { CodeBlock } from "../code-walk/code-walk.tui.ts"
 export { DataList } from "../data-list/data-list.tui.ts"
-export { ItemMenu } from "../item-menu/item-menu.tui.ts"
+export { withMenu } from "../item-menu/item-menu.tui.ts"
 export { MissingEvidence } from "../level/level.tui.ts"
 export { EmptyState, ErrorState, PageHeader, Section } from "../page/page.tui.ts"
 export { Passage } from "../passage/passage.tui.ts"

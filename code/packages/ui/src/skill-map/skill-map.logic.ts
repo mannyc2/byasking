@@ -196,10 +196,21 @@ export const skillMenu = <M>(o: SkillMapOptions<M>, skill: MapSkill): ItemMenuOp
   }
 }
 
+const badgeTones: Partial<Record<SkillState, BadgeOptions["tone"]>> = {
+  due: "due",
+  mastered: "done",
+  placing: "action"
+}
+
+/** A state that needs a look or is settled wears a badge. The rest are quiet words. */
+export const stateBadge = (state: SkillState): BadgeOptions | undefined => {
+  const tone = badgeTones[state]
+  return tone === undefined ? undefined : { label: skillStateShort(state), tone }
+}
+
 /** What needs a look now, or comes next. A card with neither says where the learner is with its ring alone. */
 export const cardBadge = <M>(o: SkillMapOptions<M>, skill: MapSkill): BadgeOptions | undefined => {
-  if (skill.state === "due") return { label: skillStateShort("due"), tone: "due" }
-  if (skill.state === "placing") return { label: skillStateShort("placing"), tone: "action" }
+  if (skill.state === "due" || skill.state === "placing") return stateBadge(skill.state)
   return o.next === skill.key ? { label: "Up next", tone: "action" } : undefined
 }
 

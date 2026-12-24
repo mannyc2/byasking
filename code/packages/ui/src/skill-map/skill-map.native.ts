@@ -6,7 +6,7 @@ import type { Signal } from "@tutor/design-system/options"
 import { layout, space } from "@tutor/design-system/tokens"
 import { Badge } from "../badge/badge.native.ts"
 import { Due } from "../due/due.view.ts"
-import { ItemMenu } from "../item-menu/item-menu.native.ts"
+import { withMenu } from "../item-menu/item-menu.native.ts"
 import { LevelRing } from "../level-ring/level-ring.native.ts"
 import { rowLook, rowsLook } from "../panel/panel.native.ts"
 import {
@@ -21,7 +21,8 @@ import {
   skillMenu,
   skillSignal,
   skillStateShort,
-  skillStateWords
+  skillStateWords,
+  stateBadge
 } from "./skill-map.logic.ts"
 import { nativeKit } from "../kit/kit.native.ts"
 
@@ -50,13 +51,11 @@ const Medallion = <M>(h: Native.Tags<M>, skill: MapSkill, size: "small" | "regul
     locked: skill.state === "locked"
   })
 
-/** A state that needs a look or is settled wears a badge. The rest are quiet words. */
-const State = <M>(h: Native.Tags<M>, skill: MapSkill) => {
-  const words = skillStateShort(skill.state)
-  if (skill.state === "due") return Badge(h, { label: words, tone: "due" })
-  if (skill.state === "mastered") return Badge(h, { label: words, tone: "done" })
-  if (skill.state === "placing") return Badge(h, { label: words, tone: "action" })
-  return Text(h, { role: "small", tone: "muted" }).children(words)
+const State = <M>(h: Native.Tags<M>, { state }: MapSkill) => {
+  const badge = stateBadge(state)
+  return badge === undefined
+    ? Text(h, { role: "small", tone: "muted" }).children(skillStateShort(state))
+    : Badge(h, badge)
 }
 
 /** Its state, and when it's next due. VoiceOver reads it as one, so it says what the dashed outline means. */
@@ -73,16 +72,6 @@ const StateLine = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill)
       skill.state !== "due" && skill.due !== null && Due(nativeKit(h), { at: skill.due, now: o.now })
     )
 
-const withMenu = <M, R>(
-  h: Native.Tags<M>,
-  o: SkillMapOptions<M>,
-  skill: MapSkill,
-  content: Native.NoTextInput<M, R>
-) => {
-  const menu = skillMenu(o, skill)
-  return menu === undefined ? content : ItemMenu(h, menu, content)
-}
-
 /** The card's form: the highlighter fills it, mastered rings it, and the learner's own is dashed and never filled. */
 const cardLook = (skill: MapSkill): Native.ViewStyle => {
   const drawn = skillSignal(skill)?.state
@@ -98,8 +87,7 @@ const cardLook = (skill: MapSkill): Native.ViewStyle => {
 const Card = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) =>
   withMenu(
     h,
-    o,
-    skill,
+    skillMenu(o, skill),
     Row(h, { gap: 3 })
       .style({ padding: space[3], borderRadius: 16, backgroundColor: color.surface, ...cardLook(skill) })
       .children(
@@ -124,8 +112,7 @@ const Outline = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>) =>
           .children(
             withMenu(
               h,
-              o,
-              skill,
+              skillMenu(o, skill),
               Row(h, { gap: 3 }).children(
                 Medallion(h, skill, "small"),
                 Stack(h, { gap: 1 })

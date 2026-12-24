@@ -3,7 +3,7 @@ import type { Signal } from "@tutor/design-system/options"
 import { Box, color, Graph, grow, hue, LinkBox, Mark, Row, Stack, Text, OWN_BORDER } from "@tutor/design-system/tui"
 import { Due } from "../due/due.view.ts"
 import { listRow } from "../page/page.tui.ts"
-import { ItemMenu } from "../item-menu/item-menu.tui.ts"
+import { withMenu } from "../item-menu/item-menu.tui.ts"
 import { LevelMeter } from "../level/level.tui.ts"
 import {
   type MapSkill,
@@ -46,16 +46,6 @@ const Level = <M>(h: OpenTui.Tags<M>, skill: MapSkill) =>
     ...(skill.target === undefined ? {} : { target: skill.target })
   })
 
-const withMenu = <M, R>(
-  h: OpenTui.Tags<M>,
-  o: SkillMapOptions<M>,
-  skill: MapSkill,
-  content: OpenTui.NoTextInput<M, R>
-) => {
-  const menu = skillMenu(o, skill)
-  return menu === undefined ? content : ItemMenu(h, menu, content)
-}
-
 /** The card's form: the highlighter fills it, mastered doubles its line, and the learner's own is dashed. */
 const cardLook = (skill: MapSkill) => {
   const drawn = skillSignal(skill)?.state
@@ -70,8 +60,7 @@ const cardLook = (skill: MapSkill) => {
 const Card = <M>(h: OpenTui.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) =>
   withMenu(
     h,
-    o,
-    skill,
+    skillMenu(o, skill),
     Box(h, { surface: "surface", line: true })
       .style({ flexDirection: "column", paddingX: 0, flexShrink: 0, ...cardLook(skill) })
       .children(
@@ -98,8 +87,7 @@ const Outline = <M>(h: OpenTui.Tags<M>, o: SkillMapOptions<M>) =>
           .children(
             withMenu(
               h,
-              o,
-              skill,
+              skillMenu(o, skill),
               Row(h, { gap: 4, align: "start", justify: "between" }).children(
                 grow(Stack(h)).children(
                   SkillName(h, o, skill, marks.name),

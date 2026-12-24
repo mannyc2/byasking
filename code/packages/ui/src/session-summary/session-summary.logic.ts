@@ -1,7 +1,7 @@
 import type { Level } from "@tutor/domain"
 import type { DateTime } from "effect"
 import type { Fact } from "@tutor/design-system/options"
-import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { ItemMenuControls, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 import type { ProvenanceOptions } from "../provenance/provenance.logic.ts"
 import type { StatOptions } from "../stat/stat.logic.ts"
 
@@ -26,7 +26,7 @@ export type SessionSummaryOptions<M> = {
   readonly summary: SessionSummaryContent
   readonly made: ProvenanceOptions
   /** It's the tutor's account of the session, so it has the menu of one. */
-  readonly menu?: Pick<ItemMenuOptions<M>, "open" | "onToggle" | "onPick"> | undefined
+  readonly menu?: ItemMenuControls<M> | undefined
 } & ({ readonly size: "full"; readonly onDone: M } | { readonly size: "short"; readonly href?: string | undefined })
 
 /** "Recollection", "Recollection and Elenchus", "Recollection, Elenchus and Aporia". */

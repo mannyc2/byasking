@@ -9,7 +9,7 @@ const Note = <M>(Ui: Kit<M>, o: CodeWalkOptions<M>) => {
     about !== undefined && Ui.Span({ role: "small", tone: "muted" }).children(about),
     Ui.Text().children(part.node.label)
   )
-  return part.menu === undefined ? words : Ui.ItemMenu(part.menu, words)
+  return Ui.withMenu(part.menu, words)
 }
 
 const Editor = <M>(Ui: Kit<M>, o: Extract<CodeWalkOptions<M>, { readonly mode: "edit" }>) => {

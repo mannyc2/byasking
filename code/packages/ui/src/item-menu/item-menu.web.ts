@@ -10,3 +10,7 @@ export const ItemMenu = <M>(h: Html.H<M>, o: ItemMenuOptions<M>, content: View.I
     .key(o.key)
     .attr("data-open", o.open ? "" : undefined)
     .children(content, h.span.class("c-item-menu").children(Menu(h, itemMenu(o))))
+
+/** A thing with its menu while it has one, and on its own otherwise. */
+export const withMenu = <M>(h: Html.H<M>, menu: ItemMenuOptions<M> | undefined, content: View.Input<M>) =>
+  menu === undefined ? content : ItemMenu(h, menu, content)

@@ -1,6 +1,6 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Stack, Text } from "@tutor/design-system/tui"
-import { ItemMenu } from "../item-menu/item-menu.tui.ts"
+import { withMenu } from "../item-menu/item-menu.tui.ts"
 import { LevelMeter, MissingEvidence } from "../level/level.tui.ts"
 import { phrases } from "../stage/words.tui.ts"
 import {
@@ -19,10 +19,9 @@ const News = <M>(h: OpenTui.Tags<M>, news: LevelNews, state: LevelChangeOptions<
   )
 
 export const LevelChange = <M>(h: OpenTui.Tags<M>, o: LevelChangeOptions<M>) => {
-  const menu = levelChangeMenu(o)
   const news = o.news === null ? undefined : News(h, o.news, o.state)
   return Stack(h)
     .key(o.key)
     .style({ flexShrink: 0 })
-    .children(news !== undefined && (menu === undefined ? news : ItemMenu(h, menu, news)))
+    .children(news !== undefined && withMenu(h, levelChangeMenu(o), news))
 }

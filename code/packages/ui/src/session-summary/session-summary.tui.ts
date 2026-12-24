@@ -2,7 +2,7 @@ import type { OpenTui } from "@effect/ui-opentui"
 import { Facts, Heading, NavLink, Pressable, Stack, Text } from "@tutor/design-system/tui"
 import { DataList } from "../data-list/data-list.tui.ts"
 import { Due } from "../due/due.view.ts"
-import { ItemMenu } from "../item-menu/item-menu.tui.ts"
+import { withMenu } from "../item-menu/item-menu.tui.ts"
 import { LevelMeter } from "../level/level.tui.ts"
 import { Provenance } from "../provenance/provenance.view.ts"
 import {
@@ -74,12 +74,10 @@ const Short = <M>(h: OpenTui.Tags<M>, o: Extract<SessionSummaryOptions<M>, { rea
 }
 
 export const SessionSummary = <M>(h: OpenTui.Tags<M>, o: SessionSummaryOptions<M>) => {
-  const menu = summaryMenu(o)
-  const words = o.size === "full" ? Full(h, o) : Short(h, o)
   return Stack(h, { gap: 4 })
     .key(o.key)
     .children(
-      menu === undefined ? words : ItemMenu(h, menu, words),
+      withMenu(h, summaryMenu(o), o.size === "full" ? Full(h, o) : Short(h, o)),
       o.size === "full" && Pressable(h, { label: "Done", emphasis: "primary", onPress: o.onDone })
     )
 }

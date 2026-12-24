@@ -123,11 +123,12 @@ export interface Kit<M> {
   readonly ChoiceAnswer: (o: ChoiceAnswerOptions<M>) => Piece<M>
   readonly CodeBlock: (label: string, lines: ReadonlyArray<CodeLineView<M>>) => Piece<M>
   readonly PartsGraph: (graph: StageGraph<M>) => Piece<M>
-  readonly ItemMenu: (
-    o: ItemMenuOptions<M>,
+  /** A thing with its menu while it has one, and on its own otherwise. */
+  readonly withMenu: (
+    menu: ItemMenuOptions<M> | undefined,
     content: Content<M>,
     place?: { readonly align?: "center" | "start" }
-  ) => Piece<M>
+  ) => Content<M>
   readonly MissingEvidence: (o: MissingEvidenceOptions) => Piece<M>
   readonly Panel: (o: PanelOptions, content?: Content<M>, slots?: PanelSlots<Content<M>>) => Piece<M>
   readonly Passage: (o: PassageOptions<M>) => Piece<M>

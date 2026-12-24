@@ -25,12 +25,11 @@ const News = <M>(Ui: ScreenKit<M>, news: LevelNews, state: LevelChangeOptions<M>
 }
 
 export const LevelChange = <M>(Ui: ScreenKit<M>, o: LevelChangeOptions<M>) => {
-  const menu = levelChangeMenu(o)
   const news = o.news === null ? undefined : News(Ui, o.news, o.state)
   return Ui.Stack()
     .key(o.key)
     .children(
-      news !== undefined && (menu === undefined ? news : Ui.ItemMenu(menu, news)),
+      news !== undefined && Ui.withMenu(levelChangeMenu(o), news),
       Ui.Announce({ key: `${o.key}:news`, text: levelAnnouncement(o.news) })
     )
 }

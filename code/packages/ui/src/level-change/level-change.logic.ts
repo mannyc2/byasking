@@ -1,6 +1,6 @@
 import type { Level } from "@tutor/domain"
 import { type Phrase, captionText } from "../caption/caption.logic.ts"
-import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { ItemMenuControls, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 import type { LevelRingOptions } from "../level-ring/level-ring.logic.ts"
 import { type LevelMeterOptions, type MissingEvidenceOptions, missingWords } from "../level/level.logic.ts"
 
@@ -19,7 +19,7 @@ export interface LevelChangeOptions<M> {
   /** `settled` is one line, for the beats after it. */
   readonly state: "shown" | "settled"
   /** The level is the tutor's own judgement, so it has the menu of one. */
-  readonly menu?: Pick<ItemMenuOptions<M>, "open" | "onToggle" | "onPick"> | undefined
+  readonly menu?: ItemMenuControls<M> | undefined
 }
 
 /** Only a raise takes a signal. Going down is said as plainly as anything else. */
