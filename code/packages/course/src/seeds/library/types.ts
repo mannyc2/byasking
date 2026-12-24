@@ -1,24 +1,25 @@
 import type { CourseId, SkillSeed } from "@tutor/domain"
 import { SkillId } from "@tutor/domain"
-import type { DiagramSource, SimpleDiagram } from "@tutor/diagram"
-import type { IngestFormat } from "../../ingest/splitters.ts"
+import type { Marking } from "@tutor/core/corpus/markings"
+import type { SimpleDiagram } from "@tutor/diagram/simple"
+import type { DiagramSource } from "@tutor/diagram/types"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 
-/** A text a starter course carries, in the format it is written in here. */
+/** A text a starter course carries, and how it is marked for citing here. */
 export interface StarterSource {
   /** What citations call it: `Meno` in `[[Meno 80d]]`. */
   readonly title: string
   readonly edition: string
   readonly translator: string
   readonly licence: string
-  readonly format: IngestFormat
+  readonly format: Marking
   readonly text: string
 }
 
-/** A drawing that goes with a skill: checked by effect-diagram before the course is published. */
+/** A drawing that goes with a skill. */
 export interface StarterDiagram {
   readonly id: string
-  readonly skillId: SkillId
+  readonly skillId: string
   readonly title: string
   readonly source: DiagramSource
 }
@@ -79,3 +80,19 @@ export const diagramScene = (diagram: SimpleDiagram): DiagramScene => ({
 
 /** A compact diagram, typed as the stage and effect-diagram both take it. */
 export const simple = (diagram: Omit<SimpleDiagram, "_tag">): SimpleDiagram => ({ _tag: "Simple", ...diagram })
+
+/** A compact diagram as the drawing of a skill, called what the diagram is. */
+export const drawing = (id: string, skillId: string, source: SimpleDiagram): StarterDiagram => ({
+  id,
+  skillId,
+  title: source.label,
+  source
+})
+
+/** A part of a scene in the text's own words, plain or marked as agreeing with the rest or going against it. */
+export const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
+export const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
+export const struck = (id: string, text: string) => ({ ...part(id, text), signal: { state: "conflict" as const } })
+
+/** A question the learner answers in words. */
+export const words = (text: string) => ({ _tag: "Words" as const, says: { text } })

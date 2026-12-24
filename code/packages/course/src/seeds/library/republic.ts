@@ -1,9 +1,9 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { REPUBLIC_514A_521B } from "../texts/republicText.ts"
 import { republicBeats } from "./republicBeats.ts"
 import { ascent, dividedLine, roundTrip, theDen } from "./republicDiagrams.ts"
 import { republicGoodBeats } from "./republicGoodBeats.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * The allegory of the cave, Republic VII 514a to 521b: appearance and reality, the ascent to the good, education as
@@ -19,8 +19,6 @@ const skills = [
   skill("conversion", "Explain education as turning the whole soul", "divided-line", "release"),
   skill("descent", "Weigh the case that philosophers must go back down to rule", "conversion", "return")
 ]
-
-const s = (id: string) => SkillId.make(id)
 
 export const republic: StarterCourse = {
   courseId: CourseId.make("plato-republic-cave"),
@@ -42,9 +40,9 @@ export const republic: StarterCourse = {
     }
   ],
   diagrams: [
-    { id: "the-den", skillId: s("cave-image"), title: theDen.label, source: theDen },
-    { id: "ascent", skillId: s("ascent"), title: ascent.label, source: ascent },
-    { id: "divided-line", skillId: s("divided-line"), title: dividedLine.label, source: dividedLine },
+    drawing("the-den", "cave-image", theDen),
+    drawing("ascent", "ascent", ascent),
+    drawing("divided-line", "divided-line", dividedLine),
     roundTrip
   ],
   beats: [...republicBeats, ...republicGoodBeats]

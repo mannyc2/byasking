@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { Effect, Schema } from "effect"
 import { CourseDetails } from "@tutor/core/capabilities/coursePages"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
-import { MENO_COURSE, seedMeno } from "@tutor/course/seeds/meno"
+import { MENO_COURSE, seedMeno } from "../../../packages/course/test/meno.ts"
 import { CourseId } from "@tutor/domain"
 import { makeTestApp, signedInAs } from "./support/harness.ts"
 

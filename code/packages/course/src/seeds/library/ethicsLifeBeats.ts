@@ -1,19 +1,13 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { kindsOfLife } from "./ethicsDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { agreed, diagramScene, part, struck, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Nicomachean Ethics ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
-const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
-const struck = (id: string, text: string) => ({ ...part(id, text), signal: { state: "conflict" as const } })
 
 /** Beats from the three lives to the definition of happiness, cited by Bekker number. */
 export const ethicsLifeBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("three-lives"),
+    skillId: "three-lives",
     title: "Three lives, and what each takes happiness to be",
     says: [
       {
@@ -50,7 +44,7 @@ export const ethicsLifeBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("final-good"),
+    skillId: "final-good",
     title: "Final and self-sufficient",
     says: [
       {
@@ -81,7 +75,7 @@ export const ethicsLifeBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("function-argument"),
+    skillId: "function-argument",
     title: "The function argument",
     says: [
       {
@@ -119,7 +113,7 @@ export const ethicsLifeBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("function-argument"),
+    skillId: "function-argument",
     title: "What is peculiar to man",
     says: [
       {
@@ -135,7 +129,7 @@ export const ethicsLifeBeats: ReadonlyArray<AuthoredBeat> = [
     scene: diagramScene(kindsOfLife)
   },
   {
-    skillId: s("eudaimonia"),
+    skillId: "eudaimonia",
     title: "Happiness takes a complete life",
     says: [
       {

@@ -1,5 +1,4 @@
-import { SkillId } from "@tutor/domain"
-import type { SimpleDiagram } from "@tutor/diagram"
+import type { SimpleDiagram } from "@tutor/diagram/simple"
 import { simple, type StarterDiagram } from "./types.ts"
 
 type Step = readonly [expression: string, how?: string]
@@ -104,7 +103,7 @@ export const fixedPoint = simple({
 /** The two shapes side by side: what each holds on to at its fullest, as n grows. */
 export const shapes: StarterDiagram = {
   id: "process-shapes",
-  skillId: SkillId.make("recursion-iteration"),
+  skillId: "recursion-iteration",
   title: "What (factorial n) holds on to as n grows",
   source: {
     _tag: "Mermaid",

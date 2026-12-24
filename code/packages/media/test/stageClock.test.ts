@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import {
-  alignAudioTimings,
   AudioPlayer,
   captionAt,
   estimateWordTimings,
@@ -90,60 +89,6 @@ describe("estimateWordTimings", () => {
     expect(moments).toEqual(moments.toSorted((a, b) => a - b))
     expect(timings.length).toBe(captions.flatMap(wordsIn).length)
   })
-})
-
-describe("alignAudioTimings", () => {
-  const spoken = (...said: ReadonlyArray<readonly [string, number, number]>) =>
-    said.map(([word, startMs, endMs]) => ({ word, startMs, endMs }))
-
-  it("takes each word's time from the voice, however the voice spells it", () => {
-    const timings = alignAudioTimings(
-      ["“Don't,” she said."],
-      spoken(["dont", 100, 400], ["She", 450, 600], ["said", 620, 900])
-    )
-    expect(timings).toEqual([
-      { wordIndex: 0, word: "“Don't,”", startMs: 100, endMs: 400, captionIndex: 0 },
-      { wordIndex: 1, word: "she", startMs: 450, endMs: 600, captionIndex: 0 },
-      { wordIndex: 2, word: "said.", startMs: 620, endMs: 900, captionIndex: 0 }
-    ])
-  })
-
-  it("shares the time between two words it knows among those it doesn't", () => {
-    const timings = alignAudioTimings(
-      ["add 21 %% now"],
-      spoken(["add", 0, 200], ["twenty", 200, 500], ["one", 500, 800], ["now", 1000, 1200])
-    )
-    expect(timings[1]?.startMs).toBe(200)
-    expect(timings[2]?.startMs).toBeGreaterThan(200)
-    expect(timings[2]?.endMs).toBe(1000)
-    expect(timings[3]).toMatchObject({ startMs: 1000, endMs: 1200 })
-  })
-
-  it("keeps to the captions when the voice says nothing of its words, or says others", () => {
-    expect(alignAudioTimings(["a b"], [])).toEqual(estimateWordTimings(["a b"]))
-    const others = alignAudioTimings(["a b"], spoken(["x", 100, 500], ["y", 500, 1100]))
-    expect(others[0]?.startMs).toBe(100)
-    expect(others[1]?.endMs).toBe(1100)
-  })
-
-  const Spoken = Schema.Array(
-    Schema.Struct({
-      word: Schema.Literals(["a", "b", "c", "-"]),
-      startMs: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5000 })),
-      endMs: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5000 }))
-    })
-  )
-  it.prop(
-    "has every word in order, even from times that make no sense",
-    [Schema.Array(Schema.Literals(["a b", "c", "b - a", "d"])), Spoken],
-    ([captions, said]) => {
-      const timings = alignAudioTimings(captions, said)
-      expect(timings.map(({ word }) => word)).toEqual(captions.flatMap(wordsIn))
-      const starts = timings.map(({ startMs }) => startMs)
-      expect(starts).toEqual(starts.toSorted((a, b) => a - b))
-      expect(timings.every(({ endMs, startMs }) => endMs >= startMs)).toBe(true)
-    }
-  )
 })
 
 describe("stageTimeline", () => {

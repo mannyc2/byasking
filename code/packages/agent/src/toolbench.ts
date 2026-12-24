@@ -4,7 +4,7 @@
  */
 import { Effect, Stream } from "effect"
 import { AiError, type Tool, type Toolkit } from "effect/ai"
-import { agentTools, RECOVERABLE, talkTools } from "./tools.ts"
+import { agentTools, RECOVERABLE } from "./tools.ts"
 
 /** What the model reads of a failure: its tag and its message, which says how to fix it. */
 const answerOf = (error: unknown) => {
@@ -31,8 +31,4 @@ const recovering = <Tools extends Record<string, Tool.Any>>(
   }
 })
 
-/** For an agent that only talks. */
-export const talkBench = talkTools
-
-/** For an agent with a stage. */
-export const stageBench = Effect.map(agentTools, recovering)
+export const toolbench = Effect.map(agentTools, recovering)

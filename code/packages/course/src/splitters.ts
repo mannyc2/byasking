@@ -25,7 +25,3 @@ export const splitSource = (
   const theirs = new Map(includeOriginal && original ? split(original).units.map((part) => [part.ref, part.text]) : [])
   return split(text).units.map((part) => ({ ...part, original: theirs.get(part.ref) ?? null }))
 }
-
-export const splitStephanus = (text: string, parallel?: Parallel) => splitSource("stephanus", text, parallel)
-export const splitBekker = (text: string, parallel?: Parallel) => splitSource("bekker", text, parallel)
-export const splitByHeading = (text: string, parallel?: Parallel) => splitSource("heading", text, parallel)

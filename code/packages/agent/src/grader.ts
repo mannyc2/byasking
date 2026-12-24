@@ -1,5 +1,5 @@
-import { Array as Arr, Cause, Context, Duration, Effect, Layer, Option, Schema } from "effect"
-import { type AiError, LanguageModel, Model } from "effect/ai"
+import { Array as Arr, Cause, Context, Duration, Effect, Layer, Option, Result, Schema } from "effect"
+import { Model } from "effect/ai"
 import type { Grade } from "@tutor/core"
 import {
   Confidence,
@@ -11,7 +11,7 @@ import {
   type SkillId
 } from "@tutor/domain"
 import { GradeUnavailable, type GradeProblem } from "./errors.ts"
-import { metered, UsageMeter } from "./usage.ts"
+import { askFor, type Unusable } from "./structured.ts"
 
 /** Bumped whenever the grading instructions change, so a stored grade says which ones it was made under. */
 export const GRADE_PROMPT_VERSION = "2026-12-19.1"
@@ -90,16 +90,11 @@ export const settle = (grade: DecisionGrade, open: ReadonlyArray<MisconceptionCo
   }
 }
 
-const problemOf = (error: AiError.AiError): GradeProblem => {
-  switch (error.reason._tag) {
-    case "ContentPolicyError":
-      return "refused"
-    case "InvalidOutputError":
-    case "StructuredOutputError":
-      return "invalid_output"
-    default:
-      return "model_error"
-  }
+const PROBLEMS: Record<Unusable, GradeProblem> = {
+  refused: "refused",
+  cut_off: "invalid_output",
+  empty: "invalid_output",
+  invalid: "invalid_output"
 }
 
 /** The grade recorded with a check: who decided it, by model name. */
@@ -124,31 +119,27 @@ export class DecisionGrader extends Context.Service<
   static readonly decisionLayer = Layer.effect(
     DecisionGrader,
     Effect.gen(function* () {
-      const model = yield* LanguageModel.LanguageModel
+      const ask = yield* askFor("grader")
       const name = Option.getOrElse(yield* Effect.serviceOption(Model.ModelName), () => "unknown")
-      const counted = metered(yield* UsageMeter, "grader")
       const unavailable = (problem: GradeProblem) => new GradeUnavailable({ problem })
 
       const grade = Effect.fn("DecisionGrader.grade")(
         function* (request: GradeRequest) {
-          const response = yield* model
-            .generateObject({
-              objectName: "grade",
-              schema: DecisionGrade,
-              allowEmpty: true,
-              prompt: [
-                { role: "system", content: SYSTEM },
-                { role: "user", content: userText(request) }
-              ]
-            })
-            .pipe(counted)
-          if (response.finishReason === "content-filter") return yield* unavailable("refused")
-          if (response.finishReason === "length") return yield* unavailable("invalid_output")
-          if (Option.isNone(response.value)) return yield* unavailable("invalid_output")
-          return settle(response.value.value, request.openMisconceptions)
+          const answer = yield* ask({
+            objectName: "grade",
+            schema: DecisionGrade,
+            prompt: [
+              { role: "system", content: SYSTEM },
+              { role: "user", content: userText(request) }
+            ]
+          })
+          if (Result.isFailure(answer)) return yield* unavailable(PROBLEMS[answer.failure])
+          return settle(answer.success, request.openMisconceptions)
         },
         Effect.timeout(GRADE_TIMEOUT),
-        Effect.catchTag("AiError", (error) => Effect.fail(unavailable(problemOf(error)))),
+        Effect.catchTag("AiError", ({ reason }) =>
+          Effect.fail(unavailable(reason._tag === "ContentPolicyError" ? "refused" : "model_error"))
+        ),
         Effect.catchIf(Cause.isTimeoutError, () => Effect.fail(unavailable("timeout")))
       )
 

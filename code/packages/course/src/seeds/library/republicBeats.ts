@@ -1,17 +1,13 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { ascent, theDen } from "./republicDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { diagramScene, part, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Republic ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
 
 /** Beats for 514a to 517a: the den, its shadows, the release and the ascent, and the return. */
 export const republicBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("cave-image"),
+    skillId: "cave-image",
     title: "The den and its prisoners",
     says: [
       {
@@ -30,7 +26,7 @@ export const republicBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("shadows"),
+    skillId: "shadows",
     title: "Shadows taken for the truth",
     says: [
       {
@@ -56,7 +52,7 @@ export const republicBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("release"),
+    skillId: "release",
     title: "Turned towards the light",
     says: [
       {
@@ -86,7 +82,7 @@ export const republicBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("ascent"),
+    skillId: "ascent",
     title: "The ascent, stage by stage",
     says: [
       {
@@ -101,7 +97,7 @@ export const republicBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("return"),
+    skillId: "return",
     title: "Going back down",
     says: [
       { text: "Remembering the den, he “would felicitate himself on the change, and pity them”.", cite: at("516c") },

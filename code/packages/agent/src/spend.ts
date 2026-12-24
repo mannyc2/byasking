@@ -28,27 +28,18 @@ const noticeAt = (level: SpendLevel, percentUsed: number) =>
 
 /** Counts one turn's calls against whoever its grant says is paying. */
 export const turnSpend = (grant: ModelGrant): Effect.Effect<TurnSpend> =>
-  Effect.map(Ref.make(Option.none<SpendSnapshot>()), (standing) => {
-    const { record } = grant
-    return {
-      meter: {
-        charge: grant.charge,
-        record: (source, tokens) => {
-          if (record !== undefined) {
-            return Effect.flatMap(record(source, tokens), (spend) => Ref.set(standing, Option.some(spend)))
-          }
-          // A gate that counts tokens alone counts the tutor's own.
-          return source === "chat" ? grant.recordUsage(tokens.input + tokens.output) : Effect.void
-        }
-      },
-      notice: Effect.flatMap(Ref.get(standing), (spend) =>
-        Option.match(
-          Option.flatMap(spend, (now) => Option.map(levelOf(now), (level) => noticeAt(level, now.percentUsed))),
-          { onNone: () => Effect.succeed([]), onSome: Effect.map((event) => [event]) }
-        )
+  Effect.map(Ref.make(Option.none<SpendSnapshot>()), (standing) => ({
+    meter: {
+      charge: grant.charge,
+      record: (source, tokens) => Effect.flatMap(grant.record(source, tokens), (spend) => Ref.set(standing, spend))
+    },
+    notice: Effect.flatMap(Ref.get(standing), (spend) =>
+      Option.match(
+        Option.flatMap(spend, (now) => Option.map(levelOf(now), (level) => noticeAt(level, now.percentUsed))),
+        { onNone: () => Effect.succeed([]), onSome: Effect.map((event) => [event]) }
       )
-    }
-  })
+    )
+  }))
 
 /** The notice for a turn the budget stopped. */
 export const exhaustedNotice = (refusal: BudgetExhausted): Effect.Effect<AgentStreamEvent> =>

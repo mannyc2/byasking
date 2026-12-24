@@ -5,7 +5,7 @@
 import { Effect, Layer, Result } from "effect"
 import { Base64 } from "effect/encoding"
 import { AudioPlayer, makeSilentPlayer, PlaybackFailed, type Player } from "./narration/player.ts"
-import type { NarrationTrack } from "./narration/port.ts"
+import type { NarrationTrack } from "./narration/track.ts"
 
 /** The part of an `<audio>` element this needs. */
 export interface WebAudio {

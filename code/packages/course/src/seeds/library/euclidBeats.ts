@@ -1,14 +1,9 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { equilateral } from "./euclidDiagrams.ts"
-import { diagramScene } from "./types.ts"
-
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
-const source = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
+import { diagramScene, part, words } from "./types.ts"
 
 const firstPrinciples: AuthoredBeat = {
-  skillId: s("first-principles"),
+  skillId: "first-principles",
   title: "What Euclid asks you to grant",
   says: [
     {
@@ -56,7 +51,7 @@ const firstPrinciples: AuthoredBeat = {
 }
 
 const prop1: AuthoredBeat = {
-  skillId: s("prop-1"),
+  skillId: "prop-1",
   title: "Two circles make an equilateral triangle",
   says: [
     {
@@ -91,7 +86,7 @@ const prop1: AuthoredBeat = {
 }
 
 const prop4: AuthoredBeat = {
-  skillId: s("prop-4"),
+  skillId: "prop-4",
   title: "Side-angle-side by laying one triangle on the other",
   says: [
     {
@@ -113,12 +108,12 @@ const prop4: AuthoredBeat = {
     label: "I.4 by superposition",
     layout: "chain",
     premises: [
-      source("b-on-e", "A placed on D and AB along DE puts B on E, because AB equals DE"),
-      source("c-on-f", "AC falls along DF, because angle BAC equals angle EDF, so C falls on F"),
-      source("bases", "Two straight lines cannot enclose a space, so BC coincides with EF")
+      part("b-on-e", "A placed on D and AB along DE puts B on E, because AB equals DE"),
+      part("c-on-f", "AC falls along DF, because angle BAC equals angle EDF, so C falls on F"),
+      part("bases", "Two straight lines cannot enclose a space, so BC coincides with EF")
     ],
     conclusion: {
-      ...source("equal", "The bases, the triangles and the remaining angles are equal"),
+      ...part("equal", "The bases, the triangles and the remaining angles are equal"),
       signal: { state: "agree" }
     },
     edges: [
@@ -130,7 +125,7 @@ const prop4: AuthoredBeat = {
 }
 
 const prop5: AuthoredBeat = {
-  skillId: s("prop-5"),
+  skillId: "prop-5",
   title: "Why the base angles of an isosceles triangle are equal",
   says: [
     {
@@ -156,12 +151,12 @@ const prop5: AuthoredBeat = {
     label: "I.5, the bridge of asses",
     layout: "converging",
     premises: [
-      source("isosceles", "AB equals AC, and the sides are produced to D and E"),
-      { ...source("cut-off", "AG is cut off equal to AF"), name: "I.3" },
-      { ...source("first", "Triangle AFC equals triangle AGB"), name: "I.4", signal: { link: "link1" } },
-      { ...source("second", "Triangle BFC equals triangle CGB"), name: "I.4", signal: { link: "link1" } }
+      part("isosceles", "AB equals AC, and the sides are produced to D and E"),
+      { ...part("cut-off", "AG is cut off equal to AF"), name: "I.3" },
+      { ...part("first", "Triangle AFC equals triangle AGB"), name: "I.4", signal: { link: "link1" } },
+      { ...part("second", "Triangle BFC equals triangle CGB"), name: "I.4", signal: { link: "link1" } }
     ],
-    conclusion: { ...source("base-angles", "Angle ABC equals angle ACB"), signal: { state: "agree" } }
+    conclusion: { ...part("base-angles", "Angle ABC equals angle ACB"), signal: { state: "agree" } }
   }
 }
 

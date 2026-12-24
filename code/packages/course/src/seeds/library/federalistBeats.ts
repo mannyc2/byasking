@@ -1,19 +1,14 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { compound, remedies, sphere } from "./federalistDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { agreed, diagramScene, part, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const ten = (place: string) => `Federalist No. 10 ${place}`
 const fiftyOne = (place: string) => `Federalist No. 51 ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
-const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
 
 /** Beats for Nos. 10 and 51, cited by paragraph and checked against Madison's words. */
 export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("faction"),
+    skillId: "faction",
     title: "What Madison means by a faction",
     says: [
       {
@@ -49,7 +44,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("causes"),
+    skillId: "causes",
     title: "Why the causes of faction cannot be removed",
     says: [
       {
@@ -74,7 +69,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("democracy-republic"),
+    skillId: "democracy-republic",
     title: "A pure democracy and a republic",
     says: [
       {
@@ -103,7 +98,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("extended-sphere"),
+    skillId: "extended-sphere",
     title: "Extend the sphere",
     says: [
       {
@@ -124,7 +119,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("separation"),
+    skillId: "separation",
     title: "Ambition must counteract ambition",
     says: [
       {
@@ -159,7 +154,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("legislature"),
+    skillId: "legislature",
     title: "Dividing the strongest branch",
     says: [
       {
@@ -181,7 +176,7 @@ export const federalistBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("double-security"),
+    skillId: "double-security",
     title: "The double security",
     says: [
       {

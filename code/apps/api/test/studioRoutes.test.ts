@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { MENO_COURSE } from "@tutor/course/seeds/meno"
+import { MENO_COURSE } from "../../../packages/course/test/meno.ts"
 import { MAX_UPLOAD_BYTES } from "../src/workflows/corpusIngestWorkflow.ts"
 import { ORIGIN } from "./support/harness.ts"
 import { eventId, startStudio } from "./support/studio.ts"

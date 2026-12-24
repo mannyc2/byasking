@@ -1,13 +1,8 @@
 import { Schema } from "effect"
-import type { SkillId } from "@tutor/domain"
 import { BeatDraft } from "@tutor/domain/beat"
 
-/** A beat as it is written down: plain strings for ids, decoded and checked when it is indexed. */
+/** A beat as it is written down: plain strings for ids, decoded and checked when it is saved. */
 type Draft = typeof BeatDraft.Encoded
-
-/** What a saved beat shows: the stage scene's kind, as the stage names it. */
-export const BeatKind = Schema.Literals(["ArgumentMap", "Timeline", "CodeWalk", "Diagram", "ArtifactBlocks", "Passage"])
-export type BeatKind = typeof BeatKind.Type
 
 /** One sentence the tutor says, and the passage it leans on, as a citation writes it: `Meno 80d`. */
 export interface Said {
@@ -21,7 +16,7 @@ export interface Said {
  * the check.
  */
 export interface AuthoredBeat {
-  readonly skillId: SkillId
+  readonly skillId: string
   readonly title: string
   readonly says: ReadonlyArray<Said>
   readonly ask: Draft["ask"]
@@ -61,15 +56,13 @@ export const draftOf = (beat: AuthoredBeat): Draft => {
   }
 }
 
-/** What a saved beat's payload holds: its kind, the words its citations were checked in, and the beat itself. */
-export const SavedBeatPayload = Schema.Struct({
-  kind: BeatKind,
-  words: Schema.String,
-  draft: BeatDraft
-})
-export type SavedBeatPayload = typeof SavedBeatPayload.Type
-
-const PayloadJson = Schema.toCodecJson(SavedBeatPayload)
+/** What a saved beat's payload holds: its scene's kind, the words its citations were checked in, and the beat itself. */
+const PayloadJson = Schema.toCodecJson(
+  Schema.Struct({
+    kind: Schema.Literals(["ArgumentMap", "Timeline", "CodeWalk", "Diagram", "ArtifactBlocks", "Passage"]),
+    words: Schema.String,
+    draft: BeatDraft
+  })
+)
 export const encodePayload = Schema.encodeEffect(PayloadJson)
-export const decodePayload = Schema.decodeUnknownEffect(PayloadJson)
 export const decodeDraft = Schema.decodeUnknownEffect(BeatDraft)

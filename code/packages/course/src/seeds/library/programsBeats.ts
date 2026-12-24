@@ -1,24 +1,21 @@
-import { SkillId } from "@tutor/domain"
 import { splitMarkdown } from "@tutor/core/corpus/markdown"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { PROGRAMS_AND_PROCESSES } from "../texts/programsText.ts"
 import { closure, fixedPoint, iterative, recursive, substitution } from "./programsDiagrams.ts"
 import { codeWalk, fencedCode } from "./scheme.ts"
-import { diagramScene } from "./types.ts"
+import { diagramScene, words } from "./types.ts"
 
 const units = new Map(splitMarkdown(PROGRAMS_AND_PROCESSES).map(({ ref, text }) => [ref, text]))
 /** The Scheme in a section's fenced block, as the text has it, so a CodeWalk shows the code its citation names. */
 const code = (ref: string): string => fencedCode(units.get(ref) ?? "")
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Programs and Processes ${place}`
 const note = (line: number, id: string, text: string) => ({ line, part: { id, text, madeBy: "source" as const } })
 
 /** Beats for Programs and Processes, each code walk showing the Scheme its citation names. */
 export const programsBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("substitution"),
+    skillId: "substitution",
     title: "Evaluating by substitution",
     says: [
       {
@@ -36,7 +33,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("applicative-order"),
+    skillId: "applicative-order",
     title: "Applicative order and normal order",
     says: [
       {
@@ -59,7 +56,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     })
   },
   {
-    skillId: s("recursion-iteration"),
+    skillId: "recursion-iteration",
     title: "A process that grows and shrinks",
     says: [
       {
@@ -77,7 +74,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("recursion-iteration"),
+    skillId: "recursion-iteration",
     title: "A process that keeps its state in three numbers",
     says: [
       {
@@ -97,7 +94,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     scene: diagramScene(iterative)
   },
   {
-    skillId: s("tail-calls"),
+    skillId: "tail-calls",
     title: "A recursive procedure with an iterative process",
     says: [
       { text: "fact-iter calls itself, “yet the process it generates is iterative.”", cite: at("sec-2.10") },
@@ -117,7 +114,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     })
   },
   {
-    skillId: s("higher-order"),
+    skillId: "higher-order",
     title: "Naming a pattern with a procedure",
     says: [
       {
@@ -141,7 +138,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("closures"),
+    skillId: "closures",
     title: "What a closure remembers",
     says: [
       { text: "A procedure made by lambda “remembers the environment in which it was created”.", cite: at("sec-4.1") },
@@ -165,7 +162,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("state"),
+    skillId: "state",
     title: "When a name stops standing for one value",
     says: [
       { text: "A closure “can also hold state that only it can reach.”", cite: at("sec-4.5") },
@@ -185,7 +182,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     })
   },
   {
-    skillId: s("self-application"),
+    skillId: "self-application",
     title: "Recursion by passing a procedure to itself",
     says: [
       { text: "The lambda calculus “has no define at all”, so nothing has a name to call.", cite: at("sec-5.1") },
@@ -199,7 +196,7 @@ export const programsBeats: ReadonlyArray<AuthoredBeat> = [
     })
   },
   {
-    skillId: s("y-combinator"),
+    skillId: "y-combinator",
     title: "Y ties the knot",
     says: [
       {

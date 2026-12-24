@@ -35,7 +35,7 @@ const toProblem = ({ at, code, fix, message, severity }: Problem.Problem): Diagr
  * Whether a problem is only the strike through a node the look draws as given up: the engine warns that its words lie
  * over a line, and the line is the node's own.
  */
-export const isStrike = ({ at, code, related }: Problem.Problem): boolean =>
+const isStrike = ({ at, code, related }: Problem.Problem): boolean =>
   code === "overlap" && related?.length === 1 && related[0]?.startsWith(`${at.slice(1)}#`) === true
 
 /** The engine's problems on the wire, each said once, the look's own strikes left out. */

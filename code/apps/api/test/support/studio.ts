@@ -1,4 +1,4 @@
-import { seedMeno } from "@tutor/course/seeds/meno"
+import { seedMeno } from "../../../../packages/course/test/meno.ts"
 import { CourseId, EventId, SkillId, TokenId } from "@tutor/domain"
 import { learnerPorts } from "@tutor/learner-store"
 import { appForTest, type TestAppOptions } from "./harness.ts"

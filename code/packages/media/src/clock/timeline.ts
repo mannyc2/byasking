@@ -14,7 +14,7 @@ export interface StageScript {
   /** Marks and parts that come with a word, as a beat has them. */
   readonly stage?: ReadonlyArray<BeatCue>
   readonly morph?: ReadonlyArray<StepCue>
-  /** Steps of an Effect Diagram story: 0 is its first picture, and 1 is its first step. */
+  /** Steps of a diagram that changes: 0 is its first picture, and 1 is its first step. */
   readonly diagram?: ReadonlyArray<StepCue>
 }
 

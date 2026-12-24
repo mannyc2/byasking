@@ -1,4 +1,3 @@
-import { SkillId } from "@tutor/domain"
 import { simple, type StarterDiagram } from "./types.ts"
 
 /** 82b to 84a: the boy's answers about the side of the double square, each tried and found wrong, until he is stuck. */
@@ -53,7 +52,7 @@ export const diagonalSquare = simple({
 /** Why neither two nor three feet will do: the area of a square for each whole side, against the eight wanted. */
 export const sidesAndAreas: StarterDiagram = {
   id: "sides-and-areas",
-  skillId: SkillId.make("doubling"),
+  skillId: "doubling",
   title: "The area of a square for each side, and the eight feet wanted",
   source: {
     _tag: "Mermaid",

@@ -85,7 +85,7 @@ export interface TutorDiagramViewOptions extends ViewOptions {
   readonly state?: ReadonlyMap<string, string> | undefined
 }
 
-/** One drawing that stays still: a step of a story, or a diagram to read. */
+/** One drawing that stays still: a diagram to read. */
 export const TutorDiagramView = <Msg>(
   h: Html.H<Msg>,
   { label, scene, scheme = "attribute", state }: TutorDiagramViewOptions

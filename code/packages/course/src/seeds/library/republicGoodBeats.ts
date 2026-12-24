@@ -1,18 +1,13 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { dividedLine } from "./republicDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { agreed, diagramScene, part, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Republic ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
-const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
 
 /** Beats for 517a to 521b: what the allegory stands for, education as turning, and the philosopher's descent. */
 export const republicGoodBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("divided-line"),
+    skillId: "divided-line",
     title: "What the cave stands for",
     says: [
       {
@@ -31,7 +26,7 @@ export const republicGoodBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("conversion"),
+    skillId: "conversion",
     title: "Education as turning the whole soul",
     says: [
       {
@@ -71,7 +66,7 @@ export const republicGoodBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("descent"),
+    skillId: "descent",
     title: "Why the philosopher must go back down",
     says: [
       {

@@ -3,7 +3,7 @@ import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { BillingDbMemory } from "@tutor/billing/db/memory"
 import { BillingRepo } from "@tutor/billing/db/repo"
-import { ProBudget, SpendGovernance } from "@tutor/billing/governance"
+import { noByoKey, ProBudget, SpendGovernance } from "@tutor/billing/governance"
 import type { Subscription } from "@tutor/billing/schema"
 import { LearnerStoreLive, type Principal } from "@tutor/core"
 import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
@@ -57,9 +57,17 @@ export const billing = (capMicroCents: number, { paid = true } = {}) => {
   )
 }
 
+/** What this learner's month has cost so far, and the calls it paid for, by what each was for. */
+export const spentBy = SpendGovernance.use((governance) => governance.usage(caller.learnerId, noByoKey)).pipe(
+  Effect.map(({ sources, spend }) => ({
+    total: spend.usedMicroCents,
+    calls: Object.fromEntries(sources.filter(({ calls }) => calls > 0).map(({ calls, source }) => [source, calls]))
+  }))
+)
+
 const OURS = Redacted.make("sk-ant-platform-0123456789abcdef")
 
-/** `ModelAccess.governed` as it is, but for the model it grants: ours is a script. */
+/** `ModelAccess` as it is, but for the model it grants: ours is a script. */
 const governedWith = (model: Effect.Success<ReturnType<typeof scripted>>["layer"]) =>
   Layer.effect(
     ModelAccess,
@@ -67,7 +75,7 @@ const governedWith = (model: Effect.Success<ReturnType<typeof scripted>>["layer"
       ModelAccess.of({ grant: (...asked) => Effect.map(access.grant(...asked), (grant) => ({ ...grant, model })) })
     )
   ).pipe(
-    Layer.provide(ModelAccess.governed),
+    Layer.provide(ModelAccess.layer),
     Layer.provide(
       Layer.mergeAll(ClientMap.layer, Layer.succeed(PlatformKey, Option.some(OURS)), Digest.layerWebCrypto)
     ),
@@ -98,7 +106,7 @@ export const staged = (
         }
       }))
     ).pipe(Layer.provideMerge(StageStore.inMemory([{ sessionId, courseId: course, skills: [tables, proofs] }])))
-    const layer = TutorAgent.withStage.pipe(
+    const layer = TutorAgent.layer.pipe(
       Layer.provideMerge(
         Layer.mergeAll(
           governedWith(model.layer).pipe(Layer.provideMerge(money)),

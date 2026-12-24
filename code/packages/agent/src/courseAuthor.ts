@@ -10,6 +10,7 @@ import { ModelUnavailable } from "@tutor/core/hosted/refusals"
 import type { LearnerId } from "@tutor/domain"
 import { type AuthorRefusal, makeAuthorModel } from "./authorModel.ts"
 import { type AuthoredMap, checkChanges, MAP_SYSTEM, mapBrief, type MapChange, MapDraft } from "./mapProposal.ts"
+import type { Unusable } from "./structured.ts"
 import { onlyShown, TEXT_SYSTEM, textBrief, type TextOpening } from "./textDescription.ts"
 
 export interface MapRequest {
@@ -33,6 +34,14 @@ export interface TextRequest extends TextOpening {
 /** Said when two tries came to nothing: what happened, and what may work better. */
 export const NO_PROPOSAL =
   "I couldn't work out a change that fits this map, so there is nothing to look at. Try asking for one skill at a time."
+
+/** What was wrong with an answer that couldn't be read, for the model's second try. */
+const UNUSABLE: Record<Unusable, string> = {
+  refused: "it was empty",
+  cut_off: "it was cut off before the end; answer more briefly",
+  empty: "it was empty",
+  invalid: "it wasn't in the form asked for"
+}
 
 const askAgain = (problems: ReadonlyArray<string>) =>
   `That can't be used: ${problems.join("; ")}. The map is as it was, with none of your changes in it. Answer the same message again, with the whole list of changes put right.`
@@ -68,10 +77,10 @@ export class CourseAuthor extends Context.Service<
             Effect.map(
               ask({ objectName: "map_proposal", schema: MapDraft, prompt: [...prompt, ...more] }),
               (answer): Result.Result<ProposedChanges, ReadonlyArray<string>> =>
-                answer._tag === "Unusable"
-                  ? Result.fail([answer.why])
-                  : Result.map(checkChanges(map, answer.value.changes), (changes) => ({
-                      say: spoken(answer.value.say, changes),
+                Result.isFailure(answer)
+                  ? Result.fail([UNUSABLE[answer.failure]])
+                  : Result.map(checkChanges(map, answer.success.changes), (changes) => ({
+                      say: spoken(answer.success.say, changes),
                       changes
                     }))
             )
@@ -96,8 +105,8 @@ export class CourseAuthor extends Context.Service<
                 { role: "user", content: textBrief(text) }
               ]
             })
-            if (answer._tag === "Unusable") return yield* new ModelUnavailable()
-            return onlyShown(answer.value, text)
+            if (Result.isFailure(answer)) return yield* new ModelUnavailable()
+            return onlyShown(answer.success, text)
           })
         )
       )

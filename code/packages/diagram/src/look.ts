@@ -168,8 +168,8 @@ export const signalRules = (signals: Readonly<Record<string, Signal>>): Readonly
     return ids.length === 0 ? [] : rulesOf(name, { ids })
   })
 
-/** What the tutor changes of the standard look, for a verb that takes an override (`Agent.draw`). */
-export const tutorLookOverride: Look.Override = {
+/** The tutor's look, light and dark: what every diagram the tutor draws is drawn in. */
+export const tutorLook: Look.Look = Look.merge(Look.standard, {
   name: "tutor",
   light: paletteOf(light),
   dark: paletteOf(dark),
@@ -197,7 +197,4 @@ export const tutorLookOverride: Look.Override = {
     // What the learner made is theirs, so it is drawn as their own whatever signal it carries.
     Look.rule({ class: "made-learner" }, ownStyle)
   ]
-}
-
-/** The tutor's look, light and dark: what every diagram the tutor draws is drawn in. */
-export const tutorLook: Look.Look = Look.merge(Look.standard, tutorLookOverride)
+})

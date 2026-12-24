@@ -4,14 +4,7 @@ import { TestSession } from "@effect-diagram/testing/testing"
 import { describe, expect, it, layer } from "@effect/vitest"
 import type { Model_ as Flowchart } from "@effect-diagram/types/types/flowchart"
 import { Deferred, Effect, Option, Schema, Stream, SubscriptionRef } from "effect"
-import {
-  applyServerPatch,
-  boardActionStream,
-  extractBoardAction,
-  makeTutorBoard,
-  type TutorBoardOptions,
-  tutorBoardOptions
-} from "../src/board.ts"
+import { extractBoardAction, makeTutorBoard, type TutorBoardOptions, tutorBoardOptions } from "../src/board.ts"
 import { resolveDiagramType } from "../src/engine.ts"
 import { DiagramRefused } from "../src/problem.ts"
 import { TutorBoardAction } from "../src/types.ts"
@@ -26,7 +19,7 @@ const open = (options: TutorBoardOptions = {}) =>
     const heard: Array<TutorBoardAction> = []
     const listening = yield* Deferred.make<void>()
     yield* Effect.forkScoped(
-      boardActionStream(board).pipe(
+      board.actions.pipe(
         Stream.onStart(Deferred.succeed(listening, undefined)),
         Stream.runForEach((action) => Effect.sync(() => void heard.push(action)))
       )
@@ -122,43 +115,19 @@ layer(Layers.test)("a tutor board", (it) => {
       yield* dragPast("nodes/b", "nodes/a")
       expect(yield* order).toEqual([])
       expect(asked.length).toBeGreaterThan(0)
-      const refused = yield* Effect.flip(applyServerPatch(board, [{ op: "remove", path: "/nodes/b" }]))
-      expect(refused.message).toContain("Not while the tutor is speaking")
+      const refused = yield* Effect.flip(board.edit([{ op: "remove", path: "/nodes/b" }], { by: "agent:tutor" }))
+      expect(JSON.stringify(refused)).toContain("Not while the tutor is speaking")
     })
   )
 
-  it.effect("lands the tutor's patch, on the text too, outside the learner's undo and unheard", () =>
+  it.effect("lets the tutor change what the text says, unheard", () =>
     Effect.gen(function* () {
       const { board, heard, labels, settle } = yield* open()
       yield* board.edit([{ op: "replace", path: "/nodes/b/label", value: "Mine" }])
-      yield* settle
-      const before = heard.length
-      expect(heard.map(({ kind }) => kind)).toEqual(["patch"])
-
-      yield* applyServerPatch(board, [
-        { op: "test", path: "/nodes/a/label", value: "A" },
-        { op: "replace", path: "/nodes/a/label", value: "Virtue" }
-      ])
+      yield* board.edit([{ op: "replace", path: "/nodes/a/label", value: "Virtue" }], { by: "agent:tutor" })
       yield* settle
       expect(yield* labels).toEqual(["a:Virtue", "b:Mine", "c:C"])
-      expect(heard).toHaveLength(before)
-
-      yield* board.undo
-      expect(yield* labels).toEqual(["a:Virtue", "b:B", "c:C"])
-    })
-  )
-
-  it.effect("refuses the tutor's patch whole when it doesn't apply", () =>
-    Effect.gen(function* () {
-      const { board, labels } = yield* open()
-      const refused = yield* Effect.flip(
-        applyServerPatch(board, [
-          { op: "replace", path: "/nodes/b/label", value: "Changed" },
-          { op: "add", path: "/edges/-", value: { from: "ghost", to: "b" } }
-        ])
-      )
-      expect(refused).toBeInstanceOf(DiagramRefused)
-      expect(yield* labels).toEqual(["a:A", "b:B", "c:C"])
+      expect(heard.map(({ kind, part }) => [kind, part])).toEqual([["patch", "nodes/b"]])
     })
   )
 })
@@ -170,7 +139,7 @@ describe("makeTutorBoard", () => {
       expect(board.diagramType).toBe("flowchart")
       const state = yield* SubscriptionRef.get(board.state)
       expect(state.look.name).toBe("tutor")
-      yield* applyServerPatch(board, [{ op: "replace", path: "/nodes/b/label", value: "Changed" }])
+      yield* board.edit([{ op: "replace", path: "/nodes/b/label", value: "Changed" }])
       expect((yield* SubscriptionRef.get(board.state)).model).toMatchObject({ nodes: [{}, { label: "Changed" }, {}] })
 
       expect(yield* Effect.flip(makeTutorBoard("flowchart", { nodes: "none" }))).toBeInstanceOf(DiagramRefused)

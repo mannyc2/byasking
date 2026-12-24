@@ -2,7 +2,7 @@ import { describe, expect } from "@effect/vitest"
 import { Effect } from "effect"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { BeatCheck, CitationRejected } from "../src/index.ts"
-import { MENO_BEAT, MENO_COURSE, seedMeno } from "../src/seeds/meno.ts"
+import { MENO_BEAT, MENO_COURSE, seedMeno } from "./meno.ts"
 import { ada, bob, catalogue, courseId, newCourse, newSource } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 

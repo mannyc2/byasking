@@ -3,8 +3,8 @@ import { Effect } from "effect"
 import { CourseId } from "@tutor/domain"
 import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
-import { cosine, fuse, VectorIndex, VectorIndexFailed, type VectorizeBinding } from "../src/index.ts"
-import { MENO_COURSE, seedMeno } from "../src/seeds/meno.ts"
+import { cosine, type Embed, fuse, VectorIndex, VectorIndexFailed, type VectorizeBinding } from "../src/index.ts"
+import { MENO_COURSE, seedMeno } from "./meno.ts"
 import { ada, catalogue, courseId, embedBy, newCourse, newSource, query } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
@@ -145,6 +145,29 @@ describe("VectorIndex.vectorize", () => {
         [{ id: "k1:000000", values: [1, 0], metadata: { textKey: "k1" } }],
         { vector: [0, 1], options: { topK: 100, filter: { textKey: { $in: ["k1", "k2"] } } } }
       ])
+    })
+  )
+
+  it.effect("embeds 100 texts at a time, and asks about 50 of them at a time", () =>
+    Effect.gen(function* () {
+      const [embedded, filters]: [Array<number>, Array<unknown>] = [[], []]
+      const binding: VectorizeBinding = {
+        upsert: () => Promise.resolve({ mutationId: "1" }),
+        query: (_, options) => {
+          filters.push(options?.filter)
+          return Promise.resolve({ count: 0, matches: [] })
+        }
+      }
+      const embed: Embed = (texts) => {
+        embedded.push(texts.length)
+        return Effect.succeed(texts.map(() => [1]))
+      }
+      const index = yield* VectorIndex.use(Effect.succeed).pipe(Effect.provide(VectorIndex.vectorize(binding, embed)))
+      const textKeys = Array.from({ length: 90 }, (_, i) => `k${i}`)
+      yield* index.upsert(Array.from({ length: 250 }, (_, i) => ({ id: `${i}`, textKey: "k0", text: "The soul" })))
+      expect(embedded).toEqual([100, 100, 50])
+      yield* index.query({ text: "a soul", textKeys, limit: 3 })
+      expect(filters).toEqual([{ textKey: { $in: textKeys.slice(0, 50) } }, { textKey: { $in: textKeys.slice(50) } }])
     })
   )
 
