@@ -6,6 +6,7 @@ import { test } from "../../../packages/domain/test/effectTest.ts"
 
 const codedError = (code: string) => Object.assign(new Error("send failed"), { code })
 const mail = magicLinkMail("learner@example.org", "https://t.example/auth/x")
+const unsubscribeUrl = "https://t.example/api/unsubscribe?token=abc"
 
 describe("mail through the send_email binding", () => {
   test("sends one plain-text message from the sender to the learner with the link", function* () {
@@ -32,8 +33,12 @@ describe("mail through the send_email binding", () => {
   })
 
   it("counts due skills in words a person would use", () => {
-    expect(reviewsDueMail("a@b.test", 1, "https://t.example").subject).toBe("One skill is due for review")
-    expect(reviewsDueMail("a@b.test", 4, "https://t.example").subject).toBe("4 skills are due for review")
+    expect(reviewsDueMail("a@b.test", 1, "https://t.example", { unsubscribeUrl }).subject).toBe(
+      "One skill is due for review"
+    )
+    expect(reviewsDueMail("a@b.test", 4, "https://t.example", { unsubscribeUrl }).subject).toBe(
+      "4 skills are due for review"
+    )
   })
 })
 
@@ -58,7 +63,6 @@ describe("the designed mails", () => {
       { key: "3", skill: "Sets", course: "Logic" },
       { key: "4", skill: "Relations", course: "Logic" }
     ]
-    const unsubscribeUrl = "https://t.example/api/unsubscribe?token=abc"
     const due = reviewsDueMail("a@b.test", 5, "https://t.example/today", { overdue: 2, reviews, unsubscribeUrl })
     expect(due.text).toContain("5 reviews are due, 2 of them overdue.")
     expect(due.text).toContain("Truth tables, in Logic")
@@ -70,7 +74,8 @@ describe("the designed mails", () => {
       "List-Unsubscribe": `<${unsubscribeUrl}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
     })
-    expect(reviewsDueMail("a@b.test", 1, "https://t.example").headers).toBeUndefined()
+    const sneaky = reviewsDueMail("a@b.test", 1, "https://t.example", { unsubscribeUrl: "javascript:alert(1)" })
+    expect(sneaky.headers).toBeUndefined()
   })
 })
 

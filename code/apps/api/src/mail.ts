@@ -1,4 +1,4 @@
-import { Config, Context, Effect, ErrorReporter, Layer, Option, Predicate, Redacted, Schema } from "effect"
+import { Context, Effect, ErrorReporter, Layer, Option, Predicate, type Redacted, Schema } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
 import { LearnerId } from "@tutor/domain"
 import {
@@ -78,14 +78,14 @@ export interface ReviewsDueDetail {
   readonly overdue?: number
   readonly reviews?: ReadonlyArray<NudgeReview>
   /** One press turns the reminders off, with no sign-in; mail clients offer it too (RFC 8058). */
-  readonly unsubscribeUrl?: string
+  readonly unsubscribeUrl: string
 }
 
 export const reviewsDueMail = (
   to: string,
   dueCount: number,
   siteUrl: string,
-  { overdue = 0, reviews = [], unsubscribeUrl = "" }: ReviewsDueDetail = {}
+  { overdue = 0, reviews = [], unsubscribeUrl }: ReviewsDueDetail
 ): MailMessage => {
   const options = { due: dueCount, overdue, reviews, openUrl: siteUrl, unsubscribeUrl }
   const { unsubscribeUrl: safeUnsubscribe } = nudgeEmail(options)
@@ -108,7 +108,7 @@ export const reviewsDueMail = (
 
 /**
  * Signs the one-click link that turns a learner's reminders off without a sign-in: their learner id and an
- * HMAC-SHA256 of it under `UNSUBSCRIBE_SECRET`. It names no address, and does only that one thing.
+ * HMAC-SHA256 of it under a secret of the Worker's own. It names no address, and does only that one thing.
  */
 export class UnsubscribeTokens extends Context.Service<
   UnsubscribeTokens,
@@ -135,8 +135,4 @@ export class UnsubscribeTokens extends Context.Service<
         })
       })
     ).pipe(Layer.provide(Mac.layerWebCrypto), Layer.provide(SecureRandom.layerWebCrypto))
-
-  static readonly layerConfig = Layer.unwrap(
-    Effect.map(Effect.orDie(Config.Redacted("UNSUBSCRIBE_SECRET")), UnsubscribeTokens.layer)
-  )
 }

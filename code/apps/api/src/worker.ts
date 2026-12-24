@@ -25,12 +25,7 @@ import { Mailer, UnsubscribeTokens } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
 import { DeadLetterConsumer } from "./queues/deadLetters.ts"
-import {
-  McpEventWebhook,
-  notificationRouter,
-  NotificationsConsumer,
-  NotificationStore
-} from "./queues/notifications.ts"
+import { NotificationsConsumer, NotificationStore } from "./queues/notifications.ts"
 import { OutboxQueues } from "./queues/outbox.ts"
 import {
   AnalyticsBucket,
@@ -195,7 +190,6 @@ export default Api.make(
       TurnstileVerifier.layer,
       TokenVerifierLive,
       analyticsSinkR2,
-      notificationRouter.pipe(Layer.provide(McpEventWebhook.layer)),
       AccountAccessLive,
       AgentLive,
       AgentSettingsLive
