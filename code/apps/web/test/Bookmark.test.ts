@@ -2,7 +2,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { HttpClient } from "effect/http"
 import { ApiClient } from "@tutor/core/client"
-import { Bookmark, BOOKMARK_HEADER, type BookmarkStorage, layerBookmarkedHttp } from "../src/services/Bookmark.ts"
+import { Bookmark, BOOKMARK_HEADER, type BookmarkStorage } from "@tutor/client/bookmark"
+import { layerBookmarkedHttp } from "../src/services/bookmarkedHttp.ts"
 import { answersFor, fakeApi } from "./support/api.ts"
 
 const storage = (seed: Record<string, string> = {}): BookmarkStorage & { readonly kept: Record<string, string> } => ({

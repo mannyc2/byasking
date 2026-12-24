@@ -5,7 +5,7 @@ import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { CourseId } from "@tutor/domain"
 import { AppRoute } from "../src/routes.ts"
-import { BOOKMARK_HEADER } from "../src/services/Bookmark.ts"
+import { BOOKMARK_HEADER } from "@tutor/client/bookmark"
 import { BOOKMARK, button, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
 
 const alert = HtmlLocator.role("alert")

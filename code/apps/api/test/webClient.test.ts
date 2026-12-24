@@ -4,7 +4,8 @@ import { Effect, Exit, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { ApiClient, asApiFailed } from "@tutor/core/client"
 import { CourseId, EventId, SkillId } from "@tutor/domain"
-import { Bookmark, BOOKMARK_HEADER, layerBookmarkedHttp } from "../../web/src/services/Bookmark.ts"
+import { Bookmark, BOOKMARK_HEADER } from "@tutor/client/bookmark"
+import { layerBookmarkedHttp } from "../../web/src/services/bookmarkedHttp.ts"
 import { ev } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
@@ -34,10 +35,7 @@ const tab = (user: string | null) => {
       })
     )
   )
-  const layer = ApiClient.layer.pipe(
-    Layer.provide(layerBookmarkedHttp),
-    Layer.provide([http, Bookmark.layer(() => ({ getItem: () => null, setItem: () => {} }))])
-  )
+  const layer = ApiClient.layer.pipe(Layer.provide(layerBookmarkedHttp), Layer.provide([http, Bookmark.layer()]))
   const run = <A, E>(call: (client: ApiClient["Service"]) => Effect.Effect<A, E>) =>
     Effect.runPromiseExit(Effect.flatMap(ApiClient, (client) => asApiFailed(call(client))).pipe(Effect.provide(layer)))
   return { run, sent }

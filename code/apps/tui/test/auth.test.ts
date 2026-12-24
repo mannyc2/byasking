@@ -1,6 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off -- Effect's file system is still marked unstable
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
+import { BOOKMARK_HEADER } from "@tutor/client/bookmark"
 import { ConfigProvider, Effect, Exit, Fiber, FileSystem, Layer, Option, Redacted } from "effect"
 import { TestClock } from "effect/testing"
 import { ApiClient, asApiFailed } from "@tutor/core/client"
@@ -9,6 +10,7 @@ import { KeptFiles, Server } from "../src/config.ts"
 import { ApiLive } from "../src/layers.ts"
 import { ORIGIN, platform, signedIn, TOKEN } from "./support/app.ts"
 import { type Answer, fakeTutor, refused } from "./support/tutor.ts"
+import * as wire from "./support/wire.ts"
 
 const POLL = "POST /oauth/device/token"
 const granted = { access_token: TOKEN, token_type: "Bearer", scope: "tutor:read tutor:write" }
@@ -99,6 +101,21 @@ describe("Signing in with a device code", () => {
       expect((yield* Fiber.join(waiting)).reason).toBe("refused")
       expect(tutor.to("POST", "/oauth/device/token")).toHaveLength(2)
     }).pipe(Effect.provide(over(tutor)))
+  })
+})
+
+describe("The bookmark on each call", () => {
+  it.effect("is the newest one an answer came with", () => {
+    const given = ["00000002-0000000a", "00000001-0000000a"]
+    const tutor = fakeTutor({
+      "GET /api/me": () => Response.json(wire.learner, { headers: { [BOOKMARK_HEADER]: given.shift() ?? "none" } })
+    })
+    return Effect.gen(function* () {
+      const { open } = yield* ApiClient
+      yield* Effect.repeat(asApiFailed(open.get_me()), { times: 2 })
+      const newest = "00000002-0000000a"
+      expect(tutor.to("GET", "/api/me").map(({ bookmark }) => bookmark)).toEqual([undefined, newest, newest])
+    }).pipe(Effect.provide(over(tutor, signedIn)))
   })
 })
 

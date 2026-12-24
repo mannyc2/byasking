@@ -4,7 +4,8 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "../../src/App.ts"
 import { AppRoute } from "../../src/routes.ts"
-import { Bookmark, BOOKMARK_HEADER, layerBookmarkedHttp } from "../../src/services/Bookmark.ts"
+import { Bookmark, BOOKMARK_HEADER } from "@tutor/client/bookmark"
+import { layerBookmarkedHttp } from "../../src/services/bookmarkedHttp.ts"
 import { type Answer, answersFor, fakeApi } from "./api.ts"
 import { type FakeSocket, fakeSockets } from "./sockets.ts"
 
@@ -33,9 +34,7 @@ export const open = (url: string, { agents, answers = {}, dialled, email = "ada@
   const { layer: socketLayer, sockets } = fakeSockets(dialled)
   const layer = Layer.mergeAll(
     Router.memory({ routes: AppRoute, url }),
-    layerBookmarkedHttp.pipe(
-      Layer.provide([api.layer, Bookmark.layer(() => ({ getItem: () => null, setItem: () => {} }))])
-    ),
+    layerBookmarkedHttp.pipe(Layer.provide([api.layer, Bookmark.layer()])),
     socketLayer,
     DateTime.layerCurrentZoneNamed("Europe/Athens")
   ).pipe(Layer.provideMerge(TestHost.layer()))
