@@ -12,7 +12,7 @@ import {
   VersionConflict,
   WriteRefused
 } from "@tutor/domain"
-import { correctGrade, GradeBook, Grades } from "../src/capabilities/grades.ts"
+import { correctGrade, Grades } from "../src/capabilities/grades.ts"
 import {
   getSettings,
   type LearnerPreferences,
@@ -24,7 +24,7 @@ import {
 import { editSkillMap, type EditSkillMap, SkillMapEditor, SkillMaps } from "../src/capabilities/skillMap.ts"
 import { isAnthropicKey, KeyVault, lastFourOf } from "../src/ports/KeyVault.ts"
 import { ClientInteraction, CurrentPrincipal, LearnerStore, LearnerStoreLive, type Principal } from "../src/index.ts"
-import { MemoryTx } from "./memoryStore.ts"
+import { MemoryGrades, MemoryTx } from "./memoryStore.ts"
 import { course, everything, newCourse, requestServices, send, serverFor, tables, uuid } from "./world.ts"
 
 const KEY = Redacted.make(`sk-ant-api03-${"x".repeat(80)}WXYZ`)
@@ -126,7 +126,7 @@ const learner: Principal = { ...everything, client: "web", agent: "web" }
  */
 const learnerOf = (caller: Principal) =>
   Layer.mergeAll(
-    Layer.mergeAll(LearnerStoreLive, GradeBook.layer, Layer.succeed(CurrentPrincipal, caller)).pipe(
+    Layer.mergeAll(LearnerStoreLive, MemoryGrades, Layer.succeed(CurrentPrincipal, caller)).pipe(
       Layer.provideMerge(MemoryTx(caller))
     ),
     requestServices(caller),

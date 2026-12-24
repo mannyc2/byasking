@@ -1,18 +1,26 @@
-import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
+import { Array as Arr, Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
 import {
   type CourseId,
   type EventId,
   type EventRecord,
   findSkill,
   IdempotencyConflict,
+  type LearnerId,
   type LearnerProjection,
   project,
   PROJECTION_VERSION,
   QuotaExceeded,
   RateLimited,
+  type TutorEvent,
   WriteRefused
 } from "@tutor/domain"
-import type { LearnerChange, LearnerSnapshot, Principal } from "@tutor/core"
+import {
+  LearnerChange,
+  type LearnerDecision,
+  type LearnerRequest,
+  type LearnerSnapshot,
+  type Principal
+} from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { type DbError, dieOnDbError, LearnerDb } from "./db/client.ts"
 import { withEditedMaps } from "./editedMaps.ts"
@@ -26,50 +34,23 @@ import { ProjectionStore } from "./repos/projection.ts"
 import { RateGate } from "./repos/rateGate.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
 
-/**
- * What a decision sees: the projection and log before the write, the time, and the learner's time zone. Its sessions
- * are the open ones, not every one the log hasn't ended: it never hears that one was left idle.
- */
-export interface WriteContext {
-  readonly projection: LearnerProjection
-  readonly records: ReadonlyArray<EventRecord>
-  readonly seq: number
-  readonly now: DateTime.Utc
-  readonly timeZone: string
-  readonly snapshot: LearnerSnapshot
-}
-
-export interface Decision<A> {
-  readonly change: LearnerChange
-  /** The write's answer, from the state after its change. */
-  readonly respond: (after: WriteContext) => A
-}
-
-export interface WriteRequest<A, I> {
+export interface WriteRequest<I, A> extends LearnerRequest<I, A> {
   readonly principal: Principal
-  /** The caller's event id: the write's idempotency key. */
-  readonly key: EventId
-  readonly tool: string
-  /** The encoded arguments, hashed to tell a retry from a conflicting reuse of the key. */
-  readonly args: unknown
-  /** Encodes the answer for its retries, and decodes it when one comes. */
-  readonly output: Schema.Codec<A, I>
 }
 
 export interface WriteResult<A> {
   readonly output: A
   readonly replayed: boolean
-  readonly appended: ReadonlyArray<EventRecord>
-  readonly forgotCourse: Option.Option<CourseId>
+  /** The courses it changed: none, for a retry or a write with nothing to add. */
+  readonly changed: ReadonlyArray<CourseId>
   readonly seq: number
 }
 
-export type WriteError = DbError | IdempotencyConflict | RateLimited | QuotaExceeded
-
+type Refusal = IdempotencyConflict | RateLimited | QuotaExceeded
 const isRefusal = Schema.is(Schema.Union([IdempotencyConflict, RateLimited, QuotaExceeded]))
 
-/** Settles a write for a port: storage failures die, and what the write boundary refuses is a `WriteRefused`. */
-export const refusing = <A, E, R>(write: Effect.Effect<A, E | WriteError, R>): Effect.Effect<A, E | WriteRefused, R> =>
+/** Settles a write for its caller: storage failures die, and what the write boundary refuses is a `WriteRefused`. */
+const refusing = <A, E, R>(write: Effect.Effect<A, E | DbError | Refusal, R>): Effect.Effect<A, E | WriteRefused, R> =>
   Effect.mapError(dieOnDbError(write), (error) => (isRefusal(error) ? new WriteRefused({ reason: error }) : error))
 
 /** The part of the log a read looks at. Most look at none of it: the projection answers them. */
@@ -98,10 +79,10 @@ export class LearnerTx extends Context.Service<
     readonly refresh: Effect.Effect<boolean, DbError>
     /** Rebuilds the projection tables from the log: for a change the fold depends on, such as the time zone. */
     readonly rebuild: Effect.Effect<void, DbError>
-    readonly write: <A, I, E, R>(
-      request: WriteRequest<A, I>,
-      decide: (context: WriteContext) => Effect.Effect<Decision<A>, E, R>
-    ) => Effect.Effect<WriteResult<A>, E | WriteError, R>
+    readonly write: <I, A, E, R>(
+      request: WriteRequest<I, A>,
+      decide: (before: LearnerSnapshot) => Effect.Effect<LearnerDecision<A>, E | DbError | QuotaExceeded, R>
+    ) => Effect.Effect<WriteResult<A>, E | WriteRefused, R>
   }
 >()("@tutor/learner-store/tx/LearnerTx") {
   static readonly layer = Layer.effect(
@@ -123,20 +104,6 @@ export class LearnerTx extends Context.Service<
 
       const fold = (records: ReadonlyArray<EventRecord>, timeZone: string) =>
         withEditedMaps(project(records, rulesFor(timeZone)), records)
-
-      const contextOf = Effect.fnUntraced(function* (
-        principal: Principal,
-        records: ReadonlyArray<EventRecord>,
-        folded: LearnerProjection,
-        settings: { readonly timeZone: string; readonly nudgesEnabled: boolean },
-        now: DateTime.Utc
-      ) {
-        const { nudgesEnabled, timeZone } = settings
-        const projection = { ...folded, sessions: yield* projections.openSessions }
-        const seq = records.at(-1)?.seq ?? 0
-        const snapshot = { projection, records, settings: { timeZone, nudgesEnabled }, actor: actorOf(principal), now }
-        return { projection, records, seq, now, timeZone, snapshot } satisfies WriteContext
-      })
 
       const rebuild = transaction(
         Effect.gen(function* () {
@@ -166,101 +133,109 @@ export class LearnerTx extends Context.Service<
         return log === undefined ? withoutLog(snapshot) : { ...snapshot, records: yield* log }
       })
 
-      const write = <A, I, E, R>(
-        request: WriteRequest<A, I>,
-        decide: (context: WriteContext) => Effect.Effect<Decision<A>, E, R>
-      ): Effect.Effect<WriteResult<A>, E | WriteError, R> =>
-        transaction(
-          Effect.gen(function* () {
-            const { key, principal, tool } = request
-            const argsHash = yield* idempotency.argsHash(tool, request.args)
-            const seen = yield* idempotency.lookup({ key, tool, argsHash })
-            if (Option.isSome(seen)) {
-              const output = yield* Schema.decodeUnknownEffect(request.output)(seen.value).pipe(Effect.orDie)
-              return { output, replayed: true, appended: [], forgotCourse: Option.none(), seq: yield* journal.lastSeq }
-            }
-            // An event id older than the idempotency window still can't be appended twice.
-            if (yield* journal.hasEvent(key)) return yield* new IdempotencyConflict({ key })
-            yield* idempotency.prune
+      /** The learner once `records` are their log. The tables are already in step with it. */
+      const after = (before: LearnerSnapshot, records: ReadonlyArray<EventRecord>, folded: LearnerProjection) =>
+        Effect.map(projections.openSessions, (sessions): LearnerSnapshot => ({
+          ...before,
+          records,
+          projection: { ...folded, sessions }
+        }))
 
-            const limits = yield* LearnerLimits
-            yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
-            yield* gate.take("learner", limits.writesPerLearner)
+      const append = Effect.fnUntraced(function* (
+        eventId: EventId,
+        learnerId: LearnerId,
+        before: LearnerSnapshot,
+        events: ReadonlyArray<TutorEvent>
+      ) {
+        // Only a course or a skill the learner hasn't had yet counts: an edited map enrols its course again.
+        const seeds = events.flatMap((e) => (e._tag === "Enrolled" ? [e] : []))
+        const added = {
+          events: events.length,
+          enrolments: seeds.filter((e) => !HashMap.has(before.projection.courses, e.courseId)).length,
+          skills: seeds
+            .flatMap(({ courseId, skills }) => skills.map(({ id }) => findSkill(before.projection, courseId, id)))
+            .filter(Option.isNone).length
+        }
+        const limits = yield* LearnerLimits
+        const used = yield* settingsRepo.counters
+        const quota =
+          checkQuota("events", used.events, added.events, limits.maxEvents) ??
+          checkQuota("enrolments", used.enrolments, added.enrolments, limits.maxEnrolments) ??
+          checkQuota("skills", used.skills, added.skills, limits.maxSkills)
+        if (quota !== null) return yield* quota
+        if (events.length === 0) return before
 
-            const settings = yield* settingsRepo.getSettings
-            const beforeRecords = yield* journal.readAll
-            const now = yield* DateTime.now
-            const before = yield* contextOf(
-              principal,
-              beforeRecords,
-              fold(beforeRecords, settings.timeZone),
-              settings,
-              now
-            )
-            const { change, respond } = yield* decide(before)
+        const { actor, now, records, settings } = before
+        const appended = yield* journal.append({ eventId, actor, occurredAt: now, events })
+        const all = [...records, ...appended]
+        const folded = fold(all, settings.timeZone)
+        yield* projections.persist(folded, events)
+        yield* outbox.enqueueFacts(learnerId, appended)
+        yield* settingsRepo.addCounts(added)
+        return yield* after(before, all, folded)
+      })
 
-            let appended: ReadonlyArray<EventRecord> = []
-            let forgotCourse: Option.Option<CourseId> = Option.none()
-            let after = before
+      const forgetCourse = Effect.fnUntraced(function* (before: LearnerSnapshot, courseId: CourseId) {
+        yield* journal.forgetCourse(courseId)
+        const gone = yield* transcripts.forgetCourse(courseId)
+        yield* projections.forgetCourse(courseId)
+        const records = yield* journal.readAll
+        const folded = fold(records, before.settings.timeZone)
+        yield* settingsRepo.setCounts({
+          events: records.length,
+          enrolments: HashMap.size(folded.courses),
+          skills: HashMap.size(folded.skills)
+        })
+        yield* settingsRepo.addCounts({ turns: -gone.turns, turnBytes: -gone.bytes })
+        return yield* after(before, records, folded)
+      })
 
-            if (change._tag === "Append") {
-              // Only a course or a skill the learner hasn't had yet counts: an edited map enrols its course again.
-              const enrolled = change.events.flatMap((e) =>
-                e._tag === "Enrolled" && !HashMap.has(before.projection.courses, e.courseId) ? [e] : []
-              )
-              const newSkills = change.events.reduce(
-                (n, e) =>
-                  e._tag === "Enrolled"
-                    ? n + e.skills.filter((s) => Option.isNone(findSkill(before.projection, e.courseId, s.id))).length
-                    : n,
-                0
-              )
-              const counters = yield* settingsRepo.counters
-              const quota =
-                checkQuota("events", counters.events, change.events.length, limits.maxEvents) ??
-                checkQuota("enrolments", counters.enrolments, enrolled.length, limits.maxEnrolments) ??
-                checkQuota("skills", counters.skills, newSkills, limits.maxSkills)
-              if (quota !== null) return yield* quota
+      const write: LearnerTx["Service"]["write"] = ({ input, operation, output, principal, value }, decide) => {
+        const key = value.eventId
+        const answers = Schema.toCodecJson(output)
+        return Effect.gen(function* () {
+          const args = yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value))
+          // Hashed, to tell a retry from another use of the key.
+          const argsHash = yield* idempotency.argsHash(operation, args)
+          const seen = yield* idempotency.lookup({ key, tool: operation, argsHash })
+          if (Option.isSome(seen)) {
+            const first = yield* Effect.orDie(Schema.decodeUnknownEffect(answers)(seen.value))
+            return { output: first, replayed: true, changed: [], seq: yield* journal.lastSeq }
+          }
+          // An event id older than the idempotency window still can't be appended twice.
+          if (yield* journal.hasEvent(key)) return yield* new IdempotencyConflict({ key })
+          yield* idempotency.prune
 
-              appended = yield* journal.append({
-                eventId: key,
-                actor: actorOf(principal),
-                occurredAt: now,
-                events: change.events
-              })
-              if (appended.length > 0) {
-                const records = [...beforeRecords, ...appended]
-                const folded = fold(records, settings.timeZone)
-                yield* projections.persist(
-                  folded,
-                  appended.map((r) => r.event)
-                )
-                after = yield* contextOf(principal, records, folded, settings, now)
-              }
-              yield* outbox.enqueueFacts(settings.learnerId, appended)
-              yield* settingsRepo.addCounts({ events: appended.length, enrolments: enrolled.length, skills: newSkills })
-            } else {
-              forgotCourse = Option.some(change.courseId)
-              yield* journal.forgetCourse(change.courseId)
-              const gone = yield* transcripts.forgetCourse(change.courseId)
-              yield* projections.forgetCourse(change.courseId)
-              const remaining = yield* journal.readAll
-              after = yield* contextOf(principal, remaining, fold(remaining, settings.timeZone), settings, now)
-              yield* settingsRepo.setCounts({
-                events: remaining.length,
-                enrolments: HashMap.size(after.projection.courses),
-                skills: HashMap.size(after.projection.skills)
-              })
-              yield* settingsRepo.addCounts({ turns: -gone.turns, turnBytes: -gone.bytes })
-            }
-            if (appended.length > 0 || Option.isSome(forgotCourse)) yield* reminders.reschedule
+          const limits = yield* LearnerLimits
+          yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
+          yield* gate.take("learner", limits.writesPerLearner)
 
-            const output = respond(after)
-            const result = yield* Schema.encodeEffect(request.output)(output).pipe(Effect.orDie)
-            yield* idempotency.save({ key, tool, argsHash, result })
-            return { output, replayed: false, appended, forgotCourse, seq: after.seq }
+          const { learnerId, nudgesEnabled, timeZone } = yield* settingsRepo.getSettings
+          const records = yield* journal.readAll
+          const before: LearnerSnapshot = {
+            projection: { ...fold(records, timeZone), sessions: yield* projections.openSessions },
+            records,
+            settings: { timeZone, nudgesEnabled },
+            actor: actorOf(principal),
+            now: yield* DateTime.now
+          }
+          const { change, reply } = yield* decide(before)
+          const done = yield* LearnerChange.$match(change, {
+            Append: ({ events }) => append(key, learnerId, before, events),
+            ForgetCourse: ({ courseId }) => forgetCourse(before, courseId)
           })
-        ).pipe(Effect.withSpan("LearnerTx.write", { attributes: { tool: request.tool } }))
+          const changed = LearnerChange.$match(change, {
+            Append: ({ events }) => Arr.dedupe(events.map((e) => e.courseId)),
+            ForgetCourse: ({ courseId }) => [courseId]
+          })
+          if (changed.length > 0) yield* reminders.reschedule
+
+          const answer = reply(done)
+          const result = yield* Effect.orDie(Schema.encodeEffect(answers)(answer))
+          yield* idempotency.save({ key, tool: operation, argsHash, result })
+          return { output: answer, replayed: false, changed, seq: done.records.at(-1)?.seq ?? 0 }
+        }).pipe(transaction, refusing, Effect.withSpan("LearnerTx.write", { attributes: { tool: operation } }))
+      }
 
       return LearnerTx.of({ read, refresh, rebuild, write })
     })

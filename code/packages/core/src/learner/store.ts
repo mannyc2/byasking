@@ -21,27 +21,15 @@ export const LearnerStoreLive = Layer.effect(
         Effect.fromResult(view(snapshot, rules))
       )
 
-    /** A write under its operation's name, with its input and answer as the JSON a retry is matched and answered by. */
-    const write = <I extends { readonly eventId: EventId }, A>(
-      operation: string,
-      input: Schema.Codec<I, unknown>,
-      output: Schema.Codec<A, unknown>
-    ) => {
-      const encode = Schema.encodeEffect(Schema.toCodecJson(input))
-      const answer = Schema.toCodecJson(output)
-      return <E>(value: I, decide: (rules: MasteryRules) => LearnerWrite<A, E>["decide"]) =>
-        Effect.gen(function* () {
-          const json = yield* Effect.orDie(encode(value))
-          const rules = yield* MasteryPolicy
-          return yield* tx.write({
-            eventId: value.eventId,
-            operation,
-            input: json,
-            output: answer,
-            decide: decide(rules)
-          })
-        })
-    }
+    /** A write under its operation's name. */
+    const write =
+      <I extends { readonly eventId: EventId }, A>(
+        operation: string,
+        input: Schema.Codec<I, unknown>,
+        output: Schema.Codec<A, unknown>
+      ) =>
+      <E>(value: I, decide: (rules: MasteryRules) => LearnerWrite<I, A, E>["decide"]) =>
+        Effect.flatMap(MasteryPolicy, (rules) => tx.write({ operation, input, output, value, decide: decide(rules) }))
     const create = write("create_course", CreateCourse, CourseCreated)
     const remove = write("delete_course", DeleteCourse, Schema.Void)
     const start = write("start_session", StartSession, SessionStartedView)

@@ -237,10 +237,10 @@ const rowsInMemory = Effect.gen(function* () {
       Effect.gen(function* () {
         const seen = yield* look
         const answer = yield* tx.write({
-          eventId: value.eventId,
           operation,
-          input: yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value)),
-          output: Schema.toCodecJson(output),
+          input,
+          output,
+          value,
           decide: (before) =>
             Result.map(decide(seen, before), (decided) => ({
               change: LearnerChange.Append({ events: decided.events }),

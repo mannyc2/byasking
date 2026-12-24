@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Result, Schema } from "effect"
+import { Context, Effect, Option, Result, Schema } from "effect"
 import { defineContract } from "@tutor/capability"
 import {
   checkHistory,
@@ -13,7 +13,7 @@ import {
 import { CorrectionReason, decideCorrectGrade, type GradeCorrection } from "@tutor/domain/deciders/correctGrade"
 import { Declared, writeRefusals } from "../declared.ts"
 import { latest, standing } from "../learner/read.ts"
-import { LearnerChange, type LearnerSnapshot, LearnerTx } from "../ports/LearnerStore.ts"
+import type { LearnerSnapshot } from "../ports/LearnerStore.ts"
 import { SkillStanding } from "../views.ts"
 
 export const CorrectGrade = Schema.Struct({
@@ -25,9 +25,6 @@ export const CorrectGrade = Schema.Struct({
 })
 export type CorrectGrade = typeof CorrectGrade.Type
 
-/** A correction's arguments as its idempotency record hashes them, the same in every store. */
-export const encodeCorrectGrade = Schema.encodeSync(Schema.toCodecJson(CorrectGrade))
-
 export const GradeCorrected = Schema.Struct({
   ...SkillStanding.fields,
   /** Where the check is recorded now. A later correction names this id. */
@@ -36,7 +33,6 @@ export const GradeCorrected = Schema.Struct({
   to: Outcome
 })
 export type GradeCorrected = typeof GradeCorrected.Type
-export const GradeCorrectedJson = Schema.toCodecJson(GradeCorrected)
 
 /** Where the learner's corrections of their grades are kept, beside their checks. */
 export class GradeBook extends Context.Service<
@@ -46,31 +42,7 @@ export class GradeBook extends Context.Service<
       input: CorrectGrade
     ) => Effect.Effect<GradeCorrected, UnknownCheck | TextRejected | WriteRefused>
   }
->()("@tutor/core/capabilities/grades/GradeBook") {
-  /**
-   * Corrections through the atomic `LearnerTx`: the events go in, and a retry with the same eventId gets the first
-   * answer. A store that also keeps the audit record runs {@link correctionWrite} in its own transaction.
-   */
-  static readonly layer = Layer.effect(
-    GradeBook,
-    Effect.map(LearnerTx, (tx) =>
-      GradeBook.of({
-        correctGrade: (input) =>
-          tx.write({
-            eventId: input.eventId,
-            operation: "correct_grade",
-            input: encodeCorrectGrade(input),
-            output: GradeCorrectedJson,
-            decide: (before) =>
-              Result.map(correctionWrite(input, before), ({ events, reply }) => ({
-                change: LearnerChange.Append({ events }),
-                reply
-              }))
-          })
-      })
-    )
-  )
-}
+>()("@tutor/core/capabilities/grades/GradeBook") {}
 
 /** What a correction appends, the audit record it leaves, and its answer once it's in. */
 export interface CorrectionWrite {

@@ -1,6 +1,6 @@
-import { Context, Effect, HashMap, Layer, Option, Schema } from "effect"
+import { Context, Effect, HashMap, Layer, Option } from "effect"
 import { and, eq, inArray } from "drizzle-orm"
-import { findSkill, type LearnerProjection, Level, type TutorEvent, WriteRefused } from "@tutor/domain"
+import { findSkill, type LearnerProjection, Level, type TutorEvent, type WriteRefused } from "@tutor/domain"
 import {
   currentSkillMap,
   decideEditSkillMap,
@@ -11,7 +11,7 @@ import { LearnerChange, type Principal } from "@tutor/core"
 import { EditSkillMap, SkillMapView, toSkillMapEdit } from "@tutor/core/capabilities/skillMap"
 import { LearnerDb } from "../db/client.ts"
 import { skillState } from "../db/schema.ts"
-import { LearnerTx, refusing } from "../tx.ts"
+import { LearnerTx } from "../tx.ts"
 
 /**
  * An edit as the log keeps it: the course enrolled again at the next version with its whole new map, and each part of
@@ -35,8 +35,6 @@ const eventsFor = (projection: LearnerProjection, edited: SkillMapEdited): Reado
   })
   return [{ _tag: "Enrolled", courseId, title, version: edited.version, skills: edited.skills }, ...placed]
 }
-
-const encodeArgs = (input: EditSkillMap) => Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(EditSkillMap))(input))
 
 /** The map as it stands, for an edit that changed nothing: the decider has seen the course, at this version. */
 const unchanged = (projection: LearnerProjection, { courseId, expectedVersion }: EditSkillMap): SkillMapView => ({
@@ -74,26 +72,24 @@ export class SkillMapsRepo extends Context.Service<
 
       const edit = Effect.fn("SkillMapsRepo.edit")(function* (principal: Principal, input: EditSkillMap) {
         const { courseId, expectedVersion } = input
-        const request = { principal, key: input.eventId, tool: "edit_skill_map", output: SkillMapView }
-        const result = yield* tx
-          .write({ ...request, args: yield* encodeArgs(input) }, ({ projection }) =>
-            Effect.gen(function* () {
-              const command = { courseId, expectedVersion, edit: toSkillMapEdit(input.edit) }
-              const [edited] = yield* Effect.fromResult(decideEditSkillMap(projection, command))
-              if (edited === undefined) {
-                return { change: LearnerChange.Append({ events: [] }), respond: () => unchanged(projection, input) }
-              }
-              if (edited.removed.length > 0) {
-                yield* db
-                  .delete(skillState)
-                  .where(and(eq(skillState.courseId, courseId), inArray(skillState.skillId, [...edited.removed])))
-              }
-              const view: SkillMapView = { courseId, version: edited.version, skills: edited.skills }
-              return { change: LearnerChange.Append({ events: eventsFor(projection, edited) }), respond: () => view }
-            })
-          )
-          .pipe(refusing)
-        return { map: result.output, seq: result.seq, replayed: result.replayed || result.appended.length === 0 }
+        const { changed, output, seq } = yield* tx.write(
+          { principal, operation: "edit_skill_map", input: EditSkillMap, output: SkillMapView, value: input },
+          Effect.fnUntraced(function* ({ projection }) {
+            const command = { courseId, expectedVersion, edit: toSkillMapEdit(input.edit) }
+            const [edited] = yield* Effect.fromResult(decideEditSkillMap(projection, command))
+            if (edited === undefined) {
+              return { change: LearnerChange.Append({ events: [] }), reply: () => unchanged(projection, input) }
+            }
+            if (edited.removed.length > 0) {
+              yield* db
+                .delete(skillState)
+                .where(and(eq(skillState.courseId, courseId), inArray(skillState.skillId, [...edited.removed])))
+            }
+            const view: SkillMapView = { courseId, version: edited.version, skills: edited.skills }
+            return { change: LearnerChange.Append({ events: eventsFor(projection, edited) }), reply: () => view }
+          })
+        )
+        return { map: output, seq, replayed: changed.length === 0 }
       })
 
       return SkillMapsRepo.of({ edit })

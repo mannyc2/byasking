@@ -68,6 +68,7 @@ export class LearnerStore extends Context.Service<
 
 /** The learner's data at one moment, as the caller may see it. */
 export interface LearnerSnapshot {
+  /** Its sessions are the open ones, not every one the log hasn't ended: it never hears that one was left idle. */
   readonly projection: LearnerProjection
   /** Every event, by seq. */
   readonly records: ReadonlyArray<EventRecord>
@@ -90,13 +91,18 @@ export interface LearnerDecision<A> {
   readonly reply: (after: LearnerSnapshot) => A
 }
 
-export interface LearnerWrite<A, E> {
+/** A write by its name, its input and its answer. */
+export interface LearnerRequest<I, A> {
   /** Names this write. Sent again with the same operation and input, it gives its first answer and changes nothing. */
-  readonly eventId: EventId
   readonly operation: string
-  readonly input: Schema.Json
+  readonly input: Schema.Codec<I, unknown>
   /** Stores the answer for a retry to get back. */
-  readonly output: Schema.Codec<A, Schema.Json>
+  readonly output: Schema.Codec<A, unknown>
+  /** The input itself. Its `eventId` is what tells a retry from a new write. */
+  readonly value: I & { readonly eventId: EventId }
+}
+
+export interface LearnerWrite<I, A, E> extends LearnerRequest<I, A> {
   /** Pure, so it can run inside a synchronous transaction. */
   readonly decide: (before: LearnerSnapshot) => Result.Result<LearnerDecision<A>, E>
 }
@@ -109,6 +115,6 @@ export class LearnerTx extends Context.Service<
   LearnerTx,
   {
     readonly read: Effect.Effect<LearnerSnapshot>
-    readonly write: <A, E>(write: LearnerWrite<A, E>) => Effect.Effect<A, E | WriteRefused>
+    readonly write: <I, A, E>(write: LearnerWrite<I, A, E>) => Effect.Effect<A, E | WriteRefused>
   }
 >()("@tutor/core/ports/LearnerStore/LearnerTx") {}

@@ -8,7 +8,7 @@ import { LearnerDb } from "../db/client.ts"
 import { diagrams } from "../db/schema.ts"
 import { utc } from "../db/time.ts"
 import { LiveHub } from "../live.ts"
-import { LearnerTx, refusing } from "../tx.ts"
+import { LearnerTx } from "../tx.ts"
 
 const encodeBody = Schema.encodeEffect(DiagramBody)
 const decodeBody = Schema.decodeUnknownEffect(DiagramBody)
@@ -66,19 +66,16 @@ export class DiagramsRepo extends Context.Service<
 
       const rowsFor = (principal: Principal): DiagramRows => ({
         write: ({ decide, input, keep, look, operation, output, value }) =>
-          Effect.gen(function* () {
-            const args = yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value))
-            const written = yield* tx
-              .write({ principal, key: value.eventId, tool: operation, args, output }, (before) =>
-                Effect.gen(function* () {
-                  const { answer, events } = yield* Effect.fromResult(decide(yield* look, before))
-                  yield* keep(answer)
-                  return { change: LearnerChange.Append({ events }), respond: () => answer }
-                })
-              )
-              .pipe(refusing)
-            return { answer: written.output, replayed: written.replayed }
-          }),
+          Effect.map(
+            tx.write({ principal, operation, input, output, value }, (before) =>
+              Effect.gen(function* () {
+                const { answer, events } = yield* Effect.fromResult(decide(yield* look, before))
+                yield* keep(answer)
+                return { change: LearnerChange.Append({ events }), reply: () => answer }
+              })
+            ),
+            (written) => ({ answer: written.output, replayed: written.replayed })
+          ),
         get,
         listForCourse,
         countIn: (courseId) => Effect.orDie(db.$count(diagrams, eq(diagrams.courseId, courseId))),
