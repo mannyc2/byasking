@@ -2,7 +2,6 @@ import { Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { BeatsRepo } from "./repos/beats.ts"
 import { DiagramsRepo } from "./repos/diagrams.ts"
-import { SkillMapsRepo } from "./repos/skillMaps.ts"
 import { Reminders } from "./reminders.ts"
 import { CredentialsRepo } from "./repos/credentials.ts"
 import { EventJournal } from "./repos/events.ts"
@@ -31,10 +30,10 @@ export const learnerRepositories = Layer.mergeAll(
 )
 
 /**
- * The stage, the diagrams and the skill maps: written through the same transaction as the log, on the same database.
+ * The stage and the diagrams: written through the same transaction as the log, on the same database.
  * Diagrams announce themselves on the live sockets, so these need the object's `LiveHub`.
  */
-export const learnerBoard = Layer.mergeAll(BeatsRepo.layer, DiagramsRepo.layer, SkillMapsRepo.layer)
+export const learnerBoard = Layer.mergeAll(BeatsRepo.layer, DiagramsRepo.layer)
 
 /**
  * The repositories, the write boundary and the board, with Web Crypto. Needs the database (`LearnerDb`), the analytics

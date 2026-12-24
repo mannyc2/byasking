@@ -4,7 +4,6 @@ import {
   DiagramId,
   IdempotencyConflict,
   InvalidSkillMap,
-  QuotaExceeded,
   SessionClosed,
   SkillId,
   TextRejected,
@@ -59,9 +58,6 @@ export const BoardExport = Schema.Struct({
 })
 export type BoardExport = typeof BoardExport.Type
 
-/** An edit, with what the live sockets need to hear about it. */
-export const SkillMapEditResult = Schema.Struct({ map: SkillMapView, seq: Schema.Int, replayed: Schema.Boolean })
-
 /**
  * The learner's stage, diagrams and skill maps: what `StageStore`, `DiagramStore` and
  * `SkillMapEditor` need of the object, and the export of all of it.
@@ -106,12 +102,11 @@ export const BoardMethods = {
     Schema.Struct({ courseId: CourseId, skillId: Schema.NullOr(SkillId) }),
     Schema.Array(StoredDiagram)
   ),
-  editSkillMap: method(withInput(EditSkillMap), SkillMapEditResult, [
+  editSkillMap: method(withInput(EditSkillMap), SkillMapView, [
     UnknownCourse,
     UnknownSkill,
     VersionConflict,
     InvalidSkillMap,
-    QuotaExceeded,
     TextRejected,
     WriteRefused
   ]),

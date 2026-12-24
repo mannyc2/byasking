@@ -23,7 +23,6 @@ import {
 } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { type DbError, dieOnDbError, LearnerDb } from "./db/client.ts"
-import { withEditedMaps } from "./editedMaps.ts"
 import { checkQuota, LearnerLimits } from "./limits.ts"
 import { Reminders } from "./reminders.ts"
 import { EventJournal } from "./repos/events.ts"
@@ -99,11 +98,10 @@ export class LearnerTx extends Context.Service<
       const reminders = yield* Reminders
       const transcripts = yield* TranscriptRepo
 
-      const rulesFor = (timeZone: string) => ({ schedule: scheduler.next, defaultTimeZone: timeZone })
       const actorOf = ({ agent, client, tokenId }: Principal) => ({ client, tokenId, agent })
 
       const fold = (records: ReadonlyArray<EventRecord>, timeZone: string) =>
-        withEditedMaps(project(records, rulesFor(timeZone)), records)
+        project(records, { schedule: scheduler.next, defaultTimeZone: timeZone })
 
       const rebuild = transaction(
         Effect.gen(function* () {

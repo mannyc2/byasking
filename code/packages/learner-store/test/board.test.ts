@@ -204,6 +204,9 @@ describe("edit_skill_map, over the learner's object", () => {
       { skillId: linear, name: "Linear equations", level: 2, prerequisites: [VARS] },
       { skillId: quadratic, name: "Quadratics", level: 2, prerequisites: [VARS] }
     ])
+    // The split skill's row goes with it, so no reminder counts a skill the map no longer has.
+    const rows = query<{ id: string }>("SELECT skill_id AS id FROM skill_state ORDER BY id")
+    expect((yield* rows).map((r) => r.id)).toEqual([linear, quadratic, VARS])
     // An edited map enrols nobody in anything new: only the skills the split made count.
     expect(yield* counts).toEqual({ enrolment_count: 1, skill_count: 4 })
     // A deploy that rebuilds the tables from the log lands on the same map.

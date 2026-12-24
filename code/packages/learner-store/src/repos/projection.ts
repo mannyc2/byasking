@@ -107,6 +107,14 @@ export class ProjectionStore extends Context.Service<
         }
       })
 
+      /** Drops the rows of the skills a course's map no longer has. */
+      const dropSkills = (projection: LearnerProjection, courseId: CourseId) => {
+        const kept = skillsOf(projection, courseId).map((skill) => skill.skillId)
+        return db
+          .delete(skillState)
+          .where(and(eq(skillState.courseId, courseId), not(isOneOf(skillState.skillId, kept))))
+      }
+
       const persist = Effect.fn("ProjectionStore.persist")(function* (
         projection: LearnerProjection,
         events: ReadonlyArray<TutorEvent>
@@ -115,6 +123,7 @@ export class ProjectionStore extends Context.Service<
           const course = HashMap.get(projection.courses, courseId)
           if (Option.isSome(course)) yield* saveCourse(projection, course.value)
         }
+        for (const event of events) if (event._tag === "Enrolled") yield* dropSkills(projection, event.courseId)
         yield* saveSkills(new Set(events.flatMap((e) => changedBy(projection, e))))
       })
 

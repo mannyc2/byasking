@@ -79,8 +79,6 @@ export const learnerPorts = (client: LearnerClient, principal: Principal) => {
       get: (diagramId) => client.getDiagram({ diagramId }),
       listForCourse: (courseId, skillId) => client.listDiagrams({ courseId, skillId: skillId ?? null })
     }),
-    skillMaps: SkillMapEditor.of({
-      edit: (input) => Effect.map(client.editSkillMap({ principal, input }), ({ map }) => map)
-    })
+    skillMaps: SkillMapEditor.of({ edit: forCaller(client.editSkillMap) })
   }
 }

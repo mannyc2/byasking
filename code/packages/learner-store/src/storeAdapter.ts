@@ -30,7 +30,7 @@ import { LearnerTx, type LogRead, type WriteResult } from "./tx.ts"
 import type { HandlersOf } from "./wire.ts"
 
 /** A write's answer, once the live pages have heard which courses it changed. */
-const announcing =
+export const announcing =
   (onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>) =>
   <A, E>(write: Effect.Effect<WriteResult<A>, E>): Effect.Effect<A, E> =>
     write.pipe(
