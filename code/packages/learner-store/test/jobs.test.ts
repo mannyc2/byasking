@@ -2,10 +2,24 @@ import { describe, expect } from "@effect/vitest"
 import { DateTime, Duration, Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { JobId } from "@tutor/domain"
-import { client, fakeSocket, LEARNER, receivedBy, Recorded, TestLearner } from "./support.ts"
+import { StartJobRequest } from "@tutor/core"
+import { JobRepo } from "../src/index.ts"
+import {
+  ALGEBRA,
+  client,
+  enroll,
+  fakeSocket,
+  key,
+  LEARNER,
+  principal,
+  receivedBy,
+  Recorded,
+  TestLearner
+} from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
-const start = (ttlMs: number | null = null) => client.startJob({ kind: "import", ttlMs, statusMessage: "Queued" })
+const start = (ttl?: Duration.Duration) =>
+  JobRepo.use((jobs) => jobs.start({ kind: "import", statusMessage: "Queued", ...(ttl === undefined ? {} : { ttl }) }))
 
 const test = testOver(TestLearner)
 
@@ -40,7 +54,7 @@ describe("jobs", () => {
   })
 
   test("are gone after their TTL, and unknown ids are refused", function* () {
-    const job = yield* start(60_000)
+    const job = yield* start(Duration.minutes(1))
     const kept = yield* start()
     yield* TestClock.adjust(Duration.minutes(1))
     expect(yield* Effect.flip(client.getJob({ jobId: job.jobId }))).toMatchObject({
@@ -53,9 +67,17 @@ describe("jobs", () => {
   })
 
   test("tell the live sockets each time one moves", function* () {
+    yield* enroll(1)
     const socket = fakeSocket({ learnerId: LEARNER, tokenId: "tok_a", courseId: null })
     yield* Recorded.use((r) => Ref.set(r.sockets, [socket]))
-    const job = yield* start()
+    const job = yield* client.startImportJob({
+      principal,
+      request: StartJobRequest.cases.ImportSession.make({
+        eventId: key(2),
+        courseId: ALGEBRA,
+        externalSessionId: "conv-1"
+      })
+    })
     yield* client.cancelJob({ jobId: job.jobId })
     expect(receivedBy(socket)).toEqual([
       { _tag: "JobChanged", jobId: job.jobId, status: "working" },

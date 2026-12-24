@@ -5,10 +5,8 @@
  */
 import { Schema } from "effect"
 import { DiagramBody } from "@tutor/diagram/types"
-import { DiagramId, DiagramRevision } from "@tutor/domain"
+import { Count, DiagramId, DiagramRevision } from "@tutor/domain"
 import { HostedBeat } from "./beat.ts"
-
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 /** How near the month's budget is to its end: 80% used, or all of it. */
 export const SpendLevel = Schema.Literals(["warning", "exhausted"])

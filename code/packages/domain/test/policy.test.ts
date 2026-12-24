@@ -3,16 +3,16 @@ import { Arbitrary, DateTime, Effect, Result, Schema } from "effect"
 import {
   canRaise,
   CheckKind,
+  checkTimeZone,
   defaultMasteryRules,
   type Evidence,
-  isTimeZone,
   Level,
   localDay,
   MasteryPolicy,
   Outcome,
   rating
 } from "../src/index.ts"
-import { day, level } from "./fixtures.ts"
+import { day, failureOf, level } from "./fixtures.ts"
 
 /** A correct, unprompted practice check at a moment, dated in UTC unless told otherwise. */
 const ev = (over: Partial<Evidence> = {}, at = day(14)): Evidence => ({
@@ -140,6 +140,15 @@ describe("localDay", () => {
     expect(localDay(day(16, 2), "America/New_York")).toBe("2026-12-15")
     expect(localDay(day(16, 2), "Asia/Tokyo")).toBe("2026-12-16")
     expect(localDay(day(16, 2), "Mars/Olympus")).toBe("2026-12-16")
-    expect([isTimeZone("Europe/Paris"), isTimeZone("Mars/Olympus")]).toEqual([true, false])
+  })
+})
+
+describe("checkTimeZone", () => {
+  it("takes an IANA zone, and refuses anything else as the time zone it was sent as", () => {
+    expect(checkTimeZone("Europe/Paris")).toEqual(Result.succeed("Europe/Paris"))
+    expect(failureOf(checkTimeZone("Mars/Olympus"))).toMatchObject({
+      field: "timeZone",
+      reason: "it isn't an IANA time zone such as Europe/Paris"
+    })
   })
 })

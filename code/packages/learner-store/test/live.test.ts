@@ -10,17 +10,7 @@ import {
   MAX_LIVE_SOCKETS,
   readLiveRequest
 } from "../src/index.ts"
-import {
-  ALGEBRA,
-  enroll,
-  execute,
-  fakeSocket,
-  LEARNER,
-  principal,
-  receivedBy,
-  Recorded,
-  TestLearner
-} from "./support.ts"
+import { ALGEBRA, enroll, fakeSocket, LEARNER, principal, receivedBy, Recorded, TestLearner } from "./support.ts"
 import { test } from "../../domain/test/effectTest.ts"
 
 const following = (courseId: CourseId | null): LiveAttachment => ({
@@ -105,8 +95,8 @@ describe("LiveHub on the learner's object", () => {
       const geometry = fakeSocket(following(GEOMETRY))
       const everything = fakeSocket(following(null))
       yield* Recorded.use((r) => Ref.set(r.sockets, [algebra, geometry, everything]))
-      yield* execute(1, enroll())
-      yield* execute(2, enroll(GEOMETRY))
+      yield* enroll(1)
+      yield* enroll(2, GEOMETRY)
       expect(receivedBy(everything)).toEqual([
         { _tag: "ProjectionChanged", courseId: "algebra", seq: 1 },
         { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }

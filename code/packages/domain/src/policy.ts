@@ -1,5 +1,6 @@
 import { Context, DateTime, Option, Result } from "effect"
 import { type CheckKind, type Confidence, Level, type Outcome, type Rating } from "./check.ts"
+import { TextRejected } from "./errors.ts"
 
 /** What a raise asks for, counted over the correct checks since the last level change. */
 export interface RaiseRule {
@@ -103,7 +104,11 @@ export const rating = (check: RatedCheck, current: Level): Rating =>
         ? "easy"
         : "good"
 
-export const isTimeZone = (zone: string): boolean => Option.isSome(DateTime.zoneMakeNamed(zone))
+/** The time zone, if there is one by that name. */
+export const checkTimeZone = (timeZone: string): Result.Result<string, TextRejected> =>
+  Option.isSome(DateTime.zoneMakeNamed(timeZone))
+    ? Result.succeed(timeZone)
+    : Result.fail(new TextRejected({ field: "timeZone", reason: "it isn't an IANA time zone such as Europe/Paris" }))
 
 /** The local calendar day of an instant in a named IANA zone, or in UTC for an unknown zone. */
 export const localDay = (at: DateTime.Utc, timeZone: string): string =>

@@ -93,7 +93,7 @@ describe("decideCheck", () => {
 })
 
 describe("decideLevelChange", () => {
-  const change = { session, skillId: a, expectedLevel: level(0), to: level(1), today: "2026-12-01" }
+  const change = { session, skillId: a, expectedLevel: level(0), to: level(1) }
   const earned = stateOf([enrolled, started, check(), check({ checkId: uuid(901) })])
 
   it("moves up one earned level at a time", () => {

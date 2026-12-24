@@ -7,6 +7,7 @@ import { StageSteer } from "@tutor/domain/beat"
 import { Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import { Locator, Play, TestHost } from "effect/ui/testing"
+import { MemoryStage } from "../../../../packages/core/test/memoryStage.ts"
 import { layerServices } from "../../src/main.ts"
 import { SessionScreen } from "../../src/screens/SessionScreen.ts"
 import { AudioLog } from "../../src/services/audio.ts"
@@ -146,7 +147,7 @@ export const tutorApi = Effect.gen(function* () {
 })
 
 /** The session's store, with one open session of Geometry's area. */
-export const stageStore = StageStore.inMemory([{ sessionId, courseId, skills: [SkillId.make("area")] }])
+export const stageStore = MemoryStage([{ sessionId, courseId, skills: [SkillId.make("area")] }])
 
 /** Everything `index.ts` gives the app, over the fake API, with sockets the test opens and drops. */
 export const onPhone = (http: Layer.Layer<HttpClient.HttpClient>, dialled?: (socket: FakeSocket) => void) => {

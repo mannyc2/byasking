@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Exit } from "effect"
 import { JobId } from "@tutor/domain"
 import { LearnerMethods, LearnerObject, serve } from "../src/index.ts"
-import { client, enroll, key, principal, TestLearner } from "./support.ts"
+import { ALGEBRA, client, enroll, key, principal, TestLearner } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const test = testOver(TestLearner)
@@ -15,14 +15,12 @@ describe("the Learner object's call boundary", () => {
     expect(error.message).toContain("Fix:")
   })
 
-  test("encodes successes for the stub: plain JSON, times as epoch milliseconds", function* () {
-    const wire = yield* LearnerObject.use((o) =>
-      o.call("execute", { principal, key: key(1), command: { ...enroll(), title: "Algebra" } })
-    )
-    expect(wire).toMatchObject({ _tag: "Success", value: { seq: 1, events: [{ _tag: "Enrolled", version: 1 }] } })
-    const started = yield* LearnerObject.use((o) =>
-      o.call("startJob", { kind: "import", ttlMs: null, statusMessage: null })
-    )
+  test("encodes successes for the stub as plain JSON, times included", function* () {
+    yield* enroll(1)
+    const course = yield* LearnerObject.use((o) => o.call("getCourse", { principal, input: { courseId: ALGEBRA } }))
+    expect(course).toMatchObject({ _tag: "Success", value: { title: "Algebra", version: 1 } })
+    const request = { _tag: "ImportSession", eventId: key(2), courseId: ALGEBRA, externalSessionId: "conv-1" }
+    const started = yield* LearnerObject.use((o) => o.call("startImportJob", { principal, request }))
     expect(started).toMatchObject({
       _tag: "Success",
       value: { createdAt: "1970-01-01T00:00:00.000Z", status: "working" }
@@ -38,8 +36,9 @@ describe("the Learner object's call boundary", () => {
 
   it.effect("serve encodes only what the method declares", () =>
     Effect.gen(function* () {
-      const handler = serve(LearnerMethods.setNudges, () => Effect.void)
-      expect(yield* handler({ enabled: true })).toEqual({ _tag: "Success", value: undefined })
+      const handler = serve(LearnerMethods.deleteCourse, () => Effect.void)
+      const wire = { principal, input: { eventId: key(1), courseId: ALGEBRA } }
+      expect(yield* handler(wire)).toEqual({ _tag: "Success", value: undefined })
     })
   )
 })

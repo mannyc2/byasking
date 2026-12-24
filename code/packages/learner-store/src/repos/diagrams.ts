@@ -1,15 +1,23 @@
 import { Array as Arr, Context, DateTime, Effect, Layer, Schema } from "effect"
 import { and, desc, eq } from "drizzle-orm"
-import { CourseId, DiagramId, SkillId } from "@tutor/domain"
+import { CourseId, DiagramId, SkillId, type TutorEvent } from "@tutor/domain"
+import { decidePatchDiagram, decideRecordBoardAction, decideShowDiagram } from "@tutor/domain/deciders/diagram"
+import { diagramIdFor, StaleDiagramRevision, UnknownDiagram } from "@tutor/domain/diagram"
 import { DiagramBody } from "@tutor/diagram/types"
-import type { Principal } from "@tutor/core"
-import { type DiagramRows, DiagramStore, type StoredDiagram } from "@tutor/core/ports/DiagramStore"
+import { LearnerChange, type Principal } from "@tutor/core"
+import {
+  DiagramStore,
+  PatchDiagramInput,
+  RecordActionInput,
+  RecordedAction,
+  ShowDiagramInput,
+  StoredDiagram
+} from "@tutor/core/ports/DiagramStore"
 import { LearnerDb } from "../db/client.ts"
 import { diagrams } from "../db/schema.ts"
 import { utc } from "../db/time.ts"
 import { LiveHub } from "../live.ts"
-import { LearnerTx, refusing } from "../tx.ts"
-import { SessionRepo } from "./sessions.ts"
+import { LearnerTx, type WriteResult } from "../tx.ts"
 
 const encodeBody = Schema.encodeEffect(DiagramBody)
 const decodeBody = Schema.decodeUnknownEffect(DiagramBody)
@@ -25,9 +33,23 @@ const toStored = (row: typeof diagrams.$inferSelect) =>
     body
   }))
 
+/** What a revision puts in its diagram's row. */
+const revised = ({ body, revision, updatedAt }: StoredDiagram) =>
+  Effect.map(Effect.orDie(encodeBody(body)), (encoded) => ({
+    revision,
+    body: encoded,
+    updatedAt: DateTime.toEpochMillis(updatedAt)
+  }))
+
+/** A decision that appends `events` and answers with what it kept. */
+const appending = <A>(events: ReadonlyArray<TutorEvent>, answer: A) => ({
+  change: LearnerChange.Append({ events }),
+  reply: () => answer
+})
+
 /**
  * The learner's diagrams in the `diagrams` table, beside the journal. Each write runs inside `LearnerTx.write`: one
- * transaction decides on the projection, renews the session, writes the row and appends the event, idempotently by
+ * transaction decides on the projection, writes the row and appends the event, which renews the session, idempotently by
  * `eventId`. Once a show or a patch commits, the live sockets hear `DiagramChanged`.
  */
 export class DiagramsRepo extends Context.Service<
@@ -35,10 +57,8 @@ export class DiagramsRepo extends Context.Service<
   {
     /** The diagrams as one caller has them. */
     readonly storeFor: (principal: Principal) => DiagramStore["Service"]
-    readonly get: DiagramRows["get"]
-    readonly listForCourse: DiagramRows["listForCourse"]
-    /** Every diagram the learner has, oldest first, for their export. */
-    readonly listAll: Effect.Effect<ReadonlyArray<StoredDiagram>>
+    readonly get: DiagramStore["Service"]["get"]
+    readonly listForCourse: DiagramStore["Service"]["listForCourse"]
   }
 >()("@tutor/learner-store/repos/diagrams/DiagramsRepo") {
   static readonly layer = Layer.effect(
@@ -46,16 +66,15 @@ export class DiagramsRepo extends Context.Service<
     Effect.gen(function* () {
       const { db } = yield* LearnerDb
       const tx = yield* LearnerTx
-      const sessions = yield* SessionRepo
       const live = yield* LiveHub
 
       const allStored = <E>(rows: Effect.Effect<ReadonlyArray<typeof diagrams.$inferSelect>, E>) =>
         Effect.orDie(Effect.flatMap(rows, Effect.forEach(toStored, { concurrency: 1 })))
 
-      const get: DiagramRows["get"] = (diagramId) =>
+      const get = (diagramId: DiagramId) =>
         Effect.map(allStored(db.select().from(diagrams).where(eq(diagrams.diagramId, diagramId)).limit(1)), Arr.head)
 
-      const listForCourse: DiagramRows["listForCourse"] = (courseId, skillId) =>
+      const listForCourse = (courseId: CourseId, skillId?: SkillId) =>
         allStored(
           db
             .select()
@@ -66,58 +85,97 @@ export class DiagramsRepo extends Context.Service<
             .orderBy(desc(diagrams.updatedAt), desc(diagrams.diagramId))
         )
 
-      const rowsFor = (principal: Principal): DiagramRows => ({
-        write: ({ decide, input, keep, look, operation, output, value }) =>
-          Effect.gen(function* () {
-            const args = yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value))
-            const written = yield* tx
-              .write({ principal, key: value.eventId, tool: operation, args, output }, (before) =>
-                Effect.gen(function* () {
-                  const { answer, events } = yield* Effect.fromResult(decide(yield* look, before))
-                  yield* sessions.touch(value.sessionId)
-                  yield* keep(answer)
-                  return { events, respond: () => answer }
-                })
-              )
-              .pipe(refusing)
-            return { answer: written.output, replayed: written.replayed }
-          }),
-        get,
-        listForCourse,
-        countIn: (courseId) => Effect.orDie(db.$count(diagrams, eq(diagrams.courseId, courseId))),
-        save: ({ body, courseId, diagramId, revision, skillId, updatedAt }) =>
-          Effect.gen(function* () {
-            const row = { revision, body: yield* encodeBody(body), updatedAt: DateTime.toEpochMillis(updatedAt) }
-            if (revision === 1) {
-              yield* db.insert(diagrams).values({ diagramId, courseId, skillId, ...row })
-              return true
-            }
-            const moved = yield* db
-              .update(diagrams)
-              .set(row)
-              .where(and(eq(diagrams.diagramId, diagramId), eq(diagrams.revision, revision - 1)))
-              .returning({ diagramId: diagrams.diagramId })
-            return moved.length > 0
-          }).pipe(Effect.orDie)
+      const existing = (diagramId: DiagramId) =>
+        Effect.flatMap(
+          get(diagramId),
+          Effect.fromOption(() => new UnknownDiagram({ diagramId }))
+        )
+
+      /** A revision, once the live sockets have heard of it. A retry tells nobody again. */
+      const announced = <E>(write: Effect.Effect<WriteResult<StoredDiagram>, E>) =>
+        Effect.gen(function* () {
+          const { output, replayed } = yield* write
+          const { courseId, diagramId, revision } = output
+          if (!replayed) yield* live.publish([{ _tag: "DiagramChanged", diagramId, courseId, revision }])
+          return output
+        })
+
+      const show = Effect.fn("DiagramsRepo.show")(function* (principal: Principal, value: ShowDiagramInput) {
+        const { body, courseId, eventId, sessionId: session, skillId } = value
+        const diagramId = diagramIdFor(eventId)
+        const request = { operation: "show_diagram", input: ShowDiagramInput, output: StoredDiagram }
+        const written = tx.write(
+          { ...request, principal, value },
+          Effect.fnUntraced(function* ({ now, projection }) {
+            const shownInCourse = yield* db.$count(diagrams, eq(diagrams.courseId, courseId))
+            const command = { diagramId, session, courseId, skillId, shownInCourse }
+            const events = yield* Effect.fromResult(decideShowDiagram(projection, command))
+            const shown: StoredDiagram = { diagramId, courseId, skillId, revision: 1, updatedAt: now, body }
+            yield* db.insert(diagrams).values({ diagramId, courseId, skillId, ...(yield* revised(shown)) })
+            return appending(events, shown)
+          })
+        )
+        return yield* announced(written)
       })
 
-      const storeFor = (principal: Principal) => {
-        const store = DiagramStore.over(rowsFor(principal), ({ courseId, diagramId, revision }) =>
-          live.publish([{ _tag: "DiagramChanged", diagramId, courseId, revision }])
+      const patch = Effect.fn("DiagramsRepo.patch")(function* (principal: Principal, value: PatchDiagramInput) {
+        const { body, diagramId, expectedRevision, sessionId: session } = value
+        const request = { operation: "patch_diagram", input: PatchDiagramInput, output: StoredDiagram }
+        const written = tx.write(
+          { ...request, principal, value },
+          Effect.fnUntraced(function* ({ now, projection }) {
+            const before = yield* existing(diagramId)
+            const events = yield* Effect.fromResult(
+              decidePatchDiagram(projection, before, { session, expectedRevision })
+            )
+            const next: StoredDiagram = { ...before, revision: before.revision + 1, updatedAt: now, body }
+            const moved = yield* db
+              .update(diagrams)
+              .set(yield* revised(next))
+              .where(and(eq(diagrams.diagramId, diagramId), eq(diagrams.revision, before.revision)))
+              .returning({ diagramId: diagrams.diagramId })
+            // The revision it was made against is the guard: a patch that raced this one has moved it on.
+            if (moved.length === 0) {
+              const { revision: current } = before
+              return yield* new StaleDiagramRevision({ diagramId, expected: expectedRevision, current })
+            }
+            return appending(events, next)
+          })
         )
-        return DiagramStore.of({
-          ...store,
-          show: (input) => Effect.withSpan(store.show(input), "DiagramsRepo.show"),
-          patch: (input) => Effect.withSpan(store.patch(input), "DiagramsRepo.patch"),
-          recordAction: (input) => Effect.withSpan(store.recordAction(input), "DiagramsRepo.recordAction")
-        })
-      }
+        return yield* announced(written)
+      })
+
+      const recordAction = Effect.fn("DiagramsRepo.recordAction")(function* (
+        principal: Principal,
+        value: RecordActionInput
+      ) {
+        const { diagramId, eventId, picked, revision, sessionId: session } = value
+        const request = { operation: "record_board_action", input: RecordActionInput, output: RecordedAction }
+        const { output } = yield* tx.write(
+          { ...request, principal, value },
+          Effect.fnUntraced(function* ({ now, projection }) {
+            const shown = yield* existing(diagramId)
+            const events = yield* Effect.fromResult(
+              decideRecordBoardAction(projection, shown, { session, revision, picked })
+            )
+            const kept = events.flatMap((e) => (e._tag === "BoardActionRecorded" ? e.picked : []))
+            return appending(events, { eventId, diagramId, revision, picked: kept, recordedAt: now })
+          })
+        )
+        return output
+      })
 
       return DiagramsRepo.of({
-        storeFor,
+        storeFor: (principal) =>
+          DiagramStore.of({
+            show: (input) => show(principal, input),
+            patch: (input) => patch(principal, input),
+            recordAction: (input) => recordAction(principal, input),
+            get,
+            listForCourse
+          }),
         get,
-        listForCourse,
-        listAll: allStored(db.select().from(diagrams).orderBy(diagrams.updatedAt, diagrams.diagramId))
+        listForCourse
       })
     })
   )

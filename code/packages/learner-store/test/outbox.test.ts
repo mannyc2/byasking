@@ -18,9 +18,10 @@ import {
   client,
   enroll,
   EQS,
-  execute,
+  key,
   LEARNER,
   openSession,
+  principal,
   query,
   Recorded,
   TestLearner
@@ -38,12 +39,16 @@ const dueTimes = query<{ due_at: number }>("SELECT due_at FROM skill_state WHERE
 const facts = (messages: ReadonlyArray<OutboxMessage>) =>
   messages.flatMap((m) => (m.channel === "analytics" ? [m.fact] : []))
 
+/** When the next review falls due, as the learner's pages read it. */
+const nextDueAt = Effect.map(client.getDueReviews({ principal, input: {} }), (due) => due.nextDueAt)
+const nudges = (nudgesEnabled: boolean) => client.updatePreferences({ nudgesEnabled })
+
 /** Turns nudges on, enrols, opens a session and records one correct check: three facts, and a review due tomorrow. */
 const learnSomething = Effect.gen(function* () {
-  yield* client.setNudges({ enabled: true })
-  yield* execute(1, enroll())
+  yield* nudges(true)
+  yield* enroll(1)
   const session = yield* openSession(2)
-  yield* execute(3, check(session, { misconceptions: ["sign_error"] }))
+  yield* check(3, session, { misconceptions: ["sign_error"] })
   return session
 })
 
@@ -72,8 +77,8 @@ describe("outbox", () => {
     yield* learnSomething
     const first = yield* reminders
     expect(first).toHaveLength(1)
-    const due = (yield* client.view({})).courses[0]?.skills.find((s) => s.dueAt !== null)?.dueAt
-    expect(first[0]?.available_at).toBe(due === undefined || due === null ? -1 : DateTime.toEpochMillis(due))
+    const due = yield* nextDueAt
+    expect(first[0]?.available_at).toBe(due === null ? -1 : DateTime.toEpochMillis(due))
     expect(JSON.parse(first[0]?.payload ?? "{}")).toMatchObject({
       _tag: "ReviewDue",
       learnerId: LEARNER,
@@ -82,7 +87,7 @@ describe("outbox", () => {
 
     // A day on, the first session has gone stale: the next check comes in a new one.
     yield* TestClock.adjust(Duration.days(1))
-    yield* execute(5, check(yield* openSession(4)))
+    yield* check(5, yield* openSession(4))
     const second = yield* reminders
     expect(second).toHaveLength(1)
     expect(second[0]?.available_at).toBeGreaterThan(first[0]?.available_at ?? 0)
@@ -91,8 +96,8 @@ describe("outbox", () => {
   test("schedules no reminders while nudges are off", function* () {
     // Off is how a learner starts.
     expect(yield* client.settings({})).toEqual({ timeZone: "UTC", nudgesEnabled: false })
-    yield* execute(1, enroll())
-    yield* execute(3, check(yield* openSession(2)))
+    yield* enroll(1)
+    yield* check(3, yield* openSession(2))
     expect(yield* reminders).toEqual([])
   })
 
@@ -100,11 +105,11 @@ describe("outbox", () => {
     const skills = Array.from({ length: 60 }, (_, i) => ({
       id: SkillId.make(`s${i}`),
       name: `Skill ${i}`,
-      prerequisites: []
+      prerequisites: [],
+      placement: Level.make(1)
     }))
-    const placements = skills.map((s) => ({ skillId: s.id, level: Level.make(1) }))
-    yield* execute(1, { _tag: "Enroll", courseId: ALGEBRA, title: "Algebra", skills, placements })
-    expect((yield* client.view({})).courses[0]?.skills).toHaveLength(60)
+    yield* client.createCourse({ principal, input: { eventId: key(1), courseId: ALGEBRA, title: "Algebra", skills } })
+    expect((yield* client.getCourse({ principal, input: { courseId: ALGEBRA } })).skills).toHaveLength(60)
     expect((yield* OutboxRepo.use((o) => o.pending("analytics", 100))).length).toBeGreaterThan(50)
   })
 })
@@ -116,7 +121,7 @@ describe("the learner's alarm", () => {
     expect(yield* alarm).toEqual(Option.some(DateTime.makeUnsafe(0)))
     yield* runAlarm
     // Then nothing is ready until the review falls due.
-    const due = (yield* client.view({})).courses[0]?.skills.find((s) => s.dueAt !== null)?.dueAt ?? null
+    const due = yield* nextDueAt
     expect(Option.map(yield* alarm, DateTime.toEpochMillis)).toEqual(
       Option.some(due === null ? -1 : DateTime.toEpochMillis(due))
     )
@@ -170,7 +175,7 @@ describe("the learner's alarm", () => {
     yield* runAlarm
     // VARS falls due a day on and is never reviewed. EQS is first checked just before that, so it falls due later.
     yield* TestClock.adjust(Duration.hours(23))
-    yield* execute(5, check(yield* openSession(4), { skillId: EQS }))
+    yield* check(5, yield* openSession(4), { skillId: EQS })
     const [vars, eqs] = (yield* dueTimes).map((d) => d.due_at)
     yield* TestClock.adjust(Duration.hours(1))
     yield* runAlarm
@@ -187,9 +192,9 @@ describe("the learner's alarm", () => {
 
   test("is armed for a review still to come while another is overdue, with nudges off", function* () {
     yield* learnSomething
-    yield* client.setNudges({ enabled: false })
+    yield* nudges(false)
     yield* TestClock.adjust(Duration.hours(23))
-    yield* execute(5, check(yield* openSession(4), { skillId: EQS }))
+    yield* check(5, yield* openSession(4), { skillId: EQS })
     yield* TestClock.adjust(Duration.hours(2))
     yield* runAlarm
     const [, eqs] = (yield* dueTimes).map((d) => d.due_at)
@@ -202,21 +207,21 @@ describe("the learner's alarm", () => {
     yield* runAlarm
     const pending = yield* reminders
     expect(pending).toHaveLength(1)
-    yield* client.setNudges({ enabled: false })
+    yield* nudges(false)
     expect(yield* reminders).toEqual([])
-    yield* client.setNudges({ enabled: true })
+    yield* nudges(true)
     expect(yield* reminders).toEqual(pending)
     expect(Option.map(yield* alarm, DateTime.toEpochMillis)).toEqual(Option.some(pending[0]?.available_at))
   })
 
   test("sends one reminder for every review already overdue when nudges are turned on, and not again", function* () {
     yield* learnSomething
-    yield* client.setNudges({ enabled: false })
+    yield* nudges(false)
     yield* TestClock.adjust(Duration.hours(1))
-    yield* execute(5, check(yield* openSession(4), { skillId: EQS }))
+    yield* check(5, yield* openSession(4), { skillId: EQS })
     yield* TestClock.adjust(Duration.days(5))
     yield* runAlarm
-    yield* client.setNudges({ enabled: true })
+    yield* nudges(true)
     expect(Option.map(yield* alarm, (at) => DateTime.toEpochMillis(at) <= Duration.toMillis("122 hours"))).toEqual(
       Option.some(true)
     )

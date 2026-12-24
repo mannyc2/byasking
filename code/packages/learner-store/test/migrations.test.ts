@@ -27,7 +27,6 @@ describe("learner Durable Object migrations", () => {
       "rate_buckets",
       "sessions",
       "skill_state",
-      // The stage's own tables: BeatsRepo makes them when the object wakes, not the migrations.
       "stage_answers",
       "stage_beats",
       "stage_own_nodes",
@@ -39,7 +38,8 @@ describe("learner Durable Object migrations", () => {
       expect.stringMatching(/^\d{14}_learner$/),
       expect.stringMatching(/^\d{14}_read_model$/),
       expect.stringMatching(/^\d{14}_account$/),
-      expect.stringMatching(/^\d{14}_learner_name$/)
+      expect.stringMatching(/^\d{14}_learner_name$/),
+      expect.stringMatching(/^\d{14}_stage$/)
     ])
   })
 

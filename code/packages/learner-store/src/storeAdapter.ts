@@ -1,23 +1,8 @@
-import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
-import { UnknownCourse, WriteRefused } from "@tutor/domain"
+import { DateTime, Effect, HashMap, Option, Schema } from "effect"
+import { UnknownCourse } from "@tutor/domain"
 import { GradeCorrection } from "@tutor/domain/deciders/correctGrade"
-import {
-  JobView,
-  LearnerStore,
-  LearnerStoreLive,
-  LearnerTx as CoreLearnerTx,
-  LearnerChange,
-  type LearnerWrite,
-  type LiveChange,
-  type Principal,
-  StartJobRequest
-} from "@tutor/core"
-import {
-  type CorrectGrade,
-  correctionWrite,
-  encodeCorrectGrade,
-  GradeCorrectedJson
-} from "@tutor/core/capabilities/grades"
+import { JobView, LearnerChange, learnerStoreOver, type LiveChange, type Principal, StartJobRequest } from "@tutor/core"
+import { CorrectGrade, correctionWrite, GradeCorrected } from "@tutor/core/capabilities/grades"
 import {
   Appearance,
   DEFAULT_NUDGE_TIME,
@@ -32,25 +17,20 @@ import { JobRepo } from "./repos/jobs.ts"
 import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
 import { Reminders } from "./reminders.ts"
 import type { LearnerMethods } from "./rpc.ts"
-import { LearnerTx, refusing, type LogRead, type WriteError, type WriteResult } from "./tx.ts"
+import { LearnerTx, type LogRead, type WriteResult } from "./tx.ts"
 import type { HandlersOf } from "./wire.ts"
 
-/** Settles a store write for its caller: storage failures die, refusals are wrapped, and pages hear what moved. */
-const settle =
+/** A write's answer, once the live pages have heard which courses it changed. */
+export const announcing =
   (onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>) =>
-  <A, E>(write: Effect.Effect<WriteResult<A>, E | WriteError>): Effect.Effect<A, E | WriteRefused> =>
+  <A, E>(write: Effect.Effect<WriteResult<A>, E>): Effect.Effect<A, E> =>
     write.pipe(
-      refusing,
-      Effect.tap((result) => {
-        if (result.replayed) return Effect.void
-        const courses = [
-          ...new Set([...result.appended.map((r) => r.event.courseId), ...Option.toArray(result.forgotCourse)])
-        ]
-        return courses.length === 0
+      Effect.tap(({ changed, seq }) =>
+        changed.length === 0
           ? Effect.void
-          : onChanged(courses.map((courseId) => ({ _tag: "ProjectionChanged", courseId, seq: result.seq })))
-      }),
-      Effect.map((result) => result.output)
+          : onChanged(changed.map((courseId) => ({ _tag: "ProjectionChanged", courseId, seq })))
+      ),
+      Effect.map(({ output }) => output)
     )
 
 /** The longest page `export_my_data` gives. */
@@ -69,82 +49,51 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
   const jobs = yield* JobRepo
 
   /**
-   * Builds a `@tutor/core` `LearnerStore` bound to `principal`, using the object's atomic `LearnerTx`. `log` fetches the
-   * events its read needs: history and export are the only ones that look at any.
+   * The caller's `LearnerStore`, over the object's atomic `LearnerTx`. `log` fetches the events its read needs: history
+   * and export are the only ones that look at any.
    */
-  const storeFor = (principal: Principal, log?: LogRead): Effect.Effect<LearnerStore["Service"]> => {
-    const coreTx = CoreLearnerTx.of({
+  const storeFor = (principal: Principal, log?: LogRead) =>
+    learnerStoreOver({
       read: dieOnDbError(tx.read(principal, log)),
-      write: <A, E>(write: LearnerWrite<A, E>): Effect.Effect<A, E | WriteRefused> =>
-        tx
-          .write(
-            { principal, key: write.eventId, tool: write.operation, args: write.input, output: write.output },
-            (before) =>
-              Effect.map(Effect.fromResult(write.decide(before.snapshot)), (decision) => ({
-                change: decision.change,
-                respond: (after) => decision.reply(after.snapshot)
-              }))
-          )
-          .pipe(settle(onChanged))
+      write: ({ decide, ...request }) =>
+        announcing(onChanged)(tx.write({ ...request, principal }, (before) => Effect.fromResult(decide(before))))
     })
-    return Effect.scoped(
-      Effect.map(Layer.build(Layer.provide(LearnerStoreLive, Layer.succeed(CoreLearnerTx, coreTx))), (ctx) =>
-        Context.get(ctx, LearnerStore)
-      )
-    )
-  }
-
-  const runStore = <A, E>(
-    principal: Principal,
-    f: (store: LearnerStore["Service"]) => Effect.Effect<A, E>,
-    log?: LogRead
-  ) => Effect.flatMap(storeFor(principal, log), f)
 
   const startImportJob = Effect.fn("LearnerObject.startImportJob")(function* (
     principal: Principal,
     request: StartJobRequest
   ) {
-    const { output, replayed } = yield* tx
-      .write(
-        {
-          principal,
-          key: request.eventId,
-          tool: "start_import_job",
-          args: yield* Effect.orDie(Schema.encodeEffect(StartJobRequest)(request)),
-          output: Schema.toCodecJson(JobView)
-        },
-        Effect.fnUntraced(function* ({ projection }) {
-          const { courseId } = request
-          if (!HashMap.has(projection.courses, courseId)) return yield* new UnknownCourse({ courseId })
-          const job = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
-          return { respond: () => job }
-        })
-      )
-      .pipe(refusing)
+    const { output, replayed } = yield* tx.write(
+      { principal, operation: "start_import_job", input: StartJobRequest, output: JobView, value: request },
+      Effect.fnUntraced(function* ({ projection }) {
+        const { courseId } = request
+        if (!HashMap.has(projection.courses, courseId)) return yield* new UnknownCourse({ courseId })
+        const job = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
+        return { change: LearnerChange.Append({ events: [] }), reply: () => job }
+      })
+    )
     // A retry gets the first answer. Nothing changed, so no page hears of it.
     return replayed ? output : yield* afterJob(output)
   })
 
   return {
-    listCourses: ({ principal }) => runStore(principal, (s) => s.listCourses),
-    getCourse: ({ input, principal }) => runStore(principal, (s) => s.getCourse(input)),
-    getDueReviews: ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input)),
+    listCourses: ({ principal }) => storeFor(principal).listCourses,
+    getCourse: ({ input, principal }) => storeFor(principal).getCourse(input),
+    getDueReviews: ({ input, principal }) => storeFor(principal).getDueReviews(input),
     getSkillHistory: ({ input, principal }) =>
-      runStore(principal, (s) => s.getSkillHistory(input), journal.readBySkill(input.courseId, input.skillId)),
-    exportMyData: ({ input, principal }) =>
-      runStore(
-        principal,
-        (s) => s.exportMyData(input),
-        // One more than a page holds, which is how the store knows there is a next one.
-        journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
-      ),
-    createCourse: ({ input, principal }) => runStore(principal, (s) => s.createCourse(input)),
-    deleteCourse: ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input)),
-    startSession: ({ input, principal }) => runStore(principal, (s) => s.startSession(input)),
-    endSession: ({ input, principal }) => runStore(principal, (s) => s.endSession(input)),
-    recordCheck: ({ grade, input, principal }) => runStore(principal, (s) => s.recordCheck(input, grade)),
-    voidCheck: ({ input, principal }) => runStore(principal, (s) => s.voidCheck(input)),
-    requestLevelChange: ({ input, principal }) => runStore(principal, (s) => s.requestLevelChange(input)),
+      storeFor(principal, journal.readBySkill(input.courseId, input.skillId)).getSkillHistory(input),
+    exportMyData: ({ input, principal }) => {
+      // One more than a page holds, which is how the store knows there is a next one.
+      const page = journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
+      return storeFor(principal, page).exportMyData(input)
+    },
+    createCourse: ({ input, principal }) => storeFor(principal).createCourse(input),
+    deleteCourse: ({ input, principal }) => storeFor(principal).deleteCourse(input),
+    startSession: ({ input, principal }) => storeFor(principal).startSession(input),
+    endSession: ({ input, principal }) => storeFor(principal).endSession(input),
+    recordCheck: ({ grade, input, principal }) => storeFor(principal).recordCheck(input, grade),
+    voidCheck: ({ input, principal }) => storeFor(principal).voidCheck(input),
+    requestLevelChange: ({ input, principal }) => storeFor(principal).requestLevelChange(input),
     startImportJob: ({ principal, request }) => startImportJob(principal, request),
     submitJobInput: ({ input, jobId }) => jobs.submitInput(jobId, input).pipe(Effect.flatMap(afterJob))
   } satisfies Partial<HandlersOf<typeof LearnerMethods>>
@@ -199,30 +148,23 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
   const correctGrade = (principal: Principal, input: CorrectGrade) =>
     tx
       .write(
-        {
-          principal,
-          key: input.eventId,
-          tool: "correct_grade",
-          args: encodeCorrectGrade(input),
-          output: GradeCorrectedJson
-        },
-        (before) =>
-          Effect.gen(function* () {
-            const { correction, events, reply } = yield* Effect.fromResult(correctionWrite(input, before.snapshot))
-            // In the write's own transaction: the reason is kept exactly when the new grade is.
-            if (Option.isSome(correction)) {
-              const { actor, checkId, correctionId, courseId, from, grader, reason, skillId, to } = encodeCorrection(
-                correction.value
-              )
-              const correctedAt = DateTime.toEpochMillis(before.now)
-              yield* db
-                .insert(gradeCorrections)
-                .values({ correctionId, checkId, courseId, skillId, from, to, grader, reason, actor, correctedAt })
-            }
-            return { change: LearnerChange.Append({ events }), respond: (after) => reply(after.snapshot) }
-          })
+        { principal, operation: "correct_grade", input: CorrectGrade, output: GradeCorrected, value: input },
+        Effect.fnUntraced(function* (before) {
+          const { correction, events, reply } = yield* Effect.fromResult(correctionWrite(input, before))
+          // In the write's own transaction: the reason is kept exactly when the new grade is.
+          if (Option.isSome(correction)) {
+            const { actor, checkId, correctionId, courseId, from, grader, reason, skillId, to } = encodeCorrection(
+              correction.value
+            )
+            const correctedAt = DateTime.toEpochMillis(before.now)
+            yield* db
+              .insert(gradeCorrections)
+              .values({ correctionId, checkId, courseId, skillId, from, to, grader, reason, actor, correctedAt })
+          }
+          return { change: LearnerChange.Append({ events }), reply }
+        })
       )
-      .pipe(settle(onChanged))
+      .pipe(announcing(onChanged))
 
   return {
     preferences: () => preferences,

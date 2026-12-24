@@ -126,9 +126,6 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
           "capMicroCents": {
             "type": "number",
           },
-          "limitTokens": {
-            "type": "number",
-          },
           "resetsAt": {
             "type": "string",
           },

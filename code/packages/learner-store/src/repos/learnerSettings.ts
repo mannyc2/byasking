@@ -1,6 +1,6 @@
-import { Context, DateTime, Effect, Layer, Option } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 import { eq, sql } from "drizzle-orm"
-import { LearnerId, PROJECTION_VERSION, TextRejected } from "@tutor/domain"
+import { checkTimeZone, LearnerId, PROJECTION_VERSION, type TextRejected } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { learner } from "../db/schema.ts"
 import { nowMs } from "../db/time.ts"
@@ -36,7 +36,6 @@ export class LearnerSettingsRepo extends Context.Service<
      */
     readonly ensure: (learnerId: LearnerId) => Effect.Effect<LearnerSettings, DbError>
     readonly getSettings: Effect.Effect<LearnerSettings, DbError>
-    readonly getTimeZone: Effect.Effect<string, DbError>
     readonly setTimeZone: (timeZone: string) => Effect.Effect<void, DbError | TextRejected>
     readonly setNudges: (enabled: boolean) => Effect.Effect<void, DbError>
     readonly setProjectionVersion: (version: number) => Effect.Effect<void, DbError>
@@ -86,13 +85,7 @@ export class LearnerSettingsRepo extends Context.Service<
         Effect.asVoid(db.update(learner).set(set).where(eq(learner.id, SINGLETON)))
 
       const setTimeZone = Effect.fn("LearnerSettingsRepo.setTimeZone")(function* (timeZone: string) {
-        if (Option.isNone(DateTime.zoneMakeNamed(timeZone))) {
-          return yield* new TextRejected({
-            field: "timeZone",
-            reason: "it isn't an IANA time zone such as Europe/Paris"
-          })
-        }
-        yield* update({ timeZone })
+        yield* update({ timeZone: yield* Effect.fromResult(checkTimeZone(timeZone)) })
       })
 
       const addCounts = Effect.fn("LearnerSettingsRepo.addCounts")(function* (delta: Partial<LearnerCounters>) {
@@ -117,7 +110,6 @@ export class LearnerSettingsRepo extends Context.Service<
       return LearnerSettingsRepo.of({
         ensure,
         getSettings,
-        getTimeZone: Effect.map(getSettings, (s) => s.timeZone),
         setTimeZone,
         setNudges: (nudgesEnabled) => update({ nudgesEnabled }).pipe(Effect.withSpan("LearnerSettingsRepo.setNudges")),
         setProjectionVersion: (projectionVersion) => update({ projectionVersion }),

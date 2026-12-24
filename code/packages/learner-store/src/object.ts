@@ -4,13 +4,11 @@ import { sql } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
 import type { JobView, LiveChange } from "@tutor/core"
 import { makeBoardMethods } from "./boardHandlers.ts"
-import { LearnerCommands } from "./commands.ts"
 import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
 import { LiveHub } from "./live.ts"
 import { Reminders } from "./reminders.ts"
 import { CredentialsRepo } from "./repos/credentials.ts"
-import { EventJournal } from "./repos/events.ts"
 import { JobRepo } from "./repos/jobs.ts"
 import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
 import { type OutboxChannel, OutboxRepo } from "./repos/outbox.ts"
@@ -76,9 +74,7 @@ export class LearnerObject extends Context.Service<
       LearnerObject,
       Effect.gen(function* () {
         const settings = yield* LearnerSettingsRepo
-        const commands = yield* LearnerCommands
         const projections = yield* ProjectionStore
-        const journal = yield* EventJournal
         const credentials = yield* CredentialsRepo
         const jobs = yield* JobRepo
         const transcripts = yield* TranscriptRepo
@@ -133,27 +129,8 @@ export class LearnerObject extends Context.Service<
           ...(yield* makeStoreMethods(changed, afterJob)),
           ...(yield* makeAccountStoreMethods(changed, dieOnDbError(arm))),
           ...(yield* makeBoardMethods(changed, dieOnDbError(arm))),
-          execute: ({ command, key, principal }) =>
-            commands.execute(principal, key, command).pipe(
-              Effect.tap((outcome) =>
-                changed(
-                  [...new Set(outcome.events.map((e) => e.courseId))].map((courseId) => ({
-                    _tag: "ProjectionChanged",
-                    courseId,
-                    seq: outcome.seq
-                  }))
-                )
-              )
-            ),
-          view: () => projections.view,
-          history: ({ courseId, skillId }) => journal.readBySkill(courseId, skillId),
           settings: () =>
             Effect.map(settings.getSettings, (s) => ({ timeZone: s.timeZone, nudgesEnabled: s.nudgesEnabled })),
-          // Which day a check counts for depends on the time zone, and with it when its skill is due.
-          setTimeZone: ({ timeZone }) =>
-            Effect.andThen(transaction(Effect.andThen(settings.setTimeZone(timeZone), tx.rebuild)), arm),
-          setNudges: ({ enabled }) =>
-            Effect.andThen(transaction(Effect.andThen(settings.setNudges(enabled), reminders.reschedule)), arm),
           mintCredential: ({ expiresInDays, ...input }) =>
             credentials.mint({
               ...input,
@@ -162,14 +139,6 @@ export class LearnerObject extends Context.Service<
           authenticate: ({ token }) => credentials.authenticate(token),
           listCredentials: () => credentials.list,
           revokeCredential: ({ tokenId }) => credentials.revoke(tokenId),
-          startJob: ({ kind, statusMessage, ttlMs }) =>
-            jobs
-              .start({
-                kind,
-                ...(ttlMs === null ? {} : { ttl: Duration.millis(ttlMs) }),
-                ...(statusMessage === null ? {} : { statusMessage })
-              })
-              .pipe(Effect.flatMap(afterJob)),
           getJob: ({ jobId }) => jobs.get(jobId),
           listJobs: ({ limit }) => jobs.list(limit),
           updateJob: ({ jobId, ...patch }) => jobs.update(jobId, patch).pipe(Effect.flatMap(afterJob)),

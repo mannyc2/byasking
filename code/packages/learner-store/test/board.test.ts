@@ -7,9 +7,9 @@ import { learnerClient, LearnerObject, learnerPorts, LearnerTx, type WireResult 
 import {
   ALGEBRA,
   client,
+  endSession,
   enroll,
   EQS,
-  execute,
   fakeSocket,
   key,
   LEARNER,
@@ -30,7 +30,7 @@ const ports = Effect.map(LearnerObject, (object) => {
   const board = learnerClient((method, wire) =>
     Effect.map(object.call(method, throughJson(wire)), (result): WireResult => JSON.parse(JSON.stringify(result)))
   )
-  return { board, ...learnerPorts(board, principal) }
+  return learnerPorts(board, principal)
 })
 
 const part = (id: string) => ({ id, text: `Text of ${id}`, madeBy: "source" })
@@ -67,7 +67,7 @@ const body: DiagramBody = {
 
 /** A learner in algebra with a session open, a page following it, and the alarm cleared. */
 const tutoring = Effect.gen(function* () {
-  yield* execute(1, enroll())
+  yield* enroll(1)
   const session = yield* openSession(2)
   const page = fakeSocket({ learnerId: LEARNER, tokenId: principal.tokenId, courseId: ALGEBRA })
   const recorded = yield* Recorded
@@ -119,24 +119,28 @@ describe("the board, over the learner's object", () => {
     expect(yield* diagrams.listForCourse(ALGEBRA, EQS)).toEqual([])
   })
 
-  test("exports every stage row and diagram the learner has", function* () {
-    const { board, diagrams, session, stage } = yield* tutoring
-    const shown = yield* stage.showBeat(beat(session, 3))
-    yield* stage.submitAnswer({
-      eventId: key(4),
-      sessionId: session,
-      beatId: shown.beatId,
-      text: "I grant it."
+  test("exports every beat, answer, own node and steer, of closed sessions too", function* () {
+    const { session, stage } = yield* tutoring
+    const answered = Effect.fnUntraced(function* (sessionId: SessionHandle, n: number) {
+      const { beatId } = yield* stage.showBeat(beat(sessionId, n))
+      return yield* stage.submitAnswer({ eventId: key(n + 1), sessionId, beatId, text: `Answer ${n}` })
     })
-    yield* diagrams.show({ eventId: key(5), sessionId: session, courseId: ALGEBRA, skillId: VARS, body })
-    const exported = yield* board.exportBoard({})
-    expect(exported.beats.map((b) => b.beatId)).toEqual([shown.beatId])
-    expect(exported.answers).toHaveLength(1)
-    expect(exported.diagrams).toHaveLength(1)
+    const first = [yield* answered(session, 10), yield* answered(session, 20)]
+    yield* stage.steerSession({ sessionId: session, signal: "harder" })
+    const steer = yield* stage.steerSession({ sessionId: session, signal: "easier" })
+    yield* endSession(3, session)
+    const next = yield* answered(yield* openSession(4), 30)
+
+    const { answers, beats, ownNodes, steers } = yield* stage.exportStage
+    const all = [...first, next]
+    expect(beats.map(({ title }) => title).sort()).toEqual(["Beat 10", "Beat 20", "Beat 30"])
+    expect(answers).toEqual(all.map(({ answer }) => answer))
+    expect(ownNodes).toEqual(all.flatMap(({ ownNode }) => ownNode ?? []))
+    expect(steers).toEqual([steer])
   })
 
   test("forgets a deleted course's stage and diagrams with it", function* () {
-    const { board, diagrams, session, stage } = yield* tutoring
+    const { diagrams, session, stage } = yield* tutoring
     const shown = yield* stage.showBeat(beat(session, 3))
     yield* stage.steerSession({ sessionId: session, signal: "easier" })
     yield* stage.submitAnswer({
@@ -150,7 +154,7 @@ describe("the board, over the learner's object", () => {
     expect(yield* Effect.forEach(tables, rowsIn)).toEqual([1, 1, 1, 1])
     yield* client.deleteCourse({ principal, input: { eventId: key(6), courseId: ALGEBRA } })
     expect(yield* Effect.forEach(tables, rowsIn)).toEqual([0, 0, 0, 0])
-    expect((yield* board.exportBoard({})).beats).toEqual([])
+    expect(yield* stage.exportStage).toEqual({ beats: [], answers: [], ownNodes: [], steers: [] })
   })
 })
 
@@ -165,15 +169,17 @@ describe("edit_skill_map, over the learner's object", () => {
 
   test("renames, splits and reorders the learner's copy, keeping their standing", function* () {
     const { skillMaps: maps } = yield* ports
-    yield* execute(1, {
-      _tag: "Enroll",
-      courseId: ALGEBRA,
-      title: "Algebra",
-      skills: [
-        { id: VARS, name: "Variables", prerequisites: [] },
-        { id: EQS, name: "Equations", prerequisites: [VARS] }
-      ],
-      placements: [{ skillId: EQS, level: Level.make(2) }]
+    yield* client.createCourse({
+      principal,
+      input: {
+        eventId: key(1),
+        courseId: ALGEBRA,
+        title: "Algebra",
+        skills: [
+          { id: VARS, name: "Variables", prerequisites: [] },
+          { id: EQS, name: "Equations", prerequisites: [VARS], placement: Level.make(2) }
+        ]
+      }
     })
     const v1 = CourseVersion.make(1)
     const renamed = yield* maps.edit({
@@ -203,6 +209,9 @@ describe("edit_skill_map, over the learner's object", () => {
       { skillId: linear, name: "Linear equations", level: 2, prerequisites: [VARS] },
       { skillId: quadratic, name: "Quadratics", level: 2, prerequisites: [VARS] }
     ])
+    // The split skill's row goes with it, so no reminder counts a skill the map no longer has.
+    const rows = query<{ id: string }>("SELECT skill_id AS id FROM skill_state ORDER BY id")
+    expect((yield* rows).map((r) => r.id)).toEqual([linear, quadratic, VARS])
     // An edited map enrols nobody in anything new: only the skills the split made count.
     expect(yield* counts).toEqual({ enrolment_count: 1, skill_count: 4 })
     // A deploy that rebuilds the tables from the log lands on the same map.
@@ -212,7 +221,7 @@ describe("edit_skill_map, over the learner's object", () => {
 
   test("answers a retry as before, and refuses an edit to a map that has moved on", function* () {
     const { skillMaps: maps } = yield* ports
-    yield* execute(1, enroll())
+    yield* enroll(1)
     const edit = {
       eventId: key(2),
       courseId: ALGEBRA,

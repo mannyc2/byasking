@@ -1,16 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Duration, Effect, Layer, Option, Ref, Schema } from "effect"
+import { DateTime, Duration, Effect, Option, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { CourseId, type EventId, SessionHandle } from "@tutor/domain"
 import { BeatId, type StageScene } from "@tutor/domain/beat"
 import { ShowBeat } from "@tutor/core/capabilities/stage"
-import { StageStore } from "@tutor/core/ports/StageStore"
-import { BeatsRepo, LearnerSql, StageStoreSqlite } from "../src/repos/beats.ts"
-import { SESSION_STALE_AFTER } from "../src/repos/sessions.ts"
+import { SESSION_STALE_AFTER } from "../src/index.ts"
 import {
   ALGEBRA,
+  client,
+  endSession,
   enroll,
-  execute,
   fakeSocket,
   key,
   LEARNER,
@@ -23,12 +22,8 @@ import {
 } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
-/** The stage over a learner's real object and database, so its sessions are the ones their commands open. */
-const TestStage = StageStoreSqlite.pipe(
-  Layer.provideMerge(BeatsRepo.layer),
-  Layer.provide(LearnerSql),
-  Layer.provideMerge(TestLearner)
-)
+/** The stage's calls are the object's own, by the same names. */
+const stage = client
 
 const part = (id: string) => ({ id, text: `Text of ${id}`, madeBy: "source" })
 const map = {
@@ -109,12 +104,8 @@ const beat = (sessionId: SessionHandle, n: number, over: Record<string, unknown>
     ...over
   })
 
-/** A learner with a course and a session open on it, and their stage. */
-const tutoring = Effect.gen(function* () {
-  yield* execute(1, enroll())
-  const session = yield* openSession(2)
-  return { session, stage: yield* StageStore, repo: yield* BeatsRepo }
-})
+/** Enrols the learner and opens a session on their course. */
+const tutoring = Effect.andThen(enroll(1), openSession(2))
 
 const countsOf = (courseId: CourseId) =>
   Effect.forEach(["stage_beats", "stage_answers", "stage_own_nodes", "stage_steers"], (table) =>
@@ -123,32 +114,20 @@ const countsOf = (courseId: CourseId) =>
     )
   )
 
-const test = testOver(TestStage)
-
-describe("the stage's tables", () => {
-  test("are made once, beside the migrated ones", function* () {
-    const repo = yield* BeatsRepo
-    yield* repo.ensureTables
-    yield* repo.ensureTables
-    const tables = yield* query<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'stage_%' ORDER BY name"
-    )
-    expect(tables.map(({ name }) => name)).toEqual(["stage_answers", "stage_beats", "stage_own_nodes", "stage_steers"])
-  })
-})
+const test = testOver(TestLearner)
 
 describe("beats", () => {
   it.effect.each(Object.entries(scenes))("keep a %s scene as it was shown", ([, scene]) =>
     Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
+      const session = yield* tutoring
       const shown = yield* stage.showBeat(beat(session, 10, { scene }))
       expect(shown.scene).toEqual(beat(session, 10, { scene }).scene)
       expect(yield* stage.listBeats({ sessionId: session })).toEqual([shown])
-    }).pipe(Effect.provide(TestStage))
+    }).pipe(Effect.provide(TestLearner))
   )
 
   test("come back in the order they were shown, each once", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     for (const n of [12, 10, 11]) yield* stage.showBeat(beat(session, n))
     yield* stage.showBeat(beat(session, 10))
     const beats = yield* stage.listBeats({ sessionId: session })
@@ -162,7 +141,7 @@ describe("beats", () => {
   })
 
   test("keep the tutor's marks, and the revision each one made", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     const { beatId } = yield* stage.showBeat(beat(session, 10))
     const change = {
       eventId: key(11),
@@ -178,18 +157,18 @@ describe("beats", () => {
   })
 
   test("need a session the learner has open, and a skill of its course", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     const nowhere = SessionHandle.make("s_none")
     expect((yield* Effect.flip(stage.showBeat(beat(nowhere, 10))))._tag).toBe("SessionClosed")
     expect((yield* Effect.flip(stage.showBeat(beat(session, 10, { skillId: "sk_z" }))))._tag).toBe("UnknownSkill")
-    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    yield* endSession(3, session)
     expect((yield* Effect.flip(stage.showBeat(beat(session, 10))))._tag).toBe("SessionClosed")
     expect((yield* Effect.flip(stage.readAnswer({ sessionId: session })))._tag).toBe("SessionClosed")
     expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
   })
 
   test("keep their session alive, and stop when it has been idle too long", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     const most = Duration.minutes(Duration.toMinutes(SESSION_STALE_AFTER) - 1)
     yield* TestClock.adjust(most)
     yield* stage.showBeat(beat(session, 10))
@@ -215,7 +194,7 @@ describe("answers", () => {
   })
 
   test("are kept once, with the learner's words on the map", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     yield* stage.showBeat(beat(session, 10))
     const sent = yield* stage.submitAnswer(answer(session, key(20)))
     yield* TestClock.adjust("1 minute")
@@ -235,7 +214,7 @@ describe("answers", () => {
   })
 
   test("leave nothing behind when they're refused", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     yield* stage.showBeat(beat(session, 10))
     const refused = yield* Effect.flip(
       stage.submitAnswer({ ...answer(session, key(20)), beatId: BeatId.make("beat_x") })
@@ -245,7 +224,7 @@ describe("answers", () => {
   })
 
   test("come with the last steer, while the same beat is up", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     yield* stage.showBeat(beat(session, 10))
     yield* stage.steerSession({ sessionId: session, signal: "harder" })
     const steer = yield* stage.steerSession({ sessionId: session, signal: "just_tell_me" })
@@ -257,10 +236,10 @@ describe("answers", () => {
 
 describe("the learner's own nodes", () => {
   test("outlast the session, until they're taken back", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     const { beatId } = yield* stage.showBeat(beat(session, 10))
     const { ownNode } = yield* stage.submitAnswer({ eventId: key(20), sessionId: session, beatId, text: "Mine" })
-    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    yield* endSession(3, session)
     expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([ownNode])
     expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, ownNodes: [ownNode] })
 
@@ -270,9 +249,9 @@ describe("the learner's own nodes", () => {
   })
 
   test("go with the course, and leave other courses' alone", function* () {
-    const { repo, session, stage } = yield* tutoring
+    const session = yield* tutoring
     const geometry = CourseId.make("geometry")
-    yield* execute(5, enroll(geometry))
+    yield* enroll(5, geometry)
     const other = yield* openSession(6, geometry)
     for (const [sessionId, n] of [
       [session, 10],
@@ -282,7 +261,7 @@ describe("the learner's own nodes", () => {
       yield* stage.submitAnswer({ eventId: key(n + 1), sessionId, beatId, text: "Mine" })
       yield* stage.steerSession({ sessionId, signal: "easier" })
     }
-    yield* repo.forgetCourse(ALGEBRA)
+    yield* client.deleteCourse({ principal, input: { eventId: key(40), courseId: ALGEBRA } })
     expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
     expect(yield* countsOf(geometry)).toEqual([1, 1, 1, 1])
   })
@@ -290,7 +269,7 @@ describe("the learner's own nodes", () => {
 
 describe("open pages", () => {
   test("hear which beat is up after each write that went through", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     const { sockets } = yield* Recorded
     const here = fakeSocket({ learnerId: LEARNER, tokenId: principal.tokenId, courseId: ALGEBRA })
     yield* Ref.set(sockets, [here])
@@ -307,7 +286,7 @@ describe("open pages", () => {
   })
 
   test("read when a beat was shown as the moment it was", function* () {
-    const { session, stage } = yield* tutoring
+    const session = yield* tutoring
     yield* TestClock.adjust("90 seconds")
     const now = yield* DateTime.now
     yield* stage.showBeat(beat(session, 10))

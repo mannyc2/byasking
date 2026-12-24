@@ -16,6 +16,7 @@ import { HostedTurns } from "../src/session/agentStream.ts"
 import { courses, dueReviews, geometry } from "./support/api.ts"
 import { button, goTo, heading, morning, open, openApp } from "./support/app.ts"
 import { SessionFeed } from "@tutor/client/stage"
+import { MemoryStage } from "../../../packages/core/test/memoryStage.ts"
 
 const moved = { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }
 
@@ -116,7 +117,7 @@ const lesson = Effect.gen(function* () {
   return { play, store, tell }
 }).pipe(
   Effect.provide(
-    StageStore.inMemory([{ sessionId, courseId, skills: [SkillId.make("area")] }]).pipe(
+    MemoryStage([{ sessionId, courseId, skills: [SkillId.make("area")] }]).pipe(
       Layer.merge(TestHost.layer()),
       Layer.merge(Router.memory({ routes: AppRoute })),
       Layer.merge(DateTime.layerCurrentZoneNamed("Europe/Athens"))

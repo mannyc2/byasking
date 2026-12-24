@@ -1,72 +1,48 @@
 import { describe, expect } from "@effect/vitest"
 import { DateTime, Duration, Effect, HashMap, Layer } from "effect"
 import { TestClock } from "effect/testing"
-import { CourseId, type EventId, HintCount, Level, PROJECTION_VERSION, SkillId } from "@tutor/domain"
+import { CourseId, type EventId, Level, project, PROJECTION_VERSION, SkillId } from "@tutor/domain"
 import type { Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { EventJournal, LearnerObject, LearnerTx, ProjectionStore } from "../src/index.ts"
-import { ALGEBRA, client, EQS, key, LEARNER, principal, query, TestLearner, VARS } from "./support.ts"
+import {
+  ALGEBRA,
+  check,
+  client,
+  endSession,
+  enroll,
+  EQS,
+  key,
+  LEARNER,
+  openSession,
+  principal,
+  query,
+  TestLearner,
+  VARS
+} from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const GEOMETRY = CourseId.make("geometry")
 const other: Principal = { ...principal, client: "cursor", agent: "cursor" }
 
-const course = (n: number, courseId: CourseId) =>
-  client.createCourse({
-    principal,
-    input: {
-      eventId: key(n),
-      courseId,
-      title: courseId,
-      skills: [
-        { id: VARS, name: "Variables", prerequisites: [] },
-        { id: EQS, name: "Equations", prerequisites: [VARS] }
-      ]
-    }
-  })
-
-const start = (n: number, courseId: CourseId, who = principal) =>
-  Effect.map(client.startSession({ principal: who, input: { eventId: key(n), courseId } }), (s) => s.sessionId)
-
-type Check = Parameters<typeof client.recordCheck>[0]["input"]
-const check = (n: number, sessionId: Check["sessionId"], fields: Partial<Check> = {}) =>
-  client.recordCheck({
-    principal,
-    input: {
-      eventId: key(n),
-      sessionId,
-      skillId: VARS,
-      kind: "practice",
-      outcome: "correct",
-      prompted: false,
-      hintCount: HintCount.make(0),
-      targetLevel: Level.make(1),
-      ...fields
-    },
-    grade: { outcome: fields.outcome ?? "correct", grader: { _tag: "Agent" } }
-  })
-
 /** Two courses, checks of every sort, a void, a level change, one session ended with a plan and two still going on. */
 const aWeek = Effect.gen(function* () {
-  yield* course(1, ALGEBRA)
-  yield* course(2, GEOMETRY)
-  const first = yield* start(3, ALGEBRA)
+  yield* enroll(1, ALGEBRA)
+  yield* enroll(2, GEOMETRY)
+  const first = yield* openSession(3, ALGEBRA)
   yield* check(4, first, { outcome: "wrong", misconceptions: ["sign_error", "off_by_one"] })
   yield* check(5, first, { resolvedMisconceptions: ["sign_error"] })
   yield* check(6, first, { kind: "teachback" })
   yield* client.voidCheck({ principal, input: { eventId: key(7), checkId: key(6) } })
-  yield* client.endSession({
-    principal,
-    input: { eventId: key(8), sessionId: first, focusNext: EQS, nextStep: "Solve one for x" }
-  })
+  yield* endSession(8, first, { focusNext: EQS, nextStep: "Solve one for x" })
   yield* TestClock.adjust(Duration.days(2))
-  const second = yield* start(9, ALGEBRA)
+  const second = yield* openSession(9, ALGEBRA)
   yield* check(10, second)
   yield* client.requestLevelChange({
     principal,
     input: { eventId: key(11), sessionId: second, skillId: VARS, expectedLevel: Level.make(0), to: Level.make(1) }
   })
-  yield* check(12, yield* start(13, GEOMETRY, other), { skillId: EQS })
+  yield* check(12, yield* openSession(13, GEOMETRY, other), { skillId: EQS })
 }).pipe(Effect.orDie)
 
 /** The projection as plain values: hash maps compare by their contents, in no order. */
@@ -97,7 +73,7 @@ const loaded = Effect.map(
 const replayed = Effect.gen(function* () {
   const { timeZone } = yield* client.settings({})
   const { next } = yield* ReviewScheduler
-  return plain(yield* EventJournal.use((j) => j.replay({ schedule: next, defaultTimeZone: timeZone })))
+  return plain(project(yield* EventJournal.use((j) => j.readAll), { schedule: next, defaultTimeZone: timeZone }))
 })
 
 const reads = Effect.all({
@@ -138,7 +114,7 @@ describe("the saved projection", () => {
   })
 
   test("is rebuilt when another version of the fold saved it, as the object wakes", function* () {
-    yield* client.setNudges({ enabled: true })
+    yield* client.updatePreferences({ nudgesEnabled: true })
     yield* aWeek
     const right = yield* loaded
     const spoil = query(`UPDATE skill_state SET level = 4, due_at = 1, evidence = '[]'`).pipe(
@@ -164,14 +140,14 @@ describe("the saved projection", () => {
 
   test("follows the learner's time zone, which decides the day a check counts for", function* () {
     yield* TestClock.setTime(Duration.toMillis("22 hours"))
-    yield* course(1, ALGEBRA)
-    const session = yield* start(2, ALGEBRA)
+    yield* enroll(1, ALGEBRA)
+    const session = yield* openSession(2, ALGEBRA)
     yield* check(3, session)
     yield* TestClock.adjust(Duration.hours(1))
     yield* check(4, session)
     const utc = yield* loaded
     // 22:00 and 23:00 UTC are one day in London, and two in Paris: midnight falls between them.
-    yield* client.setTimeZone({ timeZone: "Europe/Paris" })
+    yield* client.updatePreferences({ timeZone: "Europe/Paris" })
     const paris = yield* loaded
     expect(paris).toEqual(yield* replayed)
     expect(paris).not.toEqual(utc)

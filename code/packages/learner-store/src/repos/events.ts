@@ -6,9 +6,6 @@ import {
   EVENT_SCHEMA_VERSION,
   type EventId,
   EventRecord,
-  type LearnerProjection,
-  project,
-  type RuleSet,
   type SkillId,
   TutorEvent
 } from "@tutor/domain"
@@ -55,8 +52,6 @@ export class EventJournal extends Context.Service<
     readonly lastSeq: Effect.Effect<number, DbError>
     /** Erases every event for a course, returning how many rows were removed. */
     readonly forgetCourse: (courseId: CourseId) => Effect.Effect<number, DbError>
-    /** Folds the whole log into the projection. */
-    readonly replay: (rules: RuleSet) => Effect.Effect<LearnerProjection, DbError>
   }
 >()("@tutor/learner-store/repos/events/EventJournal") {
   static readonly layer = Layer.effect(
@@ -141,11 +136,7 @@ export class EventJournal extends Context.Service<
         return gone.length
       })
 
-      const replay = Effect.fn("EventJournal.replay")(function* (rules: RuleSet) {
-        return project(yield* readAll, rules)
-      })
-
-      return EventJournal.of({ append, readAll, readAfter, readBySkill, hasEvent, lastSeq, forgetCourse, replay })
+      return EventJournal.of({ append, readAll, readAfter, readBySkill, hasEvent, lastSeq, forgetCourse })
     })
   )
 }

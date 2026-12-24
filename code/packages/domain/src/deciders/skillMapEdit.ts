@@ -1,15 +1,17 @@
-import { HashMap, Option, Result, Schema, SchemaIssue } from "effect"
+import { Equal, HashMap, Option, Result, Schema } from "effect"
+import { Level } from "../check.ts"
 import {
   InvalidSkillMap,
   QuotaExceeded,
-  TextRejected,
+  type TextRejected,
+  textRejected,
   UnknownCourse,
   UnknownSkill,
   VersionConflict
 } from "../errors.ts"
-import { SkillSeed } from "../events.ts"
-import { CourseId, CourseVersion, SkillId } from "../ids.ts"
-import { courseSkills, type LearnerProjection } from "../projection.ts"
+import type { SkillSeed, TutorEvent } from "../events.ts"
+import { type CourseId, CourseVersion, SkillId } from "../ids.ts"
+import { courseSkills, findSkill, type LearnerProjection } from "../projection.ts"
 import { validateSkillMap } from "../skillMap.ts"
 import { Name } from "../text.ts"
 
@@ -41,20 +43,12 @@ export interface EditSkillMap {
   readonly edit: SkillMapEdit
 }
 
-/**
- * The map after an edit, whole, at the next version: what the course's skills become. `carried` says which new skills
- * take over a split skill's history, so a fold can keep the learner's level with them.
- */
-export const SkillMapEdited = Schema.TaggedStruct("SkillMapEdited", {
-  courseId: CourseId,
-  from: CourseVersion,
-  version: CourseVersion,
-  skills: Schema.Array(SkillSeed),
-  added: Schema.Array(SkillId),
-  removed: Schema.Array(SkillId),
-  carried: Schema.Array(Schema.Struct({ from: SkillId, to: Schema.Array(SkillId) }))
-})
-export type SkillMapEdited = typeof SkillMapEdited.Type
+/** A course's map after an edit, and the events that make it so: none, for an edit that changes nothing. */
+export interface SkillMapEdited {
+  readonly version: CourseVersion
+  readonly skills: ReadonlyArray<SkillSeed>
+  readonly events: ReadonlyArray<TutorEvent>
+}
 
 export interface SkillMapLimits {
   readonly maxSkills: number
@@ -75,39 +69,16 @@ export type EditSkillMapError =
 
 type Seeds = ReadonlyArray<SkillSeed>
 
-/** A course's map as the learner sees it now: its version and its skills, in teaching order. */
-export const currentSkillMap = (
-  state: LearnerProjection,
-  courseId: CourseId
-): Option.Option<{ readonly version: CourseVersion; readonly skills: Seeds }> =>
-  Option.map(HashMap.get(state.courses, courseId), (course) => ({
-    version: course.version,
-    skills: courseSkills(state, course).map(({ name, prerequisites, skillId }) => ({
-      id: skillId,
-      name,
-      prerequisites
-    }))
-  }))
-
-const issues = SchemaIssue.makeFormatterStandardSchemaV1()
+/** What's wrong with an edit on the map alone, whoever's it is. */
+export type SkillMapEditRefused = Exclude<EditSkillMapError, UnknownCourse | VersionConflict>
 
 const checkName = (field: string, raw: string): Result.Result<string, TextRejected> =>
-  Result.mapError(
-    Schema.decodeResult(Name)(raw),
-    ({ issue }) => new TextRejected({ field, reason: issues(issue).issues[0]?.message ?? "it isn't a name" })
-  )
+  Result.mapError(Schema.decodeResult(Name)(raw), textRejected(field, "it isn't a name"))
 
 const findIndex = (skills: Seeds, skillId: SkillId): Result.Result<number, UnknownSkill> => {
   const at = skills.findIndex((s) => s.id === skillId)
   return at < 0 ? Result.fail(new UnknownSkill({ skillId })) : Result.succeed(at)
 }
-
-interface Applied {
-  readonly skills: Seeds
-  readonly carried: SkillMapEdited["carried"]
-}
-
-const unchanged = (skills: Seeds): Applied => ({ skills, carried: [] })
 
 /**
  * The same skills in an order that teaches every prerequisite first, moving as little as it can: each place goes to the
@@ -143,23 +114,24 @@ const split = (skills: Seeds, at: number, parts: ReadonlyArray<SkillSeed>): Seed
   return [...skills.slice(0, at).map(repoint), ...parts, ...skills.slice(at + 1).map(repoint)]
 }
 
-const apply = (skills: Seeds, edit: SkillMapEdit, limits: SkillMapLimits) =>
+/** The map once the edit is made, right or wrong. */
+const edited = (skills: Seeds, edit: SkillMapEdit, limits: SkillMapLimits): Result.Result<Seeds, SkillMapEditRefused> =>
   Result.gen(function* () {
     switch (edit._tag) {
       case "AddSkill": {
         const name = yield* checkName("name", edit.name)
         const at = edit.after === null ? skills.length : (yield* findIndex(skills, edit.after)) + 1
         const added = { id: edit.skillId, name, prerequisites: edit.prerequisites }
-        return unchanged([...skills.slice(0, at), added, ...skills.slice(at)])
+        return [...skills.slice(0, at), added, ...skills.slice(at)]
       }
       case "RenameSkill": {
         const name = yield* checkName("name", edit.name)
         const at = yield* findIndex(skills, edit.skillId)
-        return unchanged(skills.map((s, i) => (i === at ? { ...s, name } : s)))
+        return skills.map((s, i) => (i === at ? { ...s, name } : s))
       }
       case "UpdatePrerequisites": {
         const at = yield* findIndex(skills, edit.skillId)
-        return unchanged(teachable(skills.map((s, i) => (i === at ? { ...s, prerequisites: edit.prerequisites } : s))))
+        return teachable(skills.map((s, i) => (i === at ? { ...s, prerequisites: edit.prerequisites } : s)))
       }
       case "SplitSkill": {
         const at = yield* findIndex(skills, edit.skillId)
@@ -176,10 +148,7 @@ const apply = (skills: Seeds, edit: SkillMapEdit, limits: SkillMapLimits) =>
         for (const [i, part] of edit.into.entries()) {
           parts.push({ id: part.id, name: yield* checkName(`into.${i}.name`, part.name), prerequisites })
         }
-        return {
-          skills: teachable(split(skills, at, parts)),
-          carried: [{ from: edit.skillId, to: parts.map((p) => p.id) }]
-        }
+        return teachable(split(skills, at, parts))
       }
       case "ReorderSkills": {
         const known = new Set(skills.map((s) => s.id))
@@ -191,7 +160,7 @@ const apply = (skills: Seeds, edit: SkillMapEdit, limits: SkillMapLimits) =>
         ]
         if (problems.length > 0) return yield* Result.fail(new InvalidSkillMap({ problems }))
         const byId = new Map(skills.map((s) => [s.id, s]))
-        return unchanged(edit.order.flatMap((id) => Option.toArray(Option.fromUndefinedOr(byId.get(id)))))
+        return edit.order.flatMap((id) => Option.toArray(Option.fromUndefinedOr(byId.get(id))))
       }
     }
   })
@@ -214,50 +183,56 @@ const quota = (skills: Seeds, limits: SkillMapLimits): QuotaExceeded | undefined
       ? new QuotaExceeded({ quota: "prerequisites per skill", limit: limits.maxPrerequisites })
       : undefined
 
-const sameMap = (a: Seeds, b: Seeds) =>
-  a.length === b.length &&
-  a.every((s, i) => {
-    const t = b[i]
-    return (
-      t !== undefined && s.id === t.id && s.name === t.name && s.prerequisites.join("\n") === t.prerequisites.join("\n")
-    )
+/**
+ * A skill map after one edit. It must still be valid, in an order that teaches every prerequisite first, and within the
+ * limits; or this says why it isn't.
+ */
+export const applySkillMapEdit = (
+  skills: Seeds,
+  edit: SkillMapEdit,
+  limits: SkillMapLimits = defaultSkillMapLimits
+): Result.Result<Seeds, SkillMapEditRefused> =>
+  Result.gen(function* () {
+    const next = yield* edited(skills, edit, limits)
+    const invalid = validateSkillMap(next)
+    const problems = invalid.length > 0 ? invalid : orderProblems(next)
+    if (problems.length > 0) return yield* Result.fail(new InvalidSkillMap({ problems }))
+    const exceeded = quota(next, limits)
+    return exceeded === undefined ? next : yield* Result.fail(exceeded)
   })
 
+/** The parts of a split skill, each at the level it had: splitting one never costs the learner their standing. */
+const placements = (state: LearnerProjection, courseId: CourseId, edit: SkillMapEdit): ReadonlyArray<TutorEvent> => {
+  if (edit._tag !== "SplitSkill") return []
+  const from = Level.make(0)
+  const to = Option.match(findSkill(state, courseId, edit.skillId), { onNone: () => from, onSome: (s) => s.level })
+  return to === from
+    ? []
+    : edit.into.map(({ id }) => ({ _tag: "LevelChanged", courseId, skillId: id, from, to, reason: "placement" }))
+}
+
 /**
- * Edits the learner's copy of a course's map, against the version they last saw. The map that results must still be
- * valid, in an order that teaches every prerequisite first, and within the limits. An edit that changes nothing
- * appends nothing.
+ * Edits the learner's copy of a course's map, against the version they last saw. The log keeps it as the course enrolled
+ * again, at the next version, with its whole new map. An edit that changes nothing appends nothing.
  */
 export const decideEditSkillMap = (
   state: LearnerProjection,
-  command: EditSkillMap,
+  { courseId, edit, expectedVersion }: EditSkillMap,
   limits: SkillMapLimits = defaultSkillMapLimits
-): Result.Result<ReadonlyArray<SkillMapEdited>, EditSkillMapError> =>
+): Result.Result<SkillMapEdited, EditSkillMapError> =>
   Result.gen(function* () {
-    const { courseId, edit, expectedVersion } = command
-    const current = yield* Result.fromOption(currentSkillMap(state, courseId), () => new UnknownCourse({ courseId }))
-    if (current.version !== expectedVersion) {
-      return yield* Result.fail(new VersionConflict({ courseId, currentVersion: current.version }))
+    const course = yield* Result.fromOption(HashMap.get(state.courses, courseId), () => new UnknownCourse({ courseId }))
+    if (course.version !== expectedVersion) {
+      return yield* Result.fail(new VersionConflict({ courseId, currentVersion: course.version }))
     }
-    const { carried, skills } = yield* apply(current.skills, edit, limits)
-    const invalid = validateSkillMap(skills)
-    const problems = invalid.length > 0 ? invalid : orderProblems(skills)
-    if (problems.length > 0) return yield* Result.fail(new InvalidSkillMap({ problems }))
-    const exceeded = quota(skills, limits)
-    if (exceeded !== undefined) return yield* Result.fail(exceeded)
-    if (sameMap(current.skills, skills)) return []
-    const before = new Set(current.skills.map((s) => s.id))
-    const after = new Set(skills.map((s) => s.id))
-    return [
-      {
-        _tag: "SkillMapEdited",
-        courseId,
-        from: current.version,
-        version: CourseVersion.make(current.version + 1),
-        skills,
-        added: skills.filter((s) => !before.has(s.id)).map((s) => s.id),
-        removed: current.skills.filter((s) => !after.has(s.id)).map((s) => s.id),
-        carried
-      }
-    ]
+    const before = courseSkills(state, course).map(({ name, prerequisites, skillId }) => ({
+      id: skillId,
+      name,
+      prerequisites
+    }))
+    const skills = yield* applySkillMapEdit(before, edit, limits)
+    if (Equal.equals(before, skills)) return { version: course.version, skills, events: [] }
+    const version = CourseVersion.make(course.version + 1)
+    const enrolled: TutorEvent = { _tag: "Enrolled", courseId, title: course.title, version, skills }
+    return { version, skills, events: [enrolled, ...placements(state, courseId, edit)] }
   })

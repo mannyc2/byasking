@@ -11,7 +11,7 @@ import {
   VersionConflict,
   type WriteRefused
 } from "@tutor/domain"
-import type { EditSkillMapError, SkillMapEdit } from "@tutor/domain/deciders/skillMapEdit"
+import type { EditSkillMapError } from "@tutor/domain/deciders/skillMapEdit"
 import { Declared, writeRefusals } from "../declared.ts"
 
 /** A new skill's id: short, lowercase, as `create_course` takes them. */
@@ -41,9 +41,6 @@ export const EditSkillMap = Schema.Struct({
   edit: SkillMapChange
 })
 export type EditSkillMap = typeof EditSkillMap.Type
-
-// Every change the schema lets through is one the domain decides.
-export const toSkillMapEdit = (change: EditSkillMap["edit"]): SkillMapEdit => change
 
 export const SkillMapView = Schema.Struct({
   courseId: CourseId,

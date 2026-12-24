@@ -8,6 +8,8 @@ import { ShowBeat } from "@tutor/core/capabilities/stage"
 import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import { StageStore, SubmitAnswer } from "@tutor/core/ports/StageStore"
 import { Level } from "@tutor/domain"
+import { MemoryDiagrams } from "../../core/test/memoryDiagrams.ts"
+import { MemoryStage } from "../../core/test/memoryStage.ts"
 import { MemoryTx } from "../../core/test/memoryStore.ts"
 import { course, newCourse, principal, proofs, tables, uuid } from "../../core/test/world.ts"
 import { canonicalJson } from "../src/canonicalJson.ts"
@@ -38,16 +40,14 @@ const Settings = Layer.succeed(SettingsStore, {
   get: Effect.succeed(preferences),
   update: () => Effect.succeed(preferences)
 })
-const Learner = Layer.merge(LearnerStoreLive, DiagramStore.inMemory).pipe(Layer.provide(MemoryTx(caller)))
+const Learner = Layer.merge(LearnerStoreLive, MemoryDiagrams).pipe(Layer.provide(MemoryTx(caller)))
 const Export = ExportBundler.layer.pipe(
   Layer.provideMerge(governed(1_000_000)),
   Layer.provideMerge(Digest.layerWebCrypto)
 )
 
 const beat = {
-  eventId: uuid(10),
   skillId: "tables",
-  title: "AND",
   scene: {
     _tag: "ArgumentMap",
     label: "AND",
@@ -59,7 +59,7 @@ const beat = {
   ask: { _tag: "Words", says: { text: "What is true AND false?" } }
 }
 
-/** A learner with a course, a session, two graded answers, a beat answered on the stage, a diagram and a paid plan. */
+/** A learner with a course, a session, two graded answers, two beats answered on the stage, a steer, a diagram and a paid plan. */
 const taught = Effect.gen(function* () {
   yield* TestClock.setTime(NOON * 1000)
   const store = yield* LearnerStore
@@ -90,13 +90,19 @@ const taught = Effect.gen(function* () {
     skillId: tables,
     body: { version: 3, type: "flowchart", title: "AND", model: { nodes: [] }, outline: [] }
   })
-  const stage = StageStore.inMemory([{ sessionId, courseId: course, skills: [tables, proofs] }])
+  const stage = MemoryStage([{ sessionId, courseId: course, skills: [tables, proofs] }])
   const services = yield* Layer.build(Layer.merge(stage, Settings))
   yield* Effect.gen(function* () {
     const stages = yield* StageStore
-    const shown = yield* stages.showBeat(yield* Schema.decodeUnknownEffect(ShowBeat)({ ...beat, sessionId }))
-    const answer = { eventId: uuid(11), sessionId, beatId: shown.beatId, text: `False. My key is ${PASTED}` }
-    yield* stages.submitAnswer(yield* Schema.decodeEffect(SubmitAnswer)(answer))
+    const answered = Effect.fnUntraced(function* (n: number, title: string, text: string) {
+      const shown = { ...beat, eventId: uuid(n), title, sessionId }
+      const { beatId } = yield* stages.showBeat(yield* Schema.decodeUnknownEffect(ShowBeat)(shown))
+      const answer = { eventId: uuid(n + 1), sessionId, beatId, text }
+      yield* stages.submitAnswer(yield* Schema.decodeEffect(SubmitAnswer)(answer))
+    })
+    yield* answered(10, "AND", `False. My key is ${PASTED}`)
+    yield* answered(12, "OR", "True.")
+    yield* stages.steerSession({ sessionId, signal: "harder" })
   }).pipe(Effect.provide(services))
   yield* subscribe(subscription("active", { learnerId }))
   yield* SpendGovernance.use((governance) =>
@@ -136,8 +142,9 @@ describe("ExportBundler", () => {
     expect(sections.courses.map(({ courseId }) => courseId)).toEqual([course])
     expect(sections.skillStates.map(({ skillId }) => skillId).sort()).toEqual([proofs, tables])
     expect(sections.preferences).toEqual(preferences)
-    expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND"])
-    expect(sections.stage.answers).toHaveLength(1)
+    expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND", "OR"])
+    expect(sections.stage.answers.map(({ text }) => text)).toEqual(["False. My key is [key removed]", "True."])
+    expect(sections.stage.steers.map(({ signal }) => signal)).toEqual(["harder"])
     expect(sections.diagrams.map(({ body }) => body.title)).toEqual(["AND"])
     expect(sections.billing.plan).toMatchObject({ plan: "pro", status: "active" })
     expect(sections.billing.thisMonth.sources[0]).toMatchObject({ source: "chat", calls: 1, microCents: 20_000 })
@@ -159,7 +166,7 @@ describe("ExportBundler", () => {
       "skillStates",
       "stage"
     ])
-    expect(bundle.notIncluded.join(" ")).toContain("they are secrets")
+    expect(bundle.notIncluded).toEqual([expect.stringContaining("they are secrets")])
   })
 
   test("is the same archive for the same data, and has another digest once anything in it changes", function* () {
@@ -191,7 +198,7 @@ describe("ExportBundler", () => {
         return Effect.succeed({ events, nextAfterSeq: rest.length > limit ? (events.at(-1)?.seq ?? null) : null })
       }
     })
-    const stage = yield* Layer.build(Layer.merge(StageStore.inMemory([]), Settings))
+    const stage = yield* Layer.build(Layer.merge(MemoryStage([]), Settings))
     const { bundle } = yield* ExportBundler.use((bundler) => bundler.export(learnerId, noByoKey)).pipe(
       Effect.provideService(LearnerStore, paged),
       Effect.provide(stage)

@@ -27,6 +27,7 @@ import { draw } from "../src/session/drawing.ts"
 import { logic } from "./support/api.ts"
 import { button, heading, link } from "./support/app.ts"
 import { AnswerNotSent, SendAnswer, SessionFeed, type LiveCourse } from "@tutor/client/stage"
+import { MemoryStage } from "../../../packages/core/test/memoryStage.ts"
 
 const courseId = CourseId.make("logic")
 const props = { courseId }
@@ -448,7 +449,7 @@ const tutored = Effect.gen(function* () {
   }
 })
 const onStage = Effect.provide(
-  StageStore.inMemory([{ sessionId, courseId, skills: [skillId] }]).pipe(
+  MemoryStage([{ sessionId, courseId, skills: [skillId] }]).pipe(
     Layer.merge(TestHost.layer()),
     Layer.merge(Router.memory({ routes: AppRoute })),
     Layer.merge(DateTime.layerCurrentZoneNamed("Europe/Athens"))

@@ -15,6 +15,7 @@ import {
 } from "../src/capabilities/stage.ts"
 import { CurrentPrincipal, gateVisibility, SurfaceMiddleware } from "../src/index.ts"
 import { StageStore } from "../src/ports/StageStore.ts"
+import { MemoryStage } from "./memoryStage.ts"
 import { principal, Site, uuid } from "./world.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 import { twoPremises } from "../../domain/test/fixtures.ts"
@@ -33,7 +34,7 @@ const beat = (n: number, over: Record<string, unknown> = {}) => ({
   ...over
 })
 const decodeBeat = Schema.decodeUnknownSync(ShowBeat)
-const inMemory = StageStore.inMemory(sessions)
+const inMemory = MemoryStage(sessions)
 
 /** The stage's tools over MCP, for a caller with these scopes. */
 const connect = (scopes: ReadonlyArray<Scope>) =>

@@ -1,9 +1,9 @@
-import { Array as Arr, DateTime, HashMap, Match, Option, Order, type Result } from "effect"
+import { Array as Arr, DateTime, HashMap, Match, Option, Order } from "effect"
 import { type Card, newCard, type ScheduleNext } from "./card.ts"
 import { Level } from "./check.ts"
-import type { CheckRecorded, EventRecord, SkillSeed, TutorEvent } from "./events.ts"
+import type { CheckRecorded, Enrolled, EventRecord, SkillSeed, TutorEvent } from "./events.ts"
 import { type Actor, type CourseId, type CourseVersion, type SessionHandle, type SkillId, SkillKey } from "./ids.ts"
-import { canRaise, defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
+import { defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
 import { inPrerequisiteOrder } from "./skillMap.ts"
 import type { MisconceptionCode } from "./text.ts"
 
@@ -63,7 +63,7 @@ export const emptyProjection: LearnerProjection = {
 }
 
 /** Raised when the fold changes, so stored projections are rebuilt from the events. */
-export const PROJECTION_VERSION = 2
+export const PROJECTION_VERSION = 3
 
 const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
   courseId,
@@ -130,6 +130,25 @@ const both =
   (state, record) =>
     second(first(state, record), record)
 
+/**
+ * A course's skills once it's enrolled with this map. Enrolling it again is an edit: its names and prerequisites replace
+ * the ones before, a skill it leaves out (one that was split) goes, and what the learner has done stays.
+ */
+const withMap = (all: LearnerProjection["skills"], { courseId, skills }: Enrolled, seq: number) => {
+  const named = new Set<string>(skills.map((seed) => seed.id))
+  return skills.reduce(
+    (next, seed) =>
+      HashMap.modifyAt(next, new SkillKey({ courseId, skillId: seed.id }), (skill) =>
+        Option.some({
+          ...Option.getOrElse(skill, () => seedSkill(courseId, seed, seq)),
+          name: seed.name,
+          prerequisites: seed.prerequisites
+        })
+      ),
+    HashMap.filter(all, (skill) => skill.courseId !== courseId || named.has(skill.skillId))
+  )
+}
+
 /** One step of the fold per kind of event. Adding an event without a step here is a type error. */
 const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
   Match.type<TutorEvent>().pipe(
@@ -146,10 +165,7 @@ const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
             lastNextStep: null,
             lastFocusNext: null
           }),
-          skills: e.skills.reduce((skills, seed) => {
-            const key = new SkillKey({ courseId: e.courseId, skillId: seed.id })
-            return HashMap.has(skills, key) ? skills : HashMap.set(skills, key, seedSkill(e.courseId, seed, record.seq))
-          }, state.skills)
+          skills: withMap(state.skills, e, record.seq)
         }),
       SessionStarted:
         (e): Step =>
@@ -221,12 +237,6 @@ export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: Ski
 /** A course's skills, every prerequisite before the skills that need it. */
 export const courseSkills = (p: LearnerProjection, course: CourseState): ReadonlyArray<SkillState> =>
   Arr.getSomes(course.skillOrder.map((id) => findSkill(p, course.courseId, id)))
-
-/** Whether a raise is earned, and what's missing if not. It rests on the skill's evidence alone, never on the clock. */
-export const assessRaise = (
-  skill: SkillState,
-  rules: MasteryRules = defaultMasteryRules
-): Result.Result<Level, ReadonlyArray<string>> => canRaise(skill.level, skill.evidence, rules)
 
 export const isDue = (skill: SkillState, now: DateTime.Utc): boolean =>
   skill.card.due !== null && !DateTime.isGreaterThan(skill.card.due, now)

@@ -130,10 +130,10 @@ export const checkChanges = (
         problems.map((problem) => `change ${i + 1}, ${edit._tag}: ${problem}`)
       const change = yield* Result.mapError(asChange(edit), named)
       const command = { courseId: now.courseId, expectedVersion: now.version, edit: change }
-      const [edited] = yield* Result.mapError(decideEditSkillMap(learnerWith(now), command), (error) =>
+      const edited = yield* Result.mapError(decideEditSkillMap(learnerWith(now), command), (error) =>
         named(problemsOf(error))
       )
-      if (edited === undefined) continue
+      if (edited.events.length === 0) continue
       changes.push(change)
       now = { ...now, version: edited.version, skills: edited.skills }
     }

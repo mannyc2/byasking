@@ -1,4 +1,4 @@
-import { Context, type DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Context, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { and, desc, eq, isNull } from "drizzle-orm"
 import { Agent, TokenId } from "@tutor/domain"
@@ -6,19 +6,9 @@ import { Scope } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { credentials } from "../db/schema.ts"
 import { nowMs, utc, utcOption } from "../db/time.ts"
+import type { CredentialWire } from "../rpc.ts"
 
-/** A personal token as the settings page shows it: never the token, never its hash. */
-export interface CredentialView {
-  readonly tokenId: TokenId
-  readonly name: string
-  readonly agent: Agent
-  readonly prefix: string
-  readonly lastFour: string
-  readonly scopes: ReadonlyArray<Scope>
-  readonly createdAt: DateTime.Utc
-  readonly expiresAt: Option.Option<DateTime.Utc>
-  readonly lastUsedAt: Option.Option<DateTime.Utc>
-}
+type CredentialView = typeof CredentialWire.Type
 
 export interface StoreCredentialInput {
   readonly name: string

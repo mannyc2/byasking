@@ -1,8 +1,8 @@
 import { Context, type DateTime, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
 import { sql } from "drizzle-orm"
-import { CourseId, EventId, LearnerId, Level, SessionHandle, SkillId, TokenId } from "@tutor/domain"
-import type { Principal } from "@tutor/core"
+import { CourseId, EventId, HintCount, LearnerId, Level, type SessionHandle, SkillId, TokenId } from "@tutor/domain"
+import type { EndSession, Principal, RecordCheck } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { LearnerDbMemory } from "../src/db/memory.ts"
 import {
@@ -10,15 +10,16 @@ import {
   AnalyticsKey,
   LearnerDb,
   learnerClient,
+  LearnerLimits,
   LearnerObject,
   learnerServices,
+  type Limits,
   LiveHub,
   type LiveSocket,
   OutboxDispatcher,
   OutboxDispatchFailed,
   type OutboxChannel,
-  type OutboxMessage,
-  type TutorCommand
+  type OutboxMessage
 } from "../src/index.ts"
 
 export const LEARNER = LearnerId.make("lrn_0123456789abcdef0123456789abcdef")
@@ -37,40 +38,6 @@ export const principal: Principal = {
 
 /** A fixed, valid v4 UUID per number: the idempotency key of a test write. */
 export const key = (n: number) => EventId.make(`00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`)
-
-export const enroll = (courseId = ALGEBRA): TutorCommand => ({
-  _tag: "Enroll",
-  courseId,
-  title: "Algebra",
-  skills: [
-    { id: VARS, name: "Variables", prerequisites: [] },
-    { id: EQS, name: "Equations", prerequisites: [VARS] }
-  ],
-  placements: []
-})
-
-export const startSession = (courseId = ALGEBRA): TutorCommand => ({ _tag: "StartSession", courseId })
-
-export const check = (
-  session: SessionHandle,
-  fields: Partial<Extract<TutorCommand, { readonly _tag: "RecordCheck" }>> = {}
-): TutorCommand => ({
-  _tag: "RecordCheck",
-  session,
-  skillId: VARS,
-  kind: "practice",
-  outcome: "correct",
-  prompted: false,
-  hintCount: 0,
-  confidence: null,
-  targetLevel: Level.make(1),
-  timeZone: null,
-  misconceptions: [],
-  resolvedMisconceptions: [],
-  answerRef: null,
-  grader: { _tag: "Agent" },
-  ...fields
-})
 
 /** A hibernatable socket stand-in: what it was sent, and whether sending fails. */
 export interface FakeSocket extends LiveSocket {
@@ -163,17 +130,55 @@ export const client = learnerClient((method, wire) =>
   )
 )
 
-export const execute = (n: number, command: TutorCommand, who: Principal = principal) =>
-  client.execute({ principal: who, key: key(n), command })
+/** Enrols the learner in a course of two skills, the second needing the first. */
+export const enroll = (n: number, courseId = ALGEBRA, who = principal) =>
+  client.createCourse({
+    principal: who,
+    input: {
+      eventId: key(n),
+      courseId,
+      title: "Algebra",
+      skills: [
+        { id: VARS, name: "Variables", prerequisites: [] },
+        { id: EQS, name: "Equations", prerequisites: [VARS] }
+      ]
+    }
+  })
 
 /** Opens a session on the course and returns its handle. */
-export const openSession = (n: number, courseId = ALGEBRA) =>
-  Effect.gen(function* () {
-    const outcome = yield* execute(n, startSession(courseId))
-    const started = outcome.events.find((e) => e._tag === "SessionStarted")
-    if (started?._tag !== "SessionStarted") return yield* Effect.die("StartSession appended no SessionStarted")
-    return started.session
+export const openSession = (n: number, courseId = ALGEBRA, who = principal) =>
+  Effect.map(
+    client.startSession({ principal: who, input: { eventId: key(n), courseId } }),
+    ({ sessionId }) => sessionId
+  )
+
+/** Records a check of the first skill, right unless `fields` say otherwise. */
+export const check = (n: number, sessionId: SessionHandle, fields: Partial<RecordCheck> = {}) =>
+  client.recordCheck({
+    principal,
+    input: {
+      eventId: key(n),
+      sessionId,
+      skillId: VARS,
+      kind: "practice",
+      outcome: "correct",
+      prompted: false,
+      hintCount: HintCount.make(0),
+      targetLevel: Level.make(1),
+      ...fields
+    },
+    grade: { outcome: fields.outcome ?? "correct", grader: { _tag: "Agent" } }
   })
+
+export const endSession = (
+  n: number,
+  sessionId: SessionHandle,
+  plan: Pick<EndSession, "focusNext" | "nextStep"> = {}
+) => client.endSession({ principal, input: { eventId: key(n), sessionId, ...plan } })
+
+/** Runs a write under other limits than the learner's. */
+export const withLimits = (limits: Partial<Limits>) =>
+  Effect.provideService(LearnerLimits, { ...LearnerLimits.defaultValue(), ...limits })
 
 export const query = <A extends Record<string, unknown>>(text: string) =>
   LearnerDb.use(({ db }) => db.all<A>(sql.raw(text))).pipe(Effect.orDie)

@@ -10,6 +10,7 @@ import {
   WriteRefused
 } from "@tutor/domain"
 import { ladderNext } from "@tutor/scheduler"
+import { CorrectGrade, correctionWrite, GradeBook, GradeCorrected } from "../src/capabilities/grades.ts"
 import { LearnerChange, type LearnerSnapshot, LearnerTx, type LearnerWrite } from "../src/index.ts"
 
 interface Saved {
@@ -53,16 +54,19 @@ export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
       event
     }))
   ]
-  const write = <A, E>({ decide, eventId, input, operation, output }: LearnerWrite<A, E>) =>
+  const write = <I, A, E>({ decide, input, operation, output, value }: LearnerWrite<I, A, E>) =>
     Effect.gen(function* () {
+      const { eventId } = value
       const now = yield* DateTime.now
-      const request = JSON.stringify([operation, input])
+      const args = yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value))
+      const request = JSON.stringify([operation, args])
+      const stored = Schema.toCodecJson(output)
       const result = yield* Ref.modify(memory, (state): [Result.Result<A, E | WriteRefused>, Memory] => {
         const saved = state.answers.get(eventId)
         if (saved !== undefined) {
           return [
             saved.request === request
-              ? Result.succeed(Schema.decodeSync(output)(saved.answer))
+              ? Result.succeed(Schema.decodeSync(stored)(saved.answer))
               : Result.fail(new WriteRefused({ reason: new IdempotencyConflict({ key: eventId }) })),
             state
           ]
@@ -75,7 +79,7 @@ export const memoryTx = (memory: Ref.Ref<Memory>, actor: Actor) => {
               ForgetCourse: ({ courseId }) => state.records.filter((record) => !isAbout(courseId)(record))
             })
             const answer = reply(snapshot(records, now))
-            const answers = new Map(state.answers).set(eventId, { request, answer: Schema.encodeSync(output)(answer) })
+            const answers = new Map(state.answers).set(eventId, { request, answer: Schema.encodeSync(stored)(answer) })
             return [Result.succeed(answer), { records, answers }]
           }
         })
@@ -94,3 +98,24 @@ export const MemoryTx = (actor: Actor) =>
     LearnerTx,
     Effect.map(Ref.make(emptyMemory), (memory) => memoryTx(memory, actor))
   )
+
+/** Grade corrections over the same journal, without the audit record the learner's object keeps beside it. */
+export const MemoryGrades = Layer.effect(
+  GradeBook,
+  Effect.map(LearnerTx, (tx) =>
+    GradeBook.of({
+      correctGrade: (value) =>
+        tx.write({
+          operation: "correct_grade",
+          input: CorrectGrade,
+          output: GradeCorrected,
+          value,
+          decide: (before) =>
+            Result.map(correctionWrite(value, before), ({ events, reply }) => ({
+              change: LearnerChange.Append({ events }),
+              reply
+            }))
+        })
+    })
+  )
+)

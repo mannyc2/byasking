@@ -4,13 +4,13 @@
  * hues, nothing claims to be the source's own words (only the course's sources can be, decision 13), and a passage,
  * whose words come from those sources, isn't ours to draw. A beat that decodes here is a valid stage beat.
  */
+import { Count } from "@tutor/domain"
 import { PlainText } from "@tutor/domain/text"
 import { Schema, Struct } from "effect"
 
 const at = (max: number) => Schema.isMaxLength(max, { message: `it has more than ${max} items` })
 const List = <S extends Schema.Top>(item: S, max: number) => Schema.Array(item).check(at(max))
 
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const LineNumber = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
 
 /** Unique in its beat: what cues and edges name a part by. */

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Arbitrary, DateTime, Equal, HashMap, Hash, Option, Schema } from "effect"
 import {
+  CourseId,
   courseSkills,
+  CourseVersion,
   emptyProjection,
   type EventRecord,
   findSkill,
@@ -10,7 +12,9 @@ import {
   type LearnerProjection,
   nextSkill,
   project,
+  SkillId,
   SkillKey,
+  type SkillSeed,
   type TutorEvent
 } from "../src/index.ts"
 import {
@@ -191,6 +195,48 @@ describe("reading a projection", () => {
       true,
       false
     ])
+  })
+})
+
+describe("a course enrolled again: an edited map", () => {
+  const c = SkillId.make("sk_c")
+  const again = (version: number, skills: ReadonlyArray<SkillSeed>): TutorEvent => ({
+    _tag: "Enrolled",
+    courseId: course,
+    title: "Logic",
+    version: CourseVersion.make(version),
+    skills
+  })
+  const renamed = { id: a, name: "Tables", prerequisites: [] }
+
+  it("takes the new names, order and prerequisites, and keeps what the learner has done", () => {
+    const edited = again(2, [
+      renamed,
+      { id: c, name: "Models", prerequisites: [a] },
+      { id: b, name: "Proofs", prerequisites: [c] }
+    ])
+    const before = [enrolled, started, check({ misconceptions: ["mixes_up_or"] })]
+    const p = stateOf([...before, edited])
+    expect(theCourse(p)).toMatchObject({ version: 2, skillOrder: [a, c, b] })
+    expect(skill(p)).toEqual({ ...skill(stateOf(before)), name: "Tables" })
+    expect(skill(p, b)).toMatchObject({ prerequisites: [c], version: 1 })
+    expect(skill(p, c)).toMatchObject({ name: "Models", level: 0, evidence: [], version: 4 })
+  })
+
+  it("drops a skill the new map leaves out, whatever happened to it, and leaves other courses alone", () => {
+    const other: TutorEvent = { ...enrolled, courseId: CourseId.make("rhetoric") }
+    const p = stateOf([enrolled, other, started, check({ skillId: b }), again(2, [renamed])])
+    expect(Option.isNone(findSkill(p, course, b))).toBe(true)
+    expect(HashMap.size(p.skills)).toBe(3)
+  })
+
+  it("starts a skill that comes back at the edit that brought it back", () => {
+    const p = stateOf([
+      enrolled,
+      again(2, [renamed]),
+      again(3, [renamed, { id: b, name: "Proofs", prerequisites: [a] }])
+    ])
+    expect(skill(p, b)).toMatchObject({ level: 0, version: 3 })
   })
 })
 

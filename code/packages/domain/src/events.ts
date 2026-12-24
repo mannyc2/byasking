@@ -66,6 +66,7 @@ export const TutorEvent = Schema.TaggedUnion({
   }
 })
 export type TutorEvent = typeof TutorEvent.Type
+export type Enrolled = Extract<TutorEvent, { readonly _tag: "Enrolled" }>
 export type CheckRecorded = Extract<TutorEvent, { readonly _tag: "CheckRecorded" }>
 
 export const EVENT_SCHEMA_VERSION = 1

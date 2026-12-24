@@ -1,7 +1,7 @@
 import { Option, Result } from "effect"
 import {
   type Agent,
-  assessRaise,
+  canRaise,
   checkHistory,
   type CourseId,
   courseSkills,
@@ -45,7 +45,7 @@ const recorded = (skill: SkillState, rules: MasteryRules): CheckRecordedView => 
   ...standing(skill),
   ...(skill.level >= rules.raises.length
     ? { raiseEligible: false, missing: [] }
-    : Result.match(assessRaise(skill, rules), {
+    : Result.match(canRaise(skill.level, skill.evidence, rules), {
         onFailure: (missing) => ({ raiseEligible: false, missing }),
         onSuccess: () => ({ raiseEligible: true, missing: [] })
       }))

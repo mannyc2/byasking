@@ -8,18 +8,7 @@ import { LearnerObject, LiveSockets } from "../src/object.ts"
 import { learnerClient } from "../src/client.ts"
 import { learnerPorts } from "../src/ports.ts"
 import { SecretsKey, SecretsRepo } from "../src/repos/secrets.ts"
-import {
-  check,
-  enroll,
-  execute,
-  key,
-  LEARNER,
-  openSession,
-  principal,
-  query,
-  Recorded,
-  TestLearner
-} from "./support.ts"
+import { check, enroll, key, LEARNER, openSession, principal, query, Recorded, TestLearner } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const KEY = Redacted.make(`sk-ant-api03-${"q".repeat(60)}LAST`)
@@ -120,6 +109,7 @@ describe("the learner's secrets", () => {
     expect(yield* vault.keyStatus).toEqual(status)
     expect(Option.map(yield* vault.getAnthropicKey, Redacted.value)).toEqual(Option.some(Redacted.value(KEY)))
     expect(yield* vault.deleteAnthropicKey).toBe(true)
+    expect(yield* vault.deleteAnthropicKey).toBe(false)
     expect(yield* vault.getAnthropicKey).toEqual(Option.none())
   })
 })
@@ -159,9 +149,9 @@ describe("the account's preferences", () => {
 
 describe("a grade correction", () => {
   test("records the learner's grade, keeps why, and answers a retry the same", function* () {
-    yield* execute(1, enroll())
+    yield* enroll(1)
     const session = yield* openSession(2)
-    yield* execute(3, check(session, { outcome: "wrong" }))
+    yield* check(3, session, { outcome: "wrong" })
     const input = { eventId: key(10), checkId: key(3), outcome: "correct", reason: "My answer was right" } as const
     const corrected = yield* account.correctGrade({ principal, input })
     expect(corrected).toMatchObject({ checkId: key(10), from: "wrong", to: "correct" })
@@ -190,9 +180,9 @@ describe("a grade correction", () => {
 
 describe("deleting the learner's data", () => {
   test("wipes every row at once, clears the alarm, closes their sockets, and can run again", function* () {
-    yield* execute(1, enroll())
+    yield* enroll(1)
     const session = yield* openSession(2)
-    yield* execute(3, check(session))
+    yield* check(3, session)
     yield* account.putSecret({ name: "anthropic_api_key", value: KEY })
     const next = yield* account.wake({})
     expect(Option.map(next, ({ reason }) => reason)).toEqual(Option.some("review_due"))
@@ -205,7 +195,7 @@ describe("deleting the learner's data", () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_%' ESCAPE '\\'"
     )
     for (const { name } of tables) expect([name, yield* query(`SELECT * FROM ${name}`)]).toEqual([name, []])
-    expect(yield* query("SELECT count(*) AS n FROM __drizzle_migrations")).toEqual([{ n: 4 }])
+    expect(yield* query("SELECT count(*) AS n FROM __drizzle_migrations")).toEqual([{ n: 5 }])
     expect(yield* Ref.get((yield* Recorded).alarm)).toEqual(Option.none())
     expect(yield* account.wipeAll({})).toEqual({ tables: wiped.tables, sockets: 2 })
     expect((yield* Ref.get(closed)).at(-1)).toBe("4410 account deleted")
