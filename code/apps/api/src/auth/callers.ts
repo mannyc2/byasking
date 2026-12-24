@@ -28,7 +28,7 @@ import { deviceCodes } from "./deviceCode.ts"
 import { learnerServices } from "./learnerServices.ts"
 import { OAuthServer } from "./oauthServer.ts"
 import { bearerOf, isCrossSite } from "./request.ts"
-import { requireRecent, WebSessions } from "./stepUp.ts"
+import { requireRecent } from "./stepUp.ts"
 
 /** The learner a sign-in lets in, with what differs between one by cookie and one by token. */
 interface SignIn {
@@ -37,7 +37,7 @@ interface SignIn {
   readonly userId: Effect.Effect<Option.Option<string>>
   readonly email: Effect.Effect<Option.Option<string>>
   /** When it was made. A new sign-in is a new session or a new token, so this never moves while one is kept alive. */
-  readonly madeAt: Effect.Effect<Option.Option<DateTime.Utc>>
+  readonly madeAt: DateTime.Utc
 }
 
 /** The signed-in learner's principal when they act through the web app. On their own site they may do everything. */
@@ -90,7 +90,6 @@ const callersOf = Effect.gen(function* () {
   const learners = yield* Learners
   const accounts = yield* WebAccounts
   const contacts = yield* LearnerContacts
-  const sessions = yield* WebSessions
   const oauth = yield* OAuthServer
   const limiter = yield* EdgeLimiter
   const verifier = yield* TokenEdgeVerifier
@@ -160,7 +159,7 @@ const callersOf = Effect.gen(function* () {
         // What the learner does on our own pages and apps counts as their answer: nobody has to ask them again.
         Context.add(ClientInteraction, firstParty),
         Context.add(CurrentVisitor, { email }),
-        Context.add(RecentSignIn, { require: (reason) => Effect.flatMap(madeAt, (at) => requireRecent(at, reason)) }),
+        Context.add(RecentSignIn, { require: (reason) => requireRecent(madeAt, reason) }),
         Context.add(PersonalTokens, tokensOf(principal)),
         Context.add(ConnectedAgents, agentsOf(signIn)),
         Context.add(DeviceCodes, codes(principal)),
@@ -191,7 +190,7 @@ const callersOf = Effect.gen(function* () {
             Option.map(({ userId }) => userId)
           ),
           email: contacts.emailOf(principal.learnerId),
-          madeAt: Effect.succeedSome(createdAt)
+          madeAt: createdAt
         })
       }),
       fromCookie: Effect.gen(function* () {
@@ -199,12 +198,12 @@ const callersOf = Effect.gen(function* () {
         if (isCrossSite(request)) return yield* new CrossOrigin({})
         const user = yield* inRequest(accounts.currentUser)
         if (Option.isNone(user)) return yield* new SignedOut({})
-        const { email, id } = user.value
+        const { email, id, signedInAt } = user.value
         return callerOf({
           principal: yield* Effect.provideService(webPrincipal(user.value), AccountDirectory, directory),
           userId: Effect.succeedSome(id),
           email: Effect.succeedSome(email),
-          madeAt: inRequest(sessions.startedAt)
+          madeAt: signedInAt
         })
       }).pipe(Effect.withSpan("Callers.fromCookie")),
       visitor: Context.make(CurrentReader, { reader: null }).pipe(

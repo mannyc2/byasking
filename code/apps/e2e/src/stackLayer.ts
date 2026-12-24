@@ -78,7 +78,8 @@ const bindings = ({ global, objects, outside, signedIn }: StackParts) => {
       objects,
       outside,
       users: USERS,
-      signedInAt: ({ id }) => Effect.sync(() => signedIn.get(id))
+      // Someone the test never signed in did so too long ago for anything that asks for a fresh sign-in.
+      signedInAt: ({ id }) => Effect.sync(() => signedIn.get(id) ?? 0)
     }),
     signInRecordsOver(global.d1),
     Layer.succeed(Console.Console, recording),

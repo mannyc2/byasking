@@ -14,7 +14,6 @@ import { inWorker } from "./bindings.ts"
 import { CsrfService } from "./auth/csrf.ts"
 import { GlobalDatabase } from "./auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "./auth/oauthServer.ts"
-import { WebSessions } from "./auth/stepUp.ts"
 import { TokenVerifierLive } from "./auth/tokenKeys.ts"
 import { TurnstileVerifier } from "./auth/turnstile.ts"
 import { deployedSettings, WorkerConfig } from "./config.ts"
@@ -52,7 +51,7 @@ import {
   WebAccounts
 } from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
-import { AccountAccessLive, signInRecordsOver, sourceUploadsOver, webSessionsOver } from "./workflows/bindings.ts"
+import { AccountAccessLive, signInRecordsOver, sourceUploadsOver } from "./workflows/bindings.ts"
 import { CorpusIngestStarter } from "./workflows/corpusIngestWorkflow.ts"
 import { registerBackground } from "./workflows/register.ts"
 
@@ -155,11 +154,7 @@ export default Api.make(
         object: (learner) => learnerClient((method, wire) => stubOf(learner).call(method, wire)),
         live: (learner, request) => Effect.orDie(stubOf(learner).fetch(request))
       }),
-      Layer.unwrap(
-        Effect.map(database.raw, (db) =>
-          Layer.mergeAll(directoryOver(db), signInRecordsOver(db), Layer.succeed(WebSessions, webSessionsOver(db)))
-        )
-      ),
+      Layer.unwrap(Effect.map(database.raw, (db) => Layer.mergeAll(directoryOver(db), signInRecordsOver(db)))),
       Layer.unwrap(Effect.map(catalogue.raw, catalogueOver)),
       sourceUploadsOver(inWorker(uploads.raw)),
       Layer.unwrap(Effect.map(unsubscribeSecret, UnsubscribeTokens.layer)),

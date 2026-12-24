@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from "effect"
+import { Context, type DateTime, Effect, Layer, Option } from "effect"
 import type { HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as D1Client from "@effect/sql-d1/D1Client"
 import {
@@ -53,6 +53,14 @@ export interface User {
 }
 
 /**
+ * Someone signed in on the web, and when their session began. A new sign-in is a new session, so that is when they last
+ * signed in, however long the session has been kept alive since.
+ */
+export interface SignedInUser extends User {
+  readonly signedInAt: DateTime.Utc
+}
+
+/**
  * Web sign-in, kept by Better Auth. Every method answers for the request it's called in, so that one can't come from the
  * layer.
  *
@@ -61,7 +69,7 @@ export interface User {
 export class WebAccounts extends Context.Service<
   WebAccounts,
   {
-    readonly currentUser: Effect.Effect<Option.Option<User>, never, HttpServerRequest.HttpServerRequest>
+    readonly currentUser: Effect.Effect<Option.Option<SignedInUser>, never, HttpServerRequest.HttpServerRequest>
     /** Mails a link that lands on `callbackPath`, signed in. */
     readonly sendMagicLink: (link: {
       readonly email: string

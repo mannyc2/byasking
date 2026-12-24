@@ -1,10 +1,10 @@
 import { BetterAuth } from "@alchemy.run/better-auth"
 import { magicLink } from "better-auth/plugins"
-import { Effect, Option } from "effect"
+import { DateTime, Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { inWorker } from "../bindings.ts"
 import { type Mailer, magicLinkMail } from "../mail.ts"
-import { WebAccounts } from "../services.ts"
+import { type SignedInUser, WebAccounts } from "../services.ts"
 
 const requestHeaders = Effect.map(HttpServerRequest.HttpServerRequest, ({ headers }) => new Headers(headers))
 
@@ -31,6 +31,16 @@ export const webAuthOptions = (
   ]
 })
 
+/** Who a session is for, and when it began. One whose start can't be read is no session. */
+export const signedInUser = ({
+  session,
+  user
+}: {
+  readonly session: { readonly createdAt: Date }
+  readonly user: { readonly id: string; readonly email: string }
+}): Option.Option<SignedInUser> =>
+  Option.map(DateTime.make(session.createdAt), (signedInAt) => ({ id: user.id, email: user.email, signedInAt }))
+
 /**
  * Web sign-in by emailed link, on the global D1 database. Better Auth reads through the plain binding, which always goes
  * to the primary, so a session that was just revoked is never found on a replica.
@@ -46,9 +56,7 @@ export const makeWebAccounts = Effect.fnUntraced(function* (origin: string, mail
       Effect.withErrorReporting,
       // A session that can't be read is no session.
       Effect.orElseSucceed(() => null),
-      Effect.map((session) =>
-        Option.map(Option.fromNullishOr(session), ({ user }) => ({ id: user.id, email: user.email }))
-      ),
+      Effect.map((session) => Option.flatMap(Option.fromNullishOr(session), signedInUser)),
       inWorker
     ),
     sendMagicLink: ({ callbackPath, email }) =>

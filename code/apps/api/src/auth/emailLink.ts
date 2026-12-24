@@ -12,7 +12,6 @@ import { form, handToken, neverCached, oauthError, param, scopesAsked } from "./
 import { DirectoryMiddleware, learnerOf } from "./d1Session.ts"
 import { OAuthPlatform } from "./oauthServer.ts"
 import { EMAIL, safeReturn } from "./signInRoutes.ts"
-import { WebSessions } from "./stepUp.ts"
 
 /** How long an app may take from asking for the mail to trading its code, which is as long as the link works. */
 const TTL_SECONDS = Duration.toSeconds(Duration.minutes(10))
@@ -97,14 +96,13 @@ const open = Effect.gen(function* () {
   const { originalUrl } = yield* HttpServerRequest.HttpServerRequest
   const hash = new URL(originalUrl, "https://tutor").searchParams.get("link") ?? ""
   const user = yield* (yield* WebAccounts).currentUser
-  const startedAt = yield* (yield* WebSessions).startedAt
   const waiting = yield* grants
   const found = yield* waiting.find(hash)
   if (Option.isNone(found) || Option.isNone(user)) return spent(400)
   const grant = found.value
   const byThisLink =
     user.value.email.toLowerCase() === grant.email.toLowerCase() &&
-    Option.exists(startedAt, (at) => DateTime.toEpochMillis(at) >= grant.askedAt - CLOCK_GRAIN_MS)
+    DateTime.toEpochMillis(user.value.signedInAt) >= grant.askedAt - CLOCK_GRAIN_MS
   if (!byThisLink) return spent(403)
   const { jurisdiction, learnerId } = yield* learnerOf(user.value)
   const code = yield* newSecret
