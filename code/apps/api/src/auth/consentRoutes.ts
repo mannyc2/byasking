@@ -1,11 +1,12 @@
 import { Effect, Layer, Option } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { Principal } from "@tutor/core"
 import { consentPage, errorPage, pageResponse } from "../pages.ts"
 import { WebAccounts } from "../services.ts"
 import { CsrfService } from "./csrf.ts"
 import { learnerOf } from "./d1Session.ts"
 import { type ConsentRefused, GRANTABLE, isGrantable, OAuthServer } from "./oauthServer.ts"
+import { postedForm } from "./request.ts"
 
 const agentOf = ({ id, name }: { readonly id: string; readonly name: string }): Principal["agent"] => {
   const text = `${id} ${name}`.toLowerCase()
@@ -55,11 +56,7 @@ const showConsent = Effect.gen(function* () {
 /** The learner's answer on that page. */
 const answerConsent = Effect.gen(function* () {
   const request = yield* webRequest
-  const form = yield* HttpServerRequest.HttpServerRequest.pipe(
-    Effect.flatMap((body) => body.urlParamsBody),
-    Effect.orElseSucceed(() => UrlParams.empty)
-  )
-  const field = (name: string) => Option.getOrElse(UrlParams.getFirst(form, name), () => "")
+  const { all, field } = yield* postedForm
   const handle = field("handle")
   const offered = field("offered")
   const user = yield* (yield* WebAccounts).currentUser
@@ -74,7 +71,7 @@ const answerConsent = Effect.gen(function* () {
   }
   const oauth = yield* OAuthServer
   const shown = offered.split(" ")
-  const scopes = UrlParams.getAll(form, "scope")
+  const scopes = all("scope")
     .filter(isGrantable)
     .filter((scope) => shown.includes(scope))
   // Pressing Allow with every box cleared allows nothing.

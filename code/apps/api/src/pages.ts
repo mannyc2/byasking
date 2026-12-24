@@ -2,7 +2,7 @@ import { Option } from "effect"
 import { HttpServerResponse } from "effect/http"
 
 /** Server-rendered pages on the authorization origin: sign-in, check-your-email and consent. Everything a client sent is escaped. */
-export const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 const SCOPE_TEXT: Record<string, string> = {
   "tutor:read": "See your courses, levels and reviews",
@@ -126,6 +126,10 @@ ${d.redirectIsLoopback ? `<p class="warn"><strong>This sends access to an app on
 ${d.scope.map((s) => `<p><label><input type="checkbox" name="scope" value="${escape(s)}" checked> ${escape(SCOPE_TEXT[s] ?? s)}</label></p>`).join("\n")}
 <p><button name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button></p></form>`
   )
+
+/** What a link did, or why it did nothing. */
+export const noticePage = (title: string, message: string) =>
+  page(title, `<h1>${escape(title)}</h1><p>${escape(message)}</p>`)
 
 export const errorPage = (message: string) =>
   page("Something went wrong", `<h1>That didn't work</h1><p>${escape(message)}</p>`)

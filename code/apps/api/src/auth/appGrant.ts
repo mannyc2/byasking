@@ -1,13 +1,13 @@
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
+import { HttpServerResponse } from "effect/http"
 import { TokenEdgeVerifier } from "@tutor/auth"
 import { type Principal, Scope } from "@tutor/core"
 import { Learners } from "../services.ts"
 import { OAuthPlatform } from "./oauthServer.ts"
 
-// What the ways to sign an app in share: a form in, a grant that waits, an OAuth error or a token out.
+// What the ways to sign an app in share: a grant that waits, an OAuth error or a token out.
 
 /**
  * What an app that doesn't say may do: read and write the learner's courses. The phone app also asks to manage the
@@ -23,13 +23,6 @@ export const neverCached = (body: Record<string, unknown>, status = 200) =>
 /** RFC 6749's error answer: the error's name, never cached. */
 export const oauthError = (error: string, extra: Record<string, unknown> = {}, status = 400) =>
   neverCached({ error, ...extra }, status)
-
-/** An app's request: a form, as OAuth has it. */
-export const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-  Effect.orElseSucceed(request.urlParamsBody, () => UrlParams.empty)
-)
-export const param = (all: UrlParams.UrlParams, name: string) =>
-  Option.getOrElse(UrlParams.getFirst(all, name), () => "")
 
 /** The scopes an app asked for, or none when it named one there isn't. Each reads, or it is no use. */
 export const scopesAsked = (scope: string): Option.Option<ReadonlyArray<Scope>> => {

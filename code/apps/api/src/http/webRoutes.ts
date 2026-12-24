@@ -3,7 +3,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { CurrentPrincipal, Principal } from "@tutor/core"
 import { LIVE_PRINCIPAL_HEADER } from "@tutor/learner-store/live"
 import { SignedInMiddleware } from "../auth/callers.ts"
-import { problem } from "../auth/request.ts"
+import { problem, requestUrl } from "../auth/request.ts"
 import { OAuthServer } from "../auth/oauthServer.ts"
 import { Learners } from "../services.ts"
 import { needs, settle } from "./refusals.ts"
@@ -17,7 +17,7 @@ const live = Effect.gen(function* () {
     return problem(426, "upgrade_required", "Open this as a WebSocket.", { upgrade: "websocket" })
   }
   yield* needs("tutor:read")
-  const courseId = new URL(request.originalUrl, "https://tutor").searchParams.get("course") ?? ""
+  const courseId = requestUrl(request).searchParams.get("course") ?? ""
   if (!COURSE.test(courseId)) return problem(404, "not_found", "No such course.")
 
   const principal = yield* CurrentPrincipal

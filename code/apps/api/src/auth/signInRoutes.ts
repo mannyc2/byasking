@@ -1,12 +1,12 @@
 import { Effect, Layer, Option } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AccountDirectory } from "@tutor/auth"
 import { WorkerConfig } from "../config.ts"
 import { checkEmailPage, errorPage, pageResponse, signInPage } from "../pages.ts"
 import { EdgeLimiter, WebAccounts } from "../services.ts"
 import { isLocalHost, isLocalStage } from "../site.ts"
 import { DirectoryMiddleware } from "./d1Session.ts"
-import { isCrossSite } from "./request.ts"
+import { isCrossSite, postedForm, requestUrl } from "./request.ts"
 import { TurnstileVerifier } from "./turnstile.ts"
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -28,10 +28,7 @@ export const safeReturn = (value: string) => {
 const REGION_PATH = "/api/sign-in/region"
 const inEuPath = (returnTo: string) => `${REGION_PATH}?${new URLSearchParams({ return_to: returnTo })}`
 
-const pageUrl = Effect.map(
-  HttpServerRequest.HttpServerRequest,
-  ({ originalUrl }) => new URL(originalUrl, "https://tutor")
-)
+const pageUrl = Effect.map(HttpServerRequest.HttpServerRequest, requestUrl)
 
 /** A local `alchemy dev` page can't pass the check. The host alone doesn't say so: a client picks its Host header. */
 const skipsCheck = Effect.gen(function* () {
@@ -68,8 +65,8 @@ const sendLink = Effect.gen(function* () {
       status: 403
     })
   }
-  const form = yield* Effect.orElseSucceed(request.urlParamsBody, () => UrlParams.empty)
-  const field = (name: string) => Option.getOrElse(UrlParams.getFirst(form, name), () => "").trim()
+  const form = yield* postedForm
+  const field = (name: string) => form.field(name).trim()
   const asked = { returnTo: safeReturn(field("return_to")), inEu: field("jurisdiction") === "e" }
   const email = field("email")
   const ip = Option.fromNullishOr(request.headers["cf-connecting-ip"])

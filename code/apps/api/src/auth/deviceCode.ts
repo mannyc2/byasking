@@ -8,8 +8,9 @@ import { codeCharacters, CODE_LENGTH } from "@tutor/ui/account/logic"
 import { WorkerConfig } from "../config.ts"
 import { EdgeLimiter } from "../services.ts"
 import { siteOrigin } from "../site.ts"
-import { form, handToken, neverCached, newSecret, oauthError, param, pendingGrants, scopesAsked } from "./appGrant.ts"
+import { handToken, neverCached, newSecret, oauthError, pendingGrants, scopesAsked } from "./appGrant.ts"
 import { OAuthPlatform } from "./oauthServer.ts"
+import { postedForm } from "./request.ts"
 
 /** How long a device code waits to be approved (RFC 8628 `expires_in`). */
 export const DEVICE_CODE_TTL = Duration.minutes(10)
@@ -53,7 +54,7 @@ const issue = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const from = request.headers["cf-connecting-ip"] ?? "unknown"
   if (!(yield* (yield* EdgeLimiter).allow(`device:${from}`))) return oauthError("slow_down")
-  const scopes = scopesAsked(param(yield* form, "scope"))
+  const scopes = scopesAsked((yield* postedForm).field("scope"))
   if (Option.isNone(scopes)) return oauthError("invalid_scope")
   const deviceCode = yield* newSecret
   const code = yield* newUserCode
@@ -114,10 +115,10 @@ export const deviceCodes = Effect.map(OAuthPlatform, (platform) => ({ jurisdicti
 
 /** POST /oauth/device/token: the device asks whether it was approved, and gets its token once it was. */
 const token = Effect.gen(function* () {
-  const body = yield* form
-  if (param(body, "grant_type") !== DEVICE_GRANT_TYPE) return oauthError("unsupported_grant_type")
+  const { field } = yield* postedForm
+  if (field("grant_type") !== DEVICE_GRANT_TYPE) return oauthError("unsupported_grant_type")
   const waiting = yield* grants
-  const hash = yield* hashToken(param(body, "device_code"))
+  const hash = yield* hashToken(field("device_code"))
   const found = yield* waiting.find(hash)
   // An expired code is gone from the store, so an unknown one is answered as expired: either way, start again.
   if (Option.isNone(found)) return oauthError("expired_token")

@@ -4,6 +4,7 @@
  */
 import { ByteSize, Effect, Layer, Option, Schema, Struct } from "effect"
 import { SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { addSource, type CatalogueServices, checkBeat, CurrentPrincipal, findCourse, ownedCourse } from "@tutor/core"
 import { withCatalogue } from "@tutor/core/capabilities/catalogue"
@@ -38,8 +39,6 @@ const UploadDetails = addSource.spec.input.mapFields(Struct.omit(["text", "origi
 type UploadDetails = typeof UploadDetails.Type
 const decodeDetails = Schema.decodeUnknownEffect(Schema.toCodecStringTree(UploadDetails))
 
-const hexOf = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-
 /** Whether the bytes read as UTF-8 throughout, as the ingest workflow will read them. */
 const isUtf8 = (bytes: Uint8Array) => {
   try {
@@ -62,7 +61,7 @@ const Uploads = Layer.unwrap(
     /** Keeps the upload, then starts its ingest. One that can't be started leaves no upload behind. */
     const ingest = Effect.fnUntraced(function* (details: UploadDetails, courseId: CourseId, text: Uint8Array) {
       const { learnerId: owner } = yield* CurrentPrincipal
-      const id = hexOf(yield* random.randomBytes(16))
+      const id = Hex.encode(yield* random.randomBytes(16))
       const uploadKey = `uploads/${courseId}/${id}.txt`
       yield* uploads.write(uploadKey, text)
       const { edition = "", licence, referenceScheme, title, translator = "" } = details
