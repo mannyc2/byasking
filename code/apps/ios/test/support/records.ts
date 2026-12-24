@@ -214,7 +214,7 @@ export const MENO_PATH = "/api/courses/logic/sources/meno"
 export const refused = (status: number) => Response.json({ error: "refused" }, { status })
 
 /** The usual answers for Ada, signed in with two courses, by path. */
-const usual: Record<string, () => Response> = {
+export const usual: Record<string, () => Response> = {
   "/api/me": () => Response.json({ email: "ada@example.com" }),
   "/api/reviews/due": () => Response.json({ dueNow: [], dueLaterToday: [], nextDueAt: null }),
   "/api/courses": () => Response.json(courses),

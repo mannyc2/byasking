@@ -9,6 +9,7 @@ import { DiagramId } from "@tutor/domain"
 import { BeatId } from "@tutor/domain/beat"
 import { Beat } from "@tutor/ui/session-stage/logic"
 import { type AgentStreamEvent, SpendLevel } from "@tutor/core/hosted/events"
+import { beforeTool } from "@tutor/client/hostedTurn"
 import { onStage } from "@tutor/client/sessionStage"
 
 /** Who teaches on this page: an agent of the learner's, watched as it goes, or our own tutor. */
@@ -99,10 +100,9 @@ export const told = (hosted: Hosted, event: AgentStreamEvent): Hosted => {
     case "TextDelta":
       return withLast(hosted, (turn) => ({ ...turn, words: turn.words + event.text }))
     case "ToolCall":
-      // What it says after a tool is a new sentence, and nothing in the stream puts a space before it.
       return withLast(hosted, (turn) => ({
         ...turn,
-        words: /\S$/u.test(turn.words) ? `${turn.words} ` : turn.words,
+        words: beforeTool(turn.words),
         tool: { id: event.id, name: event.name }
       }))
     case "ToolResult":

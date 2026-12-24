@@ -1,10 +1,10 @@
 /** What happens in a lesson with our own tutor changes: a turn starts, comes in, ends, and is sent again. */
 import { AsyncResult } from "effect/reactivity"
 import { Command, Router } from "effect/ui"
-import { MAX_MESSAGE } from "@tutor/core/capabilities/hosted"
 import { reviewAsked } from "@tutor/core/hosted/review"
 import { AppRoute } from "../routes.ts"
 import { RunTurn } from "./agentStream.ts"
+import { whyNotSaid } from "@tutor/client/hostedTurn"
 import { aged, ALL_OUT } from "@tutor/client/session"
 import { emptyDraft, untouched } from "@tutor/client/sessionModel"
 import { wordsIn } from "@tutor/client/sessionStage"
@@ -27,9 +27,8 @@ export const begin = (said: string, typed: string, reviews: string | null = null
     const { hosted, news, now } = $.model
     const { live } = $.queries
     if (isRunning(hosted) || !AsyncResult.isSuccess(live)) return $.model
-    if (said.length > MAX_MESSAGE) {
-      return $.evolve({ error: `That's more than ${MAX_MESSAGE} characters. Shorten it, then send it again.` })
-    }
+    const error = whyNotSaid(said)
+    if (error !== undefined) return $.evolve({ error })
     const { beats, sessionId } = live.value.stage
     const turn = {
       said,

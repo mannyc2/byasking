@@ -1,6 +1,7 @@
 /** The learner's own Anthropic key, for the tutor to run on. It's never shown again, only how it ends. */
 import { Native } from "@effect/ui-native"
 import { KeyMessage, keyLogic, keyParts } from "@tutor/client/settingsAccess"
+import { Stack, Text } from "@tutor/design-system/native"
 import { TutorKey } from "@tutor/ui/account/native"
 import { Component } from "effect/ui"
 import { SettingsLive } from "../../services/settings.ts"
@@ -18,7 +19,11 @@ export const KeySection = Native.component(keyLogic(host))
         h,
         h.queries.status,
         { what: "your Anthropic key", tab: "key", onRetry: KeyMessage.PressedRetry() },
-        (saved) => TutorKey(h, keyParts(model, saved))
+        (saved) =>
+          Stack(h, { gap: 3 }).children(
+            TutorKey(h, keyParts(model, saved)),
+            model.error !== null && Text(h).props({ role: "alert" }).children(model.error)
+          )
       )
     }
   })

@@ -26,8 +26,6 @@ const site = Schema.optional(Schema.String)
 export const siteProps = Schema.Struct({ site })
 export const settingsProps = Schema.Struct({ now: Schema.DateTimeZoned, site })
 
-export const without = (keys: ReadonlyArray<string>, key: string) => keys.filter((it) => it !== key)
-
 /** How far revoking one has got. */
 export const Revoking = {
   confirming: Schema.NullOr(Schema.String),
@@ -36,8 +34,22 @@ export const Revoking = {
   error: Schema.NullOr(Schema.String)
 }
 export const notRevoking = { confirming: null, revoking: [], revoked: [], error: null }
+type Revokes = Pick<Schema.Struct.Type<typeof Revoking>, "revoked" | "revoking">
 
-export const revokeState = (
-  { revoked, revoking }: { readonly revoked: ReadonlyArray<string>; readonly revoking: ReadonlyArray<string> },
-  key: string
-) => (revoked.includes(key) ? "Revoked" : revoking.includes(key) ? "Revoking" : "Active")
+const without = (keys: ReadonlyArray<string>, key: string) => keys.filter((it) => it !== key)
+
+/** It's gone, and its dialog with it. */
+export const wasRevoked = (model: Revokes, { key }: { readonly key: string }) => ({
+  confirming: null,
+  revoking: without(model.revoking, key),
+  revoked: [...model.revoked, key]
+})
+
+/** It's still there, and why. Any other that's on its way still is. */
+export const wasNotRevoked = (model: Revokes, { error, key }: { readonly error: string; readonly key: string }) => ({
+  revoking: without(model.revoking, key),
+  error
+})
+
+export const revokeState = ({ revoked, revoking }: Revokes, key: string) =>
+  revoked.includes(key) ? "Revoked" : revoking.includes(key) ? "Revoking" : "Active"

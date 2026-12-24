@@ -17,7 +17,8 @@ import { goBack } from "../../navigation.ts"
 import { felt } from "../../services/haptics.ts"
 import { HELD, openedReview, send, turnHeard } from "./answer.ts"
 import { Panel } from "@tutor/client/sessionModel"
-import { freshModel, ranOf, SessionDefinition } from "./model.ts"
+import { runOf } from "@tutor/client/sessionRun"
+import { freshModel, SessionDefinition } from "./model.ts"
 import { shownIn } from "./showing.ts"
 
 const heard = SessionDefinition.update("Heard", ($) => {
@@ -27,13 +28,7 @@ const heard = SessionDefinition.update("Heard", ($) => {
   const { stage } = live.value
   const latest = stage.beats.at(-1)?.beatId
   const isNew = latest !== undefined && latest !== model.beatId
-  const course = heardCourse(model, live.value, isNew)
-  const kept = {
-    ...course,
-    before: model.before ?? course.levels,
-    open: model.open || stage.sessionId !== null,
-    ran: ranOf(model.ran, stage)
-  }
+  const kept = { ...heardCourse(model, live.value, isNew), run: runOf(model.run, model.levels, live.value) }
   if (latest === undefined) {
     const { draft, now, opening, turn } = model
     return $.set({ ...freshModel, ...kept, now, opening, turn, draft })

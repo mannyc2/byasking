@@ -49,32 +49,6 @@ export const reviewsOf = (
   }
 }
 
-interface TodayFacts {
-  readonly now: DateTime.Zoned
-  readonly courses: CourseList
-  readonly due: DueReviews
-  readonly agents: AgentList | undefined
-}
-
-/** What the screen shows. `agents` is left out while nobody knows who is connected. */
-export const screenOptions = <const M>(
-  to: CourseLinks,
-  { agents, courses: list, due, now }: TodayFacts,
-  {
-    later = false,
-    ...on
-  }: Pick<TodayScreenOptions<M>, "all" | "onShowAll" | "onConnect"> & { readonly later?: boolean }
-): TodayScreenOptions<M> => ({
-  ...on,
-  now,
-  teaching: list.courses.flatMap(({ activeAgent, courseId, title }) =>
-    activeAgent === null ? [] : [{ agent: activeAgent, course: title, href: to.session(courseId) }]
-  ),
-  reviews: reviewsOf(to, list, due, now, later),
-  courses: ownRoster(to, list.courses),
-  agent: agents === undefined ? undefined : (agents.agents[0] ?? null)
-})
-
 export const TodayMessage = UiSchema.TaggedEnum({
   Ticked: { now: Schema.DateTimeZoned },
   /** Lists the reviews the screen left out. */
@@ -106,10 +80,10 @@ export const FadeCopied = Command.make("FadeCopied", { mode: "switch" }, () =>
 )
 
 /** Reads what's due and the courses again. The last answers stay up meanwhile. */
-export const ReadTodayAgain = readAgain("ReadAgain", ListCourses, GetDueReviews)
+const ReadTodayAgain = readAgain("ReadAgain", ListCourses, GetDueReviews)
 
 /** Asks who is connected. Out of sight it doesn't: the cache asks by itself once the app is shown again. */
-export const AskForAgents = Command.make("AskForAgents", {}, () =>
+const AskForAgents = Command.make("AskForAgents", {}, () =>
   Effect.gen(function* () {
     const shown = yield* Query.Visibility
     if (shown.get()) yield* GetAgents.invalidate()
@@ -205,10 +179,22 @@ export const todayShows = (
   const unknown = agents === undefined && Option.isSome(read) && !hasCourse ? failed(asked, "your agents") : undefined
   if (unknown !== undefined) return unknown
   if (now === null || Option.isNone(read) || (agents === undefined && !hasCourse)) return { _tag: "Loading" }
-  const on = { later, all: model.all, onShowAll: TodayMessage.ShowedAll(), onConnect: TodayMessage.PressedConnect() }
+  const { courses: list, due: reviews } = read.value
   return {
     _tag: "Ready",
-    screen: screenOptions<TodayMessage>(to, { ...read.value, now, agents }, on),
+    screen: {
+      now,
+      teaching: list.courses.flatMap(({ activeAgent, courseId, title }) =>
+        activeAgent === null ? [] : [{ agent: activeAgent, course: title, href: to.session(courseId) }]
+      ),
+      reviews: reviewsOf(to, list, reviews, now, later),
+      courses: ownRoster(to, list.courses),
+      // Left out while nobody knows who is connected.
+      agent: agents && (agents.agents[0] ?? null),
+      all: model.all,
+      onShowAll: TodayMessage.ShowedAll(),
+      onConnect: TodayMessage.PressedConnect()
+    },
     // How the first agent gets in, and what to do once it has: go back to it and make a course.
     connect: agents && {
       key: "connect",

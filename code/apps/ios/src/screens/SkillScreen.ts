@@ -2,42 +2,32 @@
  * One skill: its level and how to raise it, how well it's remembered, what
  * trips the learner up, and the checks behind it all.
  */
-import { invalidateAll } from "@tutor/client/readAgain"
 import { MISCONCEPTIONS_EMPTY } from "@tutor/ui/dashboard/logic"
 import { Native } from "@effect/ui-native"
 import { Stack, Text } from "@tutor/design-system/native"
 import { LevelLadder, Misconceptions, RaiseLevel, RetentionCurve } from "@tutor/ui/dashboard/native"
 import { EmptyState, Section } from "@tutor/ui/native"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Layer, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { IosRoute } from "../routes.ts"
 import { felt, PlayHaptic } from "../services/haptics.ts"
+import { pulled, PullToRefresh } from "../services/refresh.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 import { BackTo, backTo } from "./skill/backTo.ts"
 import { Evidence } from "./skill/Evidence.ts"
-import { GetCourse, GetSkillHistory, ReadsLive } from "@tutor/client/reads"
+import { ReadsLive } from "@tutor/client/reads"
 import { LevelsLive } from "@tutor/client/courses"
 import { DISPUTED, RAISE_FAILED, SKILL_GONE, SkillLogic, SkillMessage, skillOf, skillParts } from "@tutor/client/skill"
 
-const ScreenMessage = UiSchema.TaggedEnum({ PulledRefresh: {}, Refreshed: {}, PressedBack: {} })
+const ScreenMessage = UiSchema.TaggedEnum({ PulledToRefresh: {}, PressedBack: {} })
 
-const Refresh = Command.make("RefreshSkill", {}, () =>
-  Effect.as(invalidateAll(GetCourse, GetSkillHistory), ScreenMessage.Refreshed())
-)
-
-export const SkillScreen = Native.component(SkillLogic, {
-  message: ScreenMessage,
-  /** The learner pulled to refresh, and the reads haven't been asked again yet. */
-  model: Schema.Struct({ refreshing: Schema.Boolean })
-})
+export const SkillScreen = Native.component(SkillLogic, { message: ScreenMessage })
   .make({
-    init: () => ({ refreshing: false }),
     update: {
       Answered: ($, { outcome }) => $.run(felt(outcome._tag === "Raised" ? "success" : "warning")),
       FailedRaise: ($) => $.run(felt("error")),
-      PulledRefresh: ($) => $.evolve({ refreshing: true }).run(Refresh.make()),
-      Refreshed: ($) => $.evolve({ refreshing: false }),
+      PulledToRefresh: ($) => $.run(pulled("Skill")),
       PressedBack: ($) => $.run(backTo(IosRoute.Course({ params: { courseId: $.props.courseId } })))
     },
     view: (h, model) => {
@@ -66,7 +56,7 @@ export const SkillScreen = Native.component(SkillLogic, {
         return Screen(h, { header: "Skill", ...frame })(EmptyState(h, SKILL_GONE))
       }
       const parts = skillParts(model, skill.value, history.value, now)
-      const refresh = { refreshing: model.refreshing, onRefresh: ScreenMessage.PulledRefresh() }
+      const refresh = { refreshing: h.isRunning(PullToRefresh), onRefresh: ScreenMessage.PulledToRefresh() }
       return Screen(h, { header: parts.heading, ...frame, refresh })(
         Section(
           h,
@@ -101,5 +91,9 @@ export const SkillScreen = Native.component(SkillLogic, {
     }
   })
   .pipe(
-    Component.provide(Layer.mergeAll(LevelsLive, PlayHaptic.layer, BackTo.layer).pipe(Layer.provideMerge(ReadsLive)))
+    Component.provide(
+      Layer.mergeAll(LevelsLive, PlayHaptic.layer, PullToRefresh.layer, BackTo.layer).pipe(
+        Layer.provideMerge(ReadsLive)
+      )
+    )
   )

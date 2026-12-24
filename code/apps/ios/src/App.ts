@@ -16,7 +16,7 @@ import { IosRoute, isPublic, returnRoute, signInRoute, Tab, tabOf, tabRoot } fro
 import { AgeGateLive, Attest } from "./services/ageGate.ts"
 import { AppearanceLive, RestoreLook } from "./services/appearance.ts"
 import { Auth, AuthState, Network, networkChanges } from "./services/auth.ts"
-import { PlayHaptic } from "./services/haptics.ts"
+import { felt, PlayHaptic } from "./services/haptics.ts"
 import { FlushOutbox, Outbox } from "./services/outbox.ts"
 import { OfflineBanner } from "./shell/Banner.ts"
 import { drawScreen } from "./shell/screens.ts"
@@ -128,7 +128,7 @@ export const IosApp = Native.component({
         const top = topOf($.model.stack)
         // The tab you're on, at its first screen: nothing to do.
         if (tabOf(top) === tab && $.model.stack.length === 1 && top._tag === tabRoot(tab)._tag) return $
-        return $.run(resetTo(tabRoot(tab))).run(PlayHaptic.make({ kind: "select" }).pipe(Command.asNoop))
+        return $.run(resetTo(tabRoot(tab))).run(felt("select"))
       },
       ClosedSession: ($) => $.run(goBack()),
       Reconnect: ($) => $.run(AskAgain.make())

@@ -39,7 +39,7 @@ export class HapticLog extends Context.Service<HapticLog, Ref.Ref<ReadonlyArray<
   )
 }
 
-/** Plays a haptic from an update: `$.run(PlayHaptic.make({ kind }).pipe(Command.asNoop))`. */
+/** Plays a haptic. An update runs it as `felt(kind)`. */
 export class PlayHaptic extends Command.Service<PlayHaptic>()("tutor/ios/PlayHaptic", { args: { kind: HapticKind } }) {
   static readonly layer = this.toLayer(
     Effect.map(

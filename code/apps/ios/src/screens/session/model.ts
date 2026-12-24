@@ -6,35 +6,9 @@ import { BeatId } from "@tutor/domain/beat"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { UiSchema } from "effect/ui"
-import { freshSession, Levels, sessionMessage, sessionModel } from "@tutor/client/sessionModel"
-import { type LiveCourse, SessionLive } from "@tutor/client/stage"
-
-/**
- * What the session came to while the screen watched it: the server shows no beats once a session closes, so the
- * summary at the end is made from this.
- */
-export const Ran = Schema.Struct({
-  skills: Schema.Array(SkillId),
-  /** Beats answered: each but the last one asked, and the last if its answer is in. */
-  checks: Schema.Int,
-  firstAt: Schema.DateTimeUtc,
-  lastAt: Schema.DateTimeUtc
-})
-export type Ran = typeof Ran.Type
-
-/** The session so far, from the beats the stage shows, or what was kept of them once it closed and shows none. */
-export const ranOf = (ran: Ran | null, { beats, pendingAnswer }: LiveCourse["stage"]): Ran | null => {
-  const first = beats[0]
-  const last = beats.at(-1)
-  if (first === undefined || last === undefined) return ran
-  const asked = beats.slice(0, -1).filter(({ ask }) => ask !== null).length
-  return {
-    skills: [...new Set(beats.map(({ skillId }) => skillId))],
-    checks: asked + (pendingAnswer === null ? 0 : 1),
-    firstAt: first.createdAt,
-    lastAt: last.createdAt
-  }
-}
+import { freshSession, sessionMessage, sessionModel } from "@tutor/client/sessionModel"
+import { SessionRun } from "@tutor/client/sessionRun"
+import { SessionLive } from "@tutor/client/stage"
 
 /** One turn with the hosted tutor, as it comes in. */
 export const Turn = Schema.Struct({
@@ -58,11 +32,8 @@ export const SessionModel = Schema.Struct({
   ...sessionModel,
   /** The answer waits in the outbox for the network. */
   held: Schema.Boolean,
-  /** The levels when the screen first heard of the course, for the summary at the end. */
-  before: Schema.NullOr(Levels),
-  /** A session was open while the screen was, so one with none now has ended. */
-  open: Schema.Boolean,
-  ran: Schema.NullOr(Ran),
+  /** What the screen saw of the session that's open, or that closed while it watched. */
+  run: Schema.NullOr(SessionRun),
   turn: Schema.NullOr(Turn),
   /** The learner's time, in the phone's zone. `null` until the first tick. */
   now: Schema.NullOr(Schema.DateTimeZoned)
@@ -72,9 +43,7 @@ export type SessionModel = typeof SessionModel.Type
 export const freshModel: SessionModel = {
   ...freshSession,
   held: false,
-  before: null,
-  open: false,
-  ran: null,
+  run: null,
   turn: null,
   now: null
 }

@@ -1,5 +1,6 @@
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
+import { SessionHandle } from "@tutor/domain"
 import { Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { Locator } from "effect/ui/testing"
@@ -243,6 +244,49 @@ describe("the hosted tutor on the phone", () => {
     )
   )
 
+  it.effect.each([null, "hosted", "web"])("is there to ask when %s teaches the course", (agent) =>
+    lesson(
+      ({ play }) => play.expect(named("Ask the tutor")).toExist(),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(agent)
+        })
+    )
+  )
+
+  it.effect("says in words what the tutor is doing, and starts a new sentence after it", () => {
+    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    const reply = writable.getWriter()
+    const tells = (...events: Parameters<typeof sse>[0]) =>
+      Effect.andThen(
+        Effect.promise(() => reply.write(new TextEncoder().encode(sse(events)))),
+        TestClock.adjust("1 millis")
+      )
+    return lesson(
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.fire(named("Ask the tutor"), "input", { value: "What is area?" })
+          yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
+          yield* tells({ _tag: "TextDelta", text: "Let me look." }, { _tag: "ToolCall", id: "1", name: "find_beats" })
+          yield* play.expect(Locator.text("Looking for a step that fits")).toExist()
+          yield* tells(
+            { _tag: "ToolResult", id: "1", name: "find_beats", ok: true },
+            { _tag: "ToolCall", id: "2", name: "get_learner_state" }
+          )
+          // Most tools go by without a word, and none is ever named.
+          yield* play.expect(Locator.text("Looking for a step that fits")).toBeAbsent()
+          yield* play.expect(saying("get_learner_state")).toBeAbsent()
+          yield* tells({ _tag: "TextDelta", text: "Start with a square." })
+          yield* play.expect(Locator.text("Let me look. Start with a square.")).toExist()
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(null)
+          state.turn = readable
+        })
+    )
+  })
+
   it.effect("begins with the review the learner came for, once", () =>
     lesson(
       ({ play, state, tell }) =>
@@ -379,6 +423,29 @@ describe("the end of a session on the phone", () => {
         yield* play.expect(Locator.text("You worked on Area.")).toExist()
         yield* play.expect(Locator.text("Levels that changed")).toExist()
         yield* play.expect(named("Done")).toExist()
+      })
+    )
+  )
+
+  it.effect("compares a second session with the levels as it began, and not as the first one did", () =>
+    lesson(({ play, state, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* play.expect(Locator.text("The square")).toExist()
+        state.closed = true
+        state.course = geometry("cursor", 4)
+        yield* tell(Effect.void)
+        yield* TestClock.adjust("1 minute")
+        yield* play.expect(Locator.text("Levels that changed")).toExist()
+
+        state.closed = false
+        state.session = SessionHandle.make("session-2")
+        yield* tell(Effect.void)
+        yield* play.expect(Locator.text("The square")).toExist()
+        state.closed = true
+        yield* tell(Effect.void)
+        yield* play.expect(Locator.text("You worked on Area.")).toExist()
+        yield* play.expect(Locator.text("Levels that changed")).toBeAbsent()
       })
     )
   )

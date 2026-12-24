@@ -1,4 +1,5 @@
 /** The tutor's server in memory: the app's own services run against it, and nothing leaves the process. */
+import { BOOKMARK_HEADER } from "@tutor/client/bookmark"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import * as Socket from "effect/socket/Socket"
@@ -11,6 +12,7 @@ export interface Asked {
   readonly path: string
   readonly search: URLSearchParams
   readonly authorization: string | undefined
+  readonly bookmark: string | undefined
   readonly body: string
 }
 
@@ -104,6 +106,7 @@ export const fakeTutor = (answers: Record<string, Answer> = {}) => {
         path: url.pathname,
         search: url.searchParams,
         authorization: request.headers["authorization"],
+        bookmark: request.headers[BOOKMARK_HEADER],
         body
       }
       asked.push(one)

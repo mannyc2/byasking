@@ -5,7 +5,8 @@
  * carries D1's bookmark, so a read after the app's own write never lands on
  * an older replica, and turns a 401 into a sign-out the app can show.
  */
-import { Context, Effect, Layer, Option, Ref } from "effect"
+import { Bookmark, bookmarked } from "@tutor/client/bookmark"
+import { Context, Effect, Layer, Option } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { SITE_ORIGIN } from "../routes.ts"
 import { Auth, Network } from "./auth.ts"
@@ -14,35 +15,6 @@ import { Auth, Network } from "./auth.ts"
 export const ApiOrigin = Context.Reference<string>("@tutor/ios/services/authHttp/ApiOrigin", {
   defaultValue: () => SITE_ORIGIN
 })
-
-/** What the API Worker reads and answers with: how far this device's view of D1 has got. */
-export const BOOKMARK_HEADER = "x-d1-bookmark"
-
-/** D1's bookmarks are dash-separated hex. Nothing else is kept or sent back. */
-export const isBookmark = (value: string) => /^[0-9a-f]+(-[0-9a-f]+){1,7}$/i.test(value)
-
-/** The newest D1 bookmark this app has seen while it runs. */
-export class Bookmark extends Context.Service<
-  Bookmark,
-  {
-    readonly newest: Effect.Effect<Option.Option<string>>
-    readonly saw: (bookmark: string) => Effect.Effect<void>
-  }
->()("@tutor/ios/services/authHttp/Bookmark") {
-  static readonly layer = Layer.effect(
-    Bookmark,
-    Effect.map(Ref.make(Option.none<string>()), (newest) => ({
-      newest: Ref.get(newest),
-      saw: (bookmark: string) =>
-        isBookmark(bookmark)
-          ? // Bookmarks sort from oldest to newest, and answers can arrive out of order.
-            Ref.update(newest, (current) =>
-              Option.exists(current, (seen) => seen >= bookmark) ? current : Option.some(bookmark)
-            )
-          : Effect.void
-    }))
-  )
-}
 
 /** A path the API answers, which gets the origin, the token and the bookmark. Sign-in's own paths get the origin only. */
 const isApiPath = (path: string) => path.startsWith("/api/")
@@ -72,9 +44,9 @@ export const layerAuthenticatedHttp: Layer.Layer<
   Effect.gen(function* () {
     const platform = yield* HttpClient.HttpClient
     const auth = yield* Auth
-    const bookmark = yield* Bookmark
     const network = yield* Network
     const origin = yield* ApiOrigin
+    const isApiCall = (url: string) => Option.exists(ownPath(origin, url), isApiPath)
     const prepared = (request: HttpClientRequest.HttpClientRequest) =>
       Effect.gen(function* () {
         const path = ownPath(origin, request.url)
@@ -82,20 +54,14 @@ export const layerAuthenticatedHttp: Layer.Layer<
         const absolute = request.url.startsWith("/") ? HttpClientRequest.prependUrl(request, origin) : request
         if (!isApiPath(path.value)) return absolute
         const token = yield* auth.bearer
-        const seen = yield* bookmark.newest
-        const signed = Option.isSome(token) ? HttpClientRequest.bearerToken(absolute, token.value) : absolute
-        return Option.isSome(seen) ? HttpClientRequest.setHeader(signed, BOOKMARK_HEADER, seen.value) : signed
+        return Option.isSome(token) ? HttpClientRequest.bearerToken(absolute, token.value) : absolute
       })
-    return platform.pipe(
+    const signed = platform.pipe(
       HttpClient.mapRequestEffect(prepared),
       HttpClient.tap((response) =>
         Effect.gen(function* () {
           network.set(true)
-          const path = ownPath(origin, response.request.url)
-          if (Option.isNone(path) || !isApiPath(path.value)) return
-          const value = response.headers[BOOKMARK_HEADER]
-          if (value !== undefined) yield* bookmark.saw(value)
-          if (response.status !== 401) return
+          if (response.status !== 401 || !isApiCall(response.request.url)) return
           const held = yield* auth.bearer
           const sent = response.request.headers["authorization"]
           if (Option.exists(held, (token) => sent === `Bearer ${token}`)) yield* auth.expire
@@ -108,9 +74,10 @@ export const layerAuthenticatedHttp: Layer.Layer<
         })
       )
     )
+    return yield* bookmarked(signed, isApiCall)
   })
 )
 
 /** Everything the authenticated client stands on, but the platform's own HttpClient. */
 export const layerAuthenticated = (platform: Layer.Layer<HttpClient.HttpClient>) =>
-  layerAuthenticatedHttp.pipe(Layer.provide(Layer.mergeAll(platform, Bookmark.layer)))
+  layerAuthenticatedHttp.pipe(Layer.provide(Layer.mergeAll(platform, Bookmark.layer())))

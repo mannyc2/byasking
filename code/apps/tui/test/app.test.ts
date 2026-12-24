@@ -52,6 +52,29 @@ describe("Getting around", () => {
   )
 })
 
+describe("Today, with no course yet", () => {
+  const noCourse = {
+    "GET /api/courses": () => ({ courses: [] }),
+    "GET /api/reviews/due": () => ({ dueNow: [], dueLaterToday: [], nextDueAt: null })
+  }
+
+  it.effect("lets the first agent in: copies the command, and asks until one has come", () => {
+    const { layer, tutor } = on("/", { ...noCourse, "GET /api/agents": () => ({ ...wire.agents, agents: [] }) })
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.click("Connect an agent")
+      yield* play.click("Copy")
+      yield* pass("1 second")
+      const { clipboard } = yield* TestOpenTuiEvents.TestOpenTuiHost
+      expect(clipboard.get("clipboard")).toContain("claude mcp add --transport http tutor https://tutor.example/mcp")
+      expect(play.root.text()).toContain("Copied")
+      tutor.answers["GET /api/agents"] = () => wire.agents
+      yield* pass("10 seconds")
+      expect(play.root.text()).toContain("Claude Code is connected")
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+})
+
 describe("Courses", () => {
   it.effect("searches the shared ones, and its letters and numbers don't press anything", () => {
     const { layer, tutor } = on("/courses")
@@ -79,6 +102,34 @@ describe("Courses", () => {
       expect(path(play).at(-1)).toBe("Course")
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
+
+  it.effect("starts the learner's own from their goal while a shared link is open", () => {
+    const { layer, tutor } = on("/courses?start=logic", {
+      "GET /api/catalogue/logic": () => ({ course: wire.sharedCourse, sources: [], versions: [] }),
+      "POST /api/courses": () => refused(500)
+    })
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.pressKey("n")
+      yield* play.expect(field("What do you want to learn?")).toBeFocused()
+      yield* play.type("Greek")
+      yield* play.fire(field("What do you want to learn?"), "enter", { value: "Greek" })
+      yield* pass("1 second")
+      expect(JSON.parse(tutor.to("POST", "/api/courses")[0]?.body ?? "{}")).toMatchObject({ title: "Greek" })
+      expect(tutor.to("POST", "/api/catalogue/logic/copy")).toEqual([])
+      // It says so once, in the form that failed.
+      expect(play.root.text().split("The course didn't start.")).toHaveLength(2)
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+
+  it.effect("shows the form to someone with no course, and leaves the keyboard alone until n", () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      yield* play.expect(field("What do you want to learn?")).toBeFocused(false)
+      yield* play.pressKey("n")
+      yield* play.expect(field("What do you want to learn?")).toBeFocused()
+    }).pipe(Effect.provide(on("/courses", { "GET /api/courses": () => ({ courses: [] }) }).layer), Effect.scoped)
+  )
 
   it.effect("lists one of the learner's own among the shared ones too", () =>
     Effect.gen(function* () {

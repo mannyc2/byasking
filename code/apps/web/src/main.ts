@@ -13,7 +13,8 @@ import { BrowserHost, BrowserRouter } from "effect/ui/html"
 import { App, type PageNeeds } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 import { savedLook, showLook } from "./services/appearance.ts"
-import { Bookmark, layerBookmarkedHttp } from "./services/Bookmark.ts"
+import { Bookmark } from "@tutor/client/bookmark"
+import { layerBookmarkedHttp } from "./services/bookmarkedHttp.ts"
 
 // The browser entry provides only platform Layers. Every page gets this one HttpClient, so they share one bookmark.
 const HttpLive = layerBookmarkedHttp.pipe(

@@ -4,21 +4,20 @@
  * server keeps it for the other apps.
  */
 import { Native } from "@effect/ui-native"
+import { Look } from "@tutor/client/look"
 import { ChoiceGroup, Stack } from "@tutor/design-system/native"
 import { type AppearanceOptions, motionGroup, themeGroup } from "@tutor/ui/account/logic"
 import { Layer, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
-import { AppearanceLive, KeepLook, Look, RestoreLook, Theme } from "../../services/appearance.ts"
+import { AppearanceLive, KeepLook, RestoreLook } from "../../services/appearance.ts"
 import { SettingsLive } from "../../services/settings.ts"
 import { Loading } from "../parts.ts"
 import { SaveSettings } from "@tutor/client/settings"
 
-const Motion = Look.fields.motion
-
 const AppearanceMessage = UiSchema.TaggedEnum({
   Restored: { look: Look },
-  PickedTheme: { theme: Theme },
-  PickedMotion: { motion: Motion }
+  PickedTheme: { theme: Look.fields.theme },
+  PickedMotion: { motion: Look.fields.motion }
 })
 type AppearanceMessage = typeof AppearanceMessage.Type
 

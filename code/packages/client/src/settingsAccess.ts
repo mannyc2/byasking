@@ -15,7 +15,8 @@ import {
   type SettingsHost,
   settingsProps,
   siteProps,
-  without
+  wasNotRevoked,
+  wasRevoked
 } from "./settingsHost.ts"
 
 export const AgentsMessage = UiSchema.TaggedEnum({
@@ -66,13 +67,8 @@ export const agentsLogic = (host: SettingsHost) =>
           )
         )
       },
-      Revoked: ($, { key }) =>
-        $.evolve({
-          confirming: null,
-          revoking: without($.model.revoking, key),
-          revoked: [...$.model.revoked, key]
-        }),
-      FailedRevoke: ($, { error, key }) => $.evolve({ revoking: without($.model.revoking, key), error }),
+      Revoked: ($, message) => $.evolve(wasRevoked($.model, message)),
+      FailedRevoke: ($, message) => $.evolve(wasNotRevoked($.model, message)),
       PressedRetry: ($) => $.run(ReadAgents.make())
     }
   })
@@ -102,6 +98,7 @@ export const KeyMessage = UiSchema.TaggedEnum({
   PressedRemove: {},
   Saved: { lastFour: Schema.String },
   Removed: {},
+  FailedRemove: { error: Schema.String },
   Refused: { reason: Schema.String },
   NeedsSignIn: {},
   LeftSignIn: {},
@@ -118,7 +115,12 @@ const LocalKey = Schema.TaggedUnion({
   Saved: { lastFour: Schema.String },
   Invalid: { reason: Schema.String }
 })
-const KeyModel = Schema.Struct({ local: LocalKey, value: Schema.Redacted(Schema.String) })
+const KeyModel = Schema.Struct({
+  local: LocalKey,
+  value: Schema.Redacted(Schema.String),
+  /** Why the saved key wasn't removed. */
+  error: Schema.NullOr(Schema.String)
+})
 
 export const ReadKeyAgain = readAgain("ReadKeyAgain", GetKeyStatus)
 
@@ -136,7 +138,7 @@ export const keyLogic = (host: SettingsHost) =>
     message: KeyMessage,
     queries: { status: { query: GetKeyStatus, args: () => ({}) } }
   }).logic({
-    init: () => ({ local: LocalKey.cases.Server.make({}), value: Redacted.make("") }),
+    init: () => ({ local: LocalKey.cases.Server.make({}), value: Redacted.make(""), error: null }),
     update: {
       Updated: ($, { value }) => $.evolve({ value, local: LocalKey.cases.Editing.make({}) }),
       PressedSave: ($) => {
@@ -160,15 +162,19 @@ export const keyLogic = (host: SettingsHost) =>
           )
         )
       },
-      PressedReplace: ($) => $.evolve({ local: LocalKey.cases.Editing.make({}), value: Redacted.make("") }),
+      PressedReplace: ($) =>
+        $.evolve({ local: LocalKey.cases.Editing.make({}), value: Redacted.make(""), error: null }),
       PressedRemove: ($) => {
-        const { site } = $.props
-        return $.run(
+        const about: Failing = {
+          tab: "connections",
+          said: "The key is still here. Try again.",
+          site: $.props.site
+        }
+        return $.evolve({ error: null }).run(
           RemoveKey.make().pipe(
             Command.match({
               onSuccess: () => KeyMessage.Removed(),
-              onFailure: (error) =>
-                KeyMessage.Refused({ reason: host.failed(error, { tab: "connections", what: "The key", site }) })
+              onFailure: (error) => KeyMessage.FailedRemove({ error: host.failed(error, about) })
             })
           )
         )
@@ -177,6 +183,7 @@ export const keyLogic = (host: SettingsHost) =>
       Saved: ($, { lastFour }) =>
         $.evolve({ local: LocalKey.cases.Saved.make({ lastFour }), value: Redacted.make("") }),
       Removed: ($) => $.evolve({ local: LocalKey.cases.Editing.make({}), value: Redacted.make("") }),
+      FailedRemove: ($, { error }) => $.evolve({ error }),
       Refused: ($, { reason }) => $.evolve({ local: LocalKey.cases.Invalid.make({ reason }) }),
       NeedsSignIn: ($) => $.evolve({ local: LocalKey.cases.SigningIn.make({}) }),
       LeftSignIn: ($) => $.evolve({ local: LocalKey.cases.Editing.make({}) }),

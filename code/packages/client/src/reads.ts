@@ -2,7 +2,7 @@
 import type { ApiClient } from "@tutor/core/client"
 import { ApiFailed } from "@tutor/core/client"
 import { EventRecord } from "@tutor/domain"
-import { Effect, Layer, Schema } from "effect"
+import { DateTime, Effect, Layer, Schema } from "effect"
 import { Query } from "effect/ui"
 import { apiQuery, calling } from "./api.ts"
 
@@ -53,6 +53,12 @@ export const allEvents = Effect.fnUntraced(function* ({ manage }: ApiClient["Ser
   }
   return events
 })
+
+const encodeEvents = Schema.encodeSync(Schema.toCodecJson(Schema.Array(EventRecord)))
+
+/** An export as a file's text: every event, oldest first, as the API keeps them. */
+export const exportText = (events: ReadonlyArray<EventRecord>, at: DateTime.Utc) =>
+  JSON.stringify({ exportedAt: DateTime.formatIso(at), events: encodeEvents(events) }, null, 2)
 
 /** Everything the learner and their agents did, for History. One read covers every course. */
 export class GetHistory extends Query.Service<GetHistory>()("tutor/GetHistory", {

@@ -3,11 +3,10 @@
  * component, since what it reads and how our own tutor's turns reach it differ, and builds it from these.
  */
 import type { CourseView } from "@tutor/core/views"
-import type { EventId, SessionHandle, SkillId } from "@tutor/domain"
+import type { EventId, SessionHandle } from "@tutor/domain"
 import { type AnswerContent, AnswerText, type BeatId, NodeId, type SteerSignal } from "@tutor/domain/beat"
 import { type PassageState, pressUnit } from "@tutor/ui/corpus/logic"
-import type { SessionSummaryContent } from "@tutor/ui/session-stage/logic"
-import { DateTime, Equal, Schema } from "effect"
+import { Equal, Schema } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
 import {
@@ -101,6 +100,19 @@ export const isAnswer = ({ choice, moves, picked, span, text }: Draft): boolean 
 export const pointedAt = ({ picked, span }: Draft, on: OnStage): string | undefined => {
   if (span !== null) return span.startRef === span.endRef ? span.startRef : `${span.startRef} to ${span.endRef}`
   return picked === null ? undefined : nameOf(on, picked)
+}
+
+/** The choice that's picked, as the learner read it: the tutor's reading of an answer, or one in a block or the question. */
+export const chosenWords = (
+  { choice, picked }: Draft,
+  { beat: { ask, scene }, source }: OnStage
+): string | undefined => {
+  const guess = source?.guess
+  const reading = guess?.under === picked ? guess?.readings.find(({ value }) => value === choice) : undefined
+  if (reading !== undefined) return reading.words
+  const block = scene._tag === "ArtifactBlocks" ? scene.blocks.find(({ id }) => id === picked) : undefined
+  const offered = block?._tag === "Choice" ? block.choices : ask?._tag === "Choice" ? ask.choices : []
+  return offered.find(({ value }) => value === choice)?.label
 }
 
 const isText: (text: string) => boolean = Schema.is(AnswerText)
@@ -254,60 +266,5 @@ export const sessionUpdates = <M extends SessionCore, T>(
     Toggled: ($: Changing<M, T>, { open, panel }: { readonly open: boolean; readonly panel: Panel }) =>
       open ? $.evolve({ panel }) : Equal.equals($.model.panel, panel) ? $.evolve({ panel: null }) : same($, undefined),
     ToggledOutline: ($: Changing<M, T>, { open }: { readonly open: boolean }) => $.evolve({ outline: open })
-  }
-}
-
-/** What the tutor is doing, for the tools that take a while. The rest go by without a word. */
-export const toolWords = (name: string | null): string | undefined => {
-  switch (name) {
-    case "find_beats":
-      return "Looking for a step that fits"
-    case "search_corpus":
-    case "get_passage":
-      return "Reading the course's texts"
-    case "guide_diagram":
-    case "check_diagram":
-    case "show_diagram":
-    case "patch_diagram":
-      return "Drawing"
-    case "show_beat":
-    case "update_stage":
-      return "Setting the stage"
-    case "record_answer":
-      return "Looking at your answer"
-    case "start_session":
-      return "Starting the session"
-    default:
-      return undefined
-  }
-}
-
-const minutesBetween = (from: DateTime.DateTime, to: DateTime.DateTime) =>
-  Math.max(1, Math.round((DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 60_000))
-
-/** What the session came to, from what the screen saw of it and the course as it is now. */
-export const summaryOf = (
-  ran: {
-    readonly skills: ReadonlyArray<SkillId>
-    readonly checks: number
-    readonly firstAt: DateTime.DateTime | null
-    readonly lastAt: DateTime.DateTime | null
-    /** The levels when the screen first saw the session. */
-    readonly before: Levels
-  },
-  course: CourseView
-): SessionSummaryContent => {
-  const covered = course.skills.filter(({ skillId }) => ran.skills.includes(skillId))
-  return {
-    covered: covered.map(({ name }) => name),
-    struggled: covered.filter(({ misconceptions }) => misconceptions.length > 0).map(({ name }) => name),
-    next: course.nextSkill === null ? undefined : `Next time starts with ${course.nextSkill.name}.`,
-    reviews: covered.flatMap(({ dueAt, name }) => (dueAt === null ? [] : [{ skill: name, at: dueAt }])),
-    levels: course.skills.flatMap(({ level, name, skillId }) => {
-      const from = ran.before[skillId]
-      return from === undefined || from === level ? [] : [{ skill: name, from, to: level }]
-    }),
-    checks: ran.checks,
-    minutes: ran.firstAt === null || ran.lastAt === null ? 0 : minutesBetween(ran.firstAt, ran.lastAt)
   }
 }

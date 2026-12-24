@@ -1,7 +1,8 @@
 import { Appearance } from "@tutor/ui/account/web"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { KeepLook, Look, savedLook } from "../appearance.ts"
+import { Look } from "@tutor/client/look"
+import { KeepLook, savedLook } from "../appearance.ts"
 
 const AppearanceMessage = UiSchema.TaggedEnum({
   PickedTheme: { theme: Look.fields.theme },

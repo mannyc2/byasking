@@ -12,10 +12,13 @@ import { CourseBrowser, CourseCard, CourseSearch } from "@tutor/ui/corpus/native
 import { Section } from "@tutor/ui/native"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { BrowseCatalogue, CatalogueLive } from "@tutor/client/courses"
 import { courseLinks } from "@tutor/client/routes"
-import { PlayHaptic } from "../services/haptics.ts"
+import { go } from "../navigation.ts"
+import { IosRoute } from "../routes.ts"
+import { felt, PlayHaptic } from "../services/haptics.ts"
+import { pulled, PullToRefresh } from "../services/refresh.ts"
 import { StartForm } from "./courses/StartForm.ts"
 import { browserState, ownCards, results } from "@tutor/client/courseCards"
 import { Failure, Loading, Screen } from "./parts.ts"
@@ -24,6 +27,7 @@ import { ListCourses, ReadsLive } from "@tutor/client/reads"
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
   PressedStartOwn: {},
+  Started: { courseId: CourseId },
   PressedRetry: {},
   PulledToRefresh: {}
 })
@@ -34,7 +38,7 @@ export const CoursesScreen = Native.component({
   name: "CoursesScreen",
   props: Schema.Struct({ q: Schema.optional(Schema.String), start: Schema.optional(CourseId) }),
   /** The search stays here, not in the route, so typing never opens a new screen. */
-  model: Schema.Struct({ query: Schema.String, own: Schema.Boolean, refreshing: Schema.Boolean }),
+  model: Schema.Struct({ query: Schema.String, own: Schema.Boolean }),
   message: CoursesMessage,
   queries: {
     mine: { query: ListCourses, args: () => ({}) },
@@ -42,18 +46,18 @@ export const CoursesScreen = Native.component({
   }
 })
   .make({
-    init: ($) => ({ query: $.props.q ?? "", own: false, refreshing: false }),
+    init: ($) => ({ query: $.props.q ?? "", own: false }),
     update: {
       TypedQuery: ($, { query }) => $.evolve({ query }),
       PressedStartOwn: ($) => $.evolve({ own: true }),
+      Started: ($, { courseId }) => $.run(go(IosRoute.Course({ params: { courseId } }))),
       PressedRetry: ($) => $.run(ReadAgain.make()),
-      PulledToRefresh: ($) =>
-        $.evolve({ refreshing: true }).run(ReadAgain.make(), PlayHaptic.make({ kind: "select" }).pipe(Command.asNoop))
+      PulledToRefresh: ($) => $.run(pulled("Courses"), felt("select"))
     },
     view: (h, model) => {
       const { start } = h.props
       const { catalogue, mine } = h.queries
-      const refresh = { refreshing: model.refreshing && mine.waiting, onRefresh: CoursesMessage.PulledToRefresh() }
+      const refresh = { refreshing: h.isRunning(PullToRefresh), onRefresh: CoursesMessage.PulledToRefresh() }
       const frame = Screen(h, { header: "Courses", refresh })
       if (AsyncResult.isFailure(mine)) {
         const { cause, waiting } = mine
@@ -71,9 +75,16 @@ export const CoursesScreen = Native.component({
       const cards = ownCards(courseLinks, own).map(({ key, ...card }) =>
         h.view.key(key).children(CourseCard(h, { ...card, layout: "row" }))
       )
+      const onEmit = {
+        Started: ({ courseId }: { readonly courseId: CourseId }) => CoursesMessage.Started({ courseId })
+      }
       return frame(
         start !== undefined &&
-          Section(h, { title: "Start this course" }, StartForm(h, { key: `shared:${start}`, props: { start } })),
+          Section(
+            h,
+            { title: "Start this course" },
+            StartForm(h, { key: `shared:${start}`, props: { start }, onEmit })
+          ),
         own.length > 0 && Section(h, { title: "Your courses" }, Stack(h, { gap: 4 }).children(cards)),
         Section(
           h,
@@ -94,10 +105,14 @@ export const CoursesScreen = Native.component({
           h,
           { title: "Start your own" },
           model.own || own.length === 0
-            ? StartForm(h, { key: "own", props: {} })
+            ? StartForm(h, { key: "own", props: {}, onEmit })
             : Pressable(h, { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() })
         )
       )
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(CatalogueLive, PlayHaptic.layer).pipe(Layer.provideMerge(ReadsLive))))
+  .pipe(
+    Component.provide(
+      Layer.mergeAll(CatalogueLive, PlayHaptic.layer, PullToRefresh.layer).pipe(Layer.provideMerge(ReadsLive))
+    )
+  )

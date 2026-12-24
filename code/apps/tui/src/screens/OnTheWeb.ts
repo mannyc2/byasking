@@ -1,9 +1,10 @@
 /** What this terminal's sign-in can't do or see, and the page of the website that can. */
-import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
+import { OpenTui } from "@effect/ui-opentui"
 import { Command as Copyable, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
 import { Effect, Schema } from "effect"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Command, UiSchema } from "effect/ui"
 import { Browser } from "../browser.ts"
+import { copyText } from "../clipboard.ts"
 import { Server } from "../config.ts"
 
 const NO_BROWSER = "No browser here could open it. Open this address on a device you're signed in on."
@@ -30,12 +31,6 @@ export class OpenSite extends Command.Service<OpenSite>()("tutor/tui/OpenSite", 
     })
   )
 }
-
-/** Copies the address, and says `copied` once the terminal has it. */
-export const copyAddress = <M>({ url }: Away, copied: M) =>
-  OpenTuiCommand.WriteClipboardText.make({ text: url }).pipe(
-    Command.map(({ status }) => (status === "written" || status === "sent" ? copied : Component.noop))
-  )
 
 export const AwayWords = <M>(
   h: OpenTui.Tags<M>,
@@ -75,7 +70,7 @@ export const OnTheWeb = OpenTui.component({
         OpenSite.make({ path: $.props.path }).pipe(Command.map((away) => Message.Opened(away)))
       ),
     Opened: ($, away) => $.evolve({ away }),
-    PressedCopy: ($) => ($.model.away === null ? $.model : $.run(copyAddress($.model.away, Message.Copied()))),
+    PressedCopy: ($) => ($.model.away === null ? $.model : $.run(copyText($.model.away.url, Message.Copied()))),
     Copied: ($) => $.evolve({ copied: true })
   },
   view: (h, { away, copied }) =>

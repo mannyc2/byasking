@@ -2,7 +2,8 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import type { Shortcut } from "@tutor/design-system/options"
 import { Pressable, Row, Shortcuts, Stack, Text } from "@tutor/design-system/tui"
-import { pointedAt, toolWords } from "@tutor/client/session"
+import { toolWords } from "@tutor/client/hostedTurn"
+import { pointedAt } from "@tutor/client/session"
 import { partsOf } from "@tutor/client/sessionStage"
 import {
   answerBarProps,

@@ -9,7 +9,8 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Router, RouterStack, Subscription, UiSchema } from "effect/ui"
 import { APP_NAME } from "./config.ts"
 import { allKeys, footKeys } from "./keys.ts"
-import { DEFAULT_LOOK, GetLook } from "./look.ts"
+import { DEFAULT_LOOK } from "@tutor/client/look"
+import { GetLook } from "./look.ts"
 import { sectionOf, sectionRoute, Section, TuiRoute } from "./routes.ts"
 import { CourseScreen } from "./screens/CourseScreen.ts"
 import { CoursesScreen } from "./screens/CoursesScreen.ts"
@@ -136,7 +137,7 @@ export const App = OpenTui.component({
                 s,
                 { covered, fills: shown._tag === "Session" },
                 TuiRoute.match(shown, {
-                  Today: () => TodayScreen(s, { key: "today", props: { now, covered } }),
+                  Today: () => TodayScreen(s, { key: "today", props: { now } }),
                   Courses: ({ search }) => CoursesScreen(s, { key: "courses", props: search }),
                   Course: ({ params }) => CourseScreen(s, { key: "course", props: { ...params, now, columns } }),
                   Skill: ({ params }) => SkillScreen(s, { key: "skill", props: { ...params, now } }),

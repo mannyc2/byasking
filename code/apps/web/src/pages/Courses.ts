@@ -1,8 +1,7 @@
 import { readAgain } from "@tutor/client/readAgain"
 import { Row } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
-import { StartCourseState } from "@tutor/ui/corpus/logic"
-import { CourseBrowser, CourseSearch, StartCourse } from "@tutor/ui/corpus/web"
+import { CourseBrowser, CourseSearch } from "@tutor/ui/corpus/web"
 import { byBegun } from "@tutor/ui/logic"
 import { CourseRoster, Section } from "@tutor/ui/web"
 import { type Cause, Layer, Schema } from "effect"
@@ -11,18 +10,17 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { courseLinks } from "@tutor/client/routes"
 import { AppRoute } from "../routes.ts"
-import { browserState, ownMatching, ownRoster, results, sharedCard } from "@tutor/client/courseCards"
+import { browserState, isOffered, ownMatching, ownRoster, results } from "@tutor/client/courseCards"
 import { Failure, Loading, NewCourseLink, Screen } from "./parts.ts"
 import { ListCourses } from "@tutor/client/reads"
 import { ReadsLive } from "../services/live.ts"
-import { BrowseCatalogue, CopyCourse, GetSharedCourse } from "@tutor/client/courses"
+import { BrowseCatalogue, CatalogueLive, GetSharedCourse } from "@tutor/client/courses"
+import { StartForm } from "./StartForm.ts"
 
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
   PressedNew: {},
-  PressedStart: {},
   Started: { courseId: CourseId },
-  FailedStart: {},
   PressedRetry: {}
 })
 
@@ -31,7 +29,7 @@ const ReadAgain = readAgain("ReadCoursesAgain", ListCourses, GetSharedCourse)
 const CoursesDefinition = Html.component({
   name: "CoursesPage",
   props: Schema.Struct({ q: Schema.optional(Schema.String), start: Schema.optional(CourseId) }),
-  model: Schema.Struct({ state: StartCourseState }),
+  model: Schema.Struct({}),
   message: CoursesMessage,
   queries: {
     mine: { query: ListCourses, args: () => ({}) },
@@ -45,34 +43,19 @@ const CoursesDefinition = Html.component({
 
 /** The learner's courses and the shared ones they could start, or the one shared course a link offers. */
 export const CoursesPage = CoursesDefinition.make({
-  init: () => ({ state: StartCourseState.Empty() }),
+  init: () => ({}),
   update: {
     TypedQuery: ($, { query }) => {
       const search = query === "" ? {} : { q: query }
       return $.run(Router.replace(AppRoute, AppRoute.Courses({ search })).pipe(Command.asNoop))
     },
     PressedNew: ($) => $.run(Router.push(AppRoute, AppRoute.NewCourse()).pipe(Command.asNoop)),
-    PressedStart: ($) => {
-      const { start } = $.props
-      if ($.model.state._tag === "Creating" || start === undefined) return $.model
-      return $.evolve({ state: StartCourseState.Creating() }).run(
-        CopyCourse.make({ courseId: start }).pipe(
-          Command.match({
-            onSuccess: ({ courseId }) => CoursesMessage.Started({ courseId }),
-            onFailure: () => CoursesMessage.FailedStart()
-          })
-        )
-      )
-    },
     Started: ($, { courseId }) =>
-      $.evolve({ state: StartCourseState.Empty() }).run(
-        Router.push(AppRoute, AppRoute.Course({ params: { courseId } })).pipe(Command.asNoop)
-      ),
-    FailedStart: ($) => $.evolve({ state: StartCourseState.Failed({ reason: "Try again." }) }),
+      $.run(Router.push(AppRoute, AppRoute.Course({ params: { courseId } })).pipe(Command.asNoop)),
     PressedRetry: ($) => $.run(ReadAgain.make())
   },
   head: ({ props }) => [Head.title(props.start === undefined ? "Courses" : "Start this course")],
-  view: (h, model) => {
+  view: (h) => {
     const { q = "", start } = h.props
     const { catalogue, mine, shared } = h.queries
     const failure = (cause: Cause.Cause<unknown>, what: string, retrying: boolean) =>
@@ -91,18 +74,12 @@ export const CoursesPage = CoursesDefinition.make({
     // One course to decide on has the page to itself.
     if (start !== undefined) {
       const back = { label: "Courses", href: AppRoute.Courses.href() }
-      const offered = sharedCard(courseLinks, shared, own, start)
       return Screen(h, { title: "Start this course", back })(
-        offered !== undefined
-          ? StartCourse(h, {
-              key: "start",
-              source: "fromSharedLink",
-              state: model.state,
-              goal: "",
-              shared: offered,
-              // A shared course has nothing to ask, so this is never sent.
-              onGoal: () => CoursesMessage.PressedRetry(),
-              onStart: CoursesMessage.PressedStart()
+        isOffered(shared, start)
+          ? StartForm(h, {
+              key: `start:${start}`,
+              props: { start },
+              onEmit: { Started: ({ courseId }) => CoursesMessage.Started({ courseId }) }
             })
           : AsyncResult.isFailure(shared)
             ? failure(shared.cause, "this course", shared.waiting)
@@ -142,8 +119,4 @@ export const CoursesPage = CoursesDefinition.make({
         )
     )
   }
-}).pipe(
-  Component.provide(
-    Layer.mergeAll(BrowseCatalogue.layer, GetSharedCourse.layer, CopyCourse.layer).pipe(Layer.provideMerge(ReadsLive))
-  )
-)
+}).pipe(Component.provide(CatalogueLive.pipe(Layer.provideMerge(ReadsLive))))
