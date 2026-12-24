@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "@effect/vitest"
+import { STARTER_LIBRARY } from "@tutor/course/seeds/library/index"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { HtmlLocator } from "effect/ui/html/testing"
@@ -17,6 +18,9 @@ const tab = (name: string) => HtmlLocator.role("tab", { name })
 const marked = (state: string) => Locator.inside(Locator.tag("figure"), Locator.attr("data-state", state))
 /** Words between two values with a mark for a separator: Decision 14 asks for each in its own place. */
 const SEPARATED = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
+
+/** The Meno as the starter library publishes it, which is the course the page has to start. */
+const meno = STARTER_LIBRARY.find(({ title }) => title.startsWith("Plato's Meno"))?.courseId
 
 const signedOut = () => open("/welcome", { email: null }).layer
 const preview = HtmlLocator.role("region", { name: "A preview of the stage" })
@@ -267,7 +271,7 @@ describe("the landing page", () => {
       yield* play.expect(answer).toBeAbsent()
       yield* play
         .expect(inRecord(link("Sign in to start the Meno course")))
-        .toHaveAttributes({ href: "/sign-in?return_to=%2Fcourses%3Fstart%3Dplato-meno", rel: "external" })
+        .toHaveAttributes({ href: `/sign-in?return_to=%2Fcourses%3Fstart%3D${meno}`, rel: "external" })
       expect(shownText(play.root).match(SEPARATED)?.[0]).toBeUndefined()
       yield* play.click(button("Start over"))
       yield* play.expect(HtmlLocator.role("img", { name: "A square with sides of 2" })).toExist()
@@ -282,9 +286,7 @@ describe("the landing page", () => {
       yield* play.keydown(answer, "Enter")
       yield* play.expect(inRecord(Locator.text("Good, at the first try"))).toExist()
       yield* play.expect(inRecord(Locator.text("in 3 days"))).toExist()
-      yield* play
-        .expect(inRecord(link("Start the Meno course")))
-        .toHaveAttributes({ href: "/courses?start=plato-meno" })
+      yield* play.expect(inRecord(link("Start the Meno course"))).toHaveAttributes({ href: `/courses?start=${meno}` })
     }).pipe(Effect.provide(open("/welcome").layer))
   )
 

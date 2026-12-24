@@ -63,7 +63,7 @@ const Fade = Command.make("FadeCopied", { mode: "switch" }, () =>
 )
 
 /** The Meno in the catalogue, offered to start. */
-const MENO_COURSE = AppRoute.Courses.href({ search: { start: CourseId.make("plato-meno") } })
+const MENO_COURSE = AppRoute.Courses.href({ search: { start: CourseId.make("plato-meno-70-86") } })
 const BILLING = AppRoute.Settings.href({ search: { tab: "billing" } })
 const TODAY = AppRoute.Today.href()
 
