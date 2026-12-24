@@ -24,7 +24,14 @@ describe("global D1 migrations", () => {
     const tables = yield* query<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%' ORDER BY name"
     )
-    expect(tables.map((t) => t.name)).toEqual(["learner_alarms", "learners", "tombstones"])
+    // `accounts` and `personal_tokens` are v2's: its migration makes them, and nothing reads them.
+    expect(tables.map((t) => t.name)).toEqual([
+      "accounts",
+      "learner_alarms",
+      "learners",
+      "personal_tokens",
+      "tombstones"
+    ])
     const columns = yield* query<{ name: string }>("SELECT name FROM pragma_table_info('learners')")
     expect(columns.map((c) => c.name)).toEqual([
       "learner_id",
@@ -37,10 +44,17 @@ describe("global D1 migrations", () => {
     const indexes = yield* query<{ name: string; sql: string }>(
       "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name"
     )
-    expect(indexes.map((i) => i.name)).toEqual(["learner_alarms_due", "learners_delete_after"])
+    expect(indexes.map((i) => i.name)).toEqual([
+      "learner_alarms_due",
+      "learners_delete_after",
+      "personal_tokens_account"
+    ])
     expect(indexes[1]?.sql).toContain("WHERE delete_after IS NOT NULL")
     const applied = yield* query<{ name: string }>("SELECT name FROM __alchemy_migrations")
-    expect(applied.map((m) => m.name)).toEqual([expect.stringMatching(/^\d{14}_directory$/)])
+    expect(applied.map((m) => m.name)).toEqual([
+      "20261217163823_v2_accounts_and_tokens",
+      expect.stringMatching(/^\d{14}_directory$/)
+    ])
   })
 })
 
