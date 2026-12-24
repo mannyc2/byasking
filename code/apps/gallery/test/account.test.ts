@@ -6,13 +6,13 @@ import type { SurfaceId } from "../src/core/surfaces.ts"
 import { VariantSheet } from "../src/frame/SurfaceView.ts"
 import { alone, byId, casesOf, exhibitsDir, exhibitsIn, expectDeclared, play, wordsOf } from "./support.ts"
 
-const exhibits = await exhibitsIn("cont-account-")
+const exhibits = await exhibitsIn("account-")
 const surfaces = ["web-desktop", "web-phone", "ios"] as const
 
 describe("the account exhibits", () => {
   it("are every one the account files define, each with its own id", () => {
     const defined = readdirSync(exhibitsDir)
-      .filter((name) => name.startsWith("cont-account-"))
+      .filter((name) => name.startsWith("account-"))
       .flatMap(
         (name) => readFileSync(new URL(name, exhibitsDir), "utf8").match(/(?<=id: ")cont-account-[a-z-]+(?=")/g) ?? []
       )

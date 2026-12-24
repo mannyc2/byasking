@@ -15,7 +15,7 @@ const signInStates: Record<string, SignInState> = {
   limited: { _tag: "Limited", retryAt: inTime({ minutes: 4 }) }
 }
 
-export const contAccountSignInExhibit = defineExhibit({
+export const accountSignInExhibit = defineExhibit({
   id: "cont-account-sign-in",
   title: "SignInForm",
   group: "Screens",
@@ -50,7 +50,7 @@ const checkStates: Record<string, CheckEmailState> = {
   later: { _tag: "ResendLater", until: inTime({ minutes: 1 }) }
 }
 
-export const contAccountCheckEmailExhibit = defineExhibit({
+export const accountCheckEmailExhibit = defineExhibit({
   id: "cont-account-check-email",
   title: "CheckEmail",
   group: "Screens",
@@ -79,7 +79,7 @@ const landingStates: Record<string, MagicLinkState> = {
   other: { _tag: "OtherDevice" }
 }
 
-export const contAccountMagicLinkExhibit = defineExhibit({
+export const accountMagicLinkExhibit = defineExhibit({
   id: "cont-account-magic-link",
   title: "MagicLinkLanding",
   group: "Screens",

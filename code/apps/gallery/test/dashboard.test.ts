@@ -4,7 +4,7 @@ import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
 import { SurfaceView, VariantSheet } from "../src/frame/SurfaceView.ts"
 import { byId, casesOf, exhibitsIn, expectDeclared, wordsOf } from "./support.ts"
 
-const exhibits = await exhibitsIn("cont-dashboard-")
+const exhibits = await exhibitsIn("dashboard-")
 
 describe("the dashboard's exhibits", () => {
   it("each have their own id, listed in the gallery, in a group the list shows", () => {

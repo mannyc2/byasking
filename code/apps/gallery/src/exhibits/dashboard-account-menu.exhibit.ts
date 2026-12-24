@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { AccountMenu } from "@tutor/ui/dashboard/web"
 import { defineExhibit, type Sync } from "../core/define.ts"

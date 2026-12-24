@@ -6,7 +6,7 @@ import { CodeWalk, Timeline } from "@tutor/ui/session-stage/web"
 import { DateTime } from "effect"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { menuOf, pickAxis, pickedIn, picking, STAGE_STATES, stageStateOf } from "./cont-session-samples.ts"
+import { menuOf, pickAxis, pickedIn, picking, STAGE_STATES, stageStateOf } from "./session-samples.ts"
 import { inTime, now } from "./samples.ts"
 
 const dialogue: TimelineScene = {

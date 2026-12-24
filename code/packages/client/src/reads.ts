@@ -36,6 +36,14 @@ export class GetSkillHistory extends apiQuery<GetSkillHistory>()("read", "get_sk
   fixed: { limit: MOST_CHECKS }
 }) {}
 
+/**
+ * Who else is learning a course, and who can open it. Reading them also tells the server where the reader is now, if
+ * they're shown.
+ */
+export class GetCourseLearners extends apiQuery<GetCourseLearners>()("read", "get_course_learners", {
+  staleTime: "30 seconds"
+}) {}
+
 /** The most one page of the export holds. */
 const PAGE = 500
 /** A bound on the pages read, so a server that never says "last page" can't keep the screen loading. */
@@ -88,7 +96,8 @@ export const ReadsLive = Layer.mergeAll(
   ListCourses.layer,
   GetDueReviews.layer,
   GetCourse.layer,
-  GetSkillHistory.layer
+  GetSkillHistory.layer,
+  GetCourseLearners.layer
 )
 
 /** What only Settings reads. */

@@ -1,10 +1,9 @@
-import "@tutor/ui/dashboard.css"
 import type { CheckControls } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { EvidenceList } from "@tutor/ui/dashboard/web"
 import { type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { checks } from "./cont-dashboard-samples.ts"
+import { checks } from "./dashboard-samples.ts"
 import { now } from "./samples.ts"
 
 /** Which menu and which details are open, as the exhibit's state shows them. Shared with HistoryList's exhibit. */

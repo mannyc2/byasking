@@ -4,16 +4,16 @@
  */
 import { MAX_AUTHOR_MESSAGE, MAX_EARLIER } from "@tutor/core/capabilities/authoring"
 import { SkillMapChange, SkillMapView } from "@tutor/core/capabilities/skillMap"
+import { ApiClient } from "@tutor/core/client"
 import { NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/web"
 import { AnswerBar, Panel } from "@tutor/ui/web"
 import { Layer, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
-import { StudioApi } from "./api.ts"
+import { ProposeMapChanges, SaveOutcome, SaveSkillMap } from "./api.ts"
 import { changesInWords } from "./mapEdits.logic.ts"
 import { mapFailureWords } from "./skillEditor.web.ts"
-import { ProposeMap, SaveOutcome, SaveSkillMap } from "./writes.ts"
 
 /** What became of the changes in an answer. `none` when it had none. */
 const Fate = Schema.Literals(["none", "open", "applied", "dropped"])
@@ -154,7 +154,7 @@ export const AssistantNoDeps = Html.component({
         problem: null
       })
         .run(
-          ProposeMap.make({ courseId, message, earlier: earlierOf(before) }).pipe(
+          ProposeMapChanges.make({ courseId, message, earlier: earlierOf(before) }).pipe(
             Command.match({
               onSuccess: ({ changes, say }) => AssistantMessage.Answered({ say, changes }),
               onFailure: ({ reason, status }) => AssistantMessage.FailedAsk({ status, reason: reason ?? null })
@@ -261,5 +261,5 @@ export const AssistantNoDeps = Html.component({
 })
 
 export const Assistant = AssistantNoDeps.pipe(
-  Component.provide(Layer.mergeAll(ProposeMap.layer, SaveSkillMap.layer).pipe(Layer.provide(StudioApi.layer)))
+  Component.provide(Layer.mergeAll(ProposeMapChanges.layer, SaveSkillMap.layer).pipe(Layer.provide(ApiClient.layer)))
 )

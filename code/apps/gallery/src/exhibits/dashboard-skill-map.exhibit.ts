@@ -1,10 +1,9 @@
-import "@tutor/ui/dashboard.css"
 import type { SkillMapMode, SkillMapOptions } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { SkillMap } from "@tutor/ui/dashboard/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { mapEdges, mapSkills } from "./cont-dashboard-samples.ts"
+import { mapEdges, mapSkills } from "./dashboard-samples.ts"
 import { now } from "./samples.ts"
 
 /** Pointing at a skill traces its chain: the gallery holds Recollection traced, between what it builds on and opens. */

@@ -34,7 +34,7 @@ const ageGate = (ctx: Ctx): AgeGateOptions<Sync> => {
   }
 }
 
-export const contAccountAgeGateExhibit = defineExhibit({
+export const accountAgeGateExhibit = defineExhibit({
   id: "cont-account-age-gate",
   title: "AgeGate",
   group: "Screens",
@@ -82,7 +82,7 @@ const behind = drawnBehind(
 )
 const formOf = (ctx: Ctx) => (ctx.variants["form"] === "page" ? alone : behind)
 
-export const contAccountStepUpExhibit = defineExhibit({
+export const accountStepUpExhibit = defineExhibit({
   id: "cont-account-step-up",
   title: "StepUpPrompt",
   group: "Components",

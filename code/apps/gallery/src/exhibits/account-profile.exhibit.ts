@@ -12,7 +12,7 @@ const profileStates: Record<string, ProfileState> = {
   failed: { _tag: "Failed", message: "That didn't save. Your name is as it was." }
 }
 
-export const contAccountProfileExhibit = defineExhibit({
+export const accountProfileExhibit = defineExhibit({
   id: "cont-account-profile",
   title: "Profile",
   group: "Components",
@@ -42,7 +42,7 @@ export const contAccountProfileExhibit = defineExhibit({
   }))
 })
 
-export const contAccountNudgesExhibit = defineExhibit({
+export const accountNudgesExhibit = defineExhibit({
   id: "cont-account-nudges",
   title: "Notifications",
   group: "Components",
@@ -69,7 +69,7 @@ export const contAccountNudgesExhibit = defineExhibit({
   }))
 })
 
-export const contAccountAppearanceExhibit = defineExhibit({
+export const accountAppearanceExhibit = defineExhibit({
   id: "cont-account-appearance",
   title: "Appearance",
   group: "Components",

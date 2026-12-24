@@ -2,54 +2,23 @@
  * A course's People tab: who else is learning it, and who can open it. Nobody is shown here unless they ask to be, under
  * a name they type, so it's also where a learner starts and stops being shown.
  */
-import { type CourseLearner, CourseLearners } from "@tutor/core/capabilities/learners"
-import { ApiClient, ApiFailed, asApiFailed } from "@tutor/core/client"
+import { apiCommand } from "@tutor/client/api"
+import { GetCourseLearners } from "@tutor/client/reads"
+import type { CourseLearner } from "@tutor/core/capabilities/learners"
 import { Pressable, Row, Span, Stack, Text, TextField } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { Avatar, DataList, EmptyState, Panel, Section } from "@tutor/ui/web"
-import { Effect, Layer, Schema } from "effect"
+import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Query, UiSchema } from "effect/ui"
+import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-
-/** Reading them also tells the server where the reader is now, if they're shown. */
-export class GetCourseLearners extends Query.Service<GetCourseLearners>()("tutor/web/course/GetCourseLearners", {
-  args: { courseId: CourseId },
-  success: CourseLearners,
-  error: ApiFailed,
-  staleTime: "30 seconds"
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      ApiClient,
-      (client) =>
-        ({ courseId }) =>
-          asApiFailed(client.read.get_course_learners({ params: { courseId } }))
-    )
-  )
-}
+import { ReadsLive } from "../services/live.ts"
 
 /** Shows the learner under a name, or with none, stops showing them. */
-export class ShowOnCourse extends Command.Service<ShowOnCourse>()("tutor/web/course/ShowOnCourse", {
-  args: { courseId: CourseId, name: Schema.NullOr(Schema.String) },
-  success: CourseLearners,
-  error: ApiFailed,
+export class ShowOnCourse extends apiCommand<ShowOnCourse>()("manage", "show_on_course", {
   mode: "switch",
   invalidates: ({ courseId }) => [GetCourseLearners.entry({ courseId })]
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      ApiClient,
-      (client) =>
-        ({ courseId, name }) =>
-          asApiFailed(client.manage.show_on_course({ params: { courseId }, payload: { name } }))
-    )
-  )
-}
-
-export const LearnersLive = Layer.mergeAll(GetCourseLearners.layer, ShowOnCourse.layer).pipe(
-  Layer.provide(ApiClient.layer)
-)
+}) {}
 
 /** What a learner is doing, in words: "On Validity", or that there's nothing left. */
 export const doingWords = ({ skillId }: CourseLearner, skillName: (id: string) => string | undefined): string => {
@@ -243,4 +212,4 @@ export const People = Html.component({
       )
     }
   })
-  .pipe(Component.provide(LearnersLive))
+  .pipe(Component.provide(ShowOnCourse.layer.pipe(Layer.provideMerge(ReadsLive))))

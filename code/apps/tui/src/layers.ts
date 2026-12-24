@@ -17,7 +17,6 @@ import { GetMarks, KeepMarks } from "./marks.ts"
 import { TextsLive } from "./queries.ts"
 import { TuiRoute } from "./routes.ts"
 import { GetManages, GetSite } from "./settings.ts"
-import { ShareLive } from "./share.ts"
 import { SignInLive } from "./signIn.ts"
 import { OpenSite } from "./screens/OnTheWeb.ts"
 
@@ -41,7 +40,6 @@ export const appLayer = (url: string, theme?: Theme) =>
     GetSite.layer,
     GetManages.layer,
     AccountLive,
-    ShareLive,
     SignInLive,
     Layer.mergeAll(SessionLive.layer, SendAnswer.layer, SendSteer.layer, RemoveOwnNode.layer).pipe(
       Layer.provide(SessionFeedLive)

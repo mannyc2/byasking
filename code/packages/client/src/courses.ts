@@ -6,7 +6,7 @@ import { Command, Query } from "effect/ui"
 import { CataloguePage } from "@tutor/core/capabilities/catalogue"
 import { apiCommand, apiQuery, calling } from "./api.ts"
 import { newEventId } from "./ids.ts"
-import { GetCourse, GetDueReviews, GetHistory, GetSkillHistory, ListCourses } from "./reads.ts"
+import { GetCourse, GetCourseLearners, GetDueReviews, GetHistory, GetSkillHistory, ListCourses } from "./reads.ts"
 
 /** The most one search asks for: a learner's words, not a page of them. */
 export const MOST_QUERY = 200
@@ -73,6 +73,16 @@ export class StartOwnCourse extends Command.Service<StartOwnCourse>()("tutor/Sta
 export class CopyCourse extends apiCommand<CopyCourse>()("write", "copy_course", {
   mode: "queue",
   invalidates: started
+}) {}
+
+/** Says who can open one of the learner's own courses, and shares it as it is now. */
+export class PublishCourse extends apiCommand<PublishCourse>()("manage", "publish_course", {
+  mode: "switch",
+  invalidates: ({ courseId }) => [
+    GetSharedCourse.entry({ courseId }),
+    GetCourseLearners.entry({ courseId }),
+    BrowseCatalogue
+  ]
 }) {}
 
 /** What asking for a higher level came to. A refusal says what's missing, in the words an agent gets. */
@@ -163,12 +173,13 @@ export class CorrectGrade extends Command.Service<CorrectGrade>()("tutor/Correct
   )
 }
 
-/** The catalogue and starting a course. */
+/** The catalogue, sharing a course in it, and starting one. */
 export const CatalogueLive = Layer.mergeAll(
   BrowseCatalogue.layer,
   GetSharedCourse.layer,
   StartOwnCourse.layer,
-  CopyCourse.layer
+  CopyCourse.layer,
+  PublishCourse.layer
 )
 /** What the learner changes about one skill. */
 export const LevelsLive = Layer.mergeAll(RaiseLevel.layer, VoidCheck.layer, CorrectGrade.layer)

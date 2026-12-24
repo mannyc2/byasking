@@ -5,14 +5,14 @@ import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
 import { VariantSheet } from "../src/frame/SurfaceView.ts"
 import { alone, byId, casesOf, exhibitsIn, expectDeclared, expectReadable, play, wordsOf } from "./support.ts"
 
-const exhibits = await exhibitsIn("cont-session-")
+const exhibits = await exhibitsIn("session-")
 
 describe("the session's exhibits", () => {
   it("have ids of their own, in groups the gallery lists", () => {
     const ids = exhibits.map(({ id }) => id)
     // The gallery may list these too, so only another exhibit under the same id is a clash.
     const clashes = EXHIBITS.filter(({ id, title }) => exhibits.some((own) => own.id === id && own.title !== title))
-    expect(exhibits).toHaveLength(18)
+    expect(exhibits).toHaveLength(19)
     expect(new Set(ids).size).toBe(ids.length)
     expect(clashes).toEqual([])
     expect(exhibits.filter(({ group }) => !EXHIBIT_GROUPS.includes(group))).toEqual([])

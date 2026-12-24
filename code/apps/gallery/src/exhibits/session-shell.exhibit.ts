@@ -14,10 +14,10 @@ import * as Ios from "@tutor/ui/session-stage/native"
 import { ArgumentMap, ChoiceAnswer, LevelChange, SessionShell, SessionSummary } from "@tutor/ui/session-stage/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { composed } from "../core/draw.ts"
-import { choiceSample } from "./cont-session-answers.exhibit.ts"
-import { sessionKeys, sourceSample, steerAxis, steerSample } from "./cont-session-controls.exhibit.ts"
-import { levelChangeSample, summarySample } from "./cont-session-outcomes.exhibit.ts"
-import { argument, beat, earlierBeat, menuOf, pickAxis, pickedIn, picking } from "./cont-session-samples.ts"
+import { choiceSample } from "./session-answers.exhibit.ts"
+import { sessionKeys, sourceSample, steerAxis, steerSample } from "./session-controls.exhibit.ts"
+import { levelChangeSample, summarySample } from "./session-outcomes.exhibit.ts"
+import { argument, beat, earlierBeat, menuOf, pickAxis, pickedIn, picking } from "./session-samples.ts"
 
 const COUNT = 5
 const NOW = 2

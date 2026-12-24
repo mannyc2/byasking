@@ -26,7 +26,7 @@ const grants = (state: string): ReadonlyArray<AgentGrant> => [
 const confirmingIn = (state: string, key: string): string | null =>
   state === "confirming" || state === "revoking" || state === "failed" ? key : null
 
-export const contAccountConnectedAgentsExhibit = defineExhibit({
+export const accountConnectedAgentsExhibit = defineExhibit({
   id: "cont-account-connected-agents",
   title: "ConnectedAgents",
   group: "Components",
@@ -83,7 +83,7 @@ const tokenRows = (state: string): ReadonlyArray<TokenRow> => [
 /** On the web the form is a dialog. The phone keeps it over the list, so these two look the same there. */
 const making = ["naming", "named", "creating"]
 
-export const contAccountTokensExhibit = defineExhibit({
+export const accountTokensExhibit = defineExhibit({
   id: "cont-account-tokens",
   title: "Tokens",
   group: "Components",
@@ -143,7 +143,7 @@ const asking: Record<string, "key" | "remove"> = {
   removing: "remove"
 }
 
-export const contAccountTutorKeyExhibit = defineExhibit({
+export const accountTutorKeyExhibit = defineExhibit({
   id: "cont-account-tutor-key",
   title: "TutorKey",
   group: "Components",

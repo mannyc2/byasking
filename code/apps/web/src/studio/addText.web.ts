@@ -2,11 +2,12 @@
  * Adding a text to a course. The owner gives the words, and everything else is worked out from them: what it is, from
  * its opening, and how it's cited, from the marks in it. They're asked only for what the text doesn't say.
  */
+import { ApiClient } from "@tutor/core/client"
 import { CourseId } from "@tutor/domain"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Record, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html, HtmlFiles } from "effect/ui/html"
-import { StudioApi } from "./api.ts"
+import { AddSource, DescribeText } from "./api.ts"
 import { AddTextMessage, AddTextModel, Step } from "./addText.model.ts"
 import { addTextView } from "./addText.view.ts"
 import {
@@ -21,12 +22,11 @@ import {
   withDropped
 } from "./texts.logic.ts"
 import { storedText } from "@tutor/core/corpus/markings"
-import { AddStudioSource, ReadDetails } from "./writes.ts"
 
 const AddTextEvents = UiSchema.TaggedEnum({ Closed: {} })
 
 /** Why the server didn't add it, from its status. */
-export const addFailureWords = (status: number): string => {
+const addFailureWords = (status: number): string => {
   switch (status) {
     case 0:
       return "The tutor couldn't be reached. Nothing was added. Try again."
@@ -58,15 +58,17 @@ const empty = { title: "", translator: "", edition: "", licence: "" }
 const reading = (courseId: CourseId, text: string, file: string | null) => {
   const opening = openingOf(text)
   if (opening === null) return null
+  const splitter = guessSplitter(text)
   const next = {
     step: Step.Reading(),
     text,
     file,
-    splitter: guessSplitter(text),
+    splitter,
+    preview: previewSplit(splitter, text),
     correcting: false,
     problem: null
   }
-  const describe = ReadDetails.make({
+  const describe = DescribeText.make({
     courseId,
     opening,
     ...(file === null ? {} : { fileName: file.slice(0, 200) })
@@ -92,6 +94,7 @@ export const AddTextNoDeps = Html.component({
     file: null,
     details: empty,
     splitter: "heading" as const,
+    preview: { units: [], warnings: [] },
     missing: { title: false, licence: false },
     correcting: false,
     problem: null
@@ -131,25 +134,26 @@ export const AddTextNoDeps = Html.component({
       })
     },
     Changed: ($, { field: name, value }) => $.evolve({ details: { ...$.model.details, [name]: value }, problem: null }),
-    PickedSplitter: ($, { value }) => $.evolve({ splitter: value, problem: null }),
+    PickedSplitter: ($, { value }) =>
+      $.evolve({ splitter: value, preview: previewSplit(value, $.model.text), problem: null }),
     PressedCorrect: ($) => $.evolve({ correcting: true, missing: { title: false, licence: false } }),
     PressedBack: ($) => $.evolve({ step: Step.Giving(), problem: null }),
     PressedAdd: ($) => {
-      const { details, splitter, step, text } = $.model
+      const { details, preview, splitter, step, text } = $.model
       if (step._tag !== "Checking") return $.model
       const { problems, referenceScheme, text: stored } = storedText(splitter, text)
-      const problem = textProblem(text, details, previewSplit(splitter, text), problems)
+      const problem = textProblem(text, details, preview, problems)
       if (problem !== null) return $.evolve({ problem })
       const { edition, licence, title, translator } = details
       return $.evolve({ step: Step.Adding(), problem: null }).run(
-        AddStudioSource.make({
+        AddSource.make({
           courseId: $.props.courseId,
           title: title.trim(),
           licence: licence.trim(),
-          edition,
-          translator,
           referenceScheme,
-          text: stored
+          text: stored,
+          // What's left blank isn't sent, so the server keeps none.
+          ...Record.filter({ edition: edition.trim(), translator: translator.trim() }, (words) => words !== "")
         }).pipe(
           Command.match({
             onSuccess: () => AddTextMessage.Added(),
@@ -166,5 +170,5 @@ export const AddTextNoDeps = Html.component({
 })
 
 export const AddText = AddTextNoDeps.pipe(
-  Component.provide(Layer.mergeAll(AddStudioSource.layer, ReadDetails.layer).pipe(Layer.provide(StudioApi.layer)))
+  Component.provide(Layer.mergeAll(AddSource.layer, DescribeText.layer).pipe(Layer.provide(ApiClient.layer)))
 )

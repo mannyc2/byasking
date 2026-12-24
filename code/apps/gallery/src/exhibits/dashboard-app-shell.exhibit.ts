@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import * as Ios from "@tutor/design-system/native"
 import { Heading } from "@tutor/design-system/web"
 import type { AccountMenuOptions, AppShellOptions, LiveStatusOptions, ShellLayout } from "@tutor/ui/dashboard/logic"
@@ -6,7 +5,7 @@ import * as IosUi from "@tutor/ui/dashboard/native"
 import { AccountMenu, AppShell, LiveStatus } from "@tutor/ui/dashboard/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { composed } from "../core/draw.ts"
-import { navItems } from "./cont-dashboard-samples.ts"
+import { navItems } from "./dashboard-samples.ts"
 
 /** A wide window has the nav down the side, and a phone has a tab bar. A session hides both. */
 const layoutOf = (ctx: Ctx): ShellLayout => {

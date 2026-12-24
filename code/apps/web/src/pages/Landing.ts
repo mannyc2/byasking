@@ -25,7 +25,6 @@ const Message = UiSchema.TaggedEnum({
   PickedSurface: { surface: Surface },
   PressedCopy: { text: Schema.String },
   Copied: { text: Schema.String },
-  FailedCopy: {},
   CopyFaded: {},
   ToggledOutline: { open: Schema.Boolean },
   PickedJurisdiction: { jurisdiction: Jurisdiction }
@@ -52,18 +51,19 @@ const siteOrigin = (): string => {
   return typeof origin === "string" && origin.startsWith("http") ? origin : "https://tutor.example"
 }
 
-/** `switch`, so a second copy starts its own two seconds instead of losing them to the first one's. */
+/**
+ * `switch`, so a second copy starts its own two seconds instead of losing them to the first one's. A browser that blocks
+ * the clipboard leaves the text there to select by hand.
+ */
 const Copy = Command.make("CopyText", { args: { text: Schema.String }, mode: "switch" }, ({ text }) =>
-  copyText(text).pipe(
-    Effect.match({ onSuccess: () => Message.Copied({ text }), onFailure: () => Message.FailedCopy() })
-  )
+  copyText(text).pipe(Effect.match({ onSuccess: () => Message.Copied({ text }), onFailure: () => Component.noop }))
 )
 const Fade = Command.make("FadeCopied", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("2 seconds"), Message.CopyFaded())
 )
 
 /** The Meno in the catalogue, offered to start. */
-const MENO_COURSE = AppRoute.Courses.href({ search: { start: CourseId.make("plato-meno") } })
+const MENO_COURSE = AppRoute.Courses.href({ search: { start: CourseId.make("plato-meno-70-86") } })
 const BILLING = AppRoute.Settings.href({ search: { tab: "billing" } })
 const TODAY = AppRoute.Today.href()
 
@@ -101,7 +101,6 @@ export const LandingPage = Html.component({
     PickedSurface: ($, { surface }) => $.evolve({ surface }),
     PressedCopy: ($, { text }) => $.run(Copy.make({ text })),
     Copied: ($, { text }) => $.evolve({ copied: text }).run(Fade.make()),
-    FailedCopy: ($) => $.model,
     CopyFaded: ($) => $.evolve({ copied: null }),
     ToggledOutline: ($, { open }) => $.evolve({ outlineOpen: open }),
     PickedJurisdiction: ($, { jurisdiction }) => $.evolve({ jurisdiction })

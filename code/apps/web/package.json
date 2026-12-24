@@ -36,6 +36,7 @@
     "@effect-diagram/types": "3.0.0"
   },
   "devDependencies": {
-    "@effect/ui-devtools": "4.2.1"
+    "@effect/ui-devtools": "4.2.1",
+    "@tutor/course": "workspace:*"
   }
 }

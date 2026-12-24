@@ -3,7 +3,7 @@ import { TextDescription } from "@tutor/core/capabilities/authoring"
 import { Marking } from "@tutor/core/corpus/markings"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import { TextDetails } from "./texts.logic.ts"
+import { Preview, TextDetails } from "./texts.logic.ts"
 
 export const Step = UiSchema.TaggedEnum({
   /** Waiting for the words. */
@@ -22,6 +22,8 @@ export const AddTextModel = Schema.Struct({
   file: Schema.NullOr(Schema.String),
   details: TextDetails,
   splitter: Marking,
+  /** The text as `splitter` cuts it. It's kept, since a long text takes too long to cut again for each letter typed. */
+  preview: Preview,
   /** What the text itself didn't say, which stays asked for once it's answered. */
   missing: Schema.Struct({ title: Schema.Boolean, licence: Schema.Boolean }),
   /** Every detail is open to change, not only what's missing. */

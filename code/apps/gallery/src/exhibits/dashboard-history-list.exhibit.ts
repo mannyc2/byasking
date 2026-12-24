@@ -1,10 +1,9 @@
-import "@tutor/ui/dashboard.css"
 import type { HistoryState } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { HistoryList } from "@tutor/ui/dashboard/web"
 import { defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { pastSessions } from "./cont-dashboard-samples.ts"
+import { pastSessions } from "./dashboard-samples.ts"
 import { now } from "./samples.ts"
 
 const states: Readonly<Record<string, HistoryState>> = {

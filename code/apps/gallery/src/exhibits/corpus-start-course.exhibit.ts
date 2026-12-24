@@ -3,7 +3,7 @@ import * as IosCorpus from "@tutor/ui/corpus/native"
 import { StartCourse } from "@tutor/ui/corpus/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { menoCourse } from "./cont-corpus-course-card.exhibit.ts"
+import { menoCourse } from "./corpus-course-card.exhibit.ts"
 
 const states: Readonly<Record<string, StartCourseState>> = {
   empty: StartCourseState.Empty(),

@@ -5,11 +5,15 @@ import { HttpClient, HttpClientResponse } from "effect/http"
 import { HtmlLocator, HtmlPlay, TestFiles } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { afterEach, vi } from "vitest"
+import { splitMarked } from "@tutor/core/corpus/markings"
 import { StudioPage } from "../src/pages/Studio.ts"
 import { askProblem, earlierOf } from "../src/studio/assistant.web.ts"
 import { shareAction, skillChanges, summaryOf } from "../src/studio/share.logic.ts"
 import { MOST_FILE_BYTES } from "../src/studio/texts.logic.ts"
 import { separatorsIn } from "./support/records.ts"
+
+// Every call goes through, and is counted.
+vi.mock(import("@tutor/core/corpus/markings"), { spy: true })
 
 const at = "2026-12-01T09:00:00.000Z"
 const later = "2026-12-10T09:00:00.000Z"
@@ -336,6 +340,24 @@ describe("adding a text", () => {
     }
   )
 
+  it.effect("splits a text again when how it's cited changes, and not for each letter of its title", () => {
+    const api = server({ [`POST ${DESCRIBE}`]: () => Response.json(read) })
+    return Effect.gen(function* () {
+      const play = yield* openStudio
+      yield* play.click(button("Add text"))
+      yield* play.type(box, meno)
+      yield* play.click(button("Next"))
+      yield* play.click(button("Edit these details"))
+      vi.mocked(splitMarked).mockClear()
+      yield* play.type(HtmlLocator.label("Title"), "Plato's Meno")
+      yield* play.expect(Locator.text("2 passages, cited by Stephanus page")).toExist()
+      expect(splitMarked).not.toHaveBeenCalled()
+      yield* play.change(HtmlLocator.label("Cited by"), "heading")
+      yield* play.expect(Locator.text("2 passages, cited by section")).toExist()
+      expect(splitMarked).toHaveBeenCalledTimes(1)
+    }).pipe(Effect.provide(api.page))
+  })
+
   it.effect("says why it won't take a file, and takes one from the picker", () => {
     const api = server({ [`POST ${DESCRIBE}`]: () => Response.json(read) })
     return Effect.gen(function* () {
@@ -405,6 +427,18 @@ describe("sharing a course", () => {
       expect(copied).toEqual(["https://tutor.test/courses?start=meno"])
       yield* play.expect(button("Copied")).toExist()
       expect(separatorsIn(play.root.text())).toEqual([])
+    }).pipe(Effect.provide(api.page))
+  })
+
+  it.effect("shares a course for the first time without a summary, since nothing changed for anyone", () => {
+    const api = server({ [`POST ${PUBLISH}`]: () => Response.json(details.course) })
+    return Effect.gen(function* () {
+      const play = yield* openStudio
+      yield* play.click(button("Share"))
+      yield* play.click(HtmlLocator.role("radio", { name: /^Anyone with the link/ }))
+      yield* play.click(inDialog(button("Share")))
+      expect(api.to(PUBLISH)).toEqual([{ visibility: "link", rightsConfirmed: false }])
+      yield* play.expect(button("Copy link")).toExist()
     }).pipe(Effect.provide(api.page))
   })
 
