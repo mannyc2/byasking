@@ -19,8 +19,8 @@ export interface CodeFieldOptions<M> extends FieldOptions {
   readonly onUpdate: (value: string) => M
 }
 
-/** What a code field keeps of what was typed or pasted: letters and digits, in capitals, up to its length. */
-export const codeCharacters = (typed: string, length: number): string =>
+/** What a code field keeps of what was typed or pasted: letters and digits, in capitals, up to its length if it has one. */
+export const codeCharacters = (typed: string, length?: number): string =>
   typed
     .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase()

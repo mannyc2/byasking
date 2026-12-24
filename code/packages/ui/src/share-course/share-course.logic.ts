@@ -9,6 +9,7 @@ import type {
 } from "@tutor/design-system/options"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
+import { listed } from "../words.logic.ts"
 
 export const Visibility = Schema.Literals(["private", "link", "public"])
 export type Visibility = typeof Visibility.Type
@@ -90,16 +91,13 @@ export const shareWords = (state: ShareCourseState): string | undefined =>
 export const shareIcon = (state: ShareCourseState): IconName =>
   ShareCourseState.is("Rejected")(state) ? "notice" : ShareCourseState.is("Public")(state) ? "check" : "clock"
 
-const named = (titles: ReadonlyArray<string>): string =>
-  titles.length < 2 ? titles.join("") : `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`
-
 /** Asked only about uploads, and before either kind of sharing. Saying no still shares the rest of the course. */
 export const rightsBox = <M>(o: ShareCourseOptions<M>): CheckboxOptions<M> | undefined =>
   o.uploads.length === 0 || ShareCourseState.is("Private")(o.state)
     ? undefined
     : {
         key: `${o.key}:rights`,
-        label: `I have the right to share ${named(o.uploads)}`,
+        label: `I have the right to share ${listed(o.uploads)}`,
         detail: "Leave this off and learners see where it's cited, but not its text.",
         checked: o.mayShare,
         disabled: ShareCourseState.is("Publishing")(o.state),

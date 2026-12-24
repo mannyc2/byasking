@@ -4,6 +4,7 @@ import type { Level } from "@tutor/domain"
 import type { DateTime } from "effect"
 import type { BadgeOptions } from "../badge/badge.logic.ts"
 import type { ItemAction, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import { listed } from "../words.logic.ts"
 
 export type SkillState = "locked" | "in_progress" | "due" | "at_target" | "mastered" | "placing"
 
@@ -139,16 +140,12 @@ export const skillSignal = (skill: Pick<MapSkill, "state" | "own">): Signal | un
 export const stateMark = (skill: Pick<MapSkill, "state" | "own">): Signal | undefined =>
   skill.own === true && skill.state === "due" ? { state: "attention" } : undefined
 
-/** Names joined as a sentence says them: "A", "A and B", "A, B and C". */
-const andList = (names: ReadonlyArray<string>): string =>
-  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`
-
 const nameOf = (skills: ReadonlyArray<MapSkill>, key: string) => skills.find((skill) => skill.key === key)?.name ?? key
 
 /** What a skill builds on, in words: "Needs Recollection and Virtue". `undefined` for a first skill. */
 export const needsWords = <M>(o: Pick<SkillMapOptions<M>, "skills" | "edges">, skill: string): string | undefined => {
   const before = o.edges.filter(({ to }) => to === skill).map(({ from }) => nameOf(o.skills, from))
-  return before.length === 0 ? undefined : `Needs ${andList(before)}`
+  return before.length === 0 ? undefined : `Needs ${listed(before)}`
 }
 
 /** The map as the graph primitive takes it, with each edge said in words for screen readers. */
@@ -281,7 +278,7 @@ export const traceRoles = <M>(o: SkillMapOptions<M>): ReadonlyMap<string, TraceR
 
 /** Up to three skills by name, and more as a count. */
 const namesOrCount = (o: Pick<SkillMapOptions<unknown>, "skills">, keys: ReadonlySet<string>): string =>
-  keys.size <= 3 ? andList([...keys].map((key) => nameOf(o.skills, key))) : `${keys.size} skills`
+  keys.size <= 3 ? listed([...keys].map((key) => nameOf(o.skills, key))) : `${keys.size} skills`
 
 /** The traced chain in words, for screen readers: "Validity builds on Truth tables. It opens Soundness." */
 export const traceWords = <M>(o: SkillMapOptions<M>): string => {

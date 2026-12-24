@@ -13,6 +13,7 @@ import {
   emailRule,
   safeUrl
 } from "./email-html.logic.ts"
+import { reviewsDue } from "../words.logic.ts"
 
 export { escapeHtml, safeUrl } from "./email-html.logic.ts"
 
@@ -104,19 +105,12 @@ export interface NudgeEmailContent {
 
 const LISTED = 3
 
-/** "3 reviews are due, 1 of them overdue." */
-export const nudgeSummary = ({ due, overdue }: Pick<NudgeEmailOptions, "due" | "overdue">): string => {
-  const all = due === 1 ? "1 review is" : `${due} reviews are`
-  if (overdue >= due) return `${all} overdue.`
-  return overdue > 0 ? `${all} due, ${overdue} of them overdue.` : `${all} due.`
-}
-
 export const nudgeEmail = (o: NudgeEmailOptions): NudgeEmailContent => {
   const reviews = o.reviews.slice(0, LISTED)
   const rest = o.due - reviews.length
   return {
     subject: o.due === 1 ? "One review is due" : `${o.due} reviews are due`,
-    summary: nudgeSummary(o),
+    summary: `${reviewsDue(o)}.`,
     reviews,
     more: rest > 0 ? `And ${rest} more.` : undefined,
     action: "See what's due",

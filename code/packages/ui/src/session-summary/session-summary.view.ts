@@ -3,7 +3,6 @@ import type { Content, ScreenKit, ScreenLinkKit } from "../kit/kit.ts"
 import { Provenance } from "../provenance/provenance.view.ts"
 import {
   levelsSentence,
-  listed,
   moveWords,
   type SessionSummaryOptions,
   summaryMenu,
@@ -11,6 +10,7 @@ import {
   summaryStats,
   summaryTitles
 } from "./session-summary.logic.ts"
+import { listed } from "../words.logic.ts"
 
 const Part = <M>(Ui: ScreenKit<M>, part: keyof typeof summaryTitles, content: Content<M>) =>
   Ui.Region({ label: summaryTitles[part], gap: 2 })

@@ -3,6 +3,7 @@
  * skill it goes on with, under column heads so no row has to say "next". `lines` is for ones not begun: a name and a way
  * to start.
  */
+import { counted } from "../words.logic.ts"
 
 export interface RosterCourse {
   readonly key: string
@@ -36,7 +37,7 @@ export const progressWords = ({
   skills,
   started
 }: Pick<RosterCourse, "learned" | "skills" | "started">): string => {
-  if (!started) return skills === 1 ? "Not started, 1 skill" : `Not started, ${skills} skills`
+  if (!started) return `Not started, ${counted(skills, "skill")}`
   if (learned < skills) return `${learned} learned, ${skills - learned} to go`
   return skills === 1 ? "1 learned" : `All ${skills} learned`
 }

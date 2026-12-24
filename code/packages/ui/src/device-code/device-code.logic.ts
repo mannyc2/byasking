@@ -2,8 +2,15 @@
  * Signing in a device with no browser of its own, such as a terminal. One side shows a short code and where to
  * go; the other, signed in already, types it. The page asks the server and sets the state.
  */
-import type { CodeFieldOptions, CommandOptions, PressableOptions } from "@tutor/design-system/options"
+import {
+  codeCharacters,
+  type CodeFieldOptions,
+  type CommandOptions,
+  type PressableOptions
+} from "@tutor/design-system/options"
 import { type AccessScope, accessWords } from "../access.logic.ts"
+
+export { codeCharacters }
 
 export type DeviceCodeState =
   | { readonly _tag: "Waiting" }
@@ -53,8 +60,6 @@ export type DeviceCodeOptions<M> = (DeviceCodeShow<M> | DeviceCodeEnter<M>) & {
 
 /** Letters and digits in a code, without the dash that makes it easy to read. */
 export const CODE_LENGTH = 8
-
-export const codeCharacters = (code: string): string => code.replace(/[^0-9A-Za-z]/g, "").toUpperCase()
 
 export const deviceCodeWords = <M>(
   o: DeviceCodeOptions<M>

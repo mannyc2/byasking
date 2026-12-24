@@ -7,7 +7,6 @@ import { LevelMeter } from "../level/level.tui.ts"
 import { Provenance } from "../provenance/provenance.view.ts"
 import {
   levelsSentence,
-  listed,
   type SessionSummaryOptions,
   summaryFacts,
   summaryMenu,
@@ -15,6 +14,7 @@ import {
   summaryTitles
 } from "./session-summary.logic.ts"
 import { tuiKit } from "../kit/kit.tui.ts"
+import { listed } from "../words.logic.ts"
 
 const Part = <M, R = never>(h: OpenTui.Tags<M>, part: keyof typeof summaryTitles, content: OpenTui.NoTextInput<M, R>) =>
   Stack(h).key(part).children(Heading(h, 3).children(summaryTitles[part]), content)

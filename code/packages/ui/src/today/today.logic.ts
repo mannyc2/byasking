@@ -10,6 +10,7 @@ import type { RosterCourse } from "../course-roster/course-roster.logic.ts"
 import type { DataListOptions, DataListRow } from "../data-list/data-list.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"
 import { agentInside } from "../provenance/provenance.logic.ts"
+import { reviewsDue } from "../words.logic.ts"
 
 export interface TodayReview {
   readonly key: string
@@ -88,11 +89,7 @@ export const reviewWords = (
   { due, next, overdue }: TodayReviews,
   now: DateTime.Zoned
 ): { readonly title: string; readonly body?: string } => {
-  if (due > 0) {
-    const all = due === 1 ? "1 review is" : `${due} reviews are`
-    if (overdue >= due) return { title: `${all} overdue` }
-    return { title: overdue > 0 ? `${all} due, ${overdue} of them overdue` : `${all} due` }
-  }
+  if (due > 0) return { title: reviewsDue({ due, overdue }) }
   return next === null
     ? { title: "Nothing to review yet", body: "Reviews are planned as you learn." }
     : { title: "Nothing is due", body: `Your next review is ${dayInside(next, now)}.` }

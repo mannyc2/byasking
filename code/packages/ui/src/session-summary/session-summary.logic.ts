@@ -4,6 +4,7 @@ import type { Fact } from "@tutor/design-system/options"
 import type { ItemMenuControls, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 import type { ProvenanceOptions } from "../provenance/provenance.logic.ts"
 import type { StatOptions } from "../stat/stat.logic.ts"
+import { counted, listed } from "../words.logic.ts"
 
 /** What a session came to. A part with nothing in it is left out. */
 export interface SessionSummaryContent {
@@ -29,14 +30,10 @@ export type SessionSummaryOptions<M> = {
   readonly menu?: ItemMenuControls<M> | undefined
 } & ({ readonly size: "full"; readonly onDone: M } | { readonly size: "short"; readonly href?: string | undefined })
 
-/** "Recollection", "Recollection and Elenchus", "Recollection, Elenchus and Aporia". */
-export const listed = (names: ReadonlyArray<string>): string =>
-  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
-
 export const summarySentence = ({ covered }: SessionSummaryContent): string =>
   covered.length === 0 ? "You stopped before the first check." : `You worked on ${listed(covered)}.`
 
-const moved = (count: number, way: string) => `${count === 1 ? "1 level" : `${count} levels`} went ${way}`
+const moved = (count: number, way: string) => `${counted(count, "level")} went ${way}`
 
 /** How the levels moved, for a row with no room for meters. */
 export const levelsSentence = ({ levels }: SessionSummaryContent): string | undefined => {
@@ -48,7 +45,7 @@ export const levelsSentence = ({ levels }: SessionSummaryContent): string | unde
 
 export const summaryFacts = ({ checks, minutes }: SessionSummaryContent): ReadonlyArray<Fact<string>> => [
   { label: "Answers checked", value: String(checks) },
-  { label: "Time", value: minutes === 1 ? "1 minute" : `${minutes} minutes` }
+  { label: "Time", value: counted(minutes, "minute") }
 ]
 
 /** The same, and what was worked on, as numbers to read at a glance. */
