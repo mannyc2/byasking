@@ -1,13 +1,13 @@
 /** Adding a skill to the map, or changing one that's there, in one dialog that saves as it closes. */
 import { SkillMapView } from "@tutor/core/capabilities/skillMap"
+import { ApiClient } from "@tutor/core/client"
 import { Checkbox, Dialog, Heading, Pressable, SelectField, Stack, Text, TextField } from "@tutor/design-system/web"
 import { SkillId } from "@tutor/domain"
 import { Layer, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { StudioApi } from "./api.ts"
+import { SaveOutcome, SaveSkillMap } from "./api.ts"
 import { canBuildOn, draftChanges, draftPlaces, type Outcome, splitChanges } from "./mapEdits.logic.ts"
-import { SaveOutcome, SaveSkillMap } from "./writes.ts"
 
 const EditorModel = Schema.Struct({
   name: Schema.String,
@@ -237,5 +237,5 @@ export const SkillEditorNoDeps = Html.component({
 })
 
 export const SkillEditor = SkillEditorNoDeps.pipe(
-  Component.provide(SaveSkillMap.layer.pipe(Layer.provide(StudioApi.layer)))
+  Component.provide(SaveSkillMap.layer.pipe(Layer.provide(ApiClient.layer)))
 )

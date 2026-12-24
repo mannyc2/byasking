@@ -8,18 +8,16 @@ import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { GetCourseLearners, LearnersLive } from "../course/learners.ts"
 import { AppRoute } from "../routes.ts"
 import { AddText } from "../studio/addText.web.ts"
+import { ListSources } from "../studio/api.ts"
 import { Assistant } from "../studio/assistant.web.ts"
 import { applyChanges, latestMap, touchedSkills } from "../studio/mapEdits.logic.ts"
-import { StudioSources } from "../studio/reads.ts"
 import { ShareDialog } from "../studio/share.web.ts"
 import { SkillEditor } from "../studio/skillEditor.web.ts"
 import { Texts } from "../studio/texts.web.ts"
-import { StudioLive } from "../studio/writes.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
-import { GetCourse } from "@tutor/client/reads"
+import { GetCourse, GetCourseLearners } from "@tutor/client/reads"
 import { ReadsLive } from "../services/live.ts"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
@@ -56,7 +54,7 @@ const StudioMessage = UiSchema.TaggedEnum({
 type StudioMessage = typeof StudioMessage.Type
 type H = Html.H<StudioMessage>
 
-const ReadAgain = readAgain("ReadStudioAgain", GetCourse, StudioSources)
+const ReadAgain = readAgain("ReadStudioAgain", GetCourse, ListSources)
 
 const layouts = [
   { value: "graph", label: "Map" },
@@ -153,7 +151,7 @@ export const StudioPage = Html.component({
   queries: {
     course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
     learners: { query: GetCourseLearners, args: ({ props }) => ({ courseId: props.courseId }) },
-    sources: { query: StudioSources, args: ({ props }) => ({ courseId: props.courseId }) }
+    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) }
   }
 })
   .make({
@@ -241,4 +239,4 @@ export const StudioPage = Html.component({
       })
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(ReadsLive, LearnersLive, StudioLive)))
+  .pipe(Component.provide(ListSources.layer.pipe(Layer.provideMerge(ReadsLive))))

@@ -408,6 +408,18 @@ describe("sharing a course", () => {
     }).pipe(Effect.provide(api.page))
   })
 
+  it.effect("shares a course for the first time without a summary, since nothing changed for anyone", () => {
+    const api = server({ [`POST ${PUBLISH}`]: () => Response.json(details.course) })
+    return Effect.gen(function* () {
+      const play = yield* openStudio
+      yield* play.click(button("Share"))
+      yield* play.click(HtmlLocator.role("radio", { name: /^Anyone with the link/ }))
+      yield* play.click(inDialog(button("Share")))
+      expect(api.to(PUBLISH)).toEqual([{ visibility: "link", rightsConfirmed: false }])
+      yield* play.expect(button("Copy link")).toExist()
+    }).pipe(Effect.provide(api.page))
+  })
+
   it("lists renamed, added, removed and re-pointed skills", () => {
     const seed = (id: string, name: string, prerequisites: ReadonlyArray<string> = []) => ({
       id: SkillId.make(id),

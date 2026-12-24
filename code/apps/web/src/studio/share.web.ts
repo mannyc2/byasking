@@ -15,7 +15,6 @@ import {
 } from "./share.logic.ts"
 import { Visibility } from "@tutor/core/capabilities/catalogue"
 import type { CourseDetails, SourceList } from "@tutor/core/capabilities/coursePages"
-import { ApiClient } from "@tutor/core/client"
 import type { CourseView, SkillView } from "@tutor/core/views"
 import { Checkbox, ChoiceGroup, Dialog, Pressable, Skeleton, Stack, Text } from "@tutor/design-system/web"
 import { CourseId, type SkillSeed } from "@tutor/domain"
@@ -23,11 +22,12 @@ import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { sharePath, StudioApi } from "./api.ts"
-import { StudioDetails, StudioSources } from "./reads.ts"
+import { ListSources } from "./api.ts"
 import { copyText } from "../services/clipboard.ts"
-import { PublishStudio } from "./writes.ts"
+import { CatalogueLive, GetSharedCourse, PublishCourse } from "@tutor/client/courses"
 import { GetCourse } from "@tutor/client/reads"
+import { AppRoute } from "../routes.ts"
+import { ReadsLive } from "../services/live.ts"
 
 const State = UiSchema.TaggedEnum({
   Idle: {},
@@ -80,6 +80,9 @@ const CopyLink = Command.make("CopyCourseLink", { args: { path: Schema.String },
     Effect.match({ onSuccess: () => ShareMessage.Copied(), onFailure: () => ShareMessage.FailedCopy() })
   )
 )
+
+/** The address a shared course opens at, which the Courses page reads to offer it. */
+const sharePath = (courseId: CourseId) => AppRoute.Courses.href({ search: { start: courseId } })
 
 /** What the page knows of the course: who can open it, and what's new since they could. */
 interface Standing {
@@ -145,8 +148,8 @@ export const ShareDialogNoDeps = Html.component({
   events: ShareEvents,
   queries: {
     course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
-    details: { query: StudioDetails, args: ({ props }) => ({ courseId: props.courseId }) },
-    sources: { query: StudioSources, args: ({ props }) => ({ courseId: props.courseId }) }
+    details: { query: GetSharedCourse, args: ({ props }) => ({ courseId: props.courseId }) },
+    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) }
   }
 }).make({
   init: () => ({ picked: null, rights: false, state: State.Idle(), copy: "idle" }),
@@ -160,12 +163,13 @@ export const ShareDialogNoDeps = Html.component({
       if (visibility === "public" && !$.model.rights) {
         return $.evolve({ state: State.Refused({ words: RIGHTS_MISSING }) })
       }
+      const summary = summaryOf(standing.changes)
       return $.evolve({ state: State.Sharing(), copy: "idle" }).run(
-        PublishStudio.make({
+        PublishCourse.make({
           courseId: $.props.courseId,
           visibility,
           rightsConfirmed: $.model.rights,
-          summary: summaryOf(standing.changes)
+          ...(summary === "" ? {} : { summary })
         }).pipe(
           Command.match({
             onSuccess: (course) => ShareMessage.Shared({ visibility: course.visibility }),
@@ -245,10 +249,5 @@ export const ShareDialogNoDeps = Html.component({
 })
 
 export const ShareDialog = ShareDialogNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(PublishStudio.layer, StudioDetails.layer, StudioSources.layer).pipe(
-      Layer.provide(StudioApi.layer),
-      Layer.merge(GetCourse.layer.pipe(Layer.provide(ApiClient.layer)))
-    )
-  )
+  Component.provide(Layer.mergeAll(CatalogueLive, ListSources.layer).pipe(Layer.provideMerge(ReadsLive)))
 )

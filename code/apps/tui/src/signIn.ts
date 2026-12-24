@@ -3,7 +3,7 @@ import { Effect, Layer, Redacted, Schema } from "effect"
 import { Command, Query } from "effect/ui"
 import { Auth, DeviceCode, SignInFailed } from "./auth.ts"
 import { GetPlan } from "./account.ts"
-import { GetShared } from "./share.ts"
+import { GetSharedCourse } from "@tutor/client/courses"
 import {
   GetAgents,
   GetCourse,
@@ -35,7 +35,7 @@ const theirs = [
   GetAccountStatus,
   GetGrants,
   GetPlan,
-  GetShared
+  GetSharedCourse
 ]
 
 /** Where the token in use comes from. */

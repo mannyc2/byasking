@@ -3,7 +3,8 @@
  * they may share the texts they uploaded, then asks once more before it's listed.
  */
 import { OpenTui } from "@effect/ui-opentui"
-import { Visibility } from "@tutor/core/capabilities/catalogue"
+import { type SharedCourse, Visibility } from "@tutor/core/capabilities/catalogue"
+import type { CourseDetails } from "@tutor/core/capabilities/coursePages"
 import { ApiFailed } from "@tutor/core/client"
 import { CourseId } from "@tutor/domain"
 import { ShareCourseState } from "@tutor/ui/corpus/logic"
@@ -14,8 +15,9 @@ import { Command, UiSchema } from "effect/ui"
 import { copyText } from "../clipboard.ts"
 import { ListSources } from "../queries.ts"
 import { GetSite } from "../settings.ts"
-import { GetShared, PublishCourse } from "../share.ts"
 import { cannotManage } from "@tutor/client/api"
+import { GetSharedCourse, PublishCourse } from "@tutor/client/courses"
+import { statusOf } from "@tutor/client/failures"
 
 const Message = UiSchema.TaggedEnum({
   Picked: { visibility: Visibility },
@@ -45,6 +47,12 @@ const whyNot = (error: ApiFailed) =>
     : error.status === 403
       ? "Only the course's owner can share it."
       : "It didn't save. Try again."
+
+/** The course as the catalogue has it. Null for one that was never shared, and nothing until it's read. */
+const listed = (read: AsyncResult.AsyncResult<CourseDetails, ApiFailed>): SharedCourse | null | undefined =>
+  AsyncResult.isFailure(read) && statusOf(read.cause) === 404
+    ? null
+    : Option.getOrUndefined(AsyncResult.value(read))?.course
 
 const stateOf = (
   {
@@ -80,7 +88,7 @@ const ShareBoxDefinition = OpenTui.component({
   }),
   message: Message,
   queries: {
-    shared: { query: GetShared, args: ({ props }) => ({ courseId: props.courseId }) },
+    shared: { query: GetSharedCourse, args: ({ props }) => ({ courseId: props.courseId }) },
     sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) },
     site: { query: GetSite, args: () => ({}) }
   }
@@ -135,7 +143,7 @@ export const ShareBox = ShareBoxDefinition.make({
   },
   view: (h, model) => {
     const { courseId, title } = h.props
-    const shared = Option.getOrUndefined(AsyncResult.value(h.queries.shared))
+    const shared = listed(h.queries.shared)
     // Someone else's course, as the catalogue has it, is theirs to share.
     if (shared === undefined || shared?.mine === false) return h.box
     const origin = Option.getOrElse(AsyncResult.value(h.queries.site), () => "")

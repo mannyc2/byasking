@@ -4,16 +4,16 @@ import { ChoiceGroup, Stack, Tabs } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/web"
 import { EmptyState } from "@tutor/ui/web"
-import { Layer, Schema } from "effect"
+import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { GetCourseLearners, LearnersLive, People } from "../course/learners.ts"
+import { People } from "../course/learners.ts"
 import { courseLinks } from "@tutor/client/routes"
 import { AppRoute, CourseTab } from "../routes.ts"
 import { ShareDialog } from "../studio/share.web.ts"
 import { Failure, Loading, rootServed, Screen } from "./parts.ts"
-import { GetCourse } from "@tutor/client/reads"
+import { GetCourse, GetCourseLearners } from "@tutor/client/reads"
 import { ReadsLive } from "../services/live.ts"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
@@ -192,4 +192,4 @@ export const CoursePage = CourseDefinition.make({
       }
     })
   }
-}).pipe(Component.provide(Layer.mergeAll(ReadsLive, LearnersLive)))
+}).pipe(Component.provide(ReadsLive))
