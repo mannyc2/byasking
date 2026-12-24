@@ -10,24 +10,17 @@ import { button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "
 
 const { PassageNoteState, PassageState, ReaderState, ShareCourseState, StartCourseState } = corpus
 
-/** Jowett's Meno, cut short, with the marks a catalogue text carries. */
-const MENO = `A note on the text.
-[80d] Meno: And how will you enquire, Socrates,
-into that which you do not know?
-
-[80e] Socrates: You argue that a man cannot enquire either about that which he knows, or about that which he does
-not know [12]; for if he knows, he has no need to enquire.
-
-[82b] Socrates: Tell me, boy, do you know that a figure like this is a square?
-
-Boy: I do. [82c] Socrates: A square may be of any size?
-
-Boy: Certainly.`
-
-const units = corpus.splitByStephanus(MENO)
+/** Jowett's Meno, cut short. */
+const units: ReadonlyArray<corpus.RefUnit> = [
+  { ref: "80d", text: "Meno: And how will you enquire, Socrates, into that which you do not know?" },
+  {
+    ref: "80e",
+    text: "Socrates: You argue that a man cannot enquire either about that which he knows, or about that which he does not know; for if he knows, he has no need to enquire."
+  },
+  { ref: "82b", text: "Socrates: Tell me, boy, do you know that a figure like this is a square?\nBoy: I do." },
+  { ref: "82c", text: "Socrates: A square may be of any size?\nBoy: Certainly." }
+]
 const at = (ref: string): corpus.RefUnit => units.find((unit) => unit.ref === ref) ?? { ref, text: "" }
-/** The words a span covers, read back from the text. */
-const read = ({ end, ref, start }: corpus.RefSpan) => at(ref).text.slice(start, end)
 
 describe("the corpus entry points", () => {
   it("name the same components on the web and on iOS, and none that the main ones have", () => {
@@ -37,84 +30,25 @@ describe("the corpus entry points", () => {
   })
 })
 
-describe("splitting a source", () => {
-  it("cuts the Meno at its Stephanus marks, also inside a line", () => {
-    expect(units.map(({ ref }) => ref)).toEqual(["80d", "80e", "82b", "82c"])
-    expect(at("80d").text).toBe("Meno: And how will you enquire, Socrates, into that which you do not know?")
-    expect(at("82b").text).toBe("Socrates: Tell me, boy, do you know that a figure like this is a square?\nBoy: I do.")
-  })
-
-  it("leaves a footnote's number in the text, and what comes before the first mark out", () => {
-    expect(at("80e").text).toContain("not know [12]; for if")
-    expect(units.some(({ text }) => text.includes("A note on the text"))).toBe(false)
-  })
-
-  it("reads a page mark and then its letters", () => {
-    const loeb = corpus.splitByStephanus("[70] Can you tell me [b] whether virtue [c] can be taught [71] or not")
-    expect(loeb.map(({ ref }) => ref)).toEqual(["70a", "70b", "70c", "71a"])
-    expect(corpus.splitByStephanus("Nothing here is marked [b].")).toEqual([])
-  })
-
-  it("numbers the paragraphs under each heading", () => {
-    const guide = corpus.splitByHeading("Start\n\n# One\nFirst\n\nSecond\n\n## Deeper\n\nThird\n\n# Two\n\nFourth")
-    expect(guide).toEqual([
-      { ref: "1", text: "Start" },
-      { ref: "1.1", text: "First", heading: "One" },
-      { ref: "1.2", text: "Second", heading: "One" },
-      { ref: "1.1.1", text: "Third", heading: "Deeper" },
-      { ref: "2.1", text: "Fourth", heading: "Two" }
-    ])
-  })
-
-  it("never gives two paragraphs one reference, even when headings skip levels", () => {
-    const refs = corpus.splitByHeading("### a\n\nx\n\n## b\n\nx\n\n#### c\n\nx\n\n# d\n\nx").map(({ ref }) => ref)
-    expect(new Set(refs).size).toBe(4)
-  })
-
-  it("groups units into contents", () => {
+describe("references", () => {
+  it("group into contents", () => {
     const titles = (from: ReadonlyArray<corpus.RefUnit>) =>
       corpus.sectionsOf(from).map(({ title, ...range }) => [title, corpus.rangeWords(range)])
     expect(titles(units)).toEqual([
       ["Page 80", "80d to 80e"],
       ["Page 82", "82b to 82c"]
     ])
-    expect(titles(corpus.splitByHeading("Before\n\n# One\n\nx\n\ny"))).toEqual([
+    const one = { text: "x", heading: "One" }
+    expect(
+      titles([
+        { ref: "1", text: "Before" },
+        { ref: "1.1", ...one },
+        { ref: "1.2", ...one }
+      ])
+    ).toEqual([
       ["Beginning", "1"],
       ["One", "1.1 to 1.2"]
     ])
-  })
-})
-
-describe("citations", () => {
-  it("are read with where they stand in the words", () => {
-    const words = "He isn't told [[Meno 82b]], nor later [[Meno 82B-c]]."
-    const found = corpus.parseCitationRefs(words)
-    expect(found.map(({ from, source, to }) => [source, from, to])).toEqual([
-      ["Meno", "82b", "82b"],
-      ["Meno", "82b", "82c"]
-    ])
-    expect(found.map(({ end, start }) => words.slice(start, end))).toEqual(found.map(({ raw }) => raw))
-  })
-
-  it("take titles of several words, ranges over pages, and numbered texts", () => {
-    const places = corpus
-      .parseCitationRefs("[[Nicomachean Ethics 2.1.3]] [[Republic 514a–515b]] [[Guide 2.3-5]] [[Meno 82]]")
-      .map(({ from, source, to }) => `${source}: ${from}, ${to}`)
-    expect(places).toEqual([
-      "Nicomachean Ethics: 2.1.3, 2.1.3",
-      "Republic: 514a, 515b",
-      "Guide: 2.3, 2.5",
-      "Meno: 82, 82"
-    ])
-  })
-
-  it("that name no place are reported, so a beat can be refused", () => {
-    expect(corpus.malformedCitations("[[Meno]] and [[82b]] and [[Meno 82z]] and [[Meno 82b]]")).toEqual([
-      "[[Meno]]",
-      "[[82b]]",
-      "[[Meno 82z]]"
-    ])
-    expect(corpus.parseCitationRefs("[[Meno]]")).toEqual([])
   })
 
   it("resolve to units, or to none", () => {
@@ -130,47 +64,32 @@ describe("citations", () => {
   })
 })
 
-describe("a quoted excerpt", () => {
-  const check = (quote: string, from: string, to = from) => corpus.validateQuotedExcerpt(units, { from, to }, quote)
-  const reason = (result: ReturnType<typeof check>) =>
-    Result.isFailure(result) ? result.failure.reason : "it was accepted"
-  const words = (result: ReturnType<typeof check>) => Result.getOrThrow(result).map(read)
+describe("words in a unit", () => {
+  /** The words a span covers, read back from the text. */
+  const found = (words: string) => {
+    const unit = at("82b")
+    const span = corpus.spanIn(unit, words)
+    return span && unit.text.slice(span.start, span.end)
+  }
 
-  it("is found where it stands, word for word", () => {
-    expect(words(check("a figure like this is a square", "82b"))).toEqual(["a figure like this is a square"])
-    expect(Result.getOrThrow(check("Boy: I do.", "82b"))[0]?.start).toBe(at("82b").text.indexOf("Boy"))
+  it("are found where they stand, word for word", () => {
+    expect(found("a figure like this is a square")).toBe("a figure like this is a square")
+    expect(corpus.spanIn(at("82b"), "Boy: I do.")?.start).toBe(at("82b").text.indexOf("Boy"))
   })
 
   it("may differ in quotation marks, capitals, spacing and a closing comma", () => {
-    expect(words(check("“tell me,  boy,”", "82b"))).toEqual(["Tell me, boy"])
+    expect(found("“tell me,  boy,”")).toBe("Tell me, boy")
   })
 
   it("may leave words out, but not change their order", () => {
-    expect(words(check("Tell me, boy … is a square?", "82b"))).toEqual(["Tell me, boy", "is a square?"])
-    expect(reason(check("is a square … Tell me, boy", "82b"))).toBe("not-in-passage")
+    expect(found("Tell me, boy … is a square?")).toBe("Tell me, boy")
+    expect(found("is a square … Tell me, boy")).toBeUndefined()
   })
 
-  it("may run from one unit into the next when both are cited", () => {
-    expect(words(check("I do. Socrates: A square", "82b", "82c"))).toEqual(["I do.", "Socrates: A square"])
-    expect(reason(check("I do. Socrates: A square", "82b"))).toBe("not-in-passage")
-  })
-
-  it("is refused when it's invented, altered, or from somewhere else", () => {
-    for (const quote of [
-      "Virtue is knowledge",
-      "a figure like this is a circle",
-      "he has no need to enquire",
-      "figure like this is a squ"
-    ]) {
-      expect(reason(check(quote, "82b"))).toBe("not-in-passage")
+  it("aren't found when they're altered, cut inside a word, or empty", () => {
+    for (const words of ["a figure like this is a circle", "figure like this is a squ", "", " “…” ", "..."]) {
+      expect(found(words)).toBeUndefined()
     }
-  })
-
-  it("is refused with words that say what to do", () => {
-    const refused = check("Virtue is knowledge", "82b", "82c")
-    expect(Result.isFailure(refused) ? refused.failure.message : "").toMatch(/aren't in 82b to 82c\. Quote the text/)
-    expect(reason(check("a square", "99a"))).toBe("no-such-passage")
-    expect(["", " “…” ", "..."].map((quote) => reason(check(quote, "82b")))).toEqual(["empty", "empty", "empty"])
   })
 })
 

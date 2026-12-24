@@ -8,7 +8,6 @@ import {
   pressUnit,
   type RefUnit,
   spanIn,
-  splitByStephanus,
   unitsIn
 } from "@tutor/ui/corpus/logic"
 import * as IosCorpus from "@tutor/ui/corpus/native"
@@ -18,53 +17,52 @@ import { Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 
-/** Jowett's Meno with its Stephanus marks, as it comes from the catalogue. */
-const MENO = `
-[80d] Meno: And how will you enquire, Socrates, into that which you do not know? What will you put forth as the
-subject of enquiry? And if you find what you want, how will you ever know that this is the thing which you did not
-know?
-
-[80e] Socrates: I know, Meno, what you mean; but just see what a tiresome dispute you are introducing. You argue that a
-man cannot enquire either about that which he knows, or about that which he does not know; for if he knows, he has no
-need to enquire; and if not, he cannot; for he does not know the very subject about which he is to enquire.
-
-[81a] Meno: Well, Socrates, and is not the argument sound?
-
-Socrates: I think not.
-
-[82b] Socrates: Tell me, boy, do you know that a figure like this is a square?
-
+/** Jowett's Meno, a unit for each Stephanus mark. A line break starts a new paragraph. */
+export const menoUnits: ReadonlyArray<RefUnit> = [
+  {
+    ref: "80d",
+    text: "Meno: And how will you enquire, Socrates, into that which you do not know? What will you put forth as the subject of enquiry? And if you find what you want, how will you ever know that this is the thing which you did not know?"
+  },
+  {
+    ref: "80e",
+    text: "Socrates: I know, Meno, what you mean; but just see what a tiresome dispute you are introducing. You argue that a man cannot enquire either about that which he knows, or about that which he does not know; for if he knows, he has no need to enquire; and if not, he cannot; for he does not know the very subject about which he is to enquire."
+  },
+  {
+    ref: "81a",
+    text: `Meno: Well, Socrates, and is not the argument sound?
+Socrates: I think not.`
+  },
+  {
+    ref: "82b",
+    text: `Socrates: Tell me, boy, do you know that a figure like this is a square?
 Boy: I do.
-
 Socrates: And you know that a square figure has these four lines equal?
-
+Boy: Certainly.`
+  },
+  {
+    ref: "82c",
+    text: `Socrates: A square may be of any size?
 Boy: Certainly.
-
-[82c] Socrates: A square may be of any size?
-
-Boy: Certainly.
-
-Socrates: And if one side of the figure be of two feet, and the other side be of two feet, how much will the whole be?
-
-[82d] Socrates: And how many are twice two feet? Count and tell me.
-
-Boy: Four, Socrates.
-
-[82e] Socrates: Do you observe, Meno, that I am not teaching the boy anything, but only asking him questions; and now
-he fancies that he knows how long a line is necessary in order to produce a figure of eight square feet; does he not?
-
+Socrates: And if one side of the figure be of two feet, and the other side be of two feet, how much will the whole be?`
+  },
+  {
+    ref: "82d",
+    text: `Socrates: And how many are twice two feet? Count and tell me.
+Boy: Four, Socrates.`
+  },
+  {
+    ref: "82e",
+    text: `Socrates: Do you observe, Meno, that I am not teaching the boy anything, but only asking him questions; and now he fancies that he knows how long a line is necessary in order to produce a figure of eight square feet; does he not?
+Meno: Yes.`
+  },
+  {
+    ref: "85d",
+    text: `Socrates: Without any one teaching him he will recover his knowledge for himself, if he is only asked questions?
 Meno: Yes.
-
-[85d] Socrates: Without any one teaching him he will recover his knowledge for himself, if he is only asked questions?
-
-Meno: Yes.
-
 Socrates: And this spontaneous recovery of knowledge in him is recollection?
-
-Meno: True.
-`
-
-export const menoUnits = splitByStephanus(MENO)
+Meno: True.`
+  }
+]
 export const menoDetails = {
   edition: "Perseus Digital Library",
   translator: "Benjamin Jowett",

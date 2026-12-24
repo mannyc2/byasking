@@ -1,4 +1,4 @@
-import { jumpTo, PassageNoteState, type ReaderOptions, ReaderState, splitByHeading } from "@tutor/ui/corpus/logic"
+import { jumpTo, PassageNoteState, type ReaderOptions, ReaderState, type RefUnit } from "@tutor/ui/corpus/logic"
 import * as IosCorpus from "@tutor/ui/corpus/native"
 import { Reader } from "@tutor/ui/corpus/web"
 import { Result } from "effect"
@@ -6,22 +6,24 @@ import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
 import { menoDetails, menoHighlights, menoPhrases, menoUnits } from "./cont-corpus-passage.exhibit.ts"
 
-const GUIDE = `
-# Services
-
-A service is a capability a program asks for by name, such as a clock or a database.
-
-The program says what it needs. Something else decides which one it gets.
-
-# Layers
-
-A layer builds a service, along with whatever that service needs in turn.
-
-## Sharing a layer
-
-A layer used in two places is built once, so both places get the same service.
-`
-const guideUnits = splitByHeading(GUIDE)
+const guideUnits: ReadonlyArray<RefUnit> = [
+  {
+    ref: "1.1",
+    heading: "Services",
+    text: "A service is a capability a program asks for by name, such as a clock or a database."
+  },
+  {
+    ref: "1.2",
+    heading: "Services",
+    text: "The program says what it needs. Something else decides which one it gets."
+  },
+  { ref: "2.1", heading: "Layers", text: "A layer builds a service, along with whatever that service needs in turn." },
+  {
+    ref: "2.1.1",
+    heading: "Sharing a layer",
+    text: "A layer used in two places is built once, so both places get the same service."
+  }
+]
 
 const reader = (ctx: Ctx): ReaderOptions<Sync> => {
   const stay = ctx.to(ctx.state)
