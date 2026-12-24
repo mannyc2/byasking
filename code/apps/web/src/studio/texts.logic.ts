@@ -4,7 +4,7 @@
  * heading scheme, written so that scheme finds exactly the places the preview showed.
  */
 import { MAX_OPENING, type TextDescription } from "@tutor/core/capabilities/authoring"
-import { type Marking, markingOf, type NamedUnit, splitMarked } from "@tutor/core/corpus/markings"
+import { type Marking, markingOf, splitMarked } from "@tutor/core/corpus/markings"
 import { Schema } from "effect"
 
 /** Each way of citing a text, for the few times the guess is wrong. */
@@ -16,11 +16,12 @@ export const splitterChoices: ReadonlyArray<{ readonly value: Marking; readonly 
   { value: "heading", label: "Headings and paragraphs" }
 ]
 
-export interface Preview {
-  readonly units: ReadonlyArray<NamedUnit>
+export const Preview = Schema.Struct({
+  units: Schema.Array(Schema.Struct({ ref: Schema.String, label: Schema.String, text: Schema.String })),
   /** What would make citations go wrong, in sentences. Empty when the text is ready to add. */
-  readonly warnings: ReadonlyArray<string>
-}
+  warnings: Schema.Array(Schema.String)
+})
+export type Preview = typeof Preview.Type
 
 /** A unit longer than this is still taken, but is hard to quote from and ranks loosely. */
 export const LONG_UNIT = 6_000
@@ -53,12 +54,6 @@ export const guessSplitter = (text: string): Marking =>
 export const firstWords = (text: string, count = 8): string => {
   const words = text.replace(/\s+/g, " ").trim().split(" ")
   return words.length <= count ? words.join(" ") : `${words.slice(0, count).join(" ")}…`
-}
-
-/** A unit's length, in words a reader takes in at a glance. */
-export const lengthWords = (text: string): string => {
-  const n = text.length
-  return n === 1 ? "1 character" : `${n.toLocaleString("en")} characters`
 }
 
 /** The most a file may weigh for the studio to read it: a long book in plain text is well under. */
@@ -138,7 +133,6 @@ export const rightsChoices = [
   { value: "Written by the course's author", label: "I wrote it" },
   { value: "Used with permission", label: "I have permission to use it" }
 ] as const
-export type Rights = (typeof rightsChoices)[number]["value"]
 
 const citedBy: Record<Marking, string> = {
   stephanus: "cited by Stephanus page",

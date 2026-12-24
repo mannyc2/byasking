@@ -13,7 +13,7 @@ import {
 } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import { AddTextMessage, type AddTextModel, type Field } from "./addText.model.ts"
-import { firstWords, previewSplit, rightsChoices, splitterChoices, splitWords } from "./texts.logic.ts"
+import { firstWords, rightsChoices, splitterChoices, splitWords } from "./texts.logic.ts"
 
 type H = Html.H<AddTextMessage>
 
@@ -86,8 +86,7 @@ const Missing = (h: H, model: AddTextModel) => {
 
 /** What was found, as the course will keep it, with its first passages as the tutor will cite them. */
 const Found = (h: H, model: AddTextModel) => {
-  const { details, missing, splitter, text } = model
-  const preview = previewSplit(splitter, text)
+  const { details, missing, preview, splitter } = model
   return h.div.class("w-text-found").children(
     Stack(h, { gap: 1 }).children(
       !missing.title && Text(h, { role: "label" }).children(details.title),

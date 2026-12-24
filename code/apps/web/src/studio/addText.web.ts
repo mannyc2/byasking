@@ -58,11 +58,13 @@ const empty = { title: "", translator: "", edition: "", licence: "" }
 const reading = (courseId: CourseId, text: string, file: string | null) => {
   const opening = openingOf(text)
   if (opening === null) return null
+  const splitter = guessSplitter(text)
   const next = {
     step: Step.Reading(),
     text,
     file,
-    splitter: guessSplitter(text),
+    splitter,
+    preview: previewSplit(splitter, text),
     correcting: false,
     problem: null
   }
@@ -92,6 +94,7 @@ export const AddTextNoDeps = Html.component({
     file: null,
     details: empty,
     splitter: "heading" as const,
+    preview: { units: [], warnings: [] },
     missing: { title: false, licence: false },
     correcting: false,
     problem: null
@@ -131,14 +134,15 @@ export const AddTextNoDeps = Html.component({
       })
     },
     Changed: ($, { field: name, value }) => $.evolve({ details: { ...$.model.details, [name]: value }, problem: null }),
-    PickedSplitter: ($, { value }) => $.evolve({ splitter: value, problem: null }),
+    PickedSplitter: ($, { value }) =>
+      $.evolve({ splitter: value, preview: previewSplit(value, $.model.text), problem: null }),
     PressedCorrect: ($) => $.evolve({ correcting: true, missing: { title: false, licence: false } }),
     PressedBack: ($) => $.evolve({ step: Step.Giving(), problem: null }),
     PressedAdd: ($) => {
-      const { details, splitter, step, text } = $.model
+      const { details, preview, splitter, step, text } = $.model
       if (step._tag !== "Checking") return $.model
       const { problems, referenceScheme, text: stored } = storedText(splitter, text)
-      const problem = textProblem(text, details, previewSplit(splitter, text), problems)
+      const problem = textProblem(text, details, preview, problems)
       if (problem !== null) return $.evolve({ problem })
       const { edition, licence, title, translator } = details
       return $.evolve({ step: Step.Adding(), problem: null }).run(
