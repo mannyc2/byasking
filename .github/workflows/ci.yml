@@ -1,7 +1,7 @@
 name: CI
 
 # Every change is checked as the repo's own scripts check it: formatting, the architecture and type-aware lint, types,
-# Effect's diagnostics, every package's tests (the M0–M4 end-to-end suite among them), and the two builds that ship.
+# Effect's diagnostics, the stack a deploy would build, every package's tests (the M0–M4 end-to-end suite among them), and the two builds that ship.
 
 on:
   pull_request:
@@ -36,6 +36,8 @@ jobs:
         run: pnpm typecheck
       - name: Effect diagnostics
         run: pnpm check:effect
+      - name: Build the stack a deploy would
+        run: pnpm check:stack
 
   test:
     name: Tests

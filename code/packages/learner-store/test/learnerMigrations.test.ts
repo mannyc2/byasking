@@ -13,6 +13,10 @@ const captured = (services: Record<string, unknown>) =>
     Context.makeUnsafe<Effect.Services<typeof learnerMigrations>>(new Map(Object.entries(services)))
   )
 
+/** A Worker as a deploy has it: a proxy that keeps whatever is set on it, or on an object made from it. */
+const declared = <A extends object>(worker: A): A =>
+  new Proxy(worker, { set: (target, key, value) => Reflect.set(target, key, value) })
+
 /** Runs the deploy, and returns what it embeds in the Worker's bundle. */
 const deploy = Effect.gen(function* () {
   const embedded: Record<string, Cloudflare.SqlMigrations> = {}
@@ -23,12 +27,12 @@ const deploy = Effect.gen(function* () {
       readFileString: (path: string) => Effect.sync(() => readFileSync(path, "utf8"))
     },
     "effect/Path": { join },
-    [Cloudflare.Worker.Self.key]: {
+    [Cloudflare.Worker.Self.key]: declared({
       export: (key: string, value: { readonly snapshot: Cloudflare.SqlMigrations }) =>
         Effect.sync(() => {
           embedded[key] = value.snapshot
         })
-    }
+    })
   })
   return embedded
 })

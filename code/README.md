@@ -61,7 +61,7 @@ Sign in to Cloudflare once, in the browser. Choose OAuth, then All Scopes (Basic
 cd apps/infra && pnpm alchemy profile edit --add Cloudflare
 ```
 
-Then deploy:
+`pnpm check:stack` builds the whole stack with a made-up account, as CI does, and passes when it gets as far as asking Cloudflare for the stage's state, where the account is turned away. Run it after changing what the Worker binds: a deploy runs the Worker's setup in Node over Alchemy's own proxies, which no other test does. Then deploy:
 
 ```
 cd apps/infra && pnpm alchemy deploy alchemy.run.ts --stage dev

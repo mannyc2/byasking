@@ -152,13 +152,14 @@ export default Api.make(
       sourceUploadsOver(inWorker(uploads.raw)),
       Layer.unwrap(Effect.map(unsubscribeSecret, UnsubscribeTokens.layer)),
       Layer.succeed(EdgeLimiter, { allow: within(edge), allowMail: within(signInMail) }),
-      Layer.succeed(OAuthPlatform, {
+      // An object can be named only in the running Worker, so these two wait until the layer is built there.
+      Layer.sync(OAuthPlatform, () => ({
         kv: stores.getByName(OAUTH_STORE_NAME),
         // SAFETY: both types are workerd's ExecutionContext. Alchemy's imports it, and the library's is the global one,
         // which this project's DOM types make look different.
         execution: Effect.map(Cloudflare.WorkerExecutionContext, (event) => event.raw as unknown as ExecutionContext)
-      }),
-      Layer.succeed(NotificationStore, stores.getByName(NOTIFICATIONS_STORE_NAME)),
+      })),
+      Layer.sync(NotificationStore, () => stores.getByName(NOTIFICATIONS_STORE_NAME)),
       Layer.succeed(FactFiles, {
         put: (path, contents) =>
           bucket.put(path, contents, { httpMetadata: { contentType: "application/x-ndjson" } }).pipe(

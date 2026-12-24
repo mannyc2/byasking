@@ -16,14 +16,15 @@ export const learnerMigrations = Effect.gen(function* () {
   const { fileURLToPath } = yield* Effect.promise(() => import("node:url"))
   const dir = fileURLToPath(new URL("../drizzle", import.meta.url))
   const worker = yield* Cloudflare.Worker
+  const file = (key: string, value: unknown) => {
+    const name = key.replace(JSON.stringify(dir), JSON.stringify(LEARNER_MIGRATIONS))
+    return name === key
+      ? Effect.die(`Alchemy filed the learner's migrations under ${key}, which doesn't name ${dir}`)
+      : worker.export(name, value)
+  }
+  // The Worker is a proxy that takes any assignment for its own, one to an object made from it included. So `export` is
+  // defined on the new object, never assigned.
   // SAFETY: an object that inherits everything from the Worker is one, whatever it answers for itself.
-  const host = Object.assign(Object.create(worker) as typeof worker, {
-    export: (key: string, value: unknown) => {
-      const name = key.replace(JSON.stringify(dir), JSON.stringify(LEARNER_MIGRATIONS))
-      return name === key
-        ? Effect.die(`Alchemy filed the learner's migrations under ${key}, which doesn't name ${dir}`)
-        : worker.export(name, value)
-    }
-  })
+  const host = Object.create(worker, { export: { value: file } }) as typeof worker
   return yield* Cloudflare.SqlMigrations(dir).pipe(Effect.provideService(Cloudflare.Worker.Self, host))
 })
