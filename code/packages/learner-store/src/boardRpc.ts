@@ -23,7 +23,6 @@ import {
   UnknownNode
 } from "@tutor/domain/beat"
 import { InvalidBoardAction, StaleDiagramRevision, UnknownDiagram } from "@tutor/domain/diagram"
-import { Principal } from "@tutor/core"
 import { EditSkillMap, SkillMapView } from "@tutor/core/capabilities/skillMap"
 import { ShowBeat, StageUpdated, UpdateStage } from "@tutor/core/capabilities/stage"
 import {
@@ -43,10 +42,9 @@ import {
   SteerSession,
   SubmitAnswer
 } from "@tutor/core/ports/StageStore"
-import { method } from "./wire.ts"
+import { method, withInput } from "./wire.ts"
 
 const InCourse = Schema.Struct({ courseId: CourseId })
-const withInput = <S extends Schema.Top>(input: S) => Schema.Struct({ principal: Principal, input })
 
 /** The learner's stage, diagrams and skill maps: what `StageStore`, `DiagramStore` and `SkillMapEditor` need of the object. */
 export const BoardMethods = {

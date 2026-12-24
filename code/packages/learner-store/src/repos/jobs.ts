@@ -2,23 +2,16 @@ import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effe
 import { SecureRandom } from "effect/crypto"
 import { desc, eq } from "drizzle-orm"
 import { InvalidJobState, type JobId, UnknownJob } from "@tutor/domain"
-import { type JobProgress, type JobStatus, JobView } from "@tutor/core"
+import { type JobStatus, JobView } from "@tutor/core"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { jobs } from "../db/schema.ts"
 import { nowMs, utc } from "../db/time.ts"
+import type { JobPatch } from "../rpc.ts"
 
 /** How long a job is kept after it starts when the caller names no TTL. */
 export const DEFAULT_JOB_TTL = Duration.days(1)
 
 const TERMINAL: ReadonlySet<JobStatus> = new Set(["completed", "failed", "cancelled"])
-
-export interface JobPatch {
-  readonly status?: JobStatus
-  readonly statusMessage?: string | null
-  readonly progress?: JobProgress | null
-  readonly result?: Schema.Json | null
-  readonly error?: Schema.Json | null
-}
 
 const decodeView = Schema.decodeUnknownSync(JobView)
 
@@ -114,14 +107,7 @@ export class JobRepo extends Context.Service<
       const update = Effect.fn("JobRepo.update")(function* (jobId: JobId, patch: JobPatch) {
         const row = yield* find(jobId)
         if (TERMINAL.has(row.status)) return yield* new InvalidJobState({ jobId, status: row.status })
-        const set = {
-          ...(patch.status === undefined ? {} : { status: patch.status }),
-          ...(patch.statusMessage === undefined ? {} : { statusMessage: patch.statusMessage }),
-          ...(patch.progress === undefined ? {} : { progress: patch.progress }),
-          ...(patch.result === undefined ? {} : { result: patch.result }),
-          ...(patch.error === undefined ? {} : { error: patch.error }),
-          updatedAt: yield* nowMs
-        }
+        const set = { ...patch, updatedAt: yield* nowMs }
         const rows = yield* db.update(jobs).set(set).where(eq(jobs.jobId, jobId)).returning()
         return Option.match(Option.fromNullishOr(rows[0]), {
           onNone: () => toView({ ...row, ...set }),

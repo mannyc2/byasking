@@ -1,4 +1,5 @@
 import { Effect, Record, Schema } from "effect"
+import { Principal } from "@tutor/core"
 import { type DbError, dieOnDbError } from "./db/client.ts"
 
 /** A schema that needs no services either way, so either side can encode and decode with it alone. */
@@ -18,6 +19,11 @@ export interface Method<
   readonly success: A
   readonly failure: E
 }
+
+/** What a method made for one caller takes: who they are, beside its other fields. */
+export const forCaller = <F extends Schema.Struct.Fields>(fields: F) =>
+  Schema.Struct({ principal: Principal, ...fields })
+export const withInput = <S extends Schema.Top>(input: S) => forCaller({ input })
 
 /** A method by what it takes, what it answers, and the failures it declares, if it declares any. */
 export function method<I extends WireCodec, A extends WireCodec>(input: I, success: A): Method<I, A, Schema.Never>

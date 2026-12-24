@@ -1,5 +1,13 @@
-import { Context, Effect, Layer } from "effect"
-import type { CheckKind, Confidence, Grader as GradedBy, HintCount, Level, Outcome, SkillId } from "@tutor/domain"
+import { Context, Effect, Layer, Schema } from "effect"
+import {
+  type CheckKind,
+  type Confidence,
+  Grader as GradedBy,
+  type HintCount,
+  type Level,
+  Outcome,
+  type SkillId
+} from "@tutor/domain"
 
 /** A check as the tutoring agent saw it. */
 export interface ReportedCheck {
@@ -12,10 +20,8 @@ export interface ReportedCheck {
   readonly targetLevel: Level
 }
 
-export interface Grade {
-  readonly outcome: Outcome
-  readonly grader: GradedBy
-}
+export const Grade = Schema.Struct({ outcome: Outcome, grader: GradedBy })
+export type Grade = typeof Grade.Type
 
 /** Decides a check's outcome before it is recorded. */
 export class Grader extends Context.Service<

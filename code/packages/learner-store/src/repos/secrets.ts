@@ -1,11 +1,12 @@
-import { Config, Context, DateTime, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { Config, Context, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
 import { Aead, Kdf, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { eq } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
 import { learnerSecrets } from "../db/schema.ts"
-import { nowMs } from "../db/time.ts"
+import { nowMs, utc } from "../db/time.ts"
+import type { SecretStatus } from "../rpc.ts"
 
 const utf8 = new TextEncoder()
 const fromUtf8 = new TextDecoder("utf-8", { fatal: true })
@@ -14,12 +15,6 @@ const fromUtf8 = new TextDecoder("utf-8", { fatal: true })
 const KDF_SALT = utf8.encode("@tutor/learner-store/repos/secrets")
 const KDF_INFO = utf8.encode("learner-secrets aes-256-gcm v1")
 const NONCE_BYTES = 12
-
-/** What a page may know of a stored secret. */
-export interface SecretStatus {
-  readonly lastFour: string
-  readonly updatedAt: DateTime.Utc
-}
 
 /** A stored secret that doesn't open: tampered with, moved to another learner, or sealed under another key. */
 export class SecretUnreadable extends Schema.TaggedError<SecretUnreadable, { readonly brand: unique symbol }>()(
@@ -80,7 +75,7 @@ export class SecretsRepo extends Context.Service<
     const aad = (name: string) => utf8.encode(`${learnerId}:${name}`)
     const statusOf = (row: { readonly lastFour: string; readonly updatedAt: number }): SecretStatus => ({
       lastFour: row.lastFour,
-      updatedAt: DateTime.makeUnsafe(row.updatedAt)
+      updatedAt: utc(row.updatedAt)
     })
 
     const put = Effect.fn("SecretsRepo.put")(function* (name: string, value: Redacted.Redacted<string>) {

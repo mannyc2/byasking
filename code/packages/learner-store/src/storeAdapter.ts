@@ -1,16 +1,7 @@
-import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, HashMap, Option, Schema } from "effect"
 import { UnknownCourse } from "@tutor/domain"
 import { GradeCorrection } from "@tutor/domain/deciders/correctGrade"
-import {
-  JobView,
-  LearnerStore,
-  LearnerStoreLive,
-  LearnerTx as CoreLearnerTx,
-  LearnerChange,
-  type LiveChange,
-  type Principal,
-  StartJobRequest
-} from "@tutor/core"
+import { JobView, LearnerChange, learnerStoreOver, type LiveChange, type Principal, StartJobRequest } from "@tutor/core"
 import { CorrectGrade, correctionWrite, GradeCorrected } from "@tutor/core/capabilities/grades"
 import {
   Appearance,
@@ -58,27 +49,15 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
   const jobs = yield* JobRepo
 
   /**
-   * Builds a `@tutor/core` `LearnerStore` bound to `principal`, using the object's atomic `LearnerTx`. `log` fetches the
-   * events its read needs: history and export are the only ones that look at any.
+   * The caller's `LearnerStore`, over the object's atomic `LearnerTx`. `log` fetches the events its read needs: history
+   * and export are the only ones that look at any.
    */
-  const storeFor = (principal: Principal, log?: LogRead): Effect.Effect<LearnerStore["Service"]> => {
-    const coreTx = CoreLearnerTx.of({
+  const storeFor = (principal: Principal, log?: LogRead) =>
+    learnerStoreOver({
       read: dieOnDbError(tx.read(principal, log)),
       write: ({ decide, ...request }) =>
         announcing(onChanged)(tx.write({ ...request, principal }, (before) => Effect.fromResult(decide(before))))
     })
-    return Effect.scoped(
-      Effect.map(Layer.build(Layer.provide(LearnerStoreLive, Layer.succeed(CoreLearnerTx, coreTx))), (ctx) =>
-        Context.get(ctx, LearnerStore)
-      )
-    )
-  }
-
-  const runStore = <A, E>(
-    principal: Principal,
-    f: (store: LearnerStore["Service"]) => Effect.Effect<A, E>,
-    log?: LogRead
-  ) => Effect.flatMap(storeFor(principal, log), f)
 
   const startImportJob = Effect.fn("LearnerObject.startImportJob")(function* (
     principal: Principal,
@@ -98,25 +77,23 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
   })
 
   return {
-    listCourses: ({ principal }) => runStore(principal, (s) => s.listCourses),
-    getCourse: ({ input, principal }) => runStore(principal, (s) => s.getCourse(input)),
-    getDueReviews: ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input)),
+    listCourses: ({ principal }) => storeFor(principal).listCourses,
+    getCourse: ({ input, principal }) => storeFor(principal).getCourse(input),
+    getDueReviews: ({ input, principal }) => storeFor(principal).getDueReviews(input),
     getSkillHistory: ({ input, principal }) =>
-      runStore(principal, (s) => s.getSkillHistory(input), journal.readBySkill(input.courseId, input.skillId)),
-    exportMyData: ({ input, principal }) =>
-      runStore(
-        principal,
-        (s) => s.exportMyData(input),
-        // One more than a page holds, which is how the store knows there is a next one.
-        journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
-      ),
-    createCourse: ({ input, principal }) => runStore(principal, (s) => s.createCourse(input)),
-    deleteCourse: ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input)),
-    startSession: ({ input, principal }) => runStore(principal, (s) => s.startSession(input)),
-    endSession: ({ input, principal }) => runStore(principal, (s) => s.endSession(input)),
-    recordCheck: ({ grade, input, principal }) => runStore(principal, (s) => s.recordCheck(input, grade)),
-    voidCheck: ({ input, principal }) => runStore(principal, (s) => s.voidCheck(input)),
-    requestLevelChange: ({ input, principal }) => runStore(principal, (s) => s.requestLevelChange(input)),
+      storeFor(principal, journal.readBySkill(input.courseId, input.skillId)).getSkillHistory(input),
+    exportMyData: ({ input, principal }) => {
+      // One more than a page holds, which is how the store knows there is a next one.
+      const page = journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
+      return storeFor(principal, page).exportMyData(input)
+    },
+    createCourse: ({ input, principal }) => storeFor(principal).createCourse(input),
+    deleteCourse: ({ input, principal }) => storeFor(principal).deleteCourse(input),
+    startSession: ({ input, principal }) => storeFor(principal).startSession(input),
+    endSession: ({ input, principal }) => storeFor(principal).endSession(input),
+    recordCheck: ({ grade, input, principal }) => storeFor(principal).recordCheck(input, grade),
+    voidCheck: ({ input, principal }) => storeFor(principal).voidCheck(input),
+    requestLevelChange: ({ input, principal }) => storeFor(principal).requestLevelChange(input),
     startImportJob: ({ principal, request }) => startImportJob(principal, request),
     submitJobInput: ({ input, jobId }) => jobs.submitInput(jobId, input).pipe(Effect.flatMap(afterJob))
   } satisfies Partial<HandlersOf<typeof LearnerMethods>>
