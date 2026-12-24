@@ -294,13 +294,13 @@ const frame: Style = { gap: space[3], padding: space[4], borderWidth: 1, borderR
 
 export const FileDrop = <M, P extends PickedFile>(h: Native.Tags<M>, o: NativeFileDropOptions<M, P>) => {
   const disabled = o.disabled === true
-  const takes = takesWords(o)
-  const hint = inputHint(o) ?? takes
+  const accepted = takesWords(o)
+  const hint = inputHint(o) ?? accepted
   const choose = press(h, { label: "Choose a file", hint, onPress: o.onChoose, disabled })
     .key("choose")
     .style({ ...inputLook(o), ...row, justifyContent: "center", gap: space[2] })
     .children(symbol(h, "doc.badge.plus", 17, color.text), Text(h, { role: "label" }).children("Choose a file"))
-  const limits = takes !== undefined && Text(h, { role: "small", tone: "muted" }).children(takes)
+  const limits = accepted !== undefined && Text(h, { role: "small", tone: "muted" }).children(accepted)
   const promptWords = [Text(h, { tone: "quiet" }).children(o.prompt), limits]
   const prompt = h.view.key("prompt").style({ gap: space[1] }).children(promptWords)
   const edge = o.error === undefined ? color.lineStrong : color.text

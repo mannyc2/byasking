@@ -15,7 +15,7 @@ export const NOTIFICATIONS_STORE_NAME = "notifications"
 export default OAuthStore.make(
   Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState
-    // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- Alchemy runs the inner Effect once per activation
+    // @effect-diagnostics-next-line returnEffectInGen:off -- Alchemy runs the inner Effect once per activation
     return Effect.sync(() => tableBackend(new KvTable(durableObjectSql(state.raw.storage))))
   })
 )

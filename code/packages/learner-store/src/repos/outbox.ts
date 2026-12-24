@@ -116,8 +116,10 @@ export class OutboxRepo extends Context.Service<
           availableAt: now,
           createdAt: now
         }))
-        const inserted = yield* Effect.forEach(insertsOf(outbox, rows), (some) =>
-          db.insert(outbox).values(some).onConflictDoNothing().returning({ id: outbox.id })
+        const inserted = yield* Effect.forEach(
+          insertsOf(outbox, rows),
+          (some) => db.insert(outbox).values(some).onConflictDoNothing().returning({ id: outbox.id }),
+          { concurrency: 1 }
         )
         return inserted.flat().length
       })

@@ -190,7 +190,9 @@ export class SessionLive extends Query.StreamService<SessionLive>()("tutor/Sessi
         // The other screens hold what they read before this, so the way back to them reads it again.
         const changes = (courseId: CourseId) =>
           Stream.tap(feed.changes(courseId), () =>
-            Effect.all([GetCourse.invalidate({ courseId }), ListCourses.invalidate(), GetDueReviews.invalidate()])
+            Effect.all([GetCourse.invalidate({ courseId }), ListCourses.invalidate(), GetDueReviews.invalidate()], {
+              concurrency: 1
+            })
           )
         return ({ courseId }) => around(follow({ course: feed.course, stage: feed.stage, changes }, courseId))
       })

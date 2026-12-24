@@ -73,7 +73,9 @@ export const verifySignature = Effect.fn("StripeSignature.verify")(function* (
   const mac = yield* Mac.Mac
   const key = yield* Effect.orDie(signingKey(secret))
   const data = signedBytes(timestamp, body)
-  const matches = yield* Effect.forEach(signatures, (tag) => Effect.orDie(mac.verify(key, tag, data)))
+  const matches = yield* Effect.forEach(signatures, (tag) => Effect.orDie(mac.verify(key, tag, data)), {
+    concurrency: 1
+  })
   if (!matches.includes(true)) return yield* new WebhookRejected({ problem: "forged" })
 
   // Checked after the signature, so only someone holding a real one learns that it is stale.

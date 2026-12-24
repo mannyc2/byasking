@@ -5,6 +5,7 @@
  * (WCAG 1.4.3 and 1.4.11). Words still waiting on the text clock aren't text
  * to read, so they aren't here.
  */
+import { Struct } from "effect"
 import { type Hue, type Neutrals, type Signals, type Theme } from "./tokens.ts"
 
 /** Relative luminance of an `#RRGGBB` colour, as WCAG 2 defines it. */
@@ -72,9 +73,7 @@ const huePairs = (n: Neutrals, kind: keyof Signals, hue: Hue): ReadonlyArray<Con
 /** Every pair the system draws in one theme. */
 export const contrastPairs = (theme: Theme): ReadonlyArray<ContrastPair> => [
   ...neutralPairs(theme.neutral),
-  ...(Object.keys(theme.signal) as ReadonlyArray<keyof Signals>).flatMap((kind) =>
-    huePairs(theme.neutral, kind, theme.signal[kind])
-  )
+  ...Struct.keys(theme.signal).flatMap((kind) => huePairs(theme.neutral, kind, theme.signal[kind]))
 ]
 
 export interface ContrastResult extends ContrastPair {

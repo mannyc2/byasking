@@ -45,7 +45,7 @@ const sourceOf = ({ board, diagram: { edges, label, nodes, signals, spec } }: Bo
         ...(group === undefined ? {} : { group: group.id })
       }
     }),
-    ...(groups.length === 0 ? {} : { groups: groups.map(({ id, label }) => ({ id, label })) })
+    ...(groups.length === 0 ? {} : { groups: groups.map((group) => ({ id: group.id, label: group.label })) })
   }
   return { _tag: "Model", type: "flowchart", model }
 }

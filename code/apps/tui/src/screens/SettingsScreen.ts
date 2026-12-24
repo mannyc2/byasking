@@ -1,8 +1,9 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { Stack, Tabs } from "@tutor/design-system/tui"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Router, UiSchema } from "effect/ui"
 import { SettingsTab, TuiRoute } from "../routes.ts"
 import { GetManages, GetSite } from "../settings.ts"
 import { OnTheWeb } from "./OnTheWeb.ts"
@@ -42,7 +43,7 @@ const managed: Partial<Record<SettingsTab, string>> = {
 
 const Message = UiSchema.TaggedEnum({ PickedTab: { tab: SettingsTab }, PressedRetry: {} })
 
-const ReadAgain = Command.make("ReadManagesAgain", {}, () => Effect.as(GetManages.invalidate(), Component.noop))
+const ReadAgain = readAgain("ReadManagesAgain", GetManages)
 
 /** Beside their tabs the settings need this much. A narrower terminal has the tabs in lines over them. */
 const SIDE_BY_SIDE = 76

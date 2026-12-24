@@ -24,12 +24,14 @@ export class ApiFailed extends Schema.TaggedError<ApiFailed, { readonly brand: u
   reason: Schema.optional(Schema.String)
 }) {}
 
+export const isApiFailed = Schema.is(ApiFailed)
+
 let statuses: ReadonlyMap<string, number> | undefined
 /** Each declared failure's status, worked out when the first call fails. */
 const declaredStatus = (tag: string) => (statuses ??= failureStatuses(TutorApi)).get(tag)
 
 const failedAs = (error: unknown): ApiFailed => {
-  if (error instanceof ApiFailed) return error
+  if (isApiFailed(error)) return error
   if (HttpClientError.isHttpClientError(error)) return new ApiFailed({ status: error.response?.status ?? 0 })
   const reason = Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag) ? error._tag : ""
   const status = declaredStatus(reason)

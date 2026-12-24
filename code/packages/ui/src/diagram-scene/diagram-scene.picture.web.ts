@@ -38,8 +38,11 @@ const sameScene = (a: Scene.Scene, b: Scene.Scene) =>
 /** The forms of one model. Drawing fails as `Diagram.draw` does, so the caller can fall back to words. */
 export const drawForms = <M>(type: Diagram.Drawable<M>, model: M, drawing: Drawing) => {
   const look = stagedLook(drawing)
-  return Effect.forEach(WIDTHS, (width) =>
-    Effect.map(Diagram.draw(type, model, { look, width }), ({ scene }): PictureForm => ({ from: width, scene }))
+  return Effect.forEach(
+    WIDTHS,
+    (width) =>
+      Effect.map(Diagram.draw(type, model, { look, width }), ({ scene }): PictureForm => ({ from: width, scene })),
+    { concurrency: 1 }
   ).pipe(
     Effect.map((forms) =>
       forms.filter(({ scene }, i) => {

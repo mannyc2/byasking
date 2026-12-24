@@ -17,13 +17,10 @@
     "@effect/platform-node": "4.2.1",
     "@effect/ui-opentui": "4.2.1",
     "@opentui/core": "0.9.19",
-    "@tutor/capability": "workspace:*",
     "@tutor/client": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/design-system": "workspace:*",
-    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
-    "@tutor/media": "workspace:*",
     "@tutor/ui": "workspace:*",
     "effect": "4.2.1"
   }

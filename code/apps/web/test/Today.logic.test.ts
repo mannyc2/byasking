@@ -3,7 +3,7 @@ import { DateTime, Schema } from "effect"
 import { CourseList } from "@tutor/core/capabilities/courses"
 import { DueReviews } from "@tutor/core/views"
 import { reviewsOf } from "@tutor/client/today"
-import { courseLinks } from "../src/routes.ts"
+import { courseLinks } from "@tutor/client/routes"
 import { courses, dueReviews } from "./support/api.ts"
 
 const now = DateTime.makeZonedUnsafe("2026-12-19T09:00:00Z", { timeZone: "Europe/Athens" })

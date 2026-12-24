@@ -88,7 +88,7 @@ export class Callers extends Context.Service<
 >()("@tutor/core/signIn/Callers") {}
 
 /** Lets a call in once it says who it's from, and gives it that learner's own data. */
-// oxlint-disable-next-line effecttsgo/leaking-requirements -- a middleware says what it needs, and the server gives it for each request
+// @effect-diagnostics-next-line leakingRequirements:off -- a middleware says what it needs, and the server gives it for each request
 export class SignedIn extends HttpApiMiddleware.Service<SignedIn, { provides: Caller; requires: Callers }>()(
   "@tutor/core/signIn/SignedIn",
   {

@@ -101,7 +101,7 @@ const login = Command.make(
     if (Option.isSome(token)) {
       yield* auth.useToken(Redacted.value(token.value))
       // A token that doesn't work is worse than none, so it's tried before this says it's signed in.
-      const tried = yield* Effect.result(Effect.flatMap(ApiClient, ({ open }) => asApiFailed(open.get_me())))
+      const tried = yield* Effect.result(Effect.flatMap(ApiClient, (client) => asApiFailed(client.open.get_me())))
       if (Result.isFailure(tried)) {
         if (tried.failure.status === 401) {
           yield* auth.signOut
@@ -149,8 +149,11 @@ const status = Command.make(
       yield* Console.log(columns([["Server", origin]]))
       return yield* new CommandFailed({ message: SIGN_IN })
     }
-    const { agents, due, me } = yield* asLearner(({ open, read }) =>
-      Effect.all({ me: open.get_me(), due: readDue(read), agents: read.list_agents() }, { concurrency: "unbounded" })
+    const { agents, due, me } = yield* asLearner((client) =>
+      Effect.all(
+        { me: client.open.get_me(), due: readDue(client.read), agents: client.read.list_agents() },
+        { concurrency: "unbounded" }
+      )
     )
     yield* Console.log(
       columns([

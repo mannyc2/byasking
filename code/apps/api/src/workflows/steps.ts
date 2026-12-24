@@ -1,4 +1,5 @@
 import { Context, Duration, Effect, Layer, Ref } from "effect"
+import { throughJson } from "../json.ts"
 
 /** How a step is retried: Cloudflare's own step config, which the in-memory runner records and leaves alone. */
 export interface StepOptions {
@@ -36,7 +37,7 @@ export class StepJournal extends Context.Service<StepJournal, Ref.Ref<ReadonlyAr
 ) {}
 
 /** A result as a store of JSON gives it back: a step that answers anything else fails here as it would deployed. */
-const asStored = <A>(value: A): A => (value === undefined ? value : JSON.parse(JSON.stringify(value)))
+const asStored = <A>(value: A): A => (value === undefined ? value : throughJson(value))
 
 /**
  * Steps in memory, deterministic, for tests and local runs: results are kept by name across runs of a workflow on the

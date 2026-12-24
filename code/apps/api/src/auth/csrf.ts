@@ -1,10 +1,8 @@
-import { Context, Effect, Layer, Redacted, Result } from "effect"
-import { Mac } from "effect/crypto"
-import * as Base64Url from "effect/encoding/Base64Url"
+import { Context, Effect, Layer } from "effect"
 import { WorkerConfig } from "../config.ts"
+import { makeSigner } from "./signer.ts"
 
-const utf8 = (text: string) => new TextEncoder().encode(text)
-const message = ({ handle, offered, userId }: ConsentTicket) => utf8(`consent\n${handle}\n${userId}\n${offered}`)
+const textOf = ({ handle, offered, userId }: ConsentTicket) => `${handle}\n${userId}\n${offered}`
 
 /** The consent page one learner was shown: the library's handle, who they are, and the scopes it offered. */
 export interface ConsentTicket {
@@ -30,19 +28,13 @@ export class CsrfService extends Context.Service<
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function* () {
-      const mac = yield* Mac.Mac
       const { consentSecret } = yield* WorkerConfig
-      const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
+      const signer = yield* makeSigner({ secret: consentSecret, purpose: "consent\n" })
       return {
-        sign: Effect.fn("CsrfService.sign")((ticket: ConsentTicket) =>
-          mac.sign(key, message(ticket)).pipe(Effect.orDie, Effect.map(Base64Url.encode))
-        ),
-        verify: Effect.fn("CsrfService.verify")((ticket: ConsentTicket, tag: string) => {
-          const bytes = Base64Url.decode(tag)
-          return Result.isFailure(bytes)
-            ? Effect.succeed(false)
-            : Effect.orDie(mac.verify(key, bytes.success, message(ticket)))
-        })
+        sign: Effect.fn("CsrfService.sign")((ticket: ConsentTicket) => signer.sign(textOf(ticket))),
+        verify: Effect.fn("CsrfService.verify")((ticket: ConsentTicket, tag: string) =>
+          signer.verify(textOf(ticket), tag)
+        )
       }
     })
   )

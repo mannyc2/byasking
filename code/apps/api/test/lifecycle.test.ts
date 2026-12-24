@@ -5,7 +5,7 @@ import { AccountDirectory } from "@tutor/auth"
 import { LearnerId } from "@tutor/domain"
 import { TestClock } from "effect/testing"
 import { revokeAllGrants, runAccountDeletion, TOMBSTONE_RETENTION } from "../src/background/deleteAccount.ts"
-import { runSweep } from "../src/background/sweep.ts"
+import { wakeDue } from "../src/background/sweep.ts"
 import { billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { seedShown, shownNames } from "./support/catalogue.ts"
 import { test } from "../../../packages/domain/test/effectTest.ts"
@@ -107,7 +107,7 @@ describe("revoking an account's grants", () => {
 })
 
 describe("the hourly sweep", () => {
-  it.effect("wakes lost alarms and writes back the next, deletes what is due, and reports each failure", () => {
+  it.effect("wakes lost alarms and writes back the next, and reports each failure", () => {
     const next = new Map<string, number | null>()
     const { layer, seen, broken } = backgroundWorld(COUNTS, (learnerId) => next.get(learnerId) ?? null)
     return Effect.gen(function* () {
@@ -116,16 +116,14 @@ describe("the hourly sweep", () => {
       const rearmed = yield* signUp("user_a")
       const idle = yield* signUp("user_b")
       const unreachable = yield* signUp("user_c")
-      const leaving = yield* signUp("user_d")
       const notYet = yield* signUp("user_e")
       const due = { jurisdiction: "g", nextAt: DateTime.makeUnsafe(NOW - 60_000), reason: "review_due" } as const
       for (const learnerId of [rearmed, idle, unreachable]) yield* directory.upsertAlarm({ learnerId, ...due })
       yield* directory.upsertAlarm({ ...due, learnerId: notYet, nextAt: later("2 hours") })
       next.set(rearmed, NOW + Duration.toMillis(Duration.days(1)))
       yield* Ref.set(broken, [unreachable])
-      yield* directory.scheduleDeletion(leaving, Duration.zero)
 
-      expect(yield* runSweep()).toEqual({ woken: 2, deleted: 1, failed: 1 })
+      expect(yield* wakeDue()).toEqual({ woken: 2, failed: 1 })
       expect(seen.calls.filter((c) => c.startsWith("wake")).toSorted()).toEqual(
         [`wake ${rearmed}`, `wake ${idle}`, `wake ${unreachable}`].toSorted()
       )
@@ -134,7 +132,6 @@ describe("the hourly sweep", () => {
       expect((yield* directory.listDueAlarms(10)).map((a) => a.learnerId).toSorted()).toEqual(
         [rearmed, unreachable, notYet].toSorted()
       )
-      expect(yield* directory.isTombstoned(leaving)).toBe(true)
 
       const failure = seen.lines.map((line) => JSON.parse(line)).find((line) => line.event === "failure")
       expect(failure).toMatchObject({ kind: "sweep_wake", learnerId: unreachable, level: "error" })
@@ -156,9 +153,9 @@ describe("the hourly sweep", () => {
           reason: "outbox"
         })
       }
-      expect(yield* runSweep({ batch: 2, concurrency: 1 })).toEqual({ woken: 2, deleted: 0, failed: 0 })
+      expect(yield* wakeDue({ batch: 2, concurrency: 1 })).toEqual({ woken: 2, failed: 0 })
       expect(seen.calls).toHaveLength(2)
-      expect(yield* runSweep({ batch: 2, concurrency: 1 })).toEqual({ woken: 1, deleted: 0, failed: 0 })
+      expect(yield* wakeDue({ batch: 2, concurrency: 1 })).toEqual({ woken: 1, failed: 0 })
     }).pipe(Effect.provide(layer))
   })
 })

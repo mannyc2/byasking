@@ -1,68 +1,14 @@
+import * as D1Store from "@tutor/d1/store"
 import { Context, Effect, Layer } from "effect"
-import * as Reactivity from "effect/reactivity/Reactivity"
-import type { SqlError } from "effect/sql/SqlError"
-import * as D1Client from "@effect/sql-d1/D1Client"
-import {
-  type Column,
-  type EmptyRelations,
-  getColumns,
-  type InferInsertModel,
-  type SQL,
-  sql,
-  type Table
-} from "drizzle-orm"
-import type { EffectDrizzleQueryError, QueryEffectHKTBase } from "drizzle-orm/effect-core"
-import * as D1Drizzle from "drizzle-orm/effect-d1"
-import type { SQLiteEffectDatabase } from "drizzle-orm/sqlite-core/effect"
+import { type Column, getColumns, type InferInsertModel, type SQL, sql, type Table } from "drizzle-orm"
 
-/** The query kind both drivers share: queries fail with drizzle's query error and need nothing from the context. */
-export interface CourseQueryHKT extends QueryEffectHKTBase {
-  readonly error: EffectDrizzleQueryError
-  readonly context: never
-}
+export type CourseDbError = D1Store.D1StoreError
 
-/** The catalogue's Drizzle database, on D1 in production and on node:sqlite in tests. */
-export type CourseDatabase = SQLiteEffectDatabase<CourseQueryHKT, unknown, EmptyRelations>
-
-export type CourseDbError = EffectDrizzleQueryError | SqlError
-
-/** Anything Drizzle can render to SQL: every insert, update and delete builder. */
-export interface BatchStatement {
-  readonly toSQL: () => { readonly sql: string; readonly params: ReadonlyArray<unknown> }
-}
-
-/** The catalogue database. D1 has no interactive transactions, so writes that must land together go through `batch`. */
-export class CourseDb extends Context.Service<
-  CourseDb,
-  {
-    readonly db: CourseDatabase
-    readonly batch: (statements: ReadonlyArray<BatchStatement>) => Effect.Effect<void, SqlError>
-  }
->()("@tutor/course/db/client/CourseDb") {
-  /** Drizzle over the `D1Client` at hand. */
-  static readonly make = Effect.gen(function* () {
-    const client = yield* D1Client.D1Client
-    const db = yield* D1Drizzle.make({})
-    return CourseDb.of({
-      db,
-      batch: (statements) =>
-        Effect.asVoid(
-          client.batch(
-            statements.map((s) => {
-              const { params, sql: text } = s.toSQL()
-              return client.unsafe(text, params)
-            })
-          )
-        )
-    })
-  })
-
+/** The catalogue database. */
+export class CourseDb extends Context.Service<CourseDb, D1Store.D1Store>()("@tutor/course/db/client/CourseDb") {
   /** The database behind a D1 binding. Its queries aren't logged: their values are whole texts and what reports say. */
   static readonly layerD1 = (database: D1Database) =>
-    Layer.effect(
-      CourseDb,
-      Effect.provideServiceEffect(CourseDb.make, D1Client.D1Client, D1Client.make({ db: database }))
-    ).pipe(Layer.provide([D1Drizzle.DefaultServices, Reactivity.layer]))
+    Layer.effect(CourseDb, D1Store.open(database)).pipe(Layer.provide(D1Store.layerQuiet))
 }
 
 /** A storage failure is a defect: the caller can do nothing about it but try again. */

@@ -78,10 +78,12 @@ export const askProblem = (status: number, reason: string | null): Problem => {
       }
     case "ByoKeyRejected":
       return { words: "Your Anthropic key was refused. Replace it in Settings.", settings: true }
-  }
-  return {
-    words: status === 0 ? "The assistant couldn't be reached. Try again." : "The assistant gave no answer. Try again.",
-    settings: false
+    default:
+      return {
+        words:
+          status === 0 ? "The assistant couldn't be reached. Try again." : "The assistant gave no answer. Try again.",
+        settings: false
+      }
   }
 }
 

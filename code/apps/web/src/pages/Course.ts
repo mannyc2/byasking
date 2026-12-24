@@ -1,14 +1,16 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { courseMap } from "@tutor/client/skill"
 import { ChoiceGroup, Stack, Tabs } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/web"
 import { EmptyState } from "@tutor/ui/web"
-import { Effect, Layer, Schema } from "effect"
+import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { GetCourseLearners, LearnersLive, People } from "../course/learners.ts"
-import { AppRoute, courseLinks, CourseTab } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { AppRoute, CourseTab } from "../routes.ts"
 import { ShareDialog } from "../studio/share.web.ts"
 import { Failure, Loading, rootServed, Screen } from "./parts.ts"
 import { GetCourse } from "@tutor/client/reads"
@@ -42,7 +44,7 @@ const CourseModel = Schema.Struct({
 })
 type CourseModel = typeof CourseModel.Type
 
-const ReadAgain = Command.make("ReadCourseAgain", {}, () => Effect.as(GetCourse.invalidate(), Component.noop))
+const ReadAgain = readAgain("ReadCourseAgain", GetCourse)
 
 const layouts = [
   { value: "graph", label: "Map" },

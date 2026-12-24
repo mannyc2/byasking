@@ -33,7 +33,10 @@ export const makeBoardMethods = (
           replayed ? Effect.void : changed([{ _tag: "ProjectionChanged", courseId: map.courseId, seq }])
         ),
       exportBoard: () =>
-        Effect.map(Effect.all([beats.exportAll, diagrams.listAll]), ([stages, all]) => ({ ...stages, diagrams: all }))
+        Effect.map(Effect.all([beats.exportAll, diagrams.listAll], { concurrency: 1 }), ([stages, all]) => ({
+          ...stages,
+          diagrams: all
+        }))
     }
     return handlers
   })

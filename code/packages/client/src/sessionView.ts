@@ -141,49 +141,52 @@ interface Choices {
   readonly error: string | null
 }
 
+/** The choices to press, with the learner's own marked. A stored question has more to say about each than the beat does. */
+const choiceOf = (
+  { draft, sending }: SessionCore,
+  { on }: Shown,
+  sent: string | undefined
+): ChoiceAnswerOptions<M> | undefined => {
+  const { ask } = on.beat
+  if (ask?._tag !== "Choice") return undefined
+  const stored = on.source?.ask?._tag === "Choice" ? on.source.ask.choices : undefined
+  const value = sent ?? draft.choice
+  return {
+    key: "choice",
+    label: captionText({ says: ask.says }),
+    hideLabel: true,
+    form: stored?.some(({ detail }) => detail !== undefined) === true ? "list" : "onStage",
+    choices: stored ?? ask.choices,
+    state: value === null ? { _tag: "Idle" } : { _tag: sending || sent !== undefined ? "Submitted" : "Picked", value },
+    onPick: (picked) => Message.PickedChoice({ block: null, value: picked }),
+    onSubmit: Message.PressedSend()
+  }
+}
+
+/** How sure the learner is, asked once they have an answer and it isn't on its way. */
+const sureOf = ({ draft, sending }: SessionCore, busy: boolean): ConfidencePickerOptions<M> | undefined => {
+  const { sure } = draft
+  if (sending || busy || sure === "skipped" || !isAnswer(draft)) return undefined
+  return {
+    key: "sure",
+    state: sure === "asking" ? { _tag: "Asking" } : { _tag: "Picked", confidence: sure },
+    onPick: (confidence) => Message.PickedSure({ sure: confidence }),
+    onSkip: Message.PickedSure({ sure: "skipped" })
+  }
+}
+
 /**
  * The question's choices, and how sure the learner is once they have an answer. `busy` is a turn of our own tutor's on
  * its way. With choices there's no answer bar to say an error in, so it comes with them.
  */
-export const choicesProps = (
-  { draft, error, sending }: SessionCore,
-  { live, on, standing }: Shown,
-  busy = false
-): Choices => {
+export const choicesProps = (model: SessionCore, shown: Shown, busy = false): Choices => {
+  const { live, on, standing } = shown
   const { ask } = on.beat
-  // Only a stored question has more to say about its choices.
-  const asked = on.source?.ask?._tag === "Choice" ? on.source.ask.choices : undefined
   const waits = standing === "AwaitingTutor" && on.source !== undefined && !busy
-  const sent = waits ? live.stage.pendingAnswer?.pickedChoice : undefined
-  const value = sent ?? draft.choice
-  const { sure } = draft
   return {
-    choice:
-      ask?._tag !== "Choice"
-        ? undefined
-        : {
-            key: "choice",
-            label: captionText({ says: ask.says }),
-            hideLabel: true,
-            form: asked?.some(({ detail }) => detail !== undefined) === true ? "list" : "onStage",
-            choices: asked ?? ask.choices,
-            state:
-              value === null
-                ? { _tag: "Idle" }
-                : { _tag: sending || sent !== undefined ? "Submitted" : "Picked", value },
-            onPick: (picked) => Message.PickedChoice({ block: null, value: picked }),
-            onSubmit: Message.PressedSend()
-          },
-    sure:
-      ask === undefined || sending || busy || sure === "skipped" || !isAnswer(draft)
-        ? undefined
-        : {
-            key: "sure",
-            state: sure === "asking" ? { _tag: "Asking" } : { _tag: "Picked", confidence: sure },
-            onPick: (confidence) => Message.PickedSure({ sure: confidence }),
-            onSkip: Message.PickedSure({ sure: "skipped" })
-          },
-    error: ask?._tag === "Choice" ? error : null
+    choice: choiceOf(model, shown, waits ? live.stage.pendingAnswer?.pickedChoice : undefined),
+    sure: ask === undefined ? undefined : sureOf(model, busy),
+    error: ask?._tag === "Choice" ? model.error : null
   }
 }
 

@@ -27,6 +27,9 @@ export interface GrantView {
 const isGrantNote = Schema.is(Schema.Struct({ agent: Agent, host: Schema.optionalKey(Schema.String) }))
 const isScope = Schema.is(Schema.Literals(SCOPES))
 
+/** The library types what we keep with a grant as `any`. It's read only through `isGrantNote`. */
+type Grant = Omit<GrantSummary, "metadata"> & { readonly metadata: unknown }
+
 /** A grant with less than this many seconds left is as good as gone by the time anyone reads about it. */
 const LAST_SECONDS = 60
 
@@ -41,7 +44,7 @@ export const allGrantsOf = Effect.fn("allGrantsOf")(function* (
   oauth: Pick<OAuthHelpers, "listUserGrants">,
   userId: string
 ) {
-  const grants: Array<GrantSummary> = []
+  const grants: Array<Grant> = []
   let cursor: string | undefined
   do {
     const from = cursor
@@ -90,7 +93,7 @@ export const grantUses = (kv: KvBackend) => {
     /** Every note of the user's, for when their account goes. */
     forgetAll: (userId: string) =>
       Effect.flatMap(kv.list({ prefix: keyOf(userId, "") }), ({ keys }) =>
-        Effect.forEach(keys, ({ name }) => kv.delete(name), { discard: true })
+        Effect.forEach(keys, ({ name }) => kv.delete(name), { concurrency: 6, discard: true })
       )
   }
 }
@@ -129,9 +132,10 @@ const useRecorder = Effect.fnUntraced(function* (uses: GrantUses) {
 const clientHost = (oauth: Pick<OAuthHelpers, "lookupClient">, clientId: string) =>
   URL.canParse(clientId)
     ? Effect.succeed(new URL(clientId).hostname)
-    : Effect.tryPromise(() => oauth.lookupClient(clientId)).pipe(
+    : Effect.tryPromise({ try: () => oauth.lookupClient(clientId), catch: () => "UnknownClient" as const }).pipe(
         Effect.map((client) => Option.fromNullishOr(client?.redirectUris[0])),
         Effect.map(Option.match({ onNone: () => "", onSome: hostOf })),
+        // A client that can't be looked up only leaves its host blank.
         Effect.orElseSucceed(() => "")
       )
 
@@ -142,15 +146,18 @@ const grantsOf = Effect.fn("grantsOf")(function* (
   userId: string
 ) {
   const grants = yield* liveGrantsOf(oauth, userId)
-  return yield* Effect.forEach(grants, ({ clientId, id, metadata, scope }) =>
-    Effect.gen(function* () {
-      if (!isGrantNote(metadata)) return []
-      const host = metadata.host ?? (yield* clientHost(oauth, clientId))
-      const lastUsedAt = yield* uses.lastUsed(userId, id)
-      return [
-        { grantId: id, agent: metadata.agent, host, scopes: scope.filter(isScope), lastUsedAt } satisfies GrantView
-      ]
-    })
+  return yield* Effect.forEach(
+    grants,
+    ({ clientId, id, metadata, scope }) =>
+      Effect.gen(function* () {
+        if (!isGrantNote(metadata)) return []
+        const host = metadata.host ?? (yield* clientHost(oauth, clientId))
+        const lastUsedAt = yield* uses.lastUsed(userId, id)
+        return [
+          { grantId: id, agent: metadata.agent, host, scopes: scope.filter(isScope), lastUsedAt } satisfies GrantView
+        ]
+      }),
+    { concurrency: 6 }
   ).pipe(Effect.map((views) => views.flat()))
 })
 

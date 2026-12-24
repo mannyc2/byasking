@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Ref } from "effect"
+import { Context, Effect, Layer, Option, Ref, Result } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 /** Says how far this browser's view of D1 has got, so a read after its own write never lands on an older replica. */
@@ -26,8 +26,10 @@ export class Bookmark extends Context.Service<
     Layer.effect(
       Bookmark,
       Effect.gen(function* () {
-        const saved = yield* Effect.option(Effect.try(() => storage().getItem(BOOKMARK_HEADER)))
-        const newest = yield* Ref.make(saved.pipe(Option.flatMap(Option.fromNullishOr), Option.filter(isBookmark)))
+        const saved = yield* Effect.sync(() => Result.try(() => storage().getItem(BOOKMARK_HEADER)))
+        const newest = yield* Ref.make(
+          Result.getSuccess(saved).pipe(Option.flatMap(Option.fromNullishOr), Option.filter(isBookmark))
+        )
         return {
           newest: Ref.get(newest),
           saw: Effect.fn("Bookmark.saw")(function* (bookmark) {
@@ -36,7 +38,7 @@ export class Bookmark extends Context.Service<
             const moved = yield* Ref.modify(newest, (current) =>
               Option.exists(current, (seen) => seen >= bookmark) ? [false, current] : [true, Option.some(bookmark)]
             )
-            if (moved) yield* Effect.ignore(Effect.try(() => storage().setItem(BOOKMARK_HEADER, bookmark)))
+            if (moved) yield* Effect.sync(() => Result.try(() => storage().setItem(BOOKMARK_HEADER, bookmark)))
           })
         }
       })

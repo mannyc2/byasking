@@ -128,8 +128,8 @@ const Get = getDiagram.layer(
   )
 )
 
-const List = listDiagrams.layer(({ courseId, skillId }: ListDiagrams) =>
-  DiagramStore.use((store) => store.listForCourse(courseId, skillId)).pipe(
+const List = listDiagrams.layer((asked: ListDiagrams) =>
+  DiagramStore.use((store) => store.listForCourse(asked.courseId, asked.skillId)).pipe(
     Effect.map((all) => ({
       diagrams: all.map(({ body, courseId, diagramId, revision, skillId, updatedAt }) => ({
         diagramId,

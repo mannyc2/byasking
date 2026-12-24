@@ -148,7 +148,7 @@ export class ProjectionStore extends Context.Service<
         )
         yield* db.delete(enrolments).where(not(known))
         yield* db.delete(skillState)
-        yield* Effect.forEach(courses, (course) => saveCourse(projection, course), { discard: true })
+        yield* Effect.forEach(courses, (course) => saveCourse(projection, course), { concurrency: 1, discard: true })
         yield* saveSkills(HashMap.values(projection.skills))
       })
 

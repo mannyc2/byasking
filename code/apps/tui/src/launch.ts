@@ -6,6 +6,7 @@ import { Renderer, RouterStack } from "effect/ui"
 import { App } from "./App.ts"
 import { appLayer } from "./layers.ts"
 import { CurrentLook, type Look, type Theme, themeOf } from "./look.ts"
+import { env } from "./node.ts"
 import { TuiRoute } from "./routes.ts"
 import { openTerminal, terminalContext } from "./terminal/run.ts"
 
@@ -29,7 +30,7 @@ const backgrounds = (renderer: OT.CliRenderer, first: Background) =>
   )
 
 const paletteFor = (look: Look, background: Background): Palette =>
-  paletteOf(themeOf(look.theme, background), colorDepth(process.env))
+  paletteOf(themeOf(look.theme, background), colorDepth(env))
 
 const running = Effect.gen(function* () {
   const renderer = yield* openTerminal

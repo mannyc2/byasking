@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from "effect"
+import { Context, Effect, Layer, Option, Result } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
@@ -26,6 +26,7 @@ const sessionDatabase = (database: D1Database, session: D1DatabaseSession): D1Da
   batch: (statements) => session.batch(statements),
   exec: (query) => database.exec(query),
   withSession: (constraint) => database.withSession(constraint),
+  // oxlint-disable-next-line typescript/no-deprecated -- the binding's type still asks for it, and nothing here calls it
   dump: () => database.dump()
 })
 
@@ -33,9 +34,11 @@ const sessionDatabase = (database: D1Database, session: D1DatabaseSession): D1Da
 const openSession = (database: D1Database, sent: string | undefined) =>
   sent === undefined || !isBookmark(sent)
     ? Effect.sync(() => database.withSession(FIRST))
-    : Effect.orElseSucceed(
-        Effect.try(() => database.withSession(sent)),
-        () => database.withSession(FIRST)
+    : Effect.sync(() =>
+        Result.getOrElse(
+          Result.try(() => database.withSession(sent)),
+          () => database.withSession(FIRST)
+        )
       )
 
 const isApiPath = (url: string) => new URL(url, "https://tutor").pathname.startsWith("/api/")

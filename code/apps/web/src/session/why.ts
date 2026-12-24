@@ -18,7 +18,7 @@ const guessReason = ({ on }: Showing): Reason | undefined => {
   const guess = on.source?.guess
   if (guess === undefined) return undefined
   const under = partsOf(on.beat.scene).find(({ id }) => id === guess.under)
-  const own = on.ownNodes.filter(({ nodeId, under }) => under === guess.under || nodeId === guess.under)
+  const own = on.ownNodes.filter((node) => node.under === guess.under || node.nodeId === guess.under)
   return {
     claim: under?.why ?? "It's the tutor's reading of what you said. If it's wrong, change it.",
     evidence: own.map(({ text }) => ({ quote: text, from: "You" }))

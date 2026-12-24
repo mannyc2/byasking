@@ -2,8 +2,17 @@
  * Sharing a course, in one dialog: who can open it, its link, and what's new since the version learners have. The course
  * page and the studio both open it.
  */
-import { sourcesSince } from "./share.logic.ts"
-import { skillChanges } from "./share.logic.ts"
+import {
+  lastShared,
+  RIGHTS_MISSING,
+  RIGHTS_WORDS,
+  shareAction,
+  shareUrl,
+  skillChanges,
+  sourcesSince,
+  summaryOf,
+  visibilityChoices
+} from "./share.logic.ts"
 import { Visibility } from "@tutor/core/capabilities/catalogue"
 import type { CourseDetails, SourceList } from "@tutor/core/capabilities/coursePages"
 import { ApiClient } from "@tutor/core/client"
@@ -16,16 +25,8 @@ import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { sharePath, StudioApi } from "./api.ts"
 import { StudioDetails, StudioSources } from "./reads.ts"
-import {
-  lastShared,
-  RIGHTS_MISSING,
-  RIGHTS_WORDS,
-  shareAction,
-  shareUrl,
-  summaryOf,
-  visibilityChoices
-} from "./share.logic.ts"
-import { Clipboard, PublishStudio } from "./writes.ts"
+import { copyText } from "../services/clipboard.ts"
+import { PublishStudio } from "./writes.ts"
 import { GetCourse } from "@tutor/client/reads"
 
 const State = UiSchema.TaggedEnum({
@@ -75,10 +76,9 @@ export const shareFailureWords = (status: number): string => {
 
 /** The course's address, whole, to the clipboard. */
 const CopyLink = Command.make("CopyCourseLink", { args: { path: Schema.String }, mode: "switch" }, ({ path }) =>
-  Effect.gen(function* () {
-    const clipboard = yield* Clipboard
-    yield* clipboard.write(shareUrl(globalThis.location.origin, path))
-  }).pipe(Effect.match({ onSuccess: () => ShareMessage.Copied(), onFailure: () => ShareMessage.FailedCopy() }))
+  copyText(shareUrl(globalThis.location.origin, path)).pipe(
+    Effect.match({ onSuccess: () => ShareMessage.Copied(), onFailure: () => ShareMessage.FailedCopy() })
+  )
 )
 
 /** What the page knows of the course: who can open it, and what's new since they could. */

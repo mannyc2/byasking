@@ -52,7 +52,9 @@ export const DataList = <M, R = never>(
           )
         const end =
           ends !== undefined &&
-          stack(h.view, { gap: 1, align: "end" }).children(ends.map((cell, i) => h.view.key(`end-${i}`).children(cell)))
+          stack(h.view, { gap: 1, align: "end" }).children(
+            ends.map((cell, at) => h.view.key(`end-${at}`).children(cell))
+          )
         const row = h.view.key(key).prop("role", "listitem")
         const look = rowStyle(compact, i === 0)
         if (go !== undefined) {

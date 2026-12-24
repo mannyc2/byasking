@@ -52,8 +52,10 @@ export const learnerPorts = (client: LearnerClient, principal: Principal) => {
     transcripts: TranscriptStore.of({
       appendTurns: (turns) =>
         client.appendTurns({ principal, turns }).pipe(
-          Effect.map(({ inserted }) => inserted),
-          Effect.mapError((reason) => new WriteRefused({ reason }))
+          Effect.mapBoth({
+            onSuccess: ({ inserted }) => inserted,
+            onFailure: (reason) => new WriteRefused({ reason })
+          })
         ),
       listTurns: (externalSessionId) => client.listTurns({ externalSessionId, limit: DEFAULT_TURN_LIMIT, after: null })
     }),

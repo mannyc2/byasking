@@ -1,3 +1,4 @@
+import type { LearnerId } from "@tutor/domain"
 import { Cause, Console, Context, Effect, ErrorReporter } from "effect"
 
 /** One Analytics Engine data point. */
@@ -19,6 +20,19 @@ export class FailureCounter extends Context.Service<
 export const failureLine = (
   fields: Readonly<Record<string, unknown>> & { readonly kind: string; readonly message: string }
 ) => JSON.stringify({ ...fields, level: "error", event: "failure" })
+
+/**
+ * Records a failure the work goes on after, the same two ways: a JSON line, and a data point. A learner is named only by
+ * their pseudonymous id.
+ */
+export const recordFailure =
+  (kind: string, message: string, about: { readonly learnerId?: LearnerId } = {}) =>
+  (cause: Cause.Cause<unknown>) =>
+    Effect.gen(function* () {
+      const counter = yield* FailureCounter
+      yield* Console.error(failureLine({ kind, message, ...about, cause: Cause.pretty(cause) }))
+      counter.writeDataPoint({ indexes: [kind], blobs: [kind], doubles: [1] })
+    })
 
 /**
  * Records each failure twice, because the owner chose both alerts: one JSON line in Workers Logs, and one data point in

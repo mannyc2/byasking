@@ -4,7 +4,8 @@ import { filtersAfter, HistoryLogic, HistoryMessage, historyParts } from "@tutor
 import { Stack } from "@tutor/design-system/tui"
 import { FilterBar, HistoryList } from "@tutor/ui/dashboard/tui"
 import { Command, Router } from "effect/ui"
-import { courseLinks, TuiRoute } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { TuiRoute } from "../routes.ts"
 import { OnTheWeb } from "./OnTheWeb.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 

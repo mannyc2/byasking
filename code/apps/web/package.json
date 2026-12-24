@@ -24,7 +24,6 @@
     "alchemy": "2.0.0-beta.88",
     "@tutor/design-system": "workspace:*",
     "@tutor/diagram": "workspace:*",
-    "@tutor/media": "workspace:*",
     "@effect-diagram/board": "3.0.0",
     "@effect-diagram/core": "3.0.0",
     "@effect-diagram/doc": "3.0.0",

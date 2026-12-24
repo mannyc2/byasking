@@ -15,6 +15,7 @@ const readSource = DiagramSource.match({
     Result.succeed({ type: Types.byFolder.flowchart.mermaid.diagram, model: diagramToFlowchartModel(source) }),
   Model: ({ model, type: folder }) => {
     const { diagram: type }: Types.Entry["mermaid"] = Types.byFolder[folder].mermaid
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- the library lists every type with its model as `any`
     return Result.map(Diagram.check(type, model), (checked) => ({ type, model: checked }))
   },
   Mermaid: ({ text }) =>
@@ -27,5 +28,6 @@ const readSource = DiagramSource.match({
 })
 
 export const AnyPicture = pictureOf("AnyDiagramPicture", (drawing) =>
+  // oxlint-disable-next-line typescript/no-unsafe-argument -- each source above pairs a type with its own checked model
   Effect.flatMap(Effect.fromResult(readSource(drawing.source)), ({ model, type }) => drawForms(type, model, drawing))
 )

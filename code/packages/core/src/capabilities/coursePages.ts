@@ -78,7 +78,9 @@ const detailsFor = Effect.fn("detailsFor")(function* (reader: Reader, asked: Cou
   const store = yield* CourseStore
   const course = yield* findCourse(viewer, asked)
   const seen = { courseId: course.courseId, viewer }
-  const [sources, versions] = yield* Effect.all([store.listSources(seen), store.listCourseVersions(seen)])
+  const [sources, versions] = yield* Effect.all([store.listSources(seen), store.listCourseVersions(seen)], {
+    concurrency: 2
+  })
   return { course, sources, versions }
 })
 

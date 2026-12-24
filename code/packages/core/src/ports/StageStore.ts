@@ -173,10 +173,10 @@ const storeOver = (rows: StageRows, changed: (current: StageBeat) => Effect.Effe
       const { current, made } = yield* rows.atomic(
         Effect.gen(function* () {
           const state = yield* rows.load(sessionId)
-          const made = yield* Effect.fromResult(decide(state, yield* DateTime.now))
-          const saved = change(made)
+          const decided = yield* Effect.fromResult(decide(state, yield* DateTime.now))
+          const saved = change(decided)
           yield* rows.save(sessionId, saved)
-          return { made, current: saved.beat ?? state.beats.at(-1) }
+          return { made: decided, current: saved.beat ?? state.beats.at(-1) }
         })
       )
       if (current !== undefined) yield* changed(current)

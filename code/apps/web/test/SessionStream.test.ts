@@ -4,7 +4,8 @@ import { Deferred, Effect, Fiber, Layer, Ref, Stream } from "effect"
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import type { TakeTurn } from "@tutor/core/capabilities/hosted"
-import { HostedTurns, TurnLost, turnEvents } from "../src/session/agentStream.ts"
+import { TurnLost, turnEvents } from "@tutor/client/hostedTurn"
+import { HostedTurns } from "../src/session/agentStream.ts"
 
 const utf8 = new TextEncoder()
 const frame = (event: { readonly _tag: string; readonly [field: string]: unknown }) =>

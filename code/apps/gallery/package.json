@@ -19,7 +19,6 @@
     "@effect-diagram/types": "3.0.0",
     "@effect/ui-native": "4.2.1",
     "@tutor/design-system": "workspace:*",
-    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "@tutor/media": "workspace:*",
     "@tutor/ui": "workspace:*",

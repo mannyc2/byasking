@@ -3,23 +3,23 @@
  * start one of their own. A shared link (`byasking://courses?start=logic`)
  * opens here with that course offered at the top.
  */
+import { readAgain } from "@tutor/client/readAgain"
 import { Native } from "@effect/ui-native"
 import { Pressable, Stack } from "@tutor/design-system/native"
 import { CourseId } from "@tutor/domain"
 import type { CourseResult } from "@tutor/ui/corpus/logic"
 import { CourseBrowser, CourseCard, CourseSearch } from "@tutor/ui/corpus/native"
 import { Section } from "@tutor/ui/native"
-import { Effect, Layer, Schema } from "effect"
+import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { CatalogueLive } from "@tutor/client/courses"
-import { courseLinks } from "../routes.ts"
+import { BrowseCatalogue, CatalogueLive } from "@tutor/client/courses"
+import { courseLinks } from "@tutor/client/routes"
 import { PlayHaptic } from "../services/haptics.ts"
 import { StartForm } from "./courses/StartForm.ts"
 import { browserState, ownCards, results } from "@tutor/client/courseCards"
 import { Failure, Loading, Screen } from "./parts.ts"
 import { ListCourses, ReadsLive } from "@tutor/client/reads"
-import { BrowseCatalogue } from "@tutor/client/courses"
 
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
@@ -28,9 +28,7 @@ const CoursesMessage = UiSchema.TaggedEnum({
   PulledToRefresh: {}
 })
 
-const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
-  Effect.as(Effect.all([ListCourses.invalidate(), BrowseCatalogue.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadCoursesAgain", ListCourses, BrowseCatalogue)
 
 export const CoursesScreen = Native.component({
   name: "CoursesScreen",

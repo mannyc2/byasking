@@ -126,10 +126,13 @@ export const seedStarterCatalogue = (
   const checkDrawings = Effect.fnUntraced(function* (course: StarterCourse) {
     const check = Option.fromNullishOr(options.checkDiagram)
     if (Option.isNone(check)) return 0
-    const verdicts = yield* Effect.forEach(course.diagrams, ({ id, source }) =>
-      Effect.map(check.value(source), ({ problems }) =>
-        problems.filter(({ severity }) => severity === "error").map(({ message }) => `Diagram ${id}: ${message}`)
-      )
+    const verdicts = yield* Effect.forEach(
+      course.diagrams,
+      ({ id, source }) =>
+        Effect.map(check.value(source), ({ problems }) =>
+          problems.filter(({ severity }) => severity === "error").map(({ message }) => `Diagram ${id}: ${message}`)
+        ),
+      { concurrency: 1 }
     )
     const problems = verdicts.flat()
     if (problems.length > 0) return yield* new StarterRejected({ courseId: course.courseId, problems })
@@ -142,18 +145,23 @@ export const seedStarterCatalogue = (
       new StarterRejected({ courseId, problems: [error.message] })
     const diagramsChecked = yield* checkDrawings(course)
     yield* store.createSharedCourse({ courseId, owner, title, description, skills }).pipe(Effect.mapError(refused))
-    const sources = yield* Effect.forEach(course.sources, (source) =>
-      takeIn(courseId, source).pipe(Effect.mapError(refused))
+    const sources = yield* Effect.forEach(
+      course.sources,
+      (source) => takeIn(courseId, source).pipe(Effect.mapError(refused)),
+      { concurrency: 1 }
     )
     const reuse = yield* SavedBeatReuse
-    const indexed = yield* Effect.forEach(course.beats, (beat) =>
-      reuse
-        .index({ courseId, owner, beat })
-        .pipe(
-          Effect.mapError(
-            (error) => new StarterRejected({ courseId, problems: [`Beat "${beat.title}": ${error.message}`] })
-          )
-        )
+    const indexed = yield* Effect.forEach(
+      course.beats,
+      (beat) =>
+        reuse
+          .index({ courseId, owner, beat })
+          .pipe(
+            Effect.mapError(
+              (error) => new StarterRejected({ courseId, problems: [`Beat "${beat.title}": ${error.message}`] })
+            )
+          ),
+      { concurrency: 1 }
     )
     const before = yield* store.listCourseVersions({ courseId, viewer: owner }).pipe(Effect.mapError(refused))
     const published = yield* store
@@ -185,7 +193,7 @@ export const seedStarterCatalogue = (
     return { seeded, changed }
   })
 
-  return Effect.forEach(options.library ?? STARTER_LIBRARY, seedOne).pipe(
+  return Effect.forEach(options.library ?? STARTER_LIBRARY, seedOne, { concurrency: 1 }).pipe(
     Effect.map((all) => ({
       courses: all.map(({ seeded }) => seeded),
       unchanged: all.every(({ changed }) => !changed)

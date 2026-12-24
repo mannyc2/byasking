@@ -20,17 +20,12 @@ import { GetManages, GetSite } from "./settings.ts"
 import { ShareLive } from "./share.ts"
 import { SignInLive } from "./signIn.ts"
 import { OpenSite } from "./screens/OnTheWeb.ts"
-import { HostedTutor } from "./turn.ts"
 
 /** Who is signed in, over a kept token or the environment's. */
 export const AuthLive = Auth.layer.pipe(Layer.provideMerge(CredentialStore.layer))
 
 /** The tutor's server, with the learner's token on every call. */
-export const ApiLive = HostedTutor.layer.pipe(
-  Layer.provideMerge(ApiClient.layer),
-  Layer.provide(layerTutorHttp),
-  Layer.provideMerge(AuthLive)
-)
+export const ApiLive = ApiClient.layer.pipe(Layer.provide(layerTutorHttp), Layer.provideMerge(AuthLive))
 
 const servicesLive = (theme: Theme | undefined) => Layer.merge(ApiLive, CurrentLook.layerWith(theme))
 

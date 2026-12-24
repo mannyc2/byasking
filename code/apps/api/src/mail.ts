@@ -1,6 +1,5 @@
 import { Config, Context, Effect, ErrorReporter, Layer, Option, Predicate, Redacted, Schema } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
-import { Base64Url } from "effect/encoding"
 import { LearnerId } from "@tutor/domain"
 import {
   magicLinkEmail,
@@ -11,6 +10,7 @@ import {
   renderNudgeEmailHtml,
   renderNudgeEmailText
 } from "@tutor/ui/account/logic"
+import { makeSigner } from "./auth/signer.ts"
 
 /**
  * Mail through Cloudflare Email Sending (the Worker's `send_email` binding). Sending to any learner's address needs
@@ -106,9 +106,6 @@ export const reviewsDueMail = (
   }
 }
 
-const utf8 = new TextEncoder()
-const PURPOSE = "unsubscribe:nudges:"
-
 /**
  * Signs the one-click link that turns a learner's reminders off without a sign-in: their learner id and an
  * HMAC-SHA256 of it under `UNSUBSCRIBE_SECRET`. It names no address, and does only that one thing.
@@ -125,19 +122,15 @@ export class UnsubscribeTokens extends Context.Service<
     Layer.effect(
       UnsubscribeTokens,
       Effect.gen(function* () {
-        const mac = yield* Mac.Mac
-        const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8.encode(Redacted.value(secret))))
-        const tagOf = (learnerId: string) => Effect.orDie(mac.sign(key, utf8.encode(`${PURPOSE}${learnerId}`)))
+        const signer = yield* makeSigner({ secret, purpose: "unsubscribe:nudges:" })
         const decodeId = Schema.decodeUnknownOption(LearnerId)
         return UnsubscribeTokens.of({
-          sign: (learnerId) => Effect.map(tagOf(learnerId), (tag) => `${learnerId}.${Base64Url.encode(tag)}`),
+          sign: (learnerId) => Effect.map(signer.sign(learnerId), (tag) => `${learnerId}.${tag}`),
           verify: Effect.fn("UnsubscribeTokens.verify")(function* (token: string) {
             const dot = token.lastIndexOf(".")
             const learnerId = decodeId(token.slice(0, Math.max(dot, 0)))
-            const tag = Base64Url.decode(token.slice(dot + 1))
-            if (Option.isNone(learnerId) || tag._tag === "Failure") return Option.none()
-            const valid = yield* Effect.orDie(mac.verify(key, tag.success, utf8.encode(`${PURPOSE}${learnerId.value}`)))
-            return valid ? learnerId : Option.none()
+            if (Option.isNone(learnerId)) return Option.none()
+            return (yield* signer.verify(learnerId.value, token.slice(dot + 1))) ? learnerId : Option.none()
           })
         })
       })

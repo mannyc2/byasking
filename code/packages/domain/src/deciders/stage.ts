@@ -1,7 +1,8 @@
-import { Array as Arr, type DateTime, Equal, Option, Result } from "effect"
+import { Array as Arr, type DateTime, Equal, Option, Result, Struct } from "effect"
 import * as Stage from "../beat.ts"
 import { IdempotencyConflict, SessionClosed, UnknownSkill } from "../errors.ts"
 import type { CourseId, EventId, SessionHandle, SkillId } from "../ids.ts"
+import { choiceSets, indexOf, pressable, problemsOf } from "../scene.ts"
 
 /** An open session, and the skills of the course it tutors. */
 export interface StageSession {
@@ -50,94 +51,6 @@ const ownNode = (eventId: EventId, i: number, content: Omit<Stage.OwnNode, "node
 
 const ownRoom = ({ ownNodes }: StageState, { courseId, skillId }: Stage.StageBeat) =>
   Stage.MAX_OWN_NODES - ownNodes.filter((own) => own.courseId === courseId && own.skillId === skillId).length
-
-const lineId = (scene: { readonly firstLine: number }, i: number) => Stage.NodeId.make(String(scene.firstLine + i))
-/** A name something uses for a part of the scene: who uses it, and the name. */
-type Reference = readonly [by: string, id: string]
-
-interface Index {
-  /** Everything that has an id, in the order it reads. */
-  readonly parts: ReadonlyArray<Pick<Stage.ScenePart, "id"> & Partial<Stage.ScenePart>>
-  readonly edges: ReadonlyArray<Stage.SceneEdge>
-  readonly refs: ReadonlyArray<Reference>
-}
-
-const indexOf = (scene: Stage.StageScene): Index => {
-  switch (scene._tag) {
-    case "ArgumentMap": {
-      const { additions = [], conclusion, edges = [], premises } = scene
-      const parts = [...premises, conclusion, ...additions.map(({ part }) => part)]
-      return { parts, edges, refs: additions.map(({ part, under }) => [`addition "${part.id}"`, under]) }
-    }
-    case "Timeline": {
-      const ends = scene.range === undefined ? [] : [scene.range.from, scene.range.to]
-      return { parts: scene.points, edges: [], refs: ends.map((id) => ["the range", id]) }
-    }
-    case "CodeWalk": {
-      const { lines, note } = scene
-      const parts = [...lines.map((_, i) => ({ id: lineId(scene, i) })), ...(note === undefined ? [] : [note.part])]
-      return { parts, edges: [], refs: note?.line === undefined ? [] : [["the note", String(note.line)]] }
-    }
-    case "Diagram": {
-      const { board, edges, nodes, signals } = scene
-      const grouped = (board?.groups ?? []).flatMap((group) => group.nodes)
-      const refs = [...Object.keys(signals), ...Object.keys(board?.shapes ?? {}), ...grouped]
-      return { parts: nodes, edges, refs: refs.map((id) => ["a signal, shape or group", id]) }
-    }
-    case "ArtifactBlocks": {
-      const graphs = scene.blocks.filter((block) => block._tag === "Graph")
-      const parts = [...scene.blocks.map(({ id }) => ({ id })), ...graphs.flatMap(({ nodes }) => nodes)]
-      return { parts, edges: graphs.flatMap(({ edges }) => edges), refs: [] }
-    }
-    case "Passage": {
-      const refs = (scene.phrases ?? []).map(({ ref }): Reference => ["a phrase", ref])
-      return { parts: scene.units.map(({ ref }) => ({ id: ref })), edges: [], refs }
-    }
-  }
-}
-
-/** The ids a press or an answer can name, in the order they read. */
-export const pressable = (scene: Stage.StageScene): ReadonlyArray<Stage.NodeId> =>
-  indexOf(scene).parts.map(({ id }) => id)
-
-/** Every set the learner can choose one of: the question's, the guess's, and each block's under its id. */
-const choiceSets = ({ ask, guess, scene }: Pick<Stage.BeatDraft, "ask" | "guess" | "scene">) => {
-  const blocks = scene._tag === "ArtifactBlocks" ? scene.blocks.filter((block) => block._tag === "Choice") : []
-  const asked = ask?._tag === "Choice" ? ask.choices : []
-  return [{ id: null, choices: asked }, { id: null, choices: guess?.readings ?? [] }, ...blocks].map(
-    ({ choices, id }) => ({ block: id, values: choices.map(({ value }) => value) })
-  )
-}
-
-const twice = (what: string, values: ReadonlyArray<string>) =>
-  Arr.dedupe(values.filter((value, i) => values.indexOf(value) !== i)).map((value) => `${what} "${value}" comes twice`)
-
-/** What keeps a beat from being drawn, as sentences a tutor can act on. */
-const problemsOf = (draft: Stage.BeatDraft): ReadonlyArray<string> => {
-  const { captions, cues = [], guess, scene } = draft
-  const { edges, parts, refs } = indexOf(scene)
-  const ids = parts.map(({ id }): string => id)
-  const edgeIds = edges.map(Stage.edgeId)
-  const absent = (known: ReadonlyArray<string>, named: ReadonlyArray<Reference>) =>
-    named.filter(([, id]) => !known.includes(id)).map(([by, id]) => `${by} names "${id}", which isn't in the scene`)
-  const ends = edges.flatMap(({ from, to }) => [from, to]).map((id): Reference => ["an edge", id])
-  const words = captions.flatMap(({ text }) => text.match(/\S+/gu) ?? []).length
-  return [
-    ...twice("id", ids),
-    ...twice("edge", edgeIds),
-    ...choiceSets(draft).flatMap(({ values }) => twice("choice", values)),
-    ...absent(ids, ends),
-    ...absent([...ids, ...edgeIds], [...refs, ...cues.map(({ part }): Reference => ["a cue", part])]),
-    ...cues.filter(({ word }) => word > words).map(({ word }) => `a cue waits for word ${word} of ${words}`),
-    ...parts
-      .filter(({ madeBy, why }) => madeBy === "tutor" && why === undefined)
-      .map(({ id }) => `"${id}" is the tutor's and has no why`),
-    ...(guess === undefined ? [] : absent(ids, [["the guess", guess.under]])),
-    ...(guess?.readings.every(({ value }) => value !== guess.value)
-      ? [`the guess "${guess.value}" isn't one of its readings`]
-      : [])
-  ]
-}
 
 export interface ShowBeat extends Write {
   readonly draft: Stage.BeatDraft
@@ -223,6 +136,35 @@ export interface AnswerSubmitted {
 
 type SubmitError = Exclude<UpdateError, Stage.BeatNotCurrent> | Stage.BeatRejected | IdempotencyConflict
 
+/** What's wrong with an answer to this beat, in words. `ids` are the scene's parts, in the order they're read. */
+const answerProblems = (
+  beat: Stage.StageBeat,
+  content: Stage.AnswerContent,
+  ids: ReadonlyArray<string>
+): ReadonlyArray<string> => {
+  const { pickedChoice, pickedNodeId, selectedSpan } = content
+  const problems: Array<string> = []
+  if (Struct.keys(content).every((key) => key === "confidence")) problems.push("the answer is empty")
+  const choices = choiceSets(beat).filter(({ block }) => (pickedNodeId ?? block) === block || block === null)
+  if (pickedChoice !== undefined && !choices.some(({ values }) => values.includes(pickedChoice))) {
+    problems.push(`"${pickedChoice}" isn't one of the choices`)
+  }
+  if (selectedSpan !== undefined) {
+    const { endRef, startRef } = selectedSpan
+    const start = ids.findIndex((id) => id === startRef)
+    if (start < 0 || ids.findIndex((id) => id === endRef) < start) {
+      problems.push(`"${startRef}" to "${endRef}" isn't a stretch of the scene`)
+    }
+  }
+  return problems
+}
+
+/** What the learner's words hang from when they join the map, if the scene is one and they go anywhere on it. */
+const joinsUnder = ({ scene }: Stage.StageBeat, own: Stage.OwnNode | undefined, picked: Stage.NodeId | undefined) => {
+  if (scene._tag === "ArgumentMap") return own?.under ?? picked ?? scene.conclusion.id
+  return scene._tag === "Diagram" ? (own?.under ?? picked) : undefined
+}
+
 /** An answer to any beat of the open session, since the tutor can show the next one while it's being written. */
 export const decideSubmitAnswer = (
   state: StageState,
@@ -231,7 +173,7 @@ export const decideSubmitAnswer = (
   Result.gen(function* () {
     yield* openStage(state, sessionId)
     const beat = yield* findBeat(state, beatId)
-    const { courseId, scene, skillId } = beat
+    const { courseId, skillId } = beat
     const answerId = Stage.AnswerId.make(`answer_${eventId}`)
     const answer: Stage.LearnerAnswer = { ...content, answerId, beatId, sessionId, submittedAt: at }
     const sent = state.answers.find((other) => other.answerId === answerId)
@@ -241,30 +183,19 @@ export const decideSubmitAnswer = (
         ? Result.succeed({ answer: sent, ownNode: added })
         : Result.fail(new IdempotencyConflict({ key: eventId }))
     }
-    const { pickedChoice, pickedNodeId, selectedSpan, text } = content
-    const ids = pressable(scene)
+    const { pickedNodeId, text } = content
+    const ids = pressable(beat.scene)
     const own = state.ownNodes.find(({ nodeId }) => nodeId === pickedNodeId)
     if (pickedNodeId !== undefined && own === undefined && !ids.includes(pickedNodeId)) {
       return yield* Result.fail(new Stage.UnknownNode({ nodeId: pickedNodeId }))
     }
-    const choices = choiceSets(beat).filter(({ block }) => (pickedNodeId ?? block) === block || block === null)
-    const [start, end] = [selectedSpan?.startRef, selectedSpan?.endRef].map((ref) => ids.findIndex((id) => id === ref))
-    const problems = [
-      ...(Object.keys(content).some((key) => key !== "confidence") ? [] : ["the answer is empty"]),
-      ...(pickedChoice === undefined || choices.some(({ values }) => values.includes(pickedChoice))
-        ? []
-        : [`"${pickedChoice}" isn't one of the choices`]),
-      ...(selectedSpan === undefined || (start !== undefined && end !== undefined && start >= 0 && end >= start)
-        ? []
-        : [`"${selectedSpan.startRef}" to "${selectedSpan.endRef}" isn't a stretch of the scene`])
-    ]
+    const problems = answerProblems(beat, content, ids)
     if (Arr.isReadonlyArrayNonEmpty(problems)) return yield* Result.fail(new Stage.BeatRejected({ problems }))
     if (state.answers.length >= Stage.MAX_ANSWERS_PER_SESSION) {
       return yield* full("answers", Stage.MAX_ANSWERS_PER_SESSION)
     }
-    const under = own?.under ?? pickedNodeId ?? (scene._tag === "ArgumentMap" ? scene.conclusion.id : undefined)
-    const isMap = scene._tag === "ArgumentMap" || scene._tag === "Diagram"
-    const joins = isMap && text !== undefined && under !== undefined && ownRoom(state, beat) > 0
+    const under = joinsUnder(beat, own, pickedNodeId)
+    const joins = text !== undefined && under !== undefined && ownRoom(state, beat) > 0
     return {
       answer,
       ownNode: joins ? ownNode(eventId, 0, { courseId, skillId, beatId, under, text, createdAt: at }) : null

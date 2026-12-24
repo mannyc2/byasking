@@ -50,7 +50,9 @@ export const modulePlayer = (module: AudioModule): Player<PlaybackFailed> => {
     seek: (ms) => tries(() => module.seek(ms)),
     setPlaybackRate: (rate) => tries(() => module.setRate(rate)),
     setMuted: (muted) => tries(() => module.setMuted(muted)),
-    currentTimeMs: Effect.tryPromise(() => module.positionMs()).pipe(Effect.orElseSucceed(() => 0))
+    currentTimeMs: Effect.tryPromise({ try: () => module.positionMs(), catch: () => "NoPosition" as const }).pipe(
+      Effect.orElseSucceed(() => 0)
+    )
   }
 }
 

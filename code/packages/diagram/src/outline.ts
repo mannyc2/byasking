@@ -34,7 +34,7 @@ export const partWords = (diagram: Diagram.Diagram<unknown, unknown>, model: unk
   const keying = diagram.collections.find((collection) => collection.key === ref?.collection)
   if (ref === undefined || keying === undefined) return key
   const wordsIn = (collection: string, element: unknown) =>
-    field(element, diagram.catalog.collections.find(({ key }) => key === collection)?.label)
+    field(element, diagram.catalog.collections.find((one) => one.key === collection)?.label)
   const element = Part.keyed(model, keying).find(([id]) => id === ref.id)?.[1]
   const words = wordsIn(keying.key, element)
   const [from, to] = [field(element, keying.ends?.[0]), field(element, keying.ends?.[1])]

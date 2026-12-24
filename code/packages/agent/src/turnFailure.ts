@@ -1,4 +1,4 @@
-import { Cause, Effect, ErrorReporter, Option, Stream } from "effect"
+import { Cause, Effect, ErrorReporter, Option, Schema, Stream } from "effect"
 import { AiError } from "effect/ai"
 import { BudgetExhausted } from "./errors.ts"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
@@ -19,6 +19,8 @@ const isShowable = (error: unknown): error is { readonly _tag: string; readonly 
   "message" in error &&
   typeof error.message === "string"
 
+const isBudgetExhausted = Schema.is(BudgetExhausted)
+
 const failed = (error: string, message: string): AgentStreamEvent => ({ _tag: "Failed", error, message })
 
 /**
@@ -30,7 +32,7 @@ export const failedOf = <E>(cause: Cause.Cause<E>): Stream.Stream<AgentStreamEve
   const error = Option.getOrUndefined(Cause.findErrorOption(cause))
   if (isShowable(error)) {
     const end = Stream.make(failed(error._tag, error.message))
-    return error instanceof BudgetExhausted ? Stream.concat(Stream.fromEffect(exhaustedNotice(error)), end) : end
+    return isBudgetExhausted(error) ? Stream.concat(Stream.fromEffect(exhaustedNotice(error)), end) : end
   }
   if (AiError.isAiError(error)) return Stream.make(failed("ModelUnavailable", MODEL_UNAVAILABLE))
   return Stream.fromEffect(Effect.as(Effect.logError("A hosted turn failed", cause), failed("TurnFailed", TURN_FAILED)))

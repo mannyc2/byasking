@@ -1,3 +1,4 @@
+import { readAgain } from "@tutor/client/readAgain"
 import type { GrantInfo } from "@tutor/core/capabilities/agents"
 import type { TokenView } from "@tutor/core/capabilities/tokens"
 import { OpenTui } from "@effect/ui-opentui"
@@ -7,9 +8,9 @@ import { accessScopes } from "@tutor/ui/account/logic"
 import { TokenId } from "@tutor/domain"
 import { ConnectedAgents } from "@tutor/ui/account/tui"
 import { agentNames } from "@tutor/ui/logic"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Command, UiSchema } from "effect/ui"
 import type { ApiFailed } from "@tutor/core/client"
 import { settingsProps } from "@tutor/client/settingsHost"
 import { host, Loaded } from "./common.ts"
@@ -25,9 +26,7 @@ const Message = UiSchema.TaggedEnum({
   PressedRetry: {}
 })
 
-const ReadAgain = Command.make("ReadAgentsAgain", {}, () =>
-  Effect.as(Effect.all([GetTokens.invalidate(), GetGrants.invalidate(), GetAgents.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadAgentsAgain", GetTokens, GetGrants, GetAgents)
 
 const isScope = (scope: string): scope is AccessScope => accessScopes.some((each) => each === scope)
 
@@ -41,10 +40,10 @@ const stateOf = (key: string, revoking: ReadonlyArray<string>): AgentGrant["stat
 /** An agent let in through a browser holds a grant. Revoking it ends every sign-in that agent has. */
 const fromGrant =
   (revoking: ReadonlyArray<string>) =>
-  ({ agent, grantId, host, lastUsedAt, scopes }: GrantInfo): AgentGrant => ({
+  ({ agent, grantId, host: address, lastUsedAt, scopes }: GrantInfo): AgentGrant => ({
     key: `${GRANT}${grantId}`,
     agent,
-    host,
+    host: address,
     scopes: scopes.filter(isScope),
     lastUsed: lastUsedAt,
     state: stateOf(`${GRANT}${grantId}`, revoking)

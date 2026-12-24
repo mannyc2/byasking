@@ -16,6 +16,7 @@ import {
 import { LearnerDbMemory } from "@tutor/learner-store/db/memory"
 import { SecretsKey } from "@tutor/learner-store/repos/secrets"
 import { ReviewScheduler } from "@tutor/scheduler"
+import { throughJson } from "../json.ts"
 
 /** What a learner's object did that leaves it: pushes to their open page, its alarm, and what its outbox sent. */
 export interface LearnerHost {
@@ -41,9 +42,6 @@ export interface LearnerObjectsOptions {
 
 /** A message on a live socket, as the page parses it. */
 const decodePush = Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
-
-/** A value as it comes back from a stub: through JSON, the same shape it went in with. */
-const throughJson = <A>(value: A): A => JSON.parse(JSON.stringify(value))
 
 const crypto = Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 

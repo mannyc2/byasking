@@ -28,8 +28,8 @@ export const Menu = <M, V extends string>(h: Native.Tags<M>, o: MenuOptions<M, V
     })
     .children(
       Text(h, { role: "small", tone: "muted" }).prop("role", "heading").children(o.label),
-      o.items.map(({ detail, icon, label, picked, value }) =>
-        press(h, { label, hint: detail, onPress: o.onPick(value), state: { selected: picked === true } })
+      o.items.map(({ detail, icon: symbol, label: name, picked, value }) =>
+        press(h, { label: name, hint: detail, onPress: o.onPick(value), state: { selected: picked === true } })
           .key(value)
           .style({
             minHeight: layout.touchTarget + space[1],
@@ -41,11 +41,11 @@ export const Menu = <M, V extends string>(h: Native.Tags<M>, o: MenuOptions<M, V
             borderBottomColor: color.line
           })
           .children(
-            icon !== undefined && glyph(h, icon, color.textQuiet),
+            symbol !== undefined && glyph(h, symbol, color.textQuiet),
             h.view
               .style({ flexShrink: 1, flexGrow: 1 })
               .children(
-                Text(h).children(label),
+                Text(h).children(name),
                 detail !== undefined && Text(h, { role: "small", tone: "quiet" }).children(detail)
               ),
             picked === true && glyph(h, "check", color.action)

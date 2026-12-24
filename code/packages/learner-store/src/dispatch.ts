@@ -40,11 +40,13 @@ export class OutboxDispatcher extends Context.Service<
       send: Effect.fn("OutboxDispatcher.send")(function* (messages) {
         const reminders = yield* Effect.forEach(
           messages.flatMap((m) => (m.channel === "notification" ? [m] : [])),
-          (m) => encodeReminder(m.reminder).pipe(Effect.orDie)
+          (m) => encodeReminder(m.reminder).pipe(Effect.orDie),
+          { concurrency: 1 }
         )
         const facts = yield* Effect.forEach(
           messages.flatMap((m) => (m.channel === "analytics" ? [m] : [])),
-          (m) => encodeFact(m.fact).pipe(Effect.orDie)
+          (m) => encodeFact(m.fact).pipe(Effect.orDie),
+          { concurrency: 1 }
         )
         if (reminders.length > 0) yield* queues.notifications(reminders)
         if (facts.length > 0) yield* queues.analytics(facts)

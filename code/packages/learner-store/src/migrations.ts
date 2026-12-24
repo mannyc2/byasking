@@ -16,7 +16,8 @@ export const learnerMigrations = Effect.gen(function* () {
   const { fileURLToPath } = yield* Effect.promise(() => import("node:url"))
   const dir = fileURLToPath(new URL("../drizzle", import.meta.url))
   const worker = yield* Cloudflare.Worker
-  const host: typeof worker = Object.assign(Object.create(worker), {
+  // SAFETY: an object that inherits everything from the Worker is one, whatever it answers for itself.
+  const host = Object.assign(Object.create(worker) as typeof worker, {
     export: (key: string, value: unknown) => {
       const name = key.replace(JSON.stringify(dir), JSON.stringify(LEARNER_MIGRATIONS))
       return name === key

@@ -47,8 +47,10 @@ export class TranscriptRepo extends Context.Service<
 
       const appendTurns = Effect.fn("TranscriptRepo.appendTurns")(function* (turns: ReadonlyArray<TranscriptTurn>) {
         const rows = turns.map((t) => ({ ...t, occurredAt: DateTime.toEpochMillis(t.occurredAt) }))
-        const stored = yield* Effect.forEach(insertsOf(transcriptTurns, rows), (some) =>
-          db.insert(transcriptTurns).values(some).onConflictDoNothing().returning({ bytes: textBytes })
+        const stored = yield* Effect.forEach(
+          insertsOf(transcriptTurns, rows),
+          (some) => db.insert(transcriptTurns).values(some).onConflictDoNothing().returning({ bytes: textBytes }),
+          { concurrency: 1 }
         )
         const inserted = stored.flat()
         return {

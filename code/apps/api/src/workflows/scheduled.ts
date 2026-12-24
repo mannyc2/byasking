@@ -1,9 +1,9 @@
-import { Cause, Console, DateTime, Effect } from "effect"
+import { Console, DateTime, Effect } from "effect"
 import { AccountDirectory } from "@tutor/auth"
 import type { LearnerId } from "@tutor/domain"
 import { runAccountDeletion } from "../background/deleteAccount.ts"
-import { runSweep, SWEEP_BATCH, SWEEP_CONCURRENCY } from "../background/sweep.ts"
-import { FailureCounter, failureLine } from "../errorReporter.ts"
+import { countOf, SWEEP, wakeDue } from "../background/sweep.ts"
+import { recordFailure } from "../errorReporter.ts"
 
 /** The sweep's schedule: hourly, on the hour. */
 export const SWEEP_CRON = "0 * * * *"
@@ -13,6 +13,9 @@ export interface CronFire {
   readonly cron: string
   readonly scheduledTime: number
 }
+
+/** Hands an account whose grace is over to its deletion workflow. */
+type StartDeletion = (learnerId: LearnerId) => Effect.Effect<void>
 
 /** What one hourly sweep did, as its log line says it. */
 export interface ScheduledReport {
@@ -24,6 +27,29 @@ export interface ScheduledReport {
   readonly failed: number
 }
 
+/** Deletes the account here, since its workflow couldn't be started. */
+const deleteHere = (learnerId: LearnerId) =>
+  runAccountDeletion(learnerId).pipe(
+    Effect.map((outcome) => (outcome === "deleted" ? ("inline" as const) : ("skipped" as const))),
+    Effect.catchCause((cause) =>
+      Effect.as(
+        recordFailure("account_deletion", "An account deletion stopped partway", { learnerId })(cause),
+        "failed" as const
+      )
+    )
+  )
+
+const handOver = (learnerId: LearnerId, startDeletion: StartDeletion) =>
+  startDeletion(learnerId).pipe(
+    Effect.as("started" as const),
+    Effect.catchCause((cause) =>
+      Effect.andThen(
+        recordFailure("deletion_workflow", "The deletion workflow didn't start; deleting here", { learnerId })(cause),
+        deleteHere(learnerId)
+      )
+    )
+  )
+
 /**
  * The Worker's `scheduled` handler. Every account whose grace is over gets an instance of the deletion workflow, which
  * takes it through its five steps durably; if the workflow can't be started the deletion runs here, so an outage there
@@ -32,60 +58,26 @@ export interface ScheduledReport {
  * one line that says what it did. Cloudflare never sees a failed run: Alchemy's cron source swallows them, so nothing
  * here is left to fail unreported.
  */
-export const scheduledSweep = Effect.fn("scheduledSweep")(function* (
-  fire: CronFire,
-  startDeletion: (learnerId: LearnerId) => Effect.Effect<void>
-) {
+export const scheduledSweep = Effect.fn("scheduledSweep")(function* (fire: CronFire, startDeletion: StartDeletion) {
   const directory = yield* AccountDirectory
-  const counter = yield* FailureCounter
-  const log = yield* Console.Console
-
-  const report = (kind: string, message: string, learnerId?: LearnerId) => (cause: Cause.Cause<unknown>) =>
-    Effect.sync(() => {
-      log.error(
-        failureLine({ kind, message, ...(learnerId === undefined ? {} : { learnerId }), cause: Cause.pretty(cause) })
-      )
-      counter.writeDataPoint({ indexes: [kind], blobs: [kind], doubles: [1] })
-      return "failed" as const
-    })
-
   const due = yield* directory
-    .listDueDeletions(SWEEP_BATCH)
+    .listDueDeletions(SWEEP.batch)
     .pipe(
       Effect.catchCause((cause) =>
-        Effect.as(report("cron_deletions", "The sweep couldn't read the directory")(cause), [])
+        Effect.as(recordFailure("cron_deletions", "The sweep couldn't read the directory")(cause), [])
       )
     )
-
-  const handOver = (learnerId: LearnerId) =>
-    startDeletion(learnerId).pipe(
-      Effect.as("started" as const),
-      Effect.catchCause((cause) =>
-        Effect.andThen(
-          report("deletion_workflow", "The deletion workflow didn't start; deleting here", learnerId)(cause),
-          runAccountDeletion(learnerId).pipe(
-            Effect.map((outcome) => (outcome === "deleted" ? ("inline" as const) : ("skipped" as const))),
-            Effect.catchCause(report("account_deletion", "An account deletion stopped partway", learnerId))
-          )
-        )
-      )
-    )
-  const handed = yield* Effect.forEach(due, ({ learnerId }) => handOver(learnerId), {
-    concurrency: SWEEP_CONCURRENCY
+  const handed = yield* Effect.forEach(due, ({ learnerId }) => handOver(learnerId, startDeletion), {
+    concurrency: SWEEP.concurrency
   })
-
-  // The deletions are the workflow's now: the sweep is left only the alarms.
-  const alarmsOnly = AccountDirectory.of({ ...directory, listDueDeletions: () => Effect.succeed([]) })
-  const swept = yield* runSweep().pipe(Effect.provideService(AccountDirectory, alarmsOnly))
-
-  const count = (outcome: string) => handed.filter((o) => o === outcome).length
+  const swept = yield* wakeDue()
   const result: ScheduledReport = {
     woken: swept.woken,
-    deletionsStarted: count("started"),
-    deletedInline: count("inline"),
-    failed: swept.failed + count("failed")
+    deletionsStarted: countOf(handed, "started"),
+    deletedInline: countOf(handed, "inline"),
+    failed: swept.failed + countOf(handed, "failed")
   }
-  log.info(sweepLine(fire, result))
+  yield* Console.info(sweepLine(fire, result))
   return result
 })
 
@@ -100,15 +92,8 @@ export const sweepLine = (fire: CronFire, result: ScheduledReport): string =>
   })
 
 /** The handler as the Worker registers it: whatever escapes the sweep is still reported, never lost. */
-export const onCron = (fire: CronFire, startDeletion: (learnerId: LearnerId) => Effect.Effect<void>) =>
+export const onCron = (fire: CronFire, startDeletion: StartDeletion) =>
   scheduledSweep(fire, startDeletion).pipe(
     Effect.asVoid,
-    Effect.catchCause((cause) =>
-      Effect.gen(function* () {
-        const log = yield* Console.Console
-        const counter = yield* FailureCounter
-        log.error(failureLine({ kind: "cron_sweep", message: "The hourly sweep failed", cause: Cause.pretty(cause) }))
-        counter.writeDataPoint({ indexes: ["cron_sweep"], blobs: ["cron_sweep"], doubles: [1] })
-      })
-    )
+    Effect.catchCause(recordFailure("cron_sweep", "The hourly sweep failed"))
   )

@@ -92,7 +92,13 @@
           "outdatedApi": "error",
           "schemaUnionOfLiterals": "error",
           "extendsNativeError": "error",
-          "unnecessaryFailYieldableError": "error"
+          "unnecessaryFailYieldableError": "error",
+          "effectTryWithoutCatch": "error",
+          "instanceOfSchema": "error",
+          "mapMapErrorToMapBoth": "error",
+          "missingConcurrencyOption": "error",
+          "preferSchemaTaggedError": "error",
+          "sqlTaggedRowTypeToSqlSchema": "error"
         },
         "overrides": [
           {
@@ -121,6 +127,8 @@
                 "globalFetchInEffect": "off",
                 "globalJsonInEffect": "off",
                 "globalTimers": "off",
+                "instanceOfSchema": "off",
+                "missingConcurrencyOption": "off",
                 "newPromise": "off",
                 "nodeBuiltinImport": "off",
                 "strictEffectProvide": "off"

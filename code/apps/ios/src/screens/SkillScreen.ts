@@ -2,6 +2,7 @@
  * One skill: its level and how to raise it, how well it's remembered, what
  * trips the learner up, and the checks behind it all.
  */
+import { invalidateAll } from "@tutor/client/readAgain"
 import { MISCONCEPTIONS_EMPTY } from "@tutor/ui/dashboard/logic"
 import { Native } from "@effect/ui-native"
 import { Stack, Text } from "@tutor/design-system/native"
@@ -22,7 +23,7 @@ import { DISPUTED, RAISE_FAILED, SKILL_GONE, SkillLogic, SkillMessage, skillOf, 
 const ScreenMessage = UiSchema.TaggedEnum({ PulledRefresh: {}, Refreshed: {}, PressedBack: {} })
 
 const Refresh = Command.make("RefreshSkill", {}, () =>
-  Effect.as(Effect.all([GetCourse.invalidate(), GetSkillHistory.invalidate()]), ScreenMessage.Refreshed())
+  Effect.as(invalidateAll(GetCourse, GetSkillHistory), ScreenMessage.Refreshed())
 )
 
 export const SkillScreen = Native.component(SkillLogic, {

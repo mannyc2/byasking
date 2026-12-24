@@ -146,7 +146,7 @@ const callersOf = Effect.gen(function* () {
     })
   }
 
-  // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- the outer Effect runs once, and the inner once for each request
+  // @effect-diagnostics-next-line returnEffectInGen:off -- the outer Effect runs once, and the inner once for each request
   return Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const directory = yield* AccountDirectory

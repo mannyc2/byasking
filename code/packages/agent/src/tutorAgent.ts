@@ -153,7 +153,7 @@ const agentWith = (bench: Workbench) =>
           Prompt.fromMessages(thread.content.filter((message) => message.role !== "system"))
         )
         yield* threads.save(key, yield* chat.exportJson)
-        const beat = Option.map(yield* drawn, (beat): AgentStreamEvent => ({ _tag: "BeatReady", beat }))
+        const beat = Option.map(yield* drawn, (shown): AgentStreamEvent => ({ _tag: "BeatReady", beat: shown }))
         const { input, output, reason } = yield* Ref.get(totals)
         const done: AgentStreamEvent = {
           _tag: "Done",

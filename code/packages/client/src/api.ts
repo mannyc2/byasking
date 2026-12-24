@@ -69,7 +69,8 @@ const derive = (group: GroupId, name: string, fixed: object = {}, also: Fields =
     return request
   }
   const call = Effect.map(ApiClient, (client) => {
-    const method: Method = Reflect.get(client[group], name)
+    // SAFETY: `contractOf` found the endpoint in this group, and the client has a method for each.
+    const method = Reflect.get(client[group], name) as Method
     return (given: object) =>
       (minted
         ? Effect.flatMap(newEventId, (eventId) => method(requestOf({ ...given, eventId })))
@@ -95,6 +96,7 @@ export const apiQuery =
       error: ApiFailed,
       staleTime: options.staleTime
     })
+    // SAFETY: `derive` read the args and the answer from the same endpoint these types are read from.
     return Object.assign(Base, { layer: Base.toLayer(call) }) as unknown as Query.Service<
       Self,
       `tutor/${E}`,
@@ -122,12 +124,14 @@ export const apiCommand =
   ) => {
     const { also, ...rest } = options
     const { args, call, success } = derive(group, endpoint, {}, also)
+    // SAFETY: the options were checked against the endpoint's types above, which the untyped schemas here have lost.
     const Base = Command.Service<Self>()(`tutor/${String(endpoint)}`, {
       ...rest,
       args,
       success,
       error: ApiFailed
     } as object as Untyped)
+    // SAFETY: as for a query: the schemas `derive` gave are the endpoint's own, and so are these types.
     return Object.assign(Base, { layer: Base.toLayer(call) }) as unknown as Command.Service<
       Self,
       `tutor/${E}`,

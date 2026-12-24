@@ -1,11 +1,12 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { SkillMapChange, SkillMapView } from "@tutor/core/capabilities/skillMap"
 import { ChoiceGroup, Pressable, Row } from "@tutor/design-system/web"
 import { CourseId, Level, SkillId } from "@tutor/domain"
 import { SkillMap } from "@tutor/ui/dashboard/web"
 import { EmptyState, Section } from "@tutor/ui/web"
-import { Effect, Layer, Schema } from "effect"
+import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Head, UiSchema } from "effect/ui"
+import { Component, Head, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { GetCourseLearners, LearnersLive } from "../course/learners.ts"
 import { AppRoute } from "../routes.ts"
@@ -55,9 +56,7 @@ const StudioMessage = UiSchema.TaggedEnum({
 type StudioMessage = typeof StudioMessage.Type
 type H = Html.H<StudioMessage>
 
-const ReadAgain = Command.make("ReadStudioAgain", {}, () =>
-  Effect.as(Effect.all([GetCourse.invalidate(), StudioSources.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadStudioAgain", GetCourse, StudioSources)
 
 const layouts = [
   { value: "graph", label: "Map" },

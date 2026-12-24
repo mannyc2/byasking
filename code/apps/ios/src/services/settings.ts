@@ -3,12 +3,13 @@
  * the export, made on the phone from the API's pages of events, and the way
  * out of a section, which knows whether there's a list under it to go back to.
  */
+import { readAgain } from "@tutor/client/readAgain"
 import { ApiFailed } from "@tutor/core/client"
 import { EventRecord } from "@tutor/domain"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { calling } from "@tutor/client/api"
 import * as Settings from "@tutor/client/settings"
-import { Command, Component, Router } from "effect/ui"
+import { Command, Router } from "effect/ui"
 import { IosRoute } from "../routes.ts"
 import { allEvents, GetMe, GetSettings } from "@tutor/client/reads"
 
@@ -59,9 +60,7 @@ export class LeaveSection extends Command.Service<LeaveSection>()("tutor/ios/Lea
 }
 
 /** Asks for the learner's name and email again, and the preferences, after a retry. */
-export const ReadAgain = Command.make("ReadSettingsAgain", {}, () =>
-  Effect.as(Effect.all([GetMe.invalidate(), GetSettings.invalidate()]), Component.noop)
-)
+export const ReadAgain = readAgain("ReadSettingsAgain", GetMe, GetSettings)
 
 /** Every settings read and write, over the typed client. */
 export const SettingsLive = Layer.mergeAll(Settings.SettingsLive, PrepareExport.layer, LeaveSection.layer)

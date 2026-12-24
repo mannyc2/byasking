@@ -1,5 +1,5 @@
 import { OAuthAuthorizationServer } from "@cloudflare/workers-oauth-provider"
-import { Data, DateTime, Effect, Layer, Option } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { GlobalDatabase } from "../auth/d1Session.ts"
 import { grantUses } from "../auth/grants.ts"
 import { OAuthPlatform } from "../auth/oauthServer.ts"
@@ -18,7 +18,9 @@ import { SignInRecords } from "./deleteAccountWorkflow.ts"
 const SESSION_COOKIE = "__Host-tutor.session_token"
 
 /** A statement D1 refused. Only a missing table is an answer (there is nothing in it); anything else is a defect. */
-class D1Refused extends Data.TaggedError("D1Refused")<{ readonly cause: unknown }> {
+class D1Refused extends Schema.TaggedError<D1Refused, { readonly brand: unique symbol }>()("D1Refused", {
+  cause: Schema.Defect()
+}) {
   get missingTable() {
     return this.cause instanceof Error && this.cause.message.includes("no such table")
   }
@@ -47,7 +49,8 @@ export const signInRecordsOver = (database: D1Database) =>
     forget: (userId) =>
       Effect.forEach(
         [endSessionsOver(database), deleteRows(database, "account", "userId"), deleteRows(database, "user", "id")],
-        (forget) => forget(userId)
+        (forget) => forget(userId),
+        { concurrency: 1 }
       ).pipe(Effect.map((counts) => counts.reduce((sum, changes) => sum + changes, 0)))
   })
 
@@ -87,12 +90,14 @@ export const webSessionsOver = (database: D1Database) =>
       ?.slice(SESSION_COOKIE.length + 1)
     if (cookie === undefined) return Effect.succeed(null)
     const token = decodeURIComponent(cookie).split(".")[0] ?? ""
-    return Effect.tryPromise(() =>
-      database
-        .prepare(`SELECT "createdAt" FROM "session" WHERE "token" = ?`)
-        .bind(token)
-        .first<{ createdAt: unknown }>()
-    ).pipe(Effect.map((row) => (row === null ? null : { session: { createdAt: dateOf(row.createdAt) } })))
+    return Effect.tryPromise({
+      try: () =>
+        database
+          .prepare(`SELECT "createdAt" FROM "session" WHERE "token" = ?`)
+          .bind(token)
+          .first<{ createdAt: unknown }>(),
+      catch: (cause) => new D1Refused({ cause })
+    }).pipe(Effect.map((row) => (row === null ? null : { session: { createdAt: dateOf(row.createdAt) } })))
   })
 
 /** Better Auth keeps times as text or as epoch milliseconds, by driver: either is read as an instant. */

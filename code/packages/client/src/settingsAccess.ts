@@ -1,8 +1,9 @@
 /** Settings for the agents that reach the account, and the learner's own key. All but the views. */
+import { readAgain } from "./readAgain.ts"
 import type { GrantList } from "@tutor/core/capabilities/agents"
 import type { KeyStatus } from "@tutor/core/ports/KeyVault"
 import { type AgentGrant, type TutorKeyState } from "@tutor/ui/account/logic"
-import { type DateTime, Effect, Redacted, Schema } from "effect"
+import { type DateTime, Redacted, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetAgents, GetGrants, GetKeyStatus } from "./reads.ts"
 import { RemoveKey, RevokeGrant, SaveKey } from "./settings.ts"
@@ -27,9 +28,7 @@ export const AgentsMessage = UiSchema.TaggedEnum({
 })
 const AgentsModel = Schema.Struct(Revoking)
 
-const ReadAgents = Command.make("ReadAgentsAgain", {}, () =>
-  Effect.as(Effect.all([GetGrants.invalidate(), GetAgents.invalidate()]), Component.noop)
-)
+const ReadAgents = readAgain("ReadAgentsAgain", GetGrants, GetAgents)
 
 /** The agents that can reach the learner's courses, and a way to cut one off. */
 export const agentsLogic = (host: SettingsHost) =>
@@ -121,7 +120,7 @@ const LocalKey = Schema.TaggedUnion({
 })
 const KeyModel = Schema.Struct({ local: LocalKey, value: Schema.Redacted(Schema.String) })
 
-export const ReadKeyAgain = Command.make("ReadKeyAgain", {}, () => Effect.as(GetKeyStatus.invalidate(), Component.noop))
+export const ReadKeyAgain = readAgain("ReadKeyAgain", GetKeyStatus)
 
 const NOT_A_KEY = "That isn't an Anthropic API key. Keys start with sk-ant-. Check it and paste it again."
 

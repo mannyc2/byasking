@@ -1,0 +1,20 @@
+{
+  "name": "@tutor/d1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@effect/sql-d1": "4.2.1",
+    "drizzle-orm": "1.0.0-rc.5",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@effect/sql-sqlite-node": "4.2.1"
+  }
+}

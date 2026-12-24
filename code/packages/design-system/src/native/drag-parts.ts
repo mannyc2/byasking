@@ -32,8 +32,8 @@ export const Measure = Command.make(
         return box === undefined ? [] : [{ id, x: box.x, y: box.y, width: box.width, height: box.height }]
       })
     const boxes: Boxes = {
-      places: (yield* Effect.forEach(places, boxOf(Place))).flat(),
-      items: (yield* Effect.forEach(items, boxOf(Item))).flat()
+      places: (yield* Effect.forEach(places, boxOf(Place), { concurrency: 1 })).flat(),
+      items: (yield* Effect.forEach(items, boxOf(Item), { concurrency: 1 })).flat()
     }
     return boxes
   })

@@ -50,7 +50,7 @@ export class DiagramsRepo extends Context.Service<
       const live = yield* LiveHub
 
       const allStored = <E>(rows: Effect.Effect<ReadonlyArray<typeof diagrams.$inferSelect>, E>) =>
-        Effect.orDie(Effect.flatMap(rows, Effect.forEach(toStored)))
+        Effect.orDie(Effect.flatMap(rows, Effect.forEach(toStored, { concurrency: 1 })))
 
       const get: DiagramRows["get"] = (diagramId) =>
         Effect.map(allStored(db.select().from(diagrams).where(eq(diagrams.diagramId, diagramId)).limit(1)), Arr.head)

@@ -39,6 +39,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS kv (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS kv_expires ON kv(expires_at) WHERE expires_at IS NOT NULL;`
 
+const fromJson = (text: string): unknown => JSON.parse(text)
+
 const MAX_LIST = 1000
 const SWEEP_BATCH = 100
 /** The highest code point there is. No key uses it, so a prefix followed by it sorts after every key under the prefix. */
@@ -63,7 +65,7 @@ export class KvTable {
       this.sql.run("DELETE FROM kv WHERE key = ?", key)
       return { value: null, metadata: null }
     }
-    return { value: String(row.value), metadata: row.metadata === null ? null : JSON.parse(String(row.metadata)) }
+    return { value: String(row.value), metadata: row.metadata === null ? null : fromJson(String(row.metadata)) }
   }
 
   put(key: string, value: string, options: PutOptions | undefined, nowSeconds: number): void {
@@ -112,7 +114,7 @@ export class KvTable {
     const keys = page.map((row): ListedKey => ({
       name: String(row.key),
       ...(row.expires_at !== null ? { expiration: Number(row.expires_at) } : {}),
-      ...(row.metadata !== null ? { metadata: JSON.parse(String(row.metadata)) } : {})
+      ...(row.metadata !== null ? { metadata: fromJson(String(row.metadata)) } : {})
     }))
     const last = keys.at(-1)
     return rows.length <= limit || last === undefined
@@ -141,10 +143,10 @@ export const tableBackend = (table: KvTable): KvBackend => ({
   list: (options) => Effect.map(nowSeconds, (now) => table.list(options, now))
 })
 
-const readAs = (value: string | null, options: unknown) => {
+const readAs = (value: string | null, options: unknown): unknown => {
   const type = Predicate.hasProperty(options, "type") ? options.type : options
   if (value === null) return null
-  if (type === "json") return JSON.parse(value)
+  if (type === "json") return fromJson(value)
   if (type === "arrayBuffer") return new TextEncoder().encode(value).buffer
   return value
 }

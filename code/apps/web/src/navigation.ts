@@ -92,13 +92,13 @@ export const around = ({ courses, due, narrow, route }: Around) => {
     courses: {
       label: "Your courses",
       title: "Your courses",
-      items: courses.map(({ courseId, due, title }) => ({
+      items: courses.map(({ courseId, due: dueHere, title }) => ({
         key: courseId,
         label: title,
         emblem: title,
         href: AppRoute.Course.href({ params: { courseId } }),
         current: courseId === open,
-        count: due,
+        count: dueHere,
         counted: "due"
       }))
     }

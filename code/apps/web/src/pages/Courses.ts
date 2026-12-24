@@ -1,14 +1,16 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { Row } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { StartCourseState } from "@tutor/ui/corpus/logic"
 import { CourseBrowser, CourseSearch, StartCourse } from "@tutor/ui/corpus/web"
 import { byBegun } from "@tutor/ui/logic"
 import { CourseRoster, Section } from "@tutor/ui/web"
-import { type Cause, Effect, Layer, Schema } from "effect"
+import { type Cause, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AppRoute, courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { AppRoute } from "../routes.ts"
 import { browserState, ownMatching, ownRoster, results, sharedCard } from "@tutor/client/courseCards"
 import { Failure, Loading, NewCourseLink, Screen } from "./parts.ts"
 import { ListCourses } from "@tutor/client/reads"
@@ -24,9 +26,7 @@ const CoursesMessage = UiSchema.TaggedEnum({
   PressedRetry: {}
 })
 
-const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
-  Effect.as(Effect.all([ListCourses.invalidate(), GetSharedCourse.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadCoursesAgain", ListCourses, GetSharedCourse)
 
 const CoursesDefinition = Html.component({
   name: "CoursesPage",

@@ -1,9 +1,10 @@
 /** A source of a course to read through, with the learner's highlights and notes, and a jump to any reference. */
+import { readAgain } from "./readAgain.ts"
 import type { WholeSource } from "@tutor/core/capabilities/coursePages"
 import { SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseId } from "@tutor/domain"
 import { jumpTo, PassageNoteState, PassageState, pressUnit, ReaderState } from "@tutor/ui/corpus/logic"
-import { Effect, Result, Schema } from "effect"
+import { Result, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { apiQuery } from "./api.ts"
@@ -66,7 +67,7 @@ const ReaderModel = Schema.Struct({
   sheet: Schema.Boolean
 })
 
-const ReadAgain = Command.make("ReadSourceAgain", {}, () => Effect.as(ReadSource.invalidate(), Component.noop))
+const ReadAgain = readAgain("ReadSourceAgain", ReadSource)
 
 const unitsNow = (source: AsyncResult.AsyncResult<WholeSource, unknown>) =>
   AsyncResult.isSuccess(source) ? source.value.units : []
@@ -193,7 +194,7 @@ export const readerParts = (
   }
 ) => {
   const details = detailsOf(facts)
-  const at = o.at == null ? undefined : Result.getOrUndefined(jumpTo(units, o.at))
+  const at = o.at === undefined || o.at === null ? undefined : Result.getOrUndefined(jumpTo(units, o.at))
   const selected = picked(model.passage, units)
   const { highlights } = model.marks
   return {

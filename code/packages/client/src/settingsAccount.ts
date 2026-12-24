@@ -1,8 +1,9 @@
 /** Settings about the learner: profile and reminders. All but the views. */
+import { readAgain } from "./readAgain.ts"
 import type { LearnerPreferences, UpdateSettings } from "@tutor/core/capabilities/settings"
 import { Name } from "@tutor/domain"
 import { normalizeClock, type NudgesOptions } from "@tutor/ui/account/logic"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Option, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetMe, GetSettings } from "./reads.ts"
 import { SaveSettings } from "./settings.ts"
@@ -16,9 +17,7 @@ export interface SignedInAs {
 /** How far a change that saves itself has got. */
 const Saving = Schema.TaggedUnion({ Idle: {}, Saving: {}, Saved: {}, Failed: { message: Schema.String } })
 
-const ReadSettings = Command.make("ReadProfileAgain", {}, () =>
-  Effect.as(Effect.all([GetMe.invalidate(), GetSettings.invalidate()]), Component.noop)
-)
+const ReadSettings = readAgain("ReadProfileAgain", GetMe, GetSettings)
 
 export const NudgesMessage = UiSchema.TaggedEnum({
   Toggled: { enabled: Schema.Boolean },

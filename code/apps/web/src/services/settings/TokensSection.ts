@@ -4,11 +4,12 @@ import { Effect, Redacted, Schema } from "effect"
 import { Command, Component } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { SettingsLive } from "../live.ts"
+import { copyText } from "../clipboard.ts"
 import { freshSignIn, host, Loaded } from "./common.ts"
 
 /** The secret goes to the clipboard and nowhere else. A browser that refuses leaves it on screen to select. */
 const Copy = Command.make("CopyToken", { args: { secret: Schema.Redacted(Schema.String) } }, ({ secret }) =>
-  Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(Redacted.value(secret))).pipe(
+  copyText(Redacted.value(secret)).pipe(
     Effect.as(TokensMessage.Copied()),
     Effect.orElseSucceed(() => Component.noop)
   )

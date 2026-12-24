@@ -1,5 +1,5 @@
 /** What a read that failed means for the screen that asked. */
-import { ApiFailed } from "@tutor/core/client"
+import { ApiFailed, isApiFailed } from "@tutor/core/client"
 import { Cause, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { cannotManage } from "./api.ts"
@@ -7,7 +7,7 @@ import { cannotManage } from "./api.ts"
 /** The call that failed. Anything else that went wrong reads as no answer. */
 export const failedCall = (cause: Cause.Cause<unknown>): ApiFailed => {
   const error = Cause.squash(cause)
-  return error instanceof ApiFailed ? error : new ApiFailed({ status: 0 })
+  return isApiFailed(error) ? error : new ApiFailed({ status: 0 })
 }
 
 /** The status of the call that failed, or 0 when no answer came back. */

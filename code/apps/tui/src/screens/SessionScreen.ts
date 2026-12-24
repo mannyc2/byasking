@@ -1,7 +1,7 @@
 import { tookLong, wordClock } from "@tutor/client/sessionModel"
 import { Stack, Text } from "@tutor/design-system/tui"
 import { PageScroll } from "@tutor/ui/dashboard/tui"
-import { DateTime, Effect, Option, Stream } from "effect"
+import { DateTime, Option, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Subscription } from "effect/ui"
 import { freshModel, SessionDefinition, SessionMessage as Message, type Turn } from "../session/definition.ts"
@@ -12,18 +12,16 @@ import { hasEnded } from "../session/run.ts"
 import { liveNow, showing } from "../session/showing.ts"
 import { update } from "../session/update.ts"
 import { LessonView } from "../session/view.ts"
-import { HostedTutor } from "../turn.ts"
+import { toldTurn } from "@tutor/client/hostedTurn"
 import { isBroken } from "@tutor/client/failures"
 import { Failure, Screen } from "./parts.ts"
 
 /** A turn runs for as long as the screen holds it as going. Leaving the screen stops it. */
 const turn = (courseId: typeof SessionDefinition.props.Type.courseId, { id, said, sessionId }: Turn) =>
   Subscription.make("turn", [id, courseId, sessionId, said], () =>
-    Stream.unwrap(
-      Effect.map(HostedTutor, (tutor) =>
-        tutor.turn({ courseId, message: said, ...(sessionId === null ? {} : { sessionId }) })
-      )
-    ).pipe(Stream.map((event) => Message.TurnMoved({ event })))
+    toldTurn({ courseId, message: said, ...(sessionId === null ? {} : { sessionId }) }).pipe(
+      Stream.map((event) => Message.TurnMoved({ event }))
+    )
   )
 
 /**

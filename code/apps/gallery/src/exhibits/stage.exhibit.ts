@@ -24,15 +24,15 @@ export const stagePrimitivesExhibit = defineExhibit({
   },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const axis = ctx.option("axis", ["horizontal", "vertical"])
+    const along = ctx.option("axis", ["horizontal", "vertical"])
     const revealed = revealedIn(ctx)
     const point = (place: string, title: string, signal?: Signal) =>
-      Point(h, { axis, ...(signal === undefined ? {} : { signal }) }).children(
+      Point(h, { axis: along, ...(signal === undefined ? {} : { signal }) }).children(
         Span(h, { role: "small", tone: "muted" }).children(place),
         Span(h, { role: "small" }).children(title)
       )
     return Stack(h, { gap: 5 }).children(
-      Track(h, { axis, label: "The dialogue in order" }).children(
+      Track(h, { axis: along, label: "The dialogue in order" }).children(
         point("70a", "Can virtue be taught?"),
         point("80d", "The paradox", { link: "link1" }),
         point("82b", "The slave boy")
@@ -71,15 +71,15 @@ export const stagePrimitivesExhibit = defineExhibit({
       )
   },
   renderNative: (h, ctx) => {
-    const axis = ctx.option("axis", ["horizontal", "vertical"])
+    const along = ctx.option("axis", ["horizontal", "vertical"])
     const revealed = revealedIn(ctx)
     const point = (place: string, title: string, signal?: Signal) =>
-      Ios.Point(h, { axis, signal }).children(
+      Ios.Point(h, { axis: along, signal }).children(
         Ios.Text(h, { role: "small", tone: "muted" }).children(place),
         Ios.Text(h, { role: "small" }).children(title)
       )
     return Ios.Stack(h, { gap: 6 }).children(
-      Ios.Track(h, { axis, label: "The dialogue in order" }).children(
+      Ios.Track(h, { axis: along, label: "The dialogue in order" }).children(
         point("70a", "Can virtue be taught?"),
         point("80d", "The paradox", { link: "link1" }),
         point("82b", "The slave boy")

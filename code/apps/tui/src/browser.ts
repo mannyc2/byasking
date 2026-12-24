@@ -1,6 +1,7 @@
 // @effect-diagnostics unstableApiUsage:off -- Effect's child processes are still marked unstable
 /** A browser on this computer, for what a terminal can't do itself, such as paying. */
 import { Config, Context, Effect, Layer, Option } from "effect"
+import { platform } from "./node.ts"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 /** The program that hands an address to the learner's browser on each system, with what goes before the address. */
@@ -19,10 +20,10 @@ const isSet = (name: string) =>
   Config.String(name).pipe(Config.option, Config.map(Option.exists((value) => value.trim() !== "")))
 
 /** Whether a browser here can show a page: not over SSH, and on Linux and the BSDs only with a screen. */
-const canShow = (platform: string) =>
+const canShow = (on: string) =>
   Effect.gen(function* () {
     if (yield* isSet("SSH_CONNECTION")) return false
-    if (platform === "darwin" || platform === "win32") return true
+    if (on === "darwin" || on === "win32") return true
     return (yield* isSet("DISPLAY")) || (yield* isSet("WAYLAND_DISPLAY"))
   }).pipe(Effect.orElseSucceed(() => false))
 
@@ -37,7 +38,6 @@ export class Browser extends Context.Service<
     Browser,
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-      const platform: string = process.platform
       const opener = (yield* canShow(platform)) ? openers[platform] : undefined
       return {
         open: (url) => {

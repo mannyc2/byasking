@@ -92,6 +92,7 @@ const fromTs = (card: TsCard, at: DateTime.Utc): FsrsCard => {
     due: DateTime.isGreaterThan(due, capped) ? capped : due,
     stability: card.stability,
     difficulty: card.difficulty,
+    // oxlint-disable-next-line typescript/no-deprecated -- our cards keep it, and ts-fsrs still works it out until 6.0
     elapsedDays: card.elapsed_days,
     scheduledDays,
     learningSteps: card.learning_steps,

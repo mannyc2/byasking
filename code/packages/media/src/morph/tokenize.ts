@@ -91,38 +91,44 @@ export const lex = (code: string, language: MorphLanguage): ReadonlyArray<CodeTo
     emit(reserved ? "keyword" : language === "plain" ? "plain" : "name", starred ? end + 1 : end)
   }
 
-  while (at < code.length) {
-    const char = charAt(code, at)
-    const space = spaceEnd(code, at)
-    if (space > at) emit("plain", space)
-    else if (grammar.lineComment !== undefined && code.startsWith(grammar.lineComment, at)) {
-      emit("comment", lineEnd(code, at))
-    } else if (grammar.blockComment !== undefined && code.startsWith("/*", at)) {
-      emit("comment", blockCommentEnd(code, at, grammar.blockComment === "nested"))
-    } else {
-      const scanned = strings[language](code, at)
-      const depth = templates.at(-1)
-      if (scanned !== undefined) emit(scanned.kind, scanned.end)
-      else if (script && char === "`") template(at + 1)
-      else if (depth === 0 && char === "}") {
-        templates.pop()
-        emit("plain", at + 1)
-        template(at)
-      } else if (isDigit(char) || (char === "." && isDigit(code[at + 1]))) emit("plain", numberEnd(code, at))
-      else if (startsName(char)) word()
-      else {
-        const regex = script && char === "/" && at >= noRegexBefore && !endsValue(last) ? regexEnd(code, at) : undefined
-        if (regex !== undefined) emit("string", regex)
-        else {
-          if (script && char === "/" && !endsValue(last)) noRegexBefore = lineEnd(code, at)
-          if (depth !== undefined && (char === "{" || char === "}")) {
-            templates[templates.length - 1] = depth + (char === "{" ? 1 : -1)
-          }
-          emit("plain", at + char.length)
-        }
-      }
+  /** One mark: a slash that opens a regular expression takes all of it, and a brace is counted in a template's code. */
+  const mark = (char: string) => {
+    if (script && char === "/" && !endsValue(last)) {
+      const regex = at >= noRegexBefore ? regexEnd(code, at) : undefined
+      if (regex !== undefined) return emit("string", regex)
+      noRegexBefore = lineEnd(code, at)
     }
+    const depth = templates.at(-1)
+    if (depth !== undefined && (char === "{" || char === "}")) {
+      templates[templates.length - 1] = depth + (char === "{" ? 1 : -1)
+    }
+    emit("plain", at + char.length)
   }
+  /** The end of the comment that starts here, if one does. */
+  const commentEnd = (): number | undefined => {
+    if (grammar.lineComment !== undefined && code.startsWith(grammar.lineComment, at)) return lineEnd(code, at)
+    if (grammar.blockComment === undefined || !code.startsWith("/*", at)) return undefined
+    return blockCommentEnd(code, at, grammar.blockComment === "nested")
+  }
+  const next = () => {
+    const space = spaceEnd(code, at)
+    if (space > at) return emit("plain", space)
+    const comment = commentEnd()
+    if (comment !== undefined) return emit("comment", comment)
+    const scanned = strings[language](code, at)
+    if (scanned !== undefined) return emit(scanned.kind, scanned.end)
+    const char = charAt(code, at)
+    if (script && char === "`") return template(at + 1)
+    if (templates.at(-1) === 0 && char === "}") {
+      templates.pop()
+      emit("plain", at + 1)
+      return template(at)
+    }
+    if (isDigit(char) || (char === "." && isDigit(code[at + 1]))) return emit("plain", numberEnd(code, at))
+    return startsName(char) ? word() : mark(char)
+  }
+
+  while (at < code.length) next()
   return out
 }
 

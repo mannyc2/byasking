@@ -97,11 +97,14 @@ export const deliver = (sockets: Iterable<LiveSocket>, change: LiveChange): Effe
       onSome: (a) => concerns(a, change)
     })
   )
-  return Effect.forEach(targets, (socket) =>
-    socket.send(data).pipe(
-      Effect.as(1),
-      Effect.catchCause(() => Effect.succeed(0))
-    )
+  return Effect.forEach(
+    targets,
+    (socket) =>
+      socket.send(data).pipe(
+        Effect.as(1),
+        Effect.catchCause(() => Effect.succeed(0))
+      ),
+    { concurrency: 1 }
   ).pipe(Effect.map((sent) => sent.reduce((n, s) => n + s, 0)))
 }
 

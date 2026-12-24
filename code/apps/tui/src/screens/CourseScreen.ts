@@ -1,15 +1,17 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { courseMap } from "@tutor/client/skill"
 import { OpenTui } from "@effect/ui-opentui"
 import { ChoiceGroup, LinkBox, Stack, Text } from "@tutor/design-system/tui"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/tui"
 import { EmptyState, Section } from "@tutor/ui/tui"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Router, UiSchema } from "effect/ui"
 import { ScreenKeys } from "../keys.ts"
 import { ListSources } from "../queries.ts"
-import { TuiRoute, courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { TuiRoute } from "../routes.ts"
 import { isBroken } from "@tutor/client/failures"
 import { Failure, Loading, Screen } from "./parts.ts"
 import { ShareBox } from "./ShareBox.ts"
@@ -28,9 +30,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedSources: {}
 })
 
-const ReadAgain = Command.make("ReadCourseAgain", {}, () =>
-  Effect.as(Effect.all([GetCourse.invalidate(), ListSources.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadCourseAgain", GetCourse, ListSources)
 
 /** Beside the course the sources need this much. A narrower terminal has them over it. */
 const SIDE_BY_SIDE = 100

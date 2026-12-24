@@ -77,8 +77,10 @@ export class EventJournal extends Context.Service<
           type: event._tag,
           data: encodeEvent(event)
         }))
-        const stored = yield* Effect.forEach(insertsOf(events, rows), (some) =>
-          db.insert(events).values(some).returning()
+        const stored = yield* Effect.forEach(
+          insertsOf(events, rows),
+          (some) => db.insert(events).values(some).returning(),
+          { concurrency: 1 }
         )
         return stored
           .flat()

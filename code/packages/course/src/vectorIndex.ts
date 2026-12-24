@@ -43,10 +43,13 @@ const MAX_MATCHES = 100
 const closestFirst = Order.mapInput(Order.flip(Order.Number), (match: VectorMatch) => match.score)
 
 const embedAll = (embed: Embed, items: ReadonlyArray<VectorItem>) =>
-  Effect.forEach(Arr.chunksOf(items, EMBED_BATCH), (batch) =>
-    Effect.map(embed(batch.map(({ text }) => text)), (vectors) =>
-      Arr.zipWith(batch, vectors, (item, values) => ({ ...item, values }))
-    )
+  Effect.forEach(
+    Arr.chunksOf(items, EMBED_BATCH),
+    (batch) =>
+      Effect.map(embed(batch.map(({ text }) => text)), (vectors) =>
+        Arr.zipWith(batch, vectors, (item, values) => ({ ...item, values }))
+      ),
+    { concurrency: 1 }
   )
 
 /** Finds text by its meaning. An adapter's business is vectors; what they point at stays in the catalogue. */
@@ -77,10 +80,15 @@ export class VectorIndex extends Context.Service<
       VectorIndex.of({
         upsert: Effect.fn("VectorIndex.upsert")(function* (items) {
           const batches = yield* embedAll(embed, items)
-          yield* Effect.forEach(batches, (batch) =>
-            ask(() =>
-              index.upsert(batch.map(({ id, textKey, values }) => ({ id, values: [...values], metadata: { textKey } })))
-            )
+          yield* Effect.forEach(
+            batches,
+            (batch) =>
+              ask(() =>
+                index.upsert(
+                  batch.map(({ id, textKey, values }) => ({ id, values: [...values], metadata: { textKey } }))
+                )
+              ),
+            { concurrency: 1 }
           )
           return "embedded" as const
         }),

@@ -3,7 +3,7 @@
  * with the way into the Reader there. It reads nothing until it's opened.
  */
 import { OpenTui } from "@effect/ui-opentui"
-import type { FoundPassages } from "@tutor/core/capabilities/corpus"
+import type { FoundPassages, PassageView } from "@tutor/core/capabilities/corpus"
 import type { SourceView } from "@tutor/core/ports/CorpusSearch"
 import { NavLink, Sheet, Stack, Text } from "@tutor/design-system/tui"
 import { CourseId } from "@tutor/domain"
@@ -32,6 +32,46 @@ const pending = (read: Read<unknown>) =>
 /** It searches for the closest passage only when nothing is cited. */
 const searchFor = ({ cited, near }: { readonly cited: string | null; readonly near: string | null }) =>
   cited === null && near !== null && near.trim() !== "" ? near.slice(0, 300) : undefined
+
+/** Before it knows where to open. */
+const NO_PLACE = { title: "Sources", details: { edition: "" }, passage: undefined, reader: undefined }
+
+/** What the sheet says of the place it opened at, and the way into the Reader there. */
+const showing = (
+  place: Place,
+  o: { readonly cited: string | null; readonly courseId: CourseId; readonly view: typeof PassageView.Type | undefined }
+) => ({
+  title: placeTitle(place, o.cited),
+  details: detailsOf(place.source),
+  passage: o.view && {
+    key: "passage",
+    source: place.source.title,
+    units: o.view.units,
+    at: place.ref ?? o.view.units[0]?.ref
+  },
+  reader: TuiRoute.Reader.href({
+    params: { courseId: o.courseId, sourceId: place.source.sourceId },
+    search: place.ref === undefined ? {} : { ref: place.ref }
+  })
+})
+
+/** Every text of the course, each a way into the Reader at its start. */
+const EachText = <M>(h: OpenTui.Tags<M>, courseId: CourseId, texts: ReadonlyArray<SourceView>) =>
+  Stack(h, { gap: 2 }).children(
+    Text(h, { tone: "quiet" }).children(
+      texts.length === 0
+        ? "This course has no texts yet."
+        : "Nothing here points to a passage, so each text opens at its start in the Reader."
+    ),
+    texts.map(({ sourceId, title }) =>
+      NavLink(h, {
+        key: sourceId,
+        label: title,
+        href: TuiRoute.Reader.href({ params: { courseId, sourceId } }),
+        emphasis: "plain"
+      })
+    )
+  )
 
 /** Where it opens, once the reads it needs are in. */
 const placeNow = (
@@ -94,44 +134,18 @@ export const SourcesPanel = OpenTui.component({
     const onClose = Message.PressedClose()
     if (open && !loading && (place === undefined || (view === undefined && !notShared))) {
       // Nothing to point at, so the texts open at their start. Saying the text isn't shared would be wrong.
-      const texts = valueOf(sources) ?? []
       return Sheet(
         h,
         { key: "sources", open, title: "Sources", beside: form === "sideSheet", onClose },
-        Stack(h, { gap: 2 }).children(
-          Text(h, { tone: "quiet" }).children(
-            texts.length === 0
-              ? "This course has no texts yet."
-              : "Nothing here points to a passage, so each text opens at its start in the Reader."
-          ),
-          texts.map(({ sourceId, title }) =>
-            NavLink(h, {
-              key: sourceId,
-              label: title,
-              href: TuiRoute.Reader.href({ params: { courseId, sourceId } }),
-              emphasis: "plain"
-            })
-          )
-        )
+        EachText(h, courseId, valueOf(sources) ?? [])
       )
     }
+    const state = loading ? "loading" : "open"
     return SourcesSheet(h, {
       key: "sources",
       form,
-      state: !open ? "closed" : loading ? "loading" : "open",
-      title: place === undefined ? "Sources" : placeTitle(place, cited),
-      details: place === undefined ? { edition: "" } : detailsOf(place.source),
-      passage:
-        view === undefined || place === undefined
-          ? undefined
-          : { key: "passage", source: place.source.title, units: view.units, at: place.ref ?? view.units[0]?.ref },
-      reader:
-        place === undefined
-          ? undefined
-          : TuiRoute.Reader.href({
-              params: { courseId, sourceId: place.source.sourceId },
-              search: place.ref === undefined ? {} : { ref: place.ref }
-            }),
+      state: open ? state : "closed",
+      ...(place === undefined ? NO_PLACE : showing(place, { cited, courseId, view })),
       onClose
     })
   }

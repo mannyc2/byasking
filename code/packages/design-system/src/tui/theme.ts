@@ -9,7 +9,7 @@
  * has a glyph as well, so a screen reads the same with no colour at all.
  */
 import type { OpenTui } from "@effect/ui-opentui"
-import { Record } from "effect"
+import { Record, Struct } from "effect"
 import { type Link, type Signal, type State } from "../options/signal.ts"
 import {
   dark,
@@ -104,16 +104,18 @@ const plainHue = (theme: Theme): Hue => ({
   text: theme.neutral.text
 })
 
+const named = (name: string, hex: string): readonly [name: string, hex: string] => [`@${name}`, hex]
+
 const colorsOf = (theme: Theme, depth: ColorDepth): Readonly<Record<string, string>> => {
-  const { ground, text } = theme.neutral
-  const neutral = Object.entries(theme.neutral).map(([role, value]) => [
-    `@${role}`,
-    role === "scrim" ? blend(value.slice(0, 7), ground, 0.5) : value
-  ])
-  const strengths = Object.entries(inkStrength).map(([name, at]) => [`@ink.${name}`, blend(text, ground, at)])
-  const signals = Object.entries(theme.signal).flatMap(([kind, parts]) =>
-    Object.entries(depth === "mono" ? plainHue(theme) : parts).map(([part, value]) => [`@${kind}.${part}`, value])
+  const { ground, scrim, text } = theme.neutral
+  const neutral = Struct.keys(theme.neutral).map((role) =>
+    named(role, role === "scrim" ? blend(scrim.slice(0, 7), ground, 0.5) : theme.neutral[role])
   )
+  const strengths = Struct.keys(inkStrength).map((name) => named(`ink.${name}`, blend(text, ground, inkStrength[name])))
+  const signals = Struct.keys(theme.signal).flatMap((kind) => {
+    const drawn = depth === "mono" ? plainHue(theme) : theme.signal[kind]
+    return Struct.keys(drawn).map((part) => named(`${kind}.${part}`, drawn[part]))
+  })
   return Object.fromEntries([...neutral, ...strengths, ...signals])
 }
 

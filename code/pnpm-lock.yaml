@@ -92,18 +92,12 @@ importers:
       '@tutor/course':
         specifier: workspace:*
         version: link:../../packages/course
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@tutor/learner-store':
         specifier: workspace:*
         version: link:../../packages/learner-store
-      '@tutor/media':
-        specifier: workspace:*
-        version: link:../../packages/media
       '@tutor/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
@@ -140,27 +134,18 @@ importers:
       '@tutor/billing':
         specifier: workspace:*
         version: link:../../packages/billing
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../../packages/capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@tutor/course':
         specifier: workspace:*
         version: link:../../packages/course
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@tutor/learner-store':
         specifier: workspace:*
         version: link:../../packages/learner-store
-      '@tutor/media':
-        specifier: workspace:*
-        version: link:../../packages/media
       '@tutor/scheduler':
         specifier: workspace:*
         version: link:../../packages/scheduler
@@ -197,9 +182,6 @@ importers:
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -243,9 +225,6 @@ importers:
       '@effect/ui-native':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(flow-remove-types@2.343.0)(react-native@0.88.1)(sucrase@3.35.1)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../../packages/capability
       '@tutor/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -255,9 +234,6 @@ importers:
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -282,9 +258,6 @@ importers:
       '@opentui/core':
         specifier: 0.9.19
         version: 0.9.19(typescript@5.9.3)
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../../packages/capability
       '@tutor/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -294,15 +267,9 @@ importers:
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../../packages/diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@tutor/media':
-        specifier: workspace:*
-        version: link:../../packages/media
       '@tutor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -363,9 +330,6 @@ importers:
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@tutor/media':
-        specifier: workspace:*
-        version: link:../../packages/media
       '@tutor/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -394,18 +358,9 @@ importers:
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
-      '@tutor/media':
-        specifier: workspace:*
-        version: link:../media
-      '@tutor/scheduler':
-        specifier: workspace:*
-        version: link:../scheduler
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -430,6 +385,9 @@ importers:
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/d1':
+        specifier: workspace:*
+        version: link:../d1
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
@@ -458,12 +416,12 @@ importers:
       '@effect/sql-d1':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/d1':
+        specifier: workspace:*
+        version: link:../d1
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain
@@ -555,12 +513,12 @@ importers:
       '@effect/sql-d1':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
+      '@tutor/d1':
+        specifier: workspace:*
+        version: link:../d1
       '@tutor/diagram':
         specifier: workspace:*
         version: link:../diagram
@@ -580,6 +538,22 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7))
+
+  packages/d1:
+    dependencies:
+      '@effect/sql-d1':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      drizzle-orm:
+        specifier: 1.0.0-rc.5
+        version: 1.0.0-rc.5(@cloudflare/workers-types@5.20261202.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-sqlite-do@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.7)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
 
   packages/design-system:
     dependencies:
@@ -665,9 +639,6 @@ importers:
       '@effect/sql-sqlite-do':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
-      '@tutor/capability':
-        specifier: workspace:*
-        version: link:../capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../core
@@ -702,9 +673,6 @@ importers:
       '@tutor/design-system':
         specifier: workspace:*
         version: link:../design-system
-      '@tutor/diagram':
-        specifier: workspace:*
-        version: link:../diagram
       '@tutor/domain':
         specifier: workspace:*
         version: link:../domain

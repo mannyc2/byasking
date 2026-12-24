@@ -4,7 +4,7 @@ import { SharedCourse, Visibility } from "@tutor/core/capabilities/catalogue"
 import { SkillMapChange, SkillMapView } from "@tutor/core/capabilities/skillMap"
 import { ReferenceScheme, SourceAdded } from "@tutor/core/ports/CorpusSearch"
 import { CourseId, CourseVersion } from "@tutor/domain"
-import { Context, Effect, Layer, Result, Schema } from "effect"
+import { Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Command } from "effect/ui"
 import { ApiFailed } from "@tutor/core/client"
@@ -121,26 +121,6 @@ export class ReadDetails extends Command.Service<ReadDetails>()("tutor/web/studi
 }) {
   static readonly layer = this.toLayer(Effect.map(StudioApi, (api) => (text) => api.describeText(text)))
 }
-
-/** The browser wouldn't let the page write to the clipboard. */
-export class ClipboardRefused extends Schema.TaggedError<ClipboardRefused, { readonly brand: unique symbol }>()(
-  "ClipboardRefused",
-  {}
-) {}
-
-/** Where a copied link goes. The browser's clipboard, unless a test gives another. */
-export const Clipboard = Context.Reference<{ readonly write: (text: string) => Effect.Effect<void, ClipboardRefused> }>(
-  "@tutor/web/studio/writes/Clipboard",
-  {
-    defaultValue: () => ({
-      write: (text) =>
-        Effect.tryPromise({
-          try: () => globalThis.navigator.clipboard.writeText(text),
-          catch: () => new ClipboardRefused()
-        })
-    })
-  }
-)
 
 /** Every write and read the studio makes, over the page's HttpClient. */
 export const StudioLive = Layer.mergeAll(

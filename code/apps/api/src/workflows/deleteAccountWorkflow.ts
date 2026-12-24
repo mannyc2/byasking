@@ -86,7 +86,10 @@ export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function
 
   const revoked = yield* steps.run(
     "revoke grants and sessions",
-    Effect.all({ grantsRevoked: access.revokeGrants(userId), sessionsEnded: access.endSessions(userId) }),
+    Effect.all(
+      { grantsRevoked: access.revokeGrants(userId), sessionsEnded: access.endSessions(userId) },
+      { concurrency: 1 }
+    ),
     RETRIED
   )
   const wiped = yield* steps.run(

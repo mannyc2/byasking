@@ -14,7 +14,7 @@ import { ConnectAgent, TodayScreen as TodayView } from "@tutor/ui/native"
 import { Layer, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
 import { felt, PlayHaptic } from "../services/haptics.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 

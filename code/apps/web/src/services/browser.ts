@@ -1,4 +1,4 @@
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Result, Schema, Stream } from "effect"
 import { Command, Component } from "effect/ui"
 
 /** Where the components' own styles switch to a phone's layout. */
@@ -41,5 +41,8 @@ export const online: Stream.Stream<boolean> = Stream.suspend(() => {
 
 /** Loads `to` in place of the app, as a link with `rel="external"` would: a page the API Worker serves. */
 export const LeaveFor = Command.make("LeaveFor", { args: { to: Schema.String } }, ({ to }) =>
-  Effect.as(Effect.ignore(Effect.try(() => globalThis.location.assign(to))), Component.noop)
+  Effect.as(
+    Effect.sync(() => Result.try(() => globalThis.location.assign(to))),
+    Component.noop
+  )
 )

@@ -1,4 +1,5 @@
 /** How to let an agent in. It goes on asking whether one has come, and says so when it does. */
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
 import { connectText, ConnectWay } from "@tutor/ui/logic"
 import { ConnectAgent } from "@tutor/ui/tui"
@@ -23,7 +24,7 @@ const Fade = Command.make("FadeCopied", { mode: "switch" }, () =>
   Effect.as(Effect.sleep("2 seconds"), Message.CopyFaded())
 )
 
-const AskAgain = Command.make("AskForAgents", {}, () => Effect.as(GetAgents.invalidate(), Component.noop))
+const AskAgain = readAgain("AskForAgents", GetAgents)
 
 const everyTenSeconds = Stream.fromEffect(Effect.sleep("10 seconds")).pipe(
   Stream.forever,

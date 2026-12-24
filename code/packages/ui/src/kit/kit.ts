@@ -211,7 +211,7 @@ export type Parts<H, K, M, R = never> = {
 }
 
 /** A surface's kit, holding its `h`. */
-export const bind = <H, K extends Kit<M>, L extends Links<M>, M, R>(
+export const bind = <H, K extends Pick<Kit<M>, "surface">, L extends object, M, R>(
   surface: Kit<M>["surface"],
   h: H,
   parts: Parts<H, K, M> & Parts<H, L, M, R>
@@ -219,6 +219,7 @@ export const bind = <H, K extends Kit<M>, L extends Links<M>, M, R>(
   // SAFETY: `parts` has checked every name and what it takes, and a part that returns a builder returns its surface's own,
   // which has the `key` and `children` a view chains.
   const all = parts as unknown as Readonly<Record<string, Part<H>>>
+  // SAFETY: the proxy answers for every name in `K` and `L`, each with its part bound to `h`.
   return new Proxy(all, {
     get: (_, name: string) =>
       name === "surface" ? surface : (...rest: ReadonlyArray<never>) => all[name]?.(h, ...rest)

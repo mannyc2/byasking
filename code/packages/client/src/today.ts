@@ -1,4 +1,5 @@
 /** What Today shows, from the courses, what's due and who is connected, and the dialog that lets an agent in. */
+import { readAgain } from "./readAgain.ts"
 import type { AgentList } from "@tutor/core/capabilities/agents"
 import type { CourseList } from "@tutor/core/capabilities/courses"
 import type { DueReview, DueReviews } from "@tutor/core/views"
@@ -36,7 +37,7 @@ export const reviewsOf = (
   // The two answers come apart, so the courses' count can be the older one and miss a review that is listed.
   const due = Math.max(
     dueNow.length,
-    courses.reduce((sum, { due }) => sum + due, 0)
+    courses.reduce((sum, course) => sum + course.due, 0)
   )
   return {
     due,
@@ -105,9 +106,7 @@ export const FadeCopied = Command.make("FadeCopied", { mode: "switch" }, () =>
 )
 
 /** Reads what's due and the courses again. The last answers stay up meanwhile. */
-export const ReadTodayAgain = Command.make("ReadAgain", {}, () =>
-  Effect.as(Effect.all([ListCourses.invalidate(), GetDueReviews.invalidate()]), Component.noop)
-)
+export const ReadTodayAgain = readAgain("ReadAgain", ListCourses, GetDueReviews)
 
 /** Asks who is connected. Out of sight it doesn't: the cache asks by itself once the app is shown again. */
 export const AskForAgents = Command.make("AskForAgents", {}, () =>

@@ -174,10 +174,12 @@ export class SessionRepo extends Context.Service<
         return Option.map(Option.fromNullishOr(rows[0]), toRow)
       })
 
-      const sync = Effect.fn("SessionRepo.sync")(function* (course: CourseState, open: ReadonlyArray<OpenSession>) {
+      const sync = Effect.fn("SessionRepo.sync")(function* (course: CourseState, opened: ReadonlyArray<OpenSession>) {
         const now = yield* nowMs
-        const live = open.map(sessionRow).filter((r) => r.lastSeenAt >= now - Duration.toMillis(SESSION_STALE_AFTER))
-        for (const rows of insertsOf(sessions, live)) {
+        const recent = opened
+          .map(sessionRow)
+          .filter((r) => r.lastSeenAt >= now - Duration.toMillis(SESSION_STALE_AFTER))
+        for (const rows of insertsOf(sessions, recent)) {
           yield* db
             .insert(sessions)
             .values(rows)
@@ -201,7 +203,7 @@ export class SessionRepo extends Context.Service<
               not(
                 isOneOf(
                   sessions.sessionId,
-                  open.map((s) => s.session)
+                  opened.map((s) => s.session)
                 )
               )
             )

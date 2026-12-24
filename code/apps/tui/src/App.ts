@@ -1,11 +1,12 @@
 /** The whole app: the places along the top, the screen under them, and the keys along the foot. */
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui, OpenTuiCommand, OpenTuiSubscription } from "@effect/ui-opentui"
 import { AppShell, LiveStatus, PAGE_COLUMNS } from "@tutor/ui/dashboard/tui"
 import type { ShellState } from "@tutor/ui/dashboard/logic"
 import { KeyHints } from "@tutor/ui/session-stage/tui"
-import { DateTime, Effect, Schedule, Schema, Stream } from "effect"
+import { DateTime, Schedule, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, RouterStack, Subscription, UiSchema } from "effect/ui"
+import { Command, Router, RouterStack, Subscription, UiSchema } from "effect/ui"
 import { APP_NAME } from "./config.ts"
 import { allKeys, footKeys } from "./keys.ts"
 import { DEFAULT_LOOK, GetLook } from "./look.ts"
@@ -48,9 +49,7 @@ const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule
   Stream.map((now) => Message.Ticked({ now }))
 )
 
-const ReadAgain = Command.make("ReadAppAgain", {}, () =>
-  Effect.as(Effect.all([GetDueReviews.invalidate(), ListCourses.invalidate(), GetAgents.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadAppAgain", GetDueReviews, ListCourses, GetAgents)
 
 /** A page's own room, inside its margins. */
 const roomIn = (columns: number) => Math.max(20, Math.min(columns, PAGE_COLUMNS) - 4)

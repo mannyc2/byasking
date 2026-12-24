@@ -1,5 +1,5 @@
 export * from "./beatCheck.ts"
-export { CourseDb, type CourseDatabase } from "./db/client.ts"
+export { CourseDb } from "./db/client.ts"
 export { IngestPipeline } from "./ingest.ts"
 export { CorpusSearchLive, fuse } from "./search.ts"
 export { type Parallel, type RefUnit, splitBekker, splitByHeading, splitStephanus } from "./splitters.ts"

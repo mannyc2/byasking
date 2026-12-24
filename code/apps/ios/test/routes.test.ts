@@ -62,6 +62,14 @@ describe("deep links", () => {
     // Links made while it was called Nudges.
     expect(opened("byasking://settings?tab=nudges")).toEqual(notifications)
   })
+
+  it("opens the site's settings links, whose tabs have other names", () => {
+    const section = (tab: string) => opened(`https://tutor.byasking.com/settings?tab=${tab}`)
+    expect(section("billing")).toEqual(IosRoute.Settings({ search: { tab: "plan" } }))
+    expect(section("connections")).toEqual(IosRoute.Settings({ search: { tab: "agents" } }))
+    expect(section("data")).toEqual(IosRoute.Settings({ search: { tab: "export" } }))
+    expect(IosRoute.Settings.href({ search: { tab: "plan" } })).toBe("/settings?tab=plan")
+  })
 })
 
 describe("the sign-in gate", () => {

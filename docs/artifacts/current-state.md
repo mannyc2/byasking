@@ -4,7 +4,7 @@ Last updated Dec 23, 2026
 
 ## Where things stand
 
-The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty workspaces, thirteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
+The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty-one workspaces, fourteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
 
 Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is in the working tree of `wave7/consumer-components` and isn't committed yet: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). `main` still holds v2.
 
@@ -16,6 +16,7 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never
 | --- | --- | --- |
 | Domain | `packages/domain` | Ids, text checks, events, deciders, level rules and the projection, all pure |
 | Contracts and tools | `packages/capability`, `packages/core` | 73 contracts: 38 are MCP tools and 71 are HTTP endpoints, most of the tools being both. The web, terminal and iOS clients are made from the same contracts, and so is the skill text an agent follows |
+| D1 | `packages/d1` | One way to open Drizzle on a D1 database, with typed errors and batches, for accounts, billing and courses, and an in-memory one for tests |
 | Reviews | `packages/scheduler` | FSRS-6 through ts-fsrs 5.4.2, at 0.9 retention with no fuzz, beside the old ladder of 1, 3, 7, 14, 30 and 60 days |
 | Learner store | `packages/learner-store` | One Durable Object per learner, SQLite through Drizzle, an outbox, live updates, the diagram repo |
 | Accounts | `packages/auth`, `apps/api` | `stp_` tokens with a keyed HMAC, OAuth 2.1 for agents, magic-link sign-in with a choice of EU storage, device codes for the terminal, an email link that opens the iOS app, and a D1 directory. Settings, a key vault for a learner's own Anthropic key, step-up, an hourly sweep and account deletion |

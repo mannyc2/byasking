@@ -1,9 +1,10 @@
-import { Clock, Duration, Effect, Option, Redacted, Result, Schema } from "effect"
+import { Clock, Duration, Effect, Option, Result, Schema } from "effect"
 import { McpSchema, McpServer } from "effect/ai"
-import { Mac, SecureRandom } from "effect/crypto"
+import { SecureRandom } from "effect/crypto"
 import * as Base64Url from "effect/encoding/Base64Url"
 import { ClientInteraction, CurrentPrincipal, ElicitOutcome, parseSurface, type Question } from "@tutor/core"
 import { ElicitationUnsupported, LearnerId } from "@tutor/domain"
+import { makeSigner } from "../auth/signer.ts"
 import { WorkerConfig } from "../config.ts"
 
 /** How long a learner has to answer before the question is asked again. */
@@ -25,10 +26,6 @@ const encodeState = Schema.encodeSync(RequestState)
 const decodeState = Schema.decodeUnknownOption(RequestState)
 const decodeResult = Schema.decodeUnknownOption(McpSchema.ElicitResult)
 
-const utf8 = (text: string) => new TextEncoder().encode(text)
-// The same secret signs the OAuth consent form, so each use signs under its own prefix.
-const signedPart = (payload: string) => utf8(`elicitation\n${payload}`)
-
 /** `requestedSchema` for a form: the fields' JSON Schema, inline, as MCP requires. */
 const formSchema = (schema: Schema.Constraint) => Schema.toJsonSchemaDocument(schema).schema
 
@@ -39,11 +36,9 @@ const formSchema = (schema: Schema.Constraint) => Schema.toJsonSchemaDocument(sc
  * afresh, so a forged or stale answer is never taken for a yes.
  */
 const makeInteraction = Effect.gen(function* () {
-  const mac = yield* Mac.Mac
   const random = yield* SecureRandom.SecureRandom
   const { consentSecret } = yield* WorkerConfig
-  // Importing a key is work, and every call signs with the same one.
-  const key = yield* Effect.orDie(Mac.key(Mac.hmacSha256, utf8(Redacted.value(consentSecret))))
+  const signer = yield* makeSigner({ secret: consentSecret, purpose: "elicitation\n" })
 
   const forCall = Effect.gen(function* () {
     const { learnerId } = yield* CurrentPrincipal
@@ -60,7 +55,7 @@ const makeInteraction = Effect.gen(function* () {
           state: question.state ?? null
         })
       )
-      return `${payload}.${Base64Url.encode(yield* Effect.orDie(mac.sign(key, signedPart(payload))))}`
+      return `${payload}.${yield* signer.sign(payload)}`
     })
 
     /** True only for a state this server signed for this learner, this question and the same subject, still in time. */
@@ -68,11 +63,8 @@ const makeInteraction = Effect.gen(function* () {
       const parts = requestState.split(".")
       if (parts.length !== 2) return false
       const [payload = "", tag = ""] = parts
-      const given = Base64Url.decode(tag)
       const text = Base64Url.decodeString(payload)
-      if (Result.isFailure(given) || Result.isFailure(text)) return false
-      const expected = yield* Effect.orDie(mac.sign(key, signedPart(payload)))
-      if (!Mac.timingSafeEqual(expected, given.success)) return false
+      if (Result.isFailure(text) || !(yield* signer.verify(payload, tag))) return false
       const now = yield* Clock.currentTimeMillis
       return Option.exists(
         decodeState(text.success),

@@ -1,3 +1,4 @@
+import { invalidateAll } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { focusField, Pressable, Stack } from "@tutor/design-system/tui"
 import { CourseId } from "@tutor/domain"
@@ -8,7 +9,8 @@ import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema } from "effect/ui"
 import { ScreenKeys } from "../keys.ts"
-import { TuiRoute, courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { TuiRoute } from "../routes.ts"
 import { browserState, ownCards, ownMatching, results, sharedCard } from "@tutor/client/courseCards"
 import { isBroken } from "@tutor/client/failures"
 import { Failure, Loading, Screen } from "./parts.ts"
@@ -27,10 +29,7 @@ const Message = UiSchema.TaggedEnum({
 })
 
 const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
-  Effect.as(
-    Effect.all([ListCourses.invalidate(), BrowseCatalogue.invalidate(), GetSharedCourse.invalidate()]),
-    Component.noop
-  )
+  Effect.as(invalidateAll(ListCourses, BrowseCatalogue, GetSharedCourse), Component.noop)
 )
 
 const BROWSER = "browser"

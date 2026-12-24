@@ -1,6 +1,5 @@
 /** The lesson with the tutor here: each exchange as it goes, and the beats of it that the stage doesn't keep. */
-import type { Agent } from "@tutor/domain"
-import type { Confidence } from "@tutor/domain"
+import type { Agent, Confidence } from "@tutor/domain"
 import type { SteerSignal } from "@tutor/domain/beat"
 import { MAX_MESSAGE } from "@tutor/core/capabilities/hosted"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"

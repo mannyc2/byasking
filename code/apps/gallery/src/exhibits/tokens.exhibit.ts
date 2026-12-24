@@ -1,3 +1,4 @@
+import { Struct } from "effect"
 import { grid, Row, row, Span, Stack, Text } from "@tutor/design-system/web"
 import { motion, radius, space, type } from "@tutor/design-system/tokens"
 import { axis, defineExhibit } from "../core/define.ts"
@@ -29,7 +30,7 @@ export const tokensTypeExhibit = defineExhibit({
   renderWeb: (h, ctx) => {
     const tone = ctx.option("tone", ["default", "quiet", "muted"])
     return Stack(h, { gap: 0 }).children(
-      (Object.keys(type) as Array<keyof typeof type>).map((role) => {
+      Struct.keys(type).map((role) => {
         const [size, lh, weight, face] = type[role]
         return h.div
           .class("g-type-row")

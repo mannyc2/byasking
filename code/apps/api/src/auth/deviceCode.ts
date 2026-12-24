@@ -56,7 +56,7 @@ const storeOver = Effect.fnUntraced(function* ({ kv }: OAuthPlatform["Service"])
 const store = Effect.flatMap(OAuthPlatform, storeOver)
 
 /** A fair pick from the alphabet per character: bytes past the last whole run of it are drawn again. */
-const userCode = Effect.gen(function* () {
+const newUserCode = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom
   const limit = 256 - (256 % ALPHABET.length)
   let code = ""
@@ -76,7 +76,7 @@ const issue = Effect.gen(function* () {
   const scopes = scopesAsked(param(yield* form, "scope"))
   if (Option.isNone(scopes)) return oauthError("invalid_scope")
   const deviceCode = Base64Url.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(32))
-  const code = yield* userCode
+  const code = yield* newUserCode
   const kv = yield* store
   const hash = yield* hashToken(deviceCode)
   const grant = {

@@ -151,16 +151,19 @@ export class SavedBeatReuse extends Context.Service<
       }: BeatRequest) {
         const beats = yield* store.findBeats({ courseId, viewer, skillId })
         const asked = query === undefined || query.trim() === "" ? null : featureHash(query)
-        const found = yield* Effect.forEach(beats, (beat) =>
-          decodePayload(beat.payload).pipe(
-            Effect.map((payload): ReadonlyArray<BeatMatch> => {
-              if (beat.version > version || (kind !== undefined && payload.kind !== kind)) return []
-              const similarity = asked === null ? 0 : cosine(asked, featureHash(payload.words))
-              return [{ beat, payload, similarity, sameVersion: beat.version === version }]
-            }),
-            // A payload from before this engine, or written by hand, isn't one it can play.
-            Effect.orElseSucceed((): ReadonlyArray<BeatMatch> => [])
-          )
+        const found = yield* Effect.forEach(
+          beats,
+          (beat) =>
+            decodePayload(beat.payload).pipe(
+              Effect.map((payload): ReadonlyArray<BeatMatch> => {
+                if (beat.version > version || (kind !== undefined && payload.kind !== kind)) return []
+                const similarity = asked === null ? 0 : cosine(asked, featureHash(payload.words))
+                return [{ beat, payload, similarity, sameVersion: beat.version === version }]
+              }),
+              // A payload from before this engine, or written by hand, isn't one it can play.
+              Effect.orElseSucceed((): ReadonlyArray<BeatMatch> => [])
+            ),
+          { concurrency: 1 }
         )
         return found.flat().toSorted(better)
       })

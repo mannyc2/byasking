@@ -1,8 +1,9 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { Facts, Meter, Notice, Pressable, Stack, Text } from "@tutor/design-system/tui"
 import type { PlanSummary } from "@tutor/core/capabilities/billing"
-import { type DateTime, Effect, Schema } from "effect"
-import { Command, Component, UiSchema } from "effect/ui"
+import { type DateTime, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
 import { GetPlan, OpenBilling } from "../../account.ts"
 import { billingAction, budgetWarning, periodEnd, planName, spendOf, standing, startsOver } from "@tutor/client/plan"
 import { Away, AwayWords, copyAddress } from "../OnTheWeb.ts"
@@ -20,7 +21,7 @@ const Message = UiSchema.TaggedEnum({
 
 const NO_BILLING = "Plans and billing aren't available from this server yet. Your plan is in the website's settings."
 
-const ReadAgain = Command.make("ReadPlanAgain", {}, () => Effect.as(GetPlan.invalidate(), Component.noop))
+const ReadAgain = readAgain("ReadPlanAgain", GetPlan)
 
 const Plan = <M>(h: OpenTui.Tags<M>, plan: PlanSummary, o: { readonly now: DateTime.Zoned }) => {
   const ends = periodEnd(plan, o.now)

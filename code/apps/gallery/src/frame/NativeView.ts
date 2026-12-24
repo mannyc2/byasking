@@ -155,7 +155,70 @@ const modalWindow = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) =>
     .class("g-ios-modal")
     .attrs({ role: "dialog", "aria-modal": "true", "data-sheet": node.props["transparent"] === true ? undefined : "" })
     .attr("tabindex", "-1")
-    .on("keydown", ({ key }) => (key === "Escape" ? sent<M>(node.handlers["requestClose"], {}) : undefined))
+    .on("keydown", (pressed) => (pressed.key === "Escape" ? sent<M>(node.handlers["requestClose"], {}) : undefined))
+
+interface DrawnParts<M> {
+  readonly key: string
+  readonly children: ReadonlyArray<View.Content<M, never>>
+  readonly isText: boolean
+  readonly insideText: boolean
+  readonly press: ReturnType<typeof pressOf<M>>
+}
+
+/** `true` and `false` as ARIA spells them, and nothing for a state the view doesn't have. */
+const ariaFlag = (flag: boolean | undefined) => (flag === undefined ? undefined : flag ? "true" : "false")
+/** Attributes that are either on or left out. */
+const ariaOn = (on: boolean) => (on ? "true" : undefined)
+
+/** What scrolls in a scroll view, in a box of its own as on a phone. */
+const scrolled = <M>(h: Html.H<M>, { props }: NativeElement<M>, children: DrawnParts<M>["children"]) => {
+  const { contentContainerStyle, horizontal } = props
+  const content = {
+    // What scrolls sideways is as wide as it needs to be.
+    ...(horizontal === true ? { flexDirection: "row", width: "max-content" } : {}),
+    ...(Predicate.isObject(contentContainerStyle) ? cssFromNative({ ...contentContainerStyle }) : {})
+  }
+  return h.div.class("g-native").style(content).children(children)
+}
+
+/** A view, a text or a scroll view, with what VoiceOver reads of it said in ARIA. */
+const drawView = <M>(
+  h: Html.H<M>,
+  node: NativeElement<M>,
+  { children, insideText, isText, key, press }: DrawnParts<M>
+) => {
+  const { accessibilityState, accessibilityValue } = node.props
+  const role = node.props["role"] ?? node.props["accessibilityRole"]
+  // The kit's link says nothing here of where it goes: it asks the app's router, which a preview doesn't have. The
+  // keyboard still stops at it, as VoiceOver does.
+  const isLink = role === "link" && press === undefined
+  // A place to put things takes a press and holds buttons of its own, so it can't be one.
+  const isButton = press !== undefined || (isPressedByPart(node) && role !== "group")
+  const base = isButton
+    ? withPartPresses(node, h.button.attr("type", "button").on("click", press ?? (() => undefined)))
+    : isLink
+      ? h.a.attr("tabindex", "0")
+      : insideText
+        ? h.span
+        : h.div
+  const pressed = pressedOpacity(node)
+  const value = Predicate.hasProperty(accessibilityValue, "text") ? accessibilityValue.text : undefined
+  const isScroll = node.tag === "scroll"
+  return base
+    .key(key)
+    .class("g-native", isText && "g-native-text", isScroll && "g-native-scroll")
+    .class(node.props["numberOfLines"] === 1 && "g-native-line")
+    .attr("role", isButton ? pressedRoles.get(role) : roles.get(role))
+    .attr("aria-label", !isButton && role === undefined ? undefined : wordsOf(node.props["accessibilityLabel"]))
+    .attr(valued.has(role) ? "aria-valuetext" : "aria-description", wordsOf(value ?? node.props["accessibilityHint"]))
+    .attr("aria-checked", ariaFlag(flagOf(accessibilityState, "checked")))
+    .attr("aria-expanded", ariaFlag(flagOf(accessibilityState, "expanded")))
+    .attr("aria-hidden", ariaOn(node.props["accessibilityElementsHidden"] === true))
+    .attr("aria-disabled", ariaOn(flagOf(accessibilityState, "disabled") === true))
+    .attrs(selectedAttrs(role, isButton, flagOf(accessibilityState, "selected")))
+    .style({ ...cssFromNative(node.props, notStyle), ...(pressed === undefined ? {} : { "--pressed": pressed }) })
+    .children(isScroll ? scrolled(h, node, children) : children)
+}
 
 const draw = <M>(
   h: Html.H<M>,
@@ -176,45 +239,7 @@ const draw = <M>(
   const press = pressOf(node)
   const children = node.children.map((child, i) => draw(h, child, isText, `native-${i}`))
   if (node.tag === "modal") return modalWindow(h, node, key).children(children)
-  const { accessibilityState, accessibilityValue, contentContainerStyle } = node.props
-  const role = node.props["role"] ?? node.props["accessibilityRole"]
-  // The kit's link says nothing here of where it goes: it asks the app's router, which a preview doesn't have. The
-  // keyboard still stops at it, as VoiceOver does.
-  const isLink = role === "link" && press === undefined
-  // A place to put things takes a press and holds buttons of its own, so it can't be one.
-  const isButton = press !== undefined || (isPressedByPart(node) && role !== "group")
-  const base = isButton
-    ? withPartPresses(node, h.button.attr("type", "button").on("click", press ?? (() => undefined)))
-    : isLink
-      ? h.a.attr("tabindex", "0")
-      : insideText
-        ? h.span
-        : h.div
-  const pressed = pressedOpacity(node)
-  const selected = flagOf(accessibilityState, "selected")
-  const checked = flagOf(accessibilityState, "checked")
-  const expanded = flagOf(accessibilityState, "expanded")
-  const value = Predicate.hasProperty(accessibilityValue, "text") ? accessibilityValue.text : undefined
-  const view = base
-    .key(key)
-    .class("g-native", isText && "g-native-text", node.tag === "scroll" && "g-native-scroll")
-    .class(node.props["numberOfLines"] === 1 && "g-native-line")
-    .attr("role", isButton ? pressedRoles.get(role) : roles.get(role))
-    .attr("aria-label", !isButton && role === undefined ? undefined : wordsOf(node.props["accessibilityLabel"]))
-    .attr(valued.has(role) ? "aria-valuetext" : "aria-description", wordsOf(value ?? node.props["accessibilityHint"]))
-    .attr("aria-checked", checked === undefined ? undefined : checked ? "true" : "false")
-    .attr("aria-expanded", expanded === undefined ? undefined : expanded ? "true" : "false")
-    .attr("aria-hidden", node.props["accessibilityElementsHidden"] === true ? "true" : undefined)
-    .attr("aria-disabled", flagOf(accessibilityState, "disabled") === true ? "true" : undefined)
-    .attrs(selectedAttrs(role, isButton, selected))
-    .style({ ...cssFromNative(node.props, notStyle), ...(pressed === undefined ? {} : { "--pressed": pressed }) })
-  if (node.tag !== "scroll") return view.children(children)
-  const content = {
-    // What scrolls sideways is as wide as it needs to be.
-    ...(node.props["horizontal"] === true ? { flexDirection: "row", width: "max-content" } : {}),
-    ...(Predicate.isObject(contentContainerStyle) ? cssFromNative({ ...contentContainerStyle }) : {})
-  }
-  return view.children(h.div.class("g-native").style(content).children(children))
+  return drawView(h, node, { key, children, isText, insideText, press })
 }
 
 /** The HTML for a view built with the native `h`. */

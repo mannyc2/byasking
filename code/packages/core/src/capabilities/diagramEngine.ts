@@ -131,7 +131,7 @@ export class DiagramEngine extends Context.Service<
             ? { ...raw, title }
             : raw
         const checked = Diagram.check(diagram, input)
-        const model = Result.getOrElse(checked, () => Diagram.salvage(diagram, input).model)
+        const model: unknown = Result.getOrElse(checked, (): unknown => Diagram.salvage(diagram, input).model)
         const drawn = yield* look(diagram, model)
         const problems = dedupeProblems([
           ...read.success.problems,
@@ -189,7 +189,7 @@ export class DiagramEngine extends Context.Service<
         const { diagram, model } = decoded(body)
         return look(
           diagram,
-          Result.getOrElse(model, () => Diagram.salvage(diagram, body.model).model)
+          Result.getOrElse(model, (): unknown => Diagram.salvage(diagram, body.model).model)
         )
       }
 

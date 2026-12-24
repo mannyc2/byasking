@@ -1,5 +1,5 @@
 import * as Ios from "@tutor/design-system/native"
-import { Pressable, Text } from "@tutor/design-system/web"
+import * as Web from "@tutor/design-system/web"
 import type { AuthCardOptions } from "@tutor/ui/account/logic"
 import * as IosAccount from "@tutor/ui/account/native"
 import { AuthCard } from "@tutor/ui/account/web"
@@ -95,8 +95,11 @@ export const authCardExhibit = defineExhibit({
     AuthCard(
       h,
       card(ctx),
-      h.div.children(ctx.state === "refused" && StatusLine(h, refused), Pressable(h, next(ctx)).class("c-auth-submit")),
-      { foot: Text(h, { role: "small", tone: "quiet" }).children(terms) }
+      h.div.children(
+        ctx.state === "refused" && StatusLine(h, refused),
+        Web.Pressable(h, next(ctx)).class("c-auth-submit")
+      ),
+      { foot: Web.Text(h, { role: "small", tone: "quiet" }).children(terms) }
     ),
   renderNative: (h, ctx) =>
     IosAccount.AuthCard(

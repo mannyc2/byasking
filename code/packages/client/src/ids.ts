@@ -13,7 +13,9 @@ const randomBytes = (size: number): Effect.Effect<ReadonlyArray<number>> => {
     return Effect.sync(() => Array.from(system.getRandomValues(new Uint8Array(size))))
   }
   // Half-open: 256 isn't a byte.
-  return Effect.forEach(Array.from({ length: size }), () => Random.nextIntBetween(0, 256, { halfOpen: true }))
+  return Effect.forEach(Array.from({ length: size }), () => Random.nextIntBetween(0, 256, { halfOpen: true }), {
+    concurrency: 1
+  })
 }
 
 const hex = (bytes: ReadonlyArray<number>) => bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("")

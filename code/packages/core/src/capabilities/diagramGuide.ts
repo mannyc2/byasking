@@ -27,7 +27,7 @@ const advised = (types: ReadonlyArray<{ readonly type: string; readonly use: str
 
 const exampleOf = (folder: DiagramTypeName) => {
   const diagram = diagramOf(folder)
-  const example = diagram.guide.example
+  const example: unknown = diagram.guide.example
   return { model: encodeModel(diagram, example), mermaid: Mermaid.write(codecOf(folder))(example).text }
 }
 

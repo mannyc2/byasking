@@ -4,6 +4,7 @@ import { Console, Effect, Layer } from "effect"
 import { CliError } from "effect/cli"
 import { Launcher, runArgs } from "./commands.ts"
 import { ApiLive } from "./layers.ts"
+import { argv } from "./node.ts"
 import { PlatformLive } from "./platform.ts"
 
 const LauncherLive = Layer.effect(
@@ -18,7 +19,7 @@ const LauncherLive = Layer.effect(
   }))
 )
 
-runArgs(process.argv.slice(2)).pipe(
+runArgs(argv.slice(2)).pipe(
   // @effect-diagnostics-next-line strictEffectProvide:off -- where the command starts
   Effect.provide(Layer.merge(ApiLive, LauncherLive).pipe(Layer.provideMerge(PlatformLive))),
   // A failure is one line, and 1 for the shell. Effect has already shown what's wrong with the arguments.

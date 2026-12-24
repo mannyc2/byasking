@@ -16,6 +16,7 @@ import { Sandbox } from "../landing/sandbox.web.ts"
 import { Surface } from "../landing/surfaces.logic.ts"
 import { OPEN_SOURCE } from "../landing/trust.logic.ts"
 import { TrustSection } from "../landing/trustSection.ts"
+import { copyText } from "../services/clipboard.ts"
 import { AppRoute, Jurisdiction, signInHref } from "../routes.ts"
 
 const Message = UiSchema.TaggedEnum({
@@ -53,7 +54,7 @@ const siteOrigin = (): string => {
 
 /** `switch`, so a second copy starts its own two seconds instead of losing them to the first one's. */
 const Copy = Command.make("CopyText", { args: { text: Schema.String }, mode: "switch" }, ({ text }) =>
-  Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(text)).pipe(
+  copyText(text).pipe(
     Effect.match({ onSuccess: () => Message.Copied({ text }), onFailure: () => Message.FailedCopy() })
   )
 )

@@ -5,6 +5,7 @@
  *
  *   <html data-theme="light">   (light when absent; "dark" on request; "system" follows the system)
  */
+import { Struct } from "effect"
 import { gridMins } from "./options/layout.ts"
 import { actionCss } from "./styles/action.ts"
 import { fieldsCss } from "./styles/fields.ts"
@@ -16,7 +17,6 @@ import {
   elevation,
   font,
   inkAt,
-  type InkStrength,
   inkStrength,
   layout,
   motion,
@@ -32,7 +32,7 @@ import {
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).replace(/([a-z])(\d)/g, "$1$2")
 
-const inkStrengths = Object.keys(inkStrength) as ReadonlyArray<InkStrength>
+const inkStrengths = Struct.keys(inkStrength)
 
 /** The action's ink at a strength, as `#RRGGBBAA`: a wash behind a row under the pointer, or behind what's current. */
 const washAt = (theme: Theme, strength: number) =>
@@ -46,8 +46,8 @@ const themeVars = (theme: Theme): string =>
   [
     ...Object.entries(theme.neutral).map(([k, v]) => `--n-${kebab(k)}: ${v};`),
     ...inkStrengths.map((k) => `--ink-${k}: ${inkAt(theme, k)};`),
-    ...Object.entries(theme.signal).flatMap(([k, hue]) =>
-      Object.entries(hue as Record<string, string>).map(([part, v]) => `--sig-${kebab(k)}-${part}: ${v};`)
+    ...Struct.keys(theme.signal).flatMap((kind) =>
+      Struct.keys(theme.signal[kind]).map((part) => `--sig-${kebab(kind)}-${part}: ${theme.signal[kind][part]};`)
     ),
     ...Object.entries(elevation[theme.name]).map(([k, v]) => `--sh-${k}: ${v};`),
     `--wash: ${washAt(theme, theme.name === "light" ? 0.04 : 0.06)};`,

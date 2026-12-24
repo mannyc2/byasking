@@ -10,8 +10,7 @@ import * as OT from "@opentui/core"
 import type { Renderer } from "effect/ui"
 import { keyboard } from "./keyboard.ts"
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Node = any
+type Node = OT.BaseRenderable
 type Host = Renderer.Host<Node>
 
 export interface TerminalHost {
@@ -37,7 +36,7 @@ const childrenOf = (node: OT.BaseRenderable): ReadonlyArray<OT.BaseRenderable> =
 export const terminalHost = (renderer: OT.CliRenderer, base: Host, first: Palette): TerminalHost => {
   const state = { palette: first }
   const roles = new WeakMap<object, Map<string, unknown>>()
-  const lifted = new Map<OT.BoxRenderable, Lifted>()
+  const lifted = new Map<Node, Lifted>()
   const anchors = new WeakMap<object, OT.BoxRenderable>()
 
   const real = (node: Node): Node => lifted.get(node)?.card ?? node
@@ -61,7 +60,7 @@ export const terminalHost = (renderer: OT.CliRenderer, base: Host, first: Palett
 
   /** A box has one fill in OpenTUI. This gives it a second, for while it has the keyboard. */
   const fills = new WeakMap<object, { rest: unknown; focused: unknown }>()
-  const fillOf = (node: OT.BoxRenderable) => {
+  const fillOf = (node: Node) => {
     const known = fills.get(node)
     if (known !== undefined) return known
     const fill: { rest: unknown; focused: unknown } = { rest: "transparent", focused: undefined }
@@ -74,13 +73,20 @@ export const terminalHost = (renderer: OT.CliRenderer, base: Host, first: Palett
   const openLayers = () => [...lifted.values()].filter(({ scrim }) => scrim.parent !== null && scrim.visible)
   const keys = keyboard(renderer, () => openLayers().at(-1)?.scrim ?? renderer.root)
 
+  const boxOf = (tag: string, props: Readonly<Record<string, unknown>>) => {
+    const node = base.createElement(tag, props)
+    if (node instanceof OT.BoxRenderable) return node
+    // Only boxes open over the page: the design system gives `OVERLAY` to nothing else.
+    throw new TypeError(`A <${tag}> can't open over the page.`)
+  }
+
   /** The page keeps an empty box where the overlay was written, so the order of what's around it holds. */
   const lift = (tag: string, props: Readonly<Record<string, unknown>>): OT.BoxRenderable => {
-    const anchor: OT.BoxRenderable = base.createElement("box", {})
+    const anchor = boxOf("box", {})
     anchor.position = "absolute"
-    const card: OT.BoxRenderable = base.createElement(tag, props)
+    const card = boxOf(tag, props)
     const side = props[OVERLAY] === "side"
-    const scrim: OT.BoxRenderable = Object.assign(base.createElement("box", {}), {
+    const scrim = Object.assign(boxOf("box", {}), {
       position: "absolute",
       left: 0,
       top: 0,
@@ -105,7 +111,7 @@ export const terminalHost = (renderer: OT.CliRenderer, base: Host, first: Palett
 
   const create: Host["createElement"] = (tag, props, parent) => {
     if (props[OVERLAY] !== undefined) return lift(tag, props)
-    const node: Node = base.createElement(tag, props, parent)
+    const node = base.createElement(tag, props, parent)
     if (props[FOCUS_FILL] !== undefined) fillOf(node).rest = props["backgroundColor"] ?? "transparent"
     if (node instanceof OT.ScrollBoxRenderable) dressScroller(node)
     return node
@@ -146,7 +152,7 @@ export const terminalHost = (renderer: OT.CliRenderer, base: Host, first: Palett
       base.remove(node)
     },
     parentOf: (node) => {
-      const parent: Node = base.parentOf(node)
+      const parent = base.parentOf(node)
       return parent === undefined ? undefined : (anchors.get(parent) ?? parent)
     },
     visible: (node) => base.visible?.(real(node)) ?? true,

@@ -1,44 +1,11 @@
-/**
- * Our own tutor's turns, as the page hears them: `take_turn` answers with Server-Sent Events, one for each thing the
- * tutor says, does or shows.
- */
-import { TakeTurn } from "@tutor/core/capabilities/hosted"
-import { ApiClient, asApiFailed } from "@tutor/core/client"
+/** Where the page's turns with our own tutor run, and the Command that starts one. */
+import type { TakeTurn } from "@tutor/core/capabilities/hosted"
+import { hostedTurn, TurnLost } from "@tutor/client/hostedTurn"
+import { ApiClient } from "@tutor/core/client"
 import { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { CourseId, SessionHandle } from "@tutor/domain"
-import { Context, Effect, Layer, Option, Schema, Stream } from "effect"
-import * as Sse from "effect/encoding/Sse"
-import { HttpClientResponse } from "effect/http"
+import { Context, Effect, Layer, Schema, type Stream } from "effect"
 import { Command } from "effect/ui"
-
-/** The turn never started, or broke off before it said how it ended. 0 is no answer, or one that stopped. */
-export class TurnLost extends Schema.TaggedError<TurnLost, { readonly brand: unique symbol }>()("TurnLost", {
-  status: Schema.Int
-}) {}
-
-/** Longer than the server lets any one call of the tutor's take. A stream that's quiet for this long is gone. */
-const QUIET = "90 seconds"
-
-const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(AgentStreamEvent))
-const isLast = ({ _tag }: AgentStreamEvent) => _tag === "Done" || _tag === "Failed"
-const brokeOff = Stream.fail(new TurnLost({ status: 0 }))
-
-/**
- * A response's bytes as the turn's events, up to the one that ends it. An event this page can't read is from a newer
- * server, and it's passed over. Bytes that end, break or go quiet before that fail with status 0.
- */
-export const turnEvents = (bytes: Stream.Stream<Uint8Array, unknown>): Stream.Stream<AgentStreamEvent, TurnLost> =>
-  bytes.pipe(
-    Stream.decodeText(),
-    // @effect-diagnostics-next-line unstableApiUsage:off
-    Stream.pipeThroughChannel(Sse.decode()),
-    Stream.mapError(() => new TurnLost({ status: 0 })),
-    Stream.timeoutOrElse({ duration: QUIET, orElse: () => brokeOff }),
-    Stream.map(({ data }) => Option.toArray(decodeEvent(data))),
-    Stream.flattenIterable,
-    Stream.concat(brokeOff),
-    Stream.takeUntil(isLast)
-  )
 
 /** Where a turn runs. `layerHttp` is the real one. */
 export class HostedTurns extends Context.Service<
@@ -50,17 +17,7 @@ export class HostedTurns extends Context.Service<
 >()("@tutor/web/session/agentStream/HostedTurns") {
   static readonly layerHttp = Layer.effect(
     HostedTurns,
-    Effect.map(ApiClient, (client) => ({
-      turn: (payload) =>
-        // The events are read here and not by the client, which would end the turn at one it didn't know.
-        client.write.take_turn({ payload, responseMode: "response-only" }).pipe(
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          asApiFailed,
-          Effect.mapError(({ status }) => new TurnLost({ status })),
-          Effect.map(({ stream }) => turnEvents(stream)),
-          Stream.unwrap
-        )
-    }))
+    Effect.map(ApiClient, (client) => ({ turn: (request) => hostedTurn(client, request) }))
   ).pipe(Layer.provide(ApiClient.layer))
 }
 

@@ -3,6 +3,7 @@
  * course and by kind. The filters live in the route, so a link opens History
  * filtered, and they wait behind one button, as a phone has room for.
  */
+import { invalidateAll } from "@tutor/client/readAgain"
 import { Native } from "@effect/ui-native"
 import { filtersAfter, HistoryLogic, HistoryMessage, historyParts } from "@tutor/client/history"
 import { GetHistory, ListCourses, ReadsLive } from "@tutor/client/reads"
@@ -12,7 +13,8 @@ import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { swap } from "../navigation.ts"
-import { courseLinks, IosRoute } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { IosRoute } from "../routes.ts"
 import { felt, PlayHaptic } from "../services/haptics.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 
@@ -23,7 +25,7 @@ const ScreenMessage = UiSchema.TaggedEnum({
 })
 
 const Refresh = Command.make("RefreshHistory", {}, () =>
-  Effect.as(Effect.all([GetHistory.invalidate(), ListCourses.invalidate()]), ScreenMessage.Refreshed())
+  Effect.as(invalidateAll(GetHistory, ListCourses), ScreenMessage.Refreshed())
 )
 
 /** The filters go in the route, so a link keeps them. The screen stays as it was: same entry, same key. */

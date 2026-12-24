@@ -21,16 +21,19 @@ export const textVectorsFrom = Layer.effect(
       embedder.embed(texts).pipe(Effect.mapError((cause) => new VectorIndexFailed({ cause })))
     return TextVectors.of({
       upsert: Effect.fn("TextVectors.upsert")(function* (items) {
-        yield* Effect.forEach(Arr.chunksOf(items, BATCH), (batch) =>
-          Effect.flatMap(embed(batch.map(({ text }) => text)), (vectors) =>
-            index.upsert(
-              Arr.zipWith(batch, vectors, ({ id, textKey }, values) => ({
-                id,
-                values,
-                metadata: { kind: "chunk" as const, textKey, model }
-              }))
-            )
-          )
+        yield* Effect.forEach(
+          Arr.chunksOf(items, BATCH),
+          (batch) =>
+            Effect.flatMap(embed(batch.map(({ text }) => text)), (vectors) =>
+              index.upsert(
+                Arr.zipWith(batch, vectors, ({ id, textKey }, values) => ({
+                  id,
+                  values,
+                  metadata: { kind: "chunk" as const, textKey, model }
+                }))
+              )
+            ),
+          { concurrency: 1 }
         )
         return "embedded" as const
       }),

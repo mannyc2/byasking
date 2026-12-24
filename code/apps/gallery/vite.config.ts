@@ -14,7 +14,7 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
-    rollupOptions: {
+    rolldownOptions: {
       treeshake: {
         // Our packages' modules only declare things. Knowing that, the bundler gives a frame the overlays its own
         // exhibit draws, and not every one that shares an index with it. Other packages say for themselves.

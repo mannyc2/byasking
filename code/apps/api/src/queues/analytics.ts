@@ -42,7 +42,7 @@ export const analyticsSinkR2 = Layer.effect(
               const lines = onDay.map((fact) => `${encodeLine(fact)}\n`).join("")
               yield* files.put(`facts/day=${day}/${name}.ndjson`, lines)
             }),
-          { discard: true }
+          { concurrency: 1, discard: true }
         )
       })
     }

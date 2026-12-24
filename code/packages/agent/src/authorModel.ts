@@ -67,7 +67,7 @@ export const makeAuthorModel = Effect.gen(function* () {
         )
       )
     return yield* work({ ask, again: grant.charge("turn") }).pipe(
-      // oxlint-disable-next-line effecttsgo/strict-effect-provide -- the model is the grant's, so it can't come from a layer
+      // @effect-diagnostics-next-line strictEffectProvide:off -- the model is the grant's, so it can't come from a layer
       Effect.provide(grant.model),
       Effect.timeout(AUTHOR_TIMEOUT),
       Effect.mapError(grant.refine),

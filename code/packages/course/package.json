@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@effect/sql-d1": "4.2.1",
-    "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
+    "@tutor/d1": "workspace:*",
     "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",

@@ -46,17 +46,33 @@ const specOverrides: Array<OxlintOverride> = (effect?.overrides ?? []).map((over
 
 export default defineConfig({
   extends: [strict],
+  plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
+  options: { reportUnusedDisableDirectives: "error" },
   categories: { correctness: "error" },
-  ignorePatterns: ["vendor/**"],
+  ignorePatterns: ["vendor/**", "**/drizzle/migrations.js"],
   rules: {
     ...specRules,
+    "eslint/complexity": ["error", { max: 20 }],
+    "eslint/eqeqeq": "error",
+    "eslint/max-depth": ["error", { max: 4 }],
+    // A view and the parts it draws each take the builders they draw with as `h`.
+    "eslint/no-shadow": ["error", { allow: ["h"] }],
     "eslint/no-var": "error",
     "eslint/prefer-const": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
     "typescript/ban-ts-comment": "error",
+    "typescript/no-deprecated": "error",
     "typescript/no-explicit-any": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-non-null-assertion": "error",
-    "typescript/no-unnecessary-type-assertion": "error"
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: true }]
   },
   overrides: [
     {
@@ -67,7 +83,27 @@ export default defineConfig({
     {
       // Tests read untyped JSON answers, and one that asserts something missing is there fails, as it should.
       files: ["**/test/**/*.ts"],
-      rules: { "typescript/no-explicit-any": "off", "typescript/no-non-null-assertion": "off" }
+      rules: {
+        "eslint/complexity": "off",
+        "eslint/no-shadow": "off",
+        "typescript/no-explicit-any": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      // Node and Bun tooling. The Workers types, which the whole repo reads, call Node's globals `any`.
+      files: ["scripts/**/*.ts", "**/dev/preload.js"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
     },
     ...specOverrides
   ]

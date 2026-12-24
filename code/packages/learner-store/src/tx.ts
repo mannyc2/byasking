@@ -65,13 +65,11 @@ export interface WriteResult<A> {
 
 export type WriteError = DbError | IdempotencyConflict | RateLimited | QuotaExceeded
 
+const isRefusal = Schema.is(Schema.Union([IdempotencyConflict, RateLimited, QuotaExceeded]))
+
 /** Settles a write for a port: storage failures die, and what the write boundary refuses is a `WriteRefused`. */
 export const refusing = <A, E, R>(write: Effect.Effect<A, E | WriteError, R>): Effect.Effect<A, E | WriteRefused, R> =>
-  Effect.mapError(dieOnDbError(write), (error) =>
-    error instanceof IdempotencyConflict || error instanceof RateLimited || error instanceof QuotaExceeded
-      ? new WriteRefused({ reason: error })
-      : error
-  )
+  Effect.mapError(dieOnDbError(write), (error) => (isRefusal(error) ? new WriteRefused({ reason: error }) : error))
 
 /** The part of the log a read looks at. Most look at none of it: the projection answers them. */
 export type LogRead = Effect.Effect<ReadonlyArray<EventRecord>, DbError>

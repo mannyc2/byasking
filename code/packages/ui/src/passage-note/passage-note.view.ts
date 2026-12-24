@@ -1,8 +1,14 @@
 import type { Content, Kit } from "../kit/kit.ts"
 import { noteEditor, noteMenu, type PassageNoteOptions, PassageNoteState } from "./passage-note.logic.ts"
 
+/**
+ * The parts a note is drawn with. `Passage` is itself a part of every surface's kit and draws notes, so a note binds
+ * only these, and never asks for the whole kit it's part of.
+ */
+export type NoteKit<M> = Pick<Kit<M>, "surface" | "Block" | "ItemMenu" | "Pressable" | "Row" | "Stack" | "TextField">
+
 /** The learner's note. Saved, each surface draws it with the dashed outline of everything that's theirs. */
-export const PassageNote = <M>(Ui: Kit<M>, o: PassageNoteOptions<M>, saved: (text: string) => Content<M>) =>
+export const PassageNote = <M>(Ui: NoteKit<M>, o: PassageNoteOptions<M>, saved: (text: string) => Content<M>) =>
   PassageNoteState.match(o.state, {
     Editing: ({ draft }) => {
       const { actions, field } = noteEditor(o, draft)

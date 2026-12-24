@@ -121,20 +121,21 @@ code/
   skills/socratic-tutor/SKILL.md
 ```
 
-Thirteen packages and seven apps in all. `packages/course` and `packages/agent` were filled in Wave 3. `packages/media`, `packages/billing`, `apps/tui`, `apps/ios` and `apps/e2e` were filled in Wave 4. The terminal app replaces the `apps/cli` once planned.
+Fourteen packages and seven apps in all. `packages/course` and `packages/agent` were filled in Wave 3. `packages/media`, `packages/billing`, `apps/tui`, `apps/ios` and `apps/e2e` were filled in Wave 4. The terminal app replaces the `apps/cli` once planned.
 
 ### What may import what
 
-`scripts/lint.ts` enforces this table. A package imports only what is listed against it.
+`LAYERS` in `code/scripts/lint/boundaries.ts` holds the current list, which `pnpm lint:arch` enforces. This table is its outline. A package imports only what is listed against it.
 
 | Package | May import |
 | --- | --- |
-| `domain`, `design-system` | None of ours |
+| `domain`, `design-system`, `d1` | None of ours |
 | `scheduler`, `capability` | `domain` |
 | `diagram` | `domain`, `design-system` |
 | `core` | `domain`, `capability`, `scheduler`, `diagram` |
 | `learner-store` | `domain`, `capability`, `core`, `scheduler`, `diagram` |
-| `auth`, `course` | `domain`, `capability`, `core` |
+| `auth`, `billing` | `domain`, `capability`, `core`, `d1` |
+| `course` | `domain`, `capability`, `core`, `d1`, `diagram` |
 | `agent` | `domain`, `capability`, `core`, `scheduler`, `diagram` |
 | `ui` | `domain`, `design-system`, `diagram` |
 | `apps/api` | `domain`, `capability`, `core`, `scheduler`, `learner-store`, `auth`, `course`, `agent`, `diagram`, `ui` |
@@ -142,7 +143,7 @@ Thirteen packages and seven apps in all. `packages/course` and `packages/agent` 
 | `apps/gallery` | `domain`, `design-system`, `diagram`, `ui` |
 | `apps/infra` | `api`, `web` |
 
-Six rules run in `pnpm lint:arch`:
+Nine rules run in `pnpm lint:arch`. Each family is a file in `code/scripts/lint`:
 
 - `no-cross-layer-imports` keeps the table above.
 - `no-core-adapters` keeps Cloudflare, Alchemy, SQL and HTTP out of the pure core.
@@ -150,6 +151,11 @@ Six rules run in `pnpm lint:arch`:
 - `no-browser-server-imports` keeps server modules out of the browser build.
 - `logic-has-no-host` keeps a component's `*.logic.ts` free of anything that draws, so every surface can use it.
 - `separator` fails visible text that joins two values with a mark such as a middle dot (design system decision 14).
+- `no-eyebrow` fails a small or quiet line standing over a heading.
+- `cast-says-why` asks for a `// SAFETY:` comment over `as unknown as T`, `as object as T` and `as never`, which switch the type checker off.
+- `workspace-dependencies` fails a `package.json` that lists a workspace package it never imports, or leaves out one it does.
+
+`pnpm lint:oxlint` runs Oxlint with types, and the Effect diagnostics. Among them: nothing typed `any` is used outside tests, no import cycles, every `Effect.forEach` or `Effect.all` over many things says its concurrency, and a function's complexity stays at 20 or under. An exception to an Effect diagnostic is written `// @effect-diagnostics-next-line <rule>:off -- why`, which `pnpm check:effect` reads too. An `oxlint-disable` comment isn't enough there.
 
 `effect/Data` is allowed inside a package, for internal unions and value-equality keys such as `SkillKey`. Anything that is stored, sent or crosses a boundary uses `Schema`: `Schema.TaggedError` for errors, `Schema.TaggedUnion` for events and live changes, `UiSchema.TaggedEnum` for UI messages. This replaces the ban of 2026-12-16.
 

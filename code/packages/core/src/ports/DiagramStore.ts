@@ -71,9 +71,11 @@ export type ShowRefusal = UnknownCourse | UnknownSkill | SessionClosed | WriteRe
 export type PatchRefusal = UnknownDiagram | SessionClosed | StaleDiagramRevision | WriteRefused
 export type ActionRefusal = UnknownDiagram | SessionClosed | InvalidBoardAction | WriteRefused
 
+const isQuotaExceeded = Schema.is(QuotaExceeded)
+
 /** A diagram quota the domain refused is a refused write, as every store reports one. */
 const refusingQuota = <A, E>(decided: Result.Result<A, E | QuotaExceeded>): Result.Result<A, E | WriteRefused> =>
-  Result.mapError(decided, (error) => (error instanceof QuotaExceeded ? new WriteRefused({ reason: error }) : error))
+  Result.mapError(decided, (error) => (isQuotaExceeded(error) ? new WriteRefused({ reason: error }) : error))
 
 /**
  * One learner's diagrams, bound to the caller like `LearnerStore`. Each write decides on the learner's projection,
@@ -240,9 +242,9 @@ const rowsInMemory = Effect.gen(function* () {
           input: yield* Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(input))(value)),
           output: Schema.toCodecJson(output),
           decide: (before) =>
-            Result.map(decide(seen, before), ({ answer, events }) => ({
-              change: LearnerChange.Append({ events }),
-              reply: () => answer
+            Result.map(decide(seen, before), (decided) => ({
+              change: LearnerChange.Append({ events: decided.events }),
+              reply: () => decided.answer
             }))
         })
         yield* keep(answer)

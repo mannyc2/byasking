@@ -56,7 +56,7 @@ export const recordAnswer = defineContract("record_answer", {
  */
 export const RecordAnswerLive = recordAnswer.layer(
   Effect.map(
-    Effect.all([DecisionGrader, UsageMeter]),
+    Effect.all([DecisionGrader, UsageMeter], { concurrency: 1 }),
     ([grader, meter]) =>
       (input: RecordAnswer) =>
         Effect.gen(function* () {

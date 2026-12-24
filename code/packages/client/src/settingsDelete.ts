@@ -1,8 +1,9 @@
 /** Deleting the account. All but the view. */
+import { readAgain } from "./readAgain.ts"
 import { type AccountStatus, DELETION_GRACE_DAYS } from "@tutor/core/capabilities/account"
 import { Instant } from "@tutor/core/views"
 import { type DeleteAccountState } from "@tutor/ui/account/logic"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetAccountStatus, GetMe } from "./reads.ts"
@@ -31,9 +32,7 @@ const Step = Schema.TaggedUnion({
 })
 const DeleteModel = Schema.Struct({ step: Step, error: Schema.NullOr(Schema.String), working: Schema.Boolean })
 
-const ReadAccount = Command.make("ReadAccountAgain", {}, () =>
-  Effect.as(Effect.all([GetAccountStatus.invalidate(), GetMe.invalidate()]), Component.noop)
-)
+const ReadAccount = readAgain("ReadAccountAgain", GetAccountStatus, GetMe)
 
 /** When a deletion that is waiting goes through, or null when none is. */
 const purgeOf = ({ deleteAfter, status }: AccountStatus) => (status === "deleting" ? deleteAfter : null)

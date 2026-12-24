@@ -2,6 +2,7 @@
  * A course's cover: one geometric figure on one flat pigment, picked by its title, so a course looks the same wherever
  * it's drawn and nobody has to choose a picture. Every shape is a box or a disc, which is all iOS can draw without SVG.
  */
+import { Struct } from "effect"
 import { type PigmentName, pigments } from "@tutor/design-system/tokens"
 
 /** `small` sits beside a line of text, `regular` in a row, `large` in a header. `cover` fills its box, cropped. */
@@ -89,10 +90,8 @@ export const figures = {
 } as const satisfies Record<string, ReadonlyArray<EmblemShape>>
 export type FigureName = keyof typeof figures
 
-// SAFETY: `Object.keys` gives back the keys of the literal above, in order.
-const figureNames = Object.keys(figures) as ReadonlyArray<FigureName>
-// SAFETY: the same, for the pigments.
-const pigmentNames = Object.keys(pigments) as ReadonlyArray<PigmentName>
+const figureNames = Struct.keys(figures)
+const pigmentNames = Struct.keys(pigments)
 
 /** Picked so that the courses in our own shop window each have a cover of their own. */
 const SEED = 955634

@@ -31,7 +31,10 @@ export const revokeAllGrants = Effect.fn("revokeAllGrants")(function* (
   userId: string
 ) {
   const grants = yield* allGrantsOf(oauth, userId)
-  yield* Effect.forEach(grants, ({ id }) => Effect.promise(() => oauth.revokeGrant(id, userId)), { discard: true })
+  yield* Effect.forEach(grants, ({ id }) => Effect.promise(() => oauth.revokeGrant(id, userId)), {
+    concurrency: 1,
+    discard: true
+  })
   return grants.length
 })
 

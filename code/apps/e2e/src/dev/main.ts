@@ -36,7 +36,6 @@ const serve = Effect.gen(function* () {
     )
   }).pipe(
     Effect.scoped,
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- this is the entry point, and the layers need its port
     Effect.provide([services, NodeHttpServer.layer(() => createServer(), { port, host: "127.0.0.1" })])
   )
 })

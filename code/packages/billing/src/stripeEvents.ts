@@ -42,7 +42,7 @@ const Invoice = Schema.Struct({
   parent: maybe(Schema.Struct({ subscription_details: maybe(Schema.Struct({ subscription: maybe(Ref) })) }))
 })
 
-const event = <const T extends string, S extends Schema.Constraint>(type: T, object: S) =>
+const eventOf = <const T extends string, S extends Schema.Constraint>(type: T, object: S) =>
   Schema.Struct({
     id: Schema.String,
     type: Schema.Literal(type),
@@ -51,10 +51,10 @@ const event = <const T extends string, S extends Schema.Constraint>(type: T, obj
   })
 /** The four events that change a plan. */
 export const PlanEvent = Schema.Union([
-  event("checkout.session.completed", CheckoutSession),
-  event("customer.subscription.updated", StripeSubscription),
-  event("customer.subscription.deleted", StripeSubscription),
-  event("invoice.payment_failed", Invoice)
+  eventOf("checkout.session.completed", CheckoutSession),
+  eventOf("customer.subscription.updated", StripeSubscription),
+  eventOf("customer.subscription.deleted", StripeSubscription),
+  eventOf("invoice.payment_failed", Invoice)
 ])
 export type PlanEvent = typeof PlanEvent.Type
 

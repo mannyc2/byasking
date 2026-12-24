@@ -18,9 +18,9 @@ import {
   decideSteerSession,
   decideSubmitAnswer,
   decideUpdateStage,
-  pressable,
   type StageState
 } from "../src/deciders/stage.ts"
+import { pressable } from "../src/scene.ts"
 import { SessionHandle, SkillId } from "../src/ids.ts"
 import { a, b, course, day, failureOf, session, uuid } from "./fixtures.ts"
 

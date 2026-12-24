@@ -5,6 +5,7 @@ import { SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { ApiClient } from "@tutor/core/client"
 import { CourseId, EventId, Level, SessionHandle, SkillId } from "@tutor/domain"
+import { toldTurn } from "@tutor/client/hostedTurn"
 import {
   BrowseCatalogue,
   CatalogueLive,
@@ -26,7 +27,6 @@ import { Query, Renderer } from "effect/ui"
 import { Auth, CredentialStore } from "../../tui/src/auth.ts"
 import { KeptFiles, Server } from "../../tui/src/config.ts"
 import { layerTutorHttp } from "../../tui/src/http.ts"
-import { HostedTutor } from "../../tui/src/turn.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
@@ -55,7 +55,7 @@ const http = Layer.succeed(
 const noRefs = Renderer.Refs.of({ lookup: () => Effect.succeedNone })
 const kept = Layer.mergeAll(http, Server.layerAt(ORIGIN), KeptFiles.layerMemory())
 const auth = Auth.layer.pipe(Layer.provideMerge(CredentialStore.layer), Layer.provideMerge(kept))
-const terminal = Layer.mergeAll(ReadsLive, GetHistory.layer, CatalogueLive, LevelsLive, HostedTutor.layer).pipe(
+const terminal = Layer.mergeAll(ReadsLive, GetHistory.layer, CatalogueLive, LevelsLive).pipe(
   Layer.provideMerge(Query.layer()),
   Layer.provideMerge(ApiClient.layer),
   Layer.provide(layerTutorHttp),
@@ -117,8 +117,7 @@ describe("the terminal against the API", () => {
       const start = yield* StartOwnCourse
       expect(yield* start({ goal: "Read Greek" })).toMatchObject({ courseId: expect.any(String) })
 
-      const { turn } = yield* HostedTutor
-      const heard = yield* Stream.runCollect(turn({ courseId, message: "What is truth?" }))
+      const heard = yield* Stream.runCollect(toldTurn({ courseId, message: "What is truth?" }))
       expect(heard.map(({ _tag }) => _tag)).toEqual(["TextDelta", "Done"])
 
       const refused = Exit.fail(expect.objectContaining({ status: 403, reason: "ScopeMissing" }))

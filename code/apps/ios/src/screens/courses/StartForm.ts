@@ -11,12 +11,12 @@ import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { go } from "../../navigation.ts"
-import { IosRoute, courseLinks } from "../../routes.ts"
-import { CatalogueLive } from "@tutor/client/courses"
+import { courseLinks } from "@tutor/client/routes"
+import { IosRoute } from "../../routes.ts"
+import { CatalogueLive, CopyCourse, GetSharedCourse, StartOwnCourse } from "@tutor/client/courses"
 import { felt, PlayHaptic } from "../../services/haptics.ts"
 import { sharedCard } from "@tutor/client/courseCards"
 import { ListCourses, ReadsLive } from "@tutor/client/reads"
-import { CopyCourse, GetSharedCourse, StartOwnCourse } from "@tutor/client/courses"
 
 const StartMessage = UiSchema.TaggedEnum({
   TypedGoal: { goal: Schema.String },

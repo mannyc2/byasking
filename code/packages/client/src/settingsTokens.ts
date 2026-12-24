@@ -1,8 +1,9 @@
 /** Settings for personal tokens. All but the view. */
+import { readAgain } from "./readAgain.ts"
 import type { TokenList } from "@tutor/core/capabilities/tokens"
 import { TokenId } from "@tutor/domain"
 import { tokenAccess, type TokenRow, tokenScopes } from "@tutor/ui/account/logic"
-import { type DateTime, Effect, Redacted, Schema } from "effect"
+import { type DateTime, Redacted, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetTokens } from "./reads.ts"
 import { CreateToken, RevokeToken } from "./settings.ts"
@@ -55,7 +56,7 @@ const TokensModel = Schema.Struct({
   createError: Schema.NullOr(Schema.String)
 })
 
-const ReadTokens = Command.make("ReadTokensAgain", {}, () => Effect.as(GetTokens.invalidate(), Component.noop))
+const ReadTokens = readAgain("ReadTokensAgain", GetTokens)
 
 /** The server takes no longer name. */
 const LONGEST_NAME = 120

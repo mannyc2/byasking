@@ -74,11 +74,14 @@ export class BeatCheck extends Context.Service<
             const called = sourcesNamed(sources, names.work)
             if (called.length === 0) return refused("unknown-work", `No text in this course is called "${names.work}".`)
             const { from, to } = names
-            const found = yield* Effect.forEach(called, ({ sourceId }) =>
-              store.getPassage({ ...seen, sourceId, from, to }).pipe(
-                Effect.asSome,
-                Effect.catchTag(["UnknownPassage", "UnknownSource"], () => Effect.succeedNone)
-              )
+            const found = yield* Effect.forEach(
+              called,
+              ({ sourceId }) =>
+                store.getPassage({ ...seen, sourceId, from, to }).pipe(
+                  Effect.asSome,
+                  Effect.catchTag(["UnknownPassage", "UnknownSource"], () => Effect.succeedNone)
+                ),
+              { concurrency: 1 }
             )
             const passages = Arr.getSomes(found)
             return passages.length > 0

@@ -3,18 +3,20 @@
  * map or a list, picked with the system's segmented control. A skill opens
  * its own screen; the session opens over the tabs.
  */
+import { readAgain } from "@tutor/client/readAgain"
 import { Native } from "@effect/ui-native"
 import { Segmented } from "@effect/ui-native/kit"
 import { Stack } from "@tutor/design-system/native"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/native"
 import { EmptyState, Section } from "@tutor/ui/native"
-import { Effect, Layer, Schema } from "effect"
+import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { go, goBack } from "../navigation.ts"
 import { courseMap } from "@tutor/client/skill"
-import { courseLinks, IosRoute } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { IosRoute } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 import { GetCourse, ReadsLive } from "@tutor/client/reads"
@@ -32,7 +34,7 @@ const CourseMessage = UiSchema.TaggedEnum({
   PulledToRefresh: {}
 })
 
-const ReadAgain = Command.make("ReadCourseAgain", {}, () => Effect.as(GetCourse.invalidate(), Component.noop))
+const ReadAgain = readAgain("ReadCourseAgain", GetCourse)
 
 const headerWords = (next: string | undefined, due: number) => {
   const dueWords =

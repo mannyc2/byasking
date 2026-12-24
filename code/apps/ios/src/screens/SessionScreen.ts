@@ -17,7 +17,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Component, Subscription } from "effect/ui"
 import { IosRoute } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
-import { hostedTurn } from "../services/hostedTutor.ts"
+import { toldTurn } from "@tutor/client/hostedTurn"
 import { SendAnswer } from "../services/stage.ts"
 import { Failure, Loading } from "./parts.ts"
 import { tookLong, wordClock } from "@tutor/client/sessionModel"
@@ -87,7 +87,7 @@ export const SessionScreen = SessionDefinition.make({
       thinking &&
         Subscription.make(
           `turn-${turn.id}`,
-          hostedTurn({
+          toldTurn({
             courseId: props.courseId,
             ...(sessionId === null ? {} : { sessionId }),
             message: turn.asked

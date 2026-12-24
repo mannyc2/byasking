@@ -7,7 +7,9 @@ import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AppRoute, courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
+import { AppRoute } from "../routes.ts"
+import { copyText } from "../services/clipboard.ts"
 import { ReadsLive } from "../services/live.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 
@@ -16,7 +18,7 @@ const Copy = Command.make(
   "Copy",
   { args: { way: ConnectWay, address: Schema.String }, mode: "switch" },
   ({ address, way }) =>
-    Effect.tryPromise(() => globalThis.navigator.clipboard.writeText(connectText({ way, address }))).pipe(
+    copyText(connectText({ way, address })).pipe(
       Effect.match({ onSuccess: () => TodayMessage.Copied({ way }), onFailure: () => Component.noop })
     )
 )

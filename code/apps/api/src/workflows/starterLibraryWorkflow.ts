@@ -1,10 +1,10 @@
-import { Cause, Console, DateTime, Effect } from "effect"
+import { Cause, DateTime, Effect } from "effect"
 import { Digest } from "effect/crypto"
 import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { seedStarterCatalogue } from "@tutor/course/seeds/catalogueSeed"
 import { STARTER_LIBRARY, type StarterCourse } from "@tutor/course/seeds/library/index"
-import { FailureCounter, failureLine } from "../errorReporter.ts"
+import { recordFailure } from "../errorReporter.ts"
 import { type StepOptions, WorkflowSteps } from "./steps.ts"
 
 /** What one run did, course by course. `unchanged`: the course was there already, as the library has it. */
@@ -28,16 +28,19 @@ export const starterLibraryWorkflow = Effect.fn("starterLibraryWorkflow")(functi
   const steps = yield* WorkflowSteps
   const store = yield* CourseStore
   const search = yield* CorpusSearch
-  const courses = yield* Effect.forEach(library, (course) =>
-    steps.run(
-      `publish ${course.courseId}`,
-      Effect.map(seedStarterCatalogue(store, search, { library: [course] }), ({ courses: [seeded], unchanged }) => ({
-        courseId: course.courseId,
-        version: seeded?.version ?? 0,
-        unchanged
-      })),
-      PUBLISH
-    )
+  const courses = yield* Effect.forEach(
+    library,
+    (course) =>
+      steps.run(
+        `publish ${course.courseId}`,
+        Effect.map(seedStarterCatalogue(store, search, { library: [course] }), ({ courses: [seeded], unchanged }) => ({
+          courseId: course.courseId,
+          version: seeded?.version ?? 0,
+          unchanged
+        })),
+        PUBLISH
+      ),
+    { concurrency: 1 }
   )
   return { courses } satisfies LibraryReport
 })
@@ -69,15 +72,7 @@ export const startLibrary = Effect.fnUntraced(function* (
 ) {
   yield* create(yield* libraryInstanceId(scheduledTime)).pipe(
     Effect.catchCause((cause) =>
-      isThereAlready(cause)
-        ? Effect.void
-        : Effect.gen(function* () {
-            const log = yield* Console.Console
-            const counter = yield* FailureCounter
-            const kind = "library_workflow"
-            log.error(failureLine({ kind, message: "The starter library didn't start", cause: Cause.pretty(cause) }))
-            counter.writeDataPoint({ indexes: [kind], blobs: [kind], doubles: [1] })
-          })
+      isThereAlready(cause) ? Effect.void : recordFailure("library_workflow", "The starter library didn't start")(cause)
     )
   )
 })

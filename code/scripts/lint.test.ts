@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { specRules } from "../oxlint.config.ts"
-import { leavesPackage, lintRepo, lintSource } from "./lint.ts"
+import { lintRepo, lintSource } from "./lint.ts"
+import { leavesPackage } from "./lint/boundaries.ts"
+import { manifestFindings } from "./lint/manifests.ts"
 
 const rules = (file: string, pkg: string, text: string) => lintSource(file, pkg, text).map((f) => f.rule)
 
@@ -25,6 +27,29 @@ describe("repo lint", () => {
     expect(leavesPackage("apps/web/src/a.ts", "../index.html")).toBe(false)
     expect(leavesPackage("apps/web/src/a.ts", "../../web-old/src/b.ts")).toBe(true)
     expect(leavesPackage("apps/web/src/a.ts", "../../../packages/ui/src/b.ts")).toBe(true)
+  })
+
+  it("asks a cast the compiler can't check to say why it holds", () => {
+    const at = (text: string, file = "packages/core/src/a.ts") => rules(file, "@tutor/core", text)
+    expect(at("const a = b as unknown as C")).toEqual(["cast-says-why"])
+    expect(at("f(b as never)")).toEqual(["cast-says-why"])
+    expect(at("// SAFETY: `b` was decoded as a C.\nconst a = b as unknown as C")).toEqual([])
+    expect(at("const f = () => ({\n  // SAFETY: `b` was decoded as a C.\n  a: b as unknown as C\n})")).toEqual([])
+    // A reason covers its own statement, not the ones inside a function under it.
+    expect(at("// SAFETY: about f.\nconst f = () => {\n  return b as unknown as C\n}")).toEqual(["cast-says-why"])
+    expect(at("const a = b as C")).toEqual([])
+    expect(at("const a = b as unknown as C", "packages/core/test/a.test.ts")).toEqual([])
+  })
+
+  it("matches each manifest's workspace packages to what it imports", () => {
+    const manifest = { name: "@tutor/a", dependencies: { "@tutor/b": "workspace:*", effect: "4" } }
+    const messages = (...imported: ReadonlyArray<string>) =>
+      manifestFindings("packages/a/package.json", manifest, new Set(imported)).map(({ message }) => message)
+    expect(messages("@tutor/b/deep/path", "@tutor/a", "zod")).toEqual([])
+    expect(messages("@tutor/c")).toEqual([
+      "@tutor/a never imports @tutor/b: remove it.",
+      "@tutor/a imports @tutor/c and doesn't list it."
+    ])
   })
 
   it("keeps adapters out of the pure core", () => {

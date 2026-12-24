@@ -1,11 +1,12 @@
 /** Every session a day at a time, filtered by course and by result: the History screen without its view. */
+import { readAgain } from "./readAgain.ts"
 import { filteredSessions, HistoryKind } from "@tutor/core/learner/history"
 import type { CourseList } from "@tutor/core/capabilities/courses"
 import { CourseId, type EventRecord } from "@tutor/domain"
 import type { HistoryState } from "@tutor/ui/dashboard/logic"
-import { type DateTime, Effect, Option, Schema } from "effect"
+import { type DateTime, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import type { CourseLinks } from "./courseCards.ts"
 import { GetHistory, ListCourses } from "./reads.ts"
 
@@ -49,8 +50,7 @@ export const filtersAfter = ({ course, kind }: Filters, message: HistoryMessage)
   return picked.course === undefined ? { kind: picked.kind } : picked
 }
 
-const readAgain = Effect.all([GetHistory.invalidate(), ListCourses.invalidate()])
-const ReadAgain = Command.make("ReadHistoryAgain", {}, () => Effect.as(readAgain, Component.noop))
+const ReadAgain = readAgain("ReadHistoryAgain", GetHistory, ListCourses)
 
 export const HistoryLogic = Component.define({
   name: "HistoryScreen",

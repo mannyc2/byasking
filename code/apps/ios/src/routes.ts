@@ -3,13 +3,10 @@
  * link to the site opens the same place here, and `byasking://` links open
  * them too: `byasking://courses/fractions` is `/courses/fractions`.
  */
-import type { CourseLinks } from "@tutor/client/courseCards"
+import { CourseParam, sharedRoutes, tabParam } from "@tutor/client/routes"
 import { APP_SCHEME } from "@tutor/core/emailLink"
-import { HistoryKind } from "@tutor/core/learner/history"
-import { SourceId } from "@tutor/core/ports/CorpusSearch"
-import { CourseId, SkillId } from "@tutor/domain"
 import { pathOf } from "@effect/ui-native/NativeRouter"
-import { Effect, Option, Schema, SchemaTransformation } from "effect"
+import { Option, Schema } from "effect"
 import { Route } from "effect/ui"
 
 /** The site, whose links iOS hands to the app as Universal Links. */
@@ -17,18 +14,6 @@ export const SITE_ORIGIN = "https://tutor.byasking.com"
 
 /** What a deep link starts with: the app's own scheme, as `app.json` registers it, or the site. The rest is the route's path. */
 export const DEEP_LINK_PREFIXES: ReadonlyArray<string> = [`${APP_SCHEME}://`, SITE_ORIGIN]
-
-/** A course id as it appears in a path. Anything else is a screen that doesn't exist. */
-const CourseParam = CourseId.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/))
-
-/** A skill id as `create_course` takes it. */
-const SkillParam = SkillId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/))
-
-/** A source of a course, by its id in that course. */
-const SourceParam = SourceId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/))
-
-const orElse = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
-  schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)))
 
 /** The settings sections, in the order they're listed. A link can open any of them. */
 export const SettingsTab = Schema.Literals([
@@ -44,16 +29,13 @@ export const SettingsTab = Schema.Literals([
 ])
 export type SettingsTab = typeof SettingsTab.Type
 
-/** A section as a link has it. Notifications was once called Nudges, and links made then still open it. */
-const SettingsTabParam = Schema.Literals([...SettingsTab.literals, "nudges"]).pipe(
-  Schema.decodeTo(
-    SettingsTab,
-    SchemaTransformation.transform({
-      decode: (tab): SettingsTab => (tab === "nudges" ? "notifications" : tab),
-      encode: (tab) => tab
-    })
-  )
-)
+/** The site's own tabs, each at the first section it covers, and Nudges, which is what Notifications was once called. */
+const SettingsTabParam = tabParam(SettingsTab.literals, {
+  billing: "plan",
+  connections: "agents",
+  data: "export",
+  nudges: "notifications"
+})
 
 const isCourseParam = Schema.is(CourseParam)
 
@@ -66,25 +48,7 @@ export const IosRoute = Route.union(
     AuthCallback: Route.make("/auth/callback", {
       search: { code: Schema.optional(Schema.String), return_to: Schema.optional(Schema.String) }
     }),
-    Today: Route.make("/"),
-    /** `start` offers one shared course to start, from the catalogue or a link someone sent. */
-    Courses: Route.make("/courses", {
-      search: { q: Schema.optional(Schema.String), start: Schema.optional(CourseParam) }
-    }),
-    Course: Route.make("/courses/:courseId", { params: { courseId: CourseParam } }),
-    Skill: Route.make("/courses/:courseId/skills/:skillId", { params: { courseId: CourseParam, skillId: SkillParam } }),
-    /** `review` is the skill the learner came to review, which our own tutor begins with. */
-    Session: Route.make("/sessions/:courseId", {
-      params: { courseId: CourseParam },
-      search: { review: Schema.optional(SkillParam) }
-    }),
-    History: Route.make("/history", {
-      search: { course: Schema.optional(CourseParam), kind: orElse(HistoryKind, "all") }
-    }),
-    Reader: Route.make("/reader/:courseId/:sourceId", {
-      params: { courseId: CourseParam, sourceId: SourceParam },
-      search: { ref: Schema.optional(Schema.String) }
-    }),
+    ...sharedRoutes,
     Settings: Route.make("/settings", { search: { tab: Schema.optional(SettingsTabParam) } }),
     NotFound: Route.make("/*")
   },
@@ -150,13 +114,4 @@ export const tabRoot = (tab: Tab): IosRoute => {
     case "settings":
       return IosRoute.Settings()
   }
-}
-
-/** Where a course's screens are, for the parts every app shares. */
-export const courseLinks: CourseLinks = {
-  course: (courseId) => IosRoute.Course.href({ params: { courseId } }),
-  session: (courseId, review) =>
-    IosRoute.Session.href({ params: { courseId }, ...(review === undefined ? {} : { search: { review } }) }),
-  skill: (params) => IosRoute.Skill.href({ params }),
-  start: (start) => IosRoute.Courses.href({ search: { start } })
 }

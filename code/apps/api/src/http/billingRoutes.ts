@@ -3,7 +3,7 @@
  * typed API's contracts. The export is a file and Stripe's webhook has no sign-in at all, only a signature, so those two
  * are routes of their own.
  */
-import { ByteSize, Effect, Layer, Option } from "effect"
+import { ByteSize, Effect, Layer, Option, Struct } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import {
   AgeGate,
@@ -52,10 +52,10 @@ const payer = Effect.gen(function* () {
 })
 
 /** Stripe's own failing is logged with what it said, and the learner hears only that the page didn't open. */
-const stripeFailed = ({ operation, problem, status }: StripeFailed) =>
+const stripeFailed = (failure: StripeFailed) =>
   Effect.andThen(
-    Effect.logError("Stripe refused a call", { operation, problem, status }),
-    Effect.fail(new PaymentPageFailed({ page: operation }))
+    Effect.logError("Stripe refused a call", Struct.pick(failure, ["operation", "problem", "status"])),
+    Effect.fail(new PaymentPageFailed({ page: failure.operation }))
   )
 
 /** The contracts only billing can answer. */

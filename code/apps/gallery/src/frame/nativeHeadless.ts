@@ -3,9 +3,9 @@
  * put their handlers on native views, each with the instance it belongs to. A press reaches that instance from here.
  * Holding and dragging, which only a phone's touches do, stay out: a press on each end moves the same things.
  */
-import { Predicate } from "effect"
 import { Component, type Router, View } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { sent } from "./nativeControls.ts"
 
 /** It needs nothing from the phone but a finger, so it runs here too. */
 type Headed = Component.Headless<unknown, unknown, unknown, never, never, never, never, never, never, unknown, unknown>
@@ -17,7 +17,7 @@ type Wire = View.Part<string, [press: View.Handler<unknown, unknown>]>
 /** How each instance takes a press, by the owner its parts stamp on the views they're put on. */
 const wires = new WeakMap<View.Owner, Wire>()
 
-const pressOf = ({ handlers }: View.Owned) => handlers["press"]
+const pressOf = ({ handlers }: View.Owned): unknown => handlers["press"]
 
 /** Whether a part made this view something to press. */
 export const isPressedByPart = (node: View.Element<unknown, unknown>) =>
@@ -53,7 +53,7 @@ const runnerOf = (component: Headed) =>
     parts: (p, model) => {
       const owner: View.Owner = { path: p.id("native"), depth: 0 }
       const pressed = p.part((b, press: View.Handler<unknown, unknown>) =>
-        b.on("click", () => (Predicate.isFunction(press) ? press({ x: 0, y: 0 }) : press))
+        b.on("click", () => sent<unknown>(press, { x: 0, y: 0 }))
       )
       wires.set(owner, pressed)
       // Held apart, so what the native parts would need of a phone isn't asked of the page.

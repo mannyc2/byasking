@@ -1,10 +1,11 @@
+import { Struct } from "effect"
 import * as Ios from "@tutor/design-system/native"
-import { type IconName, icons, type Tone } from "@tutor/design-system/options"
+import { icons, type Tone } from "@tutor/design-system/options"
 import type { TypeRole } from "@tutor/design-system/tokens"
 import { Grid, Icon, Row, Span } from "@tutor/design-system/web"
 import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 
-const names = Object.keys(icons) as ReadonlyArray<IconName>
+const names = Struct.keys(icons)
 
 const look = (ctx: Ctx): { readonly role: TypeRole; readonly tone: Tone } => {
   const role = ctx.variants["role"] ?? "body"

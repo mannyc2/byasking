@@ -1,11 +1,12 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { Stack } from "@tutor/design-system/tui"
 import { TodayScreen as TodayView } from "@tutor/ui/tui"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { UiSchema } from "effect/ui"
 import { screenOptions } from "@tutor/client/today"
-import { courseLinks } from "../routes.ts"
+import { courseLinks } from "@tutor/client/routes"
 import { ConnectDialog } from "./ConnectDialog.ts"
 import { isBroken } from "@tutor/client/failures"
 import { Failure, Loading, Screen } from "./parts.ts"
@@ -20,9 +21,7 @@ const Message = UiSchema.TaggedEnum({
 })
 
 /** Reads everything again. The last answers stay up meanwhile. */
-const ReadAgain = Command.make("ReadTodayAgain", {}, () =>
-  Effect.as(Effect.all([ListCourses.invalidate(), GetDueReviews.invalidate(), GetAgents.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadTodayAgain", ListCourses, GetDueReviews, GetAgents)
 
 /** What's due, each with its own way to review it, and the learner's courses. Enter reviews the oldest. */
 export const TodayScreen = OpenTui.component({

@@ -1,10 +1,11 @@
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { ChoiceGroup, Facts, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
 import { profileFacts, zoneName } from "@tutor/ui/account/logic"
 import { Section } from "@tutor/ui/tui"
-import { DateTime, Effect, Schema } from "effect"
+import { DateTime, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Router, UiSchema } from "effect/ui"
 import { TuiRoute } from "../../routes.ts"
 import { GetSignIn, SignOut } from "../../signIn.ts"
 import { Problem } from "../parts.ts"
@@ -22,9 +23,7 @@ const Message = UiSchema.TaggedEnum({
   SignedOut: {}
 })
 
-const ReadAgain = Command.make("ReadProfileAgain", {}, () =>
-  Effect.as(Effect.all([GetMe.invalidate(), GetSettings.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadProfileAgain", GetMe, GetSettings)
 
 /** Who's signed in, and the time zone their days follow. What the tutor calls them is on the website. */
 export const ProfileTab = OpenTui.component({

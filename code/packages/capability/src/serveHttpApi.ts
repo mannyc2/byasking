@@ -56,7 +56,11 @@ interface OpenContract {
 const serveGroup = (api: OpenApi, group: string, contracts: ReadonlyArray<OpenContract>) =>
   HttpApiBuilder.group(api, group, (handlers) =>
     Effect.map(
-      Effect.forEach(contracts, (contract) => Effect.map(contract.answer, (answer) => [contract.contractName, answer])),
+      Effect.forEach(
+        contracts,
+        (contract) => Effect.map(contract.answer, (answer) => [contract.contractName, answer]),
+        { concurrency: 1 }
+      ),
       (answers) => handlers.handleAll(Object.fromEntries(answers))
     )
   )

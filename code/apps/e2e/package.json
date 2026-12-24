@@ -18,13 +18,10 @@
     "@tutor/api": "workspace:*",
     "@tutor/auth": "workspace:*",
     "@tutor/billing": "workspace:*",
-    "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/course": "workspace:*",
-    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "@tutor/learner-store": "workspace:*",
-    "@tutor/media": "workspace:*",
     "@tutor/scheduler": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
     "effect": "4.2.1"

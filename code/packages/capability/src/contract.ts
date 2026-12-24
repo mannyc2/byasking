@@ -122,8 +122,8 @@ export const defineContract = <
     readonly http?: NamesInput<NoInfer<I>, NoInfer<Http>> | undefined
   }
 ) => {
-  type Dependencies = Context.Service.Identifier<D[number]>
-  type Run = (input: I["Type"]) => Effect.Effect<O["Type"], E[number]["Type"] | Paused<Elicits>, Dependencies>
+  type Needs = Context.Service.Identifier<D[number]>
+  type Run = (input: I["Type"]) => Effect.Effect<O["Type"], E[number]["Type"] | Paused<Elicits>, Needs>
 
   return class extends Context.Service<CapabilityId<Name>, Run>()(`@tutor/capability/contract/${name}`) {
     static readonly contractName = name
@@ -133,12 +133,10 @@ export const defineContract = <
     static readonly endpoint: EndpointOf<Name, I, O, E, Http> = endpointOf(name, spec)
     /** Answers the contract's endpoint: its input from where the route puts it, its declared failures as themselves. */
     static readonly answer: Effect.Effect<
-      HttpAnswer<I["Type"], O["Type"], E[number]["Type"], Dependencies>,
+      HttpAnswer<I["Type"], O["Type"], E[number]["Type"], Needs>,
       never,
       CapabilityId<Name>
-    > = Effect.map(this.service, (run) =>
-      answerOverHttp<I["Type"], O["Type"], E[number]["Type"], Dependencies>(name, run)
-    )
+    > = Effect.map(this.service, (run) => answerOverHttp<I["Type"], O["Type"], E[number]["Type"], Needs>(name, run))
     /** Implements the capability. Every call runs watched, whatever surface it came through. */
     static readonly layer = <EX = never, RX = never>(
       handler: Run | Effect.Effect<Run, EX, RX>

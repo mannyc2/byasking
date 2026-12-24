@@ -126,7 +126,7 @@ export const linePlotLines = (o: LinePlotOptions, size: PlotSize): ReadonlyArray
     return r === target ? { text: "┄", ink: "rule" } : { text: " ", ink: "label" }
   }
   const body = Array.from({ length: rows }, (_, r) => {
-    const line = runs(Array.from({ length: columns }, (_, c) => cell(r, c)))
+    const line = runs(Array.from({ length: columns }, (_cell, c) => cell(r, c)))
     return r === target && o.target !== undefined
       ? [...line, { text: ` ${o.target.label}`, ink: "label" as const }]
       : line

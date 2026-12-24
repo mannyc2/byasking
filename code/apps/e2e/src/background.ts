@@ -48,11 +48,14 @@ export const runIngests = (
   never,
   Exclude<Effect.Services<ReturnType<typeof corpusIngestWorkflow>>, WorkflowSteps | StepJournal>
 > =>
-  Effect.forEach(started, ({ instanceId, params }) =>
-    corpusIngestWorkflow(params).pipe(
-      Effect.map((report) => ({ ...report, instanceId })),
-      // @effect-diagnostics-next-line strictEffectProvide:off -- each instance keeps its own step state, as on Cloudflare
-      Effect.provide(Layer.fresh(memorySteps)),
-      Effect.orDie
-    )
+  Effect.forEach(
+    started,
+    ({ instanceId, params }) =>
+      corpusIngestWorkflow(params).pipe(
+        Effect.map((report) => ({ ...report, instanceId })),
+        // @effect-diagnostics-next-line strictEffectProvide:off -- each instance keeps its own step state, as on Cloudflare
+        Effect.provide(Layer.fresh(memorySteps)),
+        Effect.orDie
+      ),
+    { concurrency: 1 }
   )

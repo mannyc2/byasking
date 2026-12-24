@@ -30,7 +30,9 @@ export class WorkerConfig extends Context.Service<WorkerConfig, SiteSettings & S
   /** Everything from the environment: a local run, or a test with its own ConfigProvider. */
   static readonly layerConfig = Layer.effect(
     this,
-    Effect.map(Effect.all([siteConfig, secretConfig]), ([site, secrets]) => Struct.assign(site, secrets))
+    Effect.map(Effect.all([siteConfig, secretConfig], { concurrency: 1 }), ([site, secrets]) =>
+      Struct.assign(site, secrets)
+    )
   )
 
   /** The deployed Worker: the site's names are known when it starts, and the secrets are read from its bindings. */
@@ -40,7 +42,7 @@ export class WorkerConfig extends Context.Service<WorkerConfig, SiteSettings & S
   ) =>
     Layer.effect(
       this,
-      Effect.map(Effect.all(secrets), (values) => Struct.assign(site, values))
+      Effect.map(Effect.all(secrets, { concurrency: 1 }), (values) => Struct.assign(site, values))
     )
 }
 

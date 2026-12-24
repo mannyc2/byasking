@@ -1,7 +1,7 @@
 import { describe, expect } from "@effect/vitest"
 import { Locator, TestHost } from "effect/ui/testing"
 import { State } from "../src/options/index.ts"
-import { Code, CodeLine, Grid, Node, Pressable, Scene, Text, TextField, Token } from "../src/native/index.ts"
+import { Code, CodeLine, Grid, Menu, Node, Pressable, Scene, Text, TextField, Token } from "../src/native/index.ts"
 import { hue } from "../src/native/theme.ts"
 import { Sent, itOnPhone, named, onPhone, viewNamed } from "./support/hosts.ts"
 
@@ -34,6 +34,24 @@ describe("TextField on iOS", () => {
     )
     yield* play.fire(named("Your reason"), "input", { value: "It needs a mark" })
     expect(play.root.model()).toEqual([Sent.Typed({ value: "It needs a mark" })])
+  })
+})
+
+describe("Menu on iOS", () => {
+  itOnPhone("draws each item's own words, whatever its trigger says", function* () {
+    const menu =
+      (key: string, trigger?: { readonly label: string }) => (h: Parameters<Parameters<typeof onPhone>[0]>[0]) =>
+        Menu(h, {
+          key,
+          label: "Change this check",
+          open: true,
+          items: [{ value: "why", label: "Why this grade?" }],
+          onToggle: () => Sent.Pressed(),
+          onPick: () => Sent.Pressed(),
+          ...(trigger !== undefined && { trigger })
+        })
+    for (const play of [yield* onPhone(menu("icon")), yield* onPhone(menu("named", { label: "Teacher" }))])
+      expect(Locator.textOf(viewNamed(play, "Why this grade?"))).toBe("Why this grade?")
   })
 })
 

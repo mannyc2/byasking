@@ -36,7 +36,9 @@ const batched = (
   call: (batch: Array<string>) => Effect.Effect<ReadonlyArray<Vector>, EmbedderError>
 ) =>
   Effect.fn("Embedder.embed")(function* (texts: ReadonlyArray<string>) {
-    const vectors = (yield* Effect.forEach(Arr.chunksOf(texts, AI_BATCH), (batch) => call([...batch]))).flat()
+    const vectors = (yield* Effect.forEach(Arr.chunksOf(texts, AI_BATCH), (batch) => call([...batch]), {
+      concurrency: 1
+    })).flat()
     if (vectors.length !== texts.length || vectors.some((vector) => vector.length !== dimensions)) {
       const reason = `${vectors.length} vectors came back for ${texts.length} texts, not all ${dimensions} long`
       return yield* new EmbedderError({ model, reason })
@@ -213,12 +215,15 @@ export const vectorizeIndex = (index: VectorizeIndexBinding, dimensions: number 
     VectorIndex,
     VectorIndex.of({
       upsert: (records) =>
-        Effect.forEach(Arr.chunksOf(records, UPSERT_BATCH), (batch) =>
-          ask(() =>
-            index.upsert(
-              batch.map(({ id, metadata, values }) => ({ id, values: [...values], metadata: stored(metadata) }))
-            )
-          )
+        Effect.forEach(
+          Arr.chunksOf(records, UPSERT_BATCH),
+          (batch) =>
+            ask(() =>
+              index.upsert(
+                batch.map(({ id, metadata, values }) => ({ id, values: [...values], metadata: stored(metadata) }))
+              )
+            ),
+          { concurrency: 1 }
         ).pipe(Effect.asVoid),
       query,
       deleteByCourse: Effect.fn("VectorIndex.deleteByCourse")(function* (courseId) {

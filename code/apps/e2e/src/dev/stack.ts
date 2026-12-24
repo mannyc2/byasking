@@ -55,7 +55,7 @@ export const makeDevStack = Effect.gen(function* () {
   const wake = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis
     const due = objects.learners().filter((id) => (objects.host(id).alarm ?? Infinity) <= now)
-    yield* Effect.forEach(due, (id) => Effect.promise(() => objects.alarm(id)))
+    yield* Effect.forEach(due, (id) => Effect.promise(() => objects.alarm(id)), { concurrency: 1 })
     yield* runIngests(outside.ingests.splice(0))
   })
   return { seeded, services, wake, dispose: Effect.promise(() => objects.dispose()) }

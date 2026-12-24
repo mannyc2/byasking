@@ -4,6 +4,7 @@
  * manage the account. A code gives the phone a new token that is both, and it
  * takes the old one's place.
  */
+import { invalidateAll } from "@tutor/client/readAgain"
 import { ApiClient } from "@tutor/core/client"
 import { Effect, Option } from "effect"
 import { HttpClient } from "effect/http"
@@ -51,7 +52,7 @@ export class RenewSignIn extends Command.Service<RenewSignIn>()("tutor/ios/Renew
           // Once the code is spent this is the only copy of the token, so leaving the screen doesn't stop it halfway.
           if (!(yield* Effect.uninterruptible(take(answer.token)))) return { _tag: "OtherAccount" } as const
           // What the old token couldn't read, and the list of tokens, which has a new one in it.
-          yield* Effect.all([GetTokens.invalidate(), GetGrants.invalidate(), GetHistory.invalidate()])
+          yield* invalidateAll(GetTokens, GetGrants, GetHistory)
           return { _tag: "Approved" } as const
         }).pipe(
           Effect.orElseSucceed((): DevicePoll => ({ _tag: "Failed" })),

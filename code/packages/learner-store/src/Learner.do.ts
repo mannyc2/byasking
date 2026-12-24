@@ -51,7 +51,7 @@ export default Learner.make(
   Effect.gen(function* () {
     const migrations = yield* learnerMigrations
     const dispatcher = yield* OutboxDispatcher
-    // oxlint-disable-next-line effecttsgo/return-effect-in-gen -- Alchemy runs the inner Effect once per activation
+    // @effect-diagnostics-next-line returnEffectInGen:off -- Alchemy runs the inner Effect once per activation
     return Effect.gen(function* () {
       const state = yield* Cloudflare.DurableObjectState
       const runtime = yield* RuntimeContext
@@ -76,7 +76,10 @@ export default Learner.make(
         closeAll: (code, reason) =>
           Effect.gen(function* () {
             const open = Array.from(yield* liveSockets)
-            yield* Effect.forEach(open, (socket) => Effect.ignoreCause(socket.close(code, reason)), { discard: true })
+            yield* Effect.forEach(open, (socket) => Effect.ignoreCause(socket.close(code, reason)), {
+              concurrency: 1,
+              discard: true
+            })
             return open.length
           })
       })

@@ -1,9 +1,9 @@
 /** What each thing that happens on the reader screen changes. */
+import { readAgain } from "@tutor/client/readAgain"
 import { focusField } from "@tutor/design-system/tui"
 import type { SourceId } from "@tutor/core/ports/CorpusSearch"
 import type { CourseId } from "@tutor/domain"
 import { PassageState, pressUnit, selectedRange } from "@tutor/ui/corpus/logic"
-import { Effect } from "effect"
 import { Command, Component, Router } from "effect/ui"
 import { type Marks, noteOn, picked, withHighlights, withNote } from "@tutor/client/marks"
 import { KeepMarks } from "../marks.ts"
@@ -12,9 +12,7 @@ import { TuiRoute } from "../routes.ts"
 import { typedRef } from "../views/reader.ts"
 import { FIND, marksNow, READER, ReaderDefinition, ReaderMessage as Message, unitsNow } from "./definition.ts"
 
-const ReadAgain = Command.make("ReadTextAgain", {}, () =>
-  Effect.as(Effect.all([ListSources.invalidate(), ReadPassage.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadTextAgain", ListSources, ReadPassage)
 
 const keep = ({ courseId, sourceId }: { readonly courseId: CourseId; readonly sourceId: SourceId }, marks: Marks) =>
   KeepMarks.make({ courseId, sourceId, marks }).pipe(

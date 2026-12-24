@@ -1,4 +1,5 @@
 /** A course's skills, and one skill's record, as the course and skill screens draw them. */
+import { readAgain } from "./readAgain.ts"
 import { checkQuestion, VOIDED_WORDS } from "@tutor/core/learner/history"
 import type { CourseView, SkillHistory, SkillView } from "@tutor/core/views"
 import { CourseId, Level, levelMeanings, SkillId } from "@tutor/domain"
@@ -13,7 +14,7 @@ import type {
   SkillState
 } from "@tutor/ui/dashboard/logic"
 import { asLabel } from "@tutor/ui/logic"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { RaiseLevel, RaiseOutcome } from "./courses.ts"
@@ -143,9 +144,7 @@ const SkillModel = Schema.Struct({
   disputed: Schema.NullOr(Schema.String)
 })
 
-const ReadAgain = Command.make("ReadSkillAgain", {}, () =>
-  Effect.as(Effect.all([GetCourse.invalidate(), GetSkillHistory.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadSkillAgain", GetCourse, GetSkillHistory)
 
 /** The skill in the course the screen reads, once it has. */
 export const skillOf = (queries: { readonly course: AsyncResult.AsyncResult<CourseView, unknown> }, skillId: SkillId) =>

@@ -2,11 +2,12 @@
  * The learner's plan and this month's spend, with what spent it and whether their own key runs the tutor. Billing is
  * managed on the web, which Safari opens: the phone never takes a payment.
  */
+import { readAgain } from "@tutor/client/readAgain"
 import { Native } from "@effect/ui-native"
 import { Linking } from "@effect/ui-native/kit"
 import type { MonthlyUsage, PlanSummary } from "@tutor/core/capabilities/billing"
 import { Facts, Meter, Notice, Pressable, Stack, Text } from "@tutor/design-system/native"
-import { type DateTime, Effect, Layer, Result, Schema } from "effect"
+import { type DateTime, Layer, Result, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetPlan, GetUsage } from "@tutor/client/reads"
@@ -21,9 +22,7 @@ const PlanMessage = UiSchema.TaggedEnum({
 })
 type PlanMessage = typeof PlanMessage.Type
 
-const ReadAgain = Command.make("ReadPlanAgain", {}, () =>
-  Effect.as(Effect.all([GetPlan.invalidate(), GetUsage.invalidate()]), Component.noop)
-)
+const ReadAgain = readAgain("ReadPlanAgain", GetPlan, GetUsage)
 
 const open = () =>
   Linking.Open.make({ url: BILLING_ADDRESS }).pipe(

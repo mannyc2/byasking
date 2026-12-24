@@ -15,10 +15,7 @@
     "@tutor/billing": "workspace:*",
     "@tutor/capability": "workspace:*",
     "@tutor/core": "workspace:*",
-    "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
-    "@tutor/media": "workspace:*",
-    "@tutor/scheduler": "workspace:*",
     "effect": "4.2.1"
   }
 }

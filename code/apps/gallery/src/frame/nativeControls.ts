@@ -77,10 +77,12 @@ const inputModes: Readonly<Record<string, string>> = {
   "web-search": "search"
 }
 
+const isAnswer = (handler: unknown): handler is (payload: object) => unknown => Predicate.isFunction(handler)
+
 /** The message a view sends for what the learner did. */
 export const sent = <M>(handler: unknown, payload: object): M | undefined =>
   // SAFETY: a native view's handler is a message or a function to one, and this view was built for `M`.
-  (Predicate.isFunction(handler) ? handler(payload) : handler) as M | undefined
+  (isAnswer(handler) ? handler(payload) : handler) as M | undefined
 
 const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
   const send = ({ value }: { readonly value: string }) => sent<M>(node.handlers["input"], { value })
@@ -105,9 +107,11 @@ const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
       .value(value)
       .style(style)
     return node.props["submitBehavior"] === "submit"
-      ? box.on("input", send).on("keydown", ({ key, shift }) => (key === "Enter" && !shift ? submit() : undefined), {
-          preventDefault: true
-        })
+      ? box
+          .on("input", send)
+          .on("keydown", (pressed) => (pressed.key === "Enter" && !pressed.shift ? submit() : undefined), {
+            preventDefault: true
+          })
       : box.on("input", send)
   }
   return (
@@ -119,7 +123,7 @@ const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
       .style(style)
       .on("input", send)
       // Return on the phone's keyboard. In a field of many lines it starts a new one, there as here.
-      .on("keydown", ({ key }) => (key === "Enter" ? submit() : undefined))
+      .on("keydown", (pressed) => (pressed.key === "Enter" ? submit() : undefined))
   )
 }
 

@@ -4,6 +4,7 @@
  * a session over everything as a modal (with no tab bar, decision 11), and
  * says when the API can't be reached.
  */
+import { readAgain } from "@tutor/client/readAgain"
 import { Native } from "@effect/ui-native"
 import { Modal, Stack, StackSwipe, StackTransition } from "@effect/ui-native/kit"
 import { color, kitHelper } from "@tutor/design-system/native/theme"
@@ -53,7 +54,7 @@ type Entry = AppModel["stack"][number]
 const topOf = (stack: AppModel["stack"]): IosRoute => Arr.lastNonEmpty(stack).route
 
 /** Reads what's due again: any answer at all says the API is back. */
-const AskAgain = Command.make("AskAgain", {}, () => Effect.as(GetDueReviews.invalidate(), Component.noop))
+const AskAgain = readAgain("AskAgain", GetDueReviews)
 
 const whileOffline = Stream.fromEffect(Effect.sleep("15 seconds")).pipe(
   Stream.forever,

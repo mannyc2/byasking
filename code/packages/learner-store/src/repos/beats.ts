@@ -26,7 +26,7 @@ const bodies = <A, I>(value: Schema.Codec<A, I>) => {
   const body = Schema.fromJsonString(value)
   const decode = Schema.decodeUnknownEffect(body)
   return {
-    read: (rows: ReadonlyArray<Row>) => Effect.forEach(rows, (row) => decode(row["body"])),
+    read: (rows: ReadonlyArray<Row>) => Effect.forEach(rows, (row) => decode(row["body"]), { concurrency: 1 }),
     write: Schema.encodeEffect(body)
   }
 }
@@ -152,7 +152,9 @@ export class BeatsRepo extends Context.Service<
 
       const forgetCourse = Effect.fn("BeatsRepo.forgetCourse")(
         function* (courseId: CourseId) {
-          yield* Effect.forEach(STAGE_TABLES, (table) => sql`DELETE FROM ${sql(table)} WHERE course_id = ${courseId}`)
+          yield* Effect.forEach(STAGE_TABLES, (table) => sql`DELETE FROM ${sql(table)} WHERE course_id = ${courseId}`, {
+            concurrency: 1
+          })
         },
         sql.withTransaction,
         Effect.orDie

@@ -1,4 +1,5 @@
 /** What each thing that happens on the session screen changes. */
+import { readAgain } from "@tutor/client/readAgain"
 import {
   ALL_OUT,
   arrived,
@@ -20,9 +21,8 @@ import { Panel } from "@tutor/client/sessionModel"
 import { type LiveCourse, SendAnswer, SessionLive } from "@tutor/client/stage"
 import { reviewAsked } from "@tutor/core/hosted/review"
 import { focusField } from "@tutor/design-system/tui"
-import { Effect } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component } from "effect/ui"
+import { Command } from "effect/ui"
 import { askForFinal, done } from "./closing.ts"
 import { SessionDefinition, SessionMessage as Message, type SessionModel } from "./definition.ts"
 import { runOf } from "./run.ts"
@@ -38,7 +38,7 @@ const caughtUp = (model: SessionModel, live: LiveCourse, still: boolean) => {
   return latest === model.beatId ? undefined : freshBeat(model, latest, live, still)
 }
 
-const ConnectAgain = Command.make("ConnectAgain", {}, () => Effect.as(SessionLive.invalidate(), Component.noop))
+const ConnectAgain = readAgain("ConnectAgain", SessionLive)
 
 const heard = SessionDefinition.update("Heard", ($) => {
   const { live } = $.queries
