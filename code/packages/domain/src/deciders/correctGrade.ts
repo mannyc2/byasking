@@ -1,6 +1,6 @@
-import { Option, Result, Schema, SchemaIssue } from "effect"
+import { Option, Result, Schema } from "effect"
 import { Grader, Outcome } from "../check.ts"
-import { TextRejected, UnknownCheck } from "../errors.ts"
+import { TextRejected, textRejected, UnknownCheck } from "../errors.ts"
 import type { TutorEvent } from "../events.ts"
 import { Actor, CourseId, EventId, SkillId } from "../ids.ts"
 import { PlainText } from "../text.ts"
@@ -45,14 +45,11 @@ export interface CorrectionDecision {
   readonly correction: Option.Option<GradeCorrection>
 }
 
-const issues = SchemaIssue.makeFormatterStandardSchemaV1()
-
 const checkReason = (raw: string | null | undefined): Result.Result<string | null, TextRejected> => {
   if (raw === null || raw === undefined) return Result.succeed(null)
   return Result.mapError(
     Schema.decodeResult(CorrectionReason)(raw),
-    ({ issue }) =>
-      new TextRejected({ field: "reason", reason: issues(issue).issues[0]?.message ?? "it isn't plain text" })
+    textRejected("reason", "it isn't plain text")
   ).pipe(Result.map((text) => (text === "" ? null : text)))
 }
 

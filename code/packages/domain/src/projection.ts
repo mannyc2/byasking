@@ -1,9 +1,9 @@
-import { Array as Arr, DateTime, HashMap, Match, Option, Order, type Result } from "effect"
+import { Array as Arr, DateTime, HashMap, Match, Option, Order } from "effect"
 import { type Card, newCard, type ScheduleNext } from "./card.ts"
 import { Level } from "./check.ts"
 import type { CheckRecorded, Enrolled, EventRecord, SkillSeed, TutorEvent } from "./events.ts"
 import { type Actor, type CourseId, type CourseVersion, type SessionHandle, type SkillId, SkillKey } from "./ids.ts"
-import { canRaise, defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
+import { defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
 import { inPrerequisiteOrder } from "./skillMap.ts"
 import type { MisconceptionCode } from "./text.ts"
 
@@ -237,12 +237,6 @@ export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: Ski
 /** A course's skills, every prerequisite before the skills that need it. */
 export const courseSkills = (p: LearnerProjection, course: CourseState): ReadonlyArray<SkillState> =>
   Arr.getSomes(course.skillOrder.map((id) => findSkill(p, course.courseId, id)))
-
-/** Whether a raise is earned, and what's missing if not. It rests on the skill's evidence alone, never on the clock. */
-export const assessRaise = (
-  skill: SkillState,
-  rules: MasteryRules = defaultMasteryRules
-): Result.Result<Level, ReadonlyArray<string>> => canRaise(skill.level, skill.evidence, rules)
 
 export const isDue = (skill: SkillState, now: DateTime.Utc): boolean =>
   skill.card.due !== null && !DateTime.isGreaterThan(skill.card.due, now)

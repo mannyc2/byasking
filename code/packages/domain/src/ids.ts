@@ -1,7 +1,7 @@
 import { Data, Schema } from "effect"
 
 /** An id someone sent or minted: never empty, never long. */
-const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
+export const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
 
 export const LearnerId = Id.pipe(Schema.brand("LearnerId"))
 export type LearnerId = typeof LearnerId.Type

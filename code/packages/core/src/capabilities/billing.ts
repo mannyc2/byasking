@@ -4,7 +4,7 @@
  * is ever a float. apps/api implements these over `@tutor/billing`, which keeps the rest to itself.
  */
 import { Schema } from "effect"
-import { Refusal } from "@tutor/domain"
+import { Count, Refusal } from "@tutor/domain"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import { defineContract, NoInput } from "@tutor/capability"
 import { KeyVault } from "../ports/KeyVault.ts"
@@ -17,7 +17,6 @@ export type PlanId = typeof PlanId.Type
 export const SubscriptionStatus = Schema.Literals(["active", "trialing", "past_due", "canceled"])
 export type SubscriptionStatus = typeof SubscriptionStatus.Type
 
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const MicroCents = Count.pipe(Schema.brand("MicroCents"))
 export type MicroCents = typeof MicroCents.Type
 

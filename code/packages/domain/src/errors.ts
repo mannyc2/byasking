@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, SchemaIssue } from "effect"
 import { Refusal } from "./refusal.ts"
 import { Level } from "./check.ts"
 import { CourseId, CourseVersion, EventId, JobId, SkillId } from "./ids.ts"
@@ -90,8 +90,19 @@ export class TextRejected extends Refusal<TextRejected, { readonly brand: unique
     `${field} was refused: ${reason}. Stored values are plain, short and well formed. Fix: correct ${field} and send the call again.`
 ) {}
 
+const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1()
+
+/** What's wrong first with a value that didn't decode: in the field it's in, or in `field`, the whole value's. */
+export const textRejected =
+  (field: string, otherwise: string) =>
+  ({ issue }: Schema.SchemaError): TextRejected => {
+    const first = issuesOf(issue).issues[0]
+    const path = first?.path?.map((step) => String(typeof step === "object" ? step.key : step)).join(".")
+    return new TextRejected({ field: path || field, reason: first?.message ?? otherwise })
+  }
+
 /** A count or a wait: a whole number, never below zero. */
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+export const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 
 export class RateLimited extends Refusal<RateLimited, { readonly brand: unique symbol }>()(
   "RateLimited",

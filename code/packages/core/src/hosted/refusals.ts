@@ -54,9 +54,7 @@ export class BudgetExhausted extends Refusal<BudgetExhausted, { readonly brand: 
   "BudgetExhausted",
   {
     use: AgentUse,
-    /** The budget, where it is counted in tokens. */
-    limitTokens: Schema.optionalKey(Schema.Finite),
-    /** The budget, where it is counted in money. */
+    /** The budget, in micro-cents. */
     capMicroCents: Schema.optionalKey(Schema.Finite),
     /** When the next budget starts. */
     resetsAt: Schema.optionalKey(Schema.DateTimeUtcFromString)

@@ -1,9 +1,10 @@
-import { Equal, HashMap, Option, Result, Schema, SchemaIssue } from "effect"
+import { Equal, HashMap, Option, Result, Schema } from "effect"
 import { Level } from "../check.ts"
 import {
   InvalidSkillMap,
   QuotaExceeded,
-  TextRejected,
+  type TextRejected,
+  textRejected,
   UnknownCourse,
   UnknownSkill,
   VersionConflict
@@ -71,13 +72,8 @@ type Seeds = ReadonlyArray<SkillSeed>
 /** What's wrong with an edit on the map alone, whoever's it is. */
 export type SkillMapEditRefused = Exclude<EditSkillMapError, UnknownCourse | VersionConflict>
 
-const issues = SchemaIssue.makeFormatterStandardSchemaV1()
-
 const checkName = (field: string, raw: string): Result.Result<string, TextRejected> =>
-  Result.mapError(
-    Schema.decodeResult(Name)(raw),
-    ({ issue }) => new TextRejected({ field, reason: issues(issue).issues[0]?.message ?? "it isn't a name" })
-  )
+  Result.mapError(Schema.decodeResult(Name)(raw), textRejected(field, "it isn't a name"))
 
 const findIndex = (skills: Seeds, skillId: SkillId): Result.Result<number, UnknownSkill> => {
   const at = skills.findIndex((s) => s.id === skillId)

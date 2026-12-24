@@ -3,8 +3,8 @@ import type { Level } from "../check.ts"
 import { LevelChangeNotEarned, type SessionClosed, StaleLevel, type UnknownSkill } from "../errors.ts"
 import type { TutorEvent } from "../events.ts"
 import type { SessionHandle, SkillId } from "../ids.ts"
-import { defaultMasteryRules, type MasteryRules } from "../policy.ts"
-import { assessRaise, type LearnerProjection } from "../projection.ts"
+import { canRaise, defaultMasteryRules, type MasteryRules } from "../policy.ts"
+import type { LearnerProjection } from "../projection.ts"
 import { openSession, skillInSession } from "./lookup.ts"
 
 export interface ChangeLevel {
@@ -35,7 +35,7 @@ export const decideLevelChange = (
         return yield* Result.fail(new LevelChangeNotEarned({ skillId, missing, blocked: "at_top" }))
       }
       const earned = yield* Result.mapError(
-        assessRaise(skill, rules),
+        canRaise(skill.level, skill.evidence, rules),
         (missing) => new LevelChangeNotEarned({ skillId, missing, blocked: "checks_missing" })
       )
       if (to > earned) {

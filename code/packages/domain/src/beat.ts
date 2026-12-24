@@ -6,7 +6,8 @@
 import { Schema } from "effect"
 import { Refusal } from "./refusal.ts"
 import { Confidence } from "./check.ts"
-import { CourseId, SessionHandle, SkillId } from "./ids.ts"
+import { Count } from "./errors.ts"
+import { CourseId, Id, SessionHandle, SkillId } from "./ids.ts"
 import { PlainText } from "./text.ts"
 
 export const MAX_BEATS_PER_SESSION = 100
@@ -15,7 +16,6 @@ export const MAX_ANSWERS_PER_SESSION = 500
 export const MAX_OWN_NODES = 40
 
 const opt = Schema.optionalKey
-const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
 export const BeatId = Id.pipe(Schema.brand("BeatId"))
 export type BeatId = typeof BeatId.Type
 export const AnswerId = Id.pipe(Schema.brand("AnswerId"))
@@ -47,7 +47,6 @@ const CodeText = Schema.String.check(
 
 const list = <S extends Schema.Constraint>(item: S, min: number, max: number) =>
   Schema.Array(item).check(Schema.isMinLength(min), Schema.isMaxLength(max))
-const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const LineNumber = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100_000 }))
 
 /** What a tutor can mark with. `own` isn't here: that mark is the learner's (decision 19). */

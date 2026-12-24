@@ -1,7 +1,7 @@
 import { Result } from "effect"
-import { type SessionClosed, TextRejected, type UnknownSkill } from "../errors.ts"
+import type { SessionClosed, TextRejected, UnknownSkill } from "../errors.ts"
 import type { CheckRecorded, TutorEvent } from "../events.ts"
-import { isTimeZone } from "../policy.ts"
+import { checkTimeZone } from "../policy.ts"
 import type { LearnerProjection } from "../projection.ts"
 import { openSession, skillInSession } from "./lookup.ts"
 
@@ -15,10 +15,6 @@ export const decideCheck = (
   Result.gen(function* () {
     const open = yield* openSession(state, command.session)
     yield* skillInSession(state, open, command.skillId)
-    if (command.timeZone !== null && !isTimeZone(command.timeZone)) {
-      return yield* Result.fail(
-        new TextRejected({ field: "timeZone", reason: "it isn't an IANA time zone such as Europe/Paris" })
-      )
-    }
+    if (command.timeZone !== null) yield* checkTimeZone(command.timeZone)
     return [{ ...command, _tag: "CheckRecorded", courseId: open.courseId }]
   })

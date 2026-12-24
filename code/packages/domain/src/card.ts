@@ -2,8 +2,7 @@ import { type DateTime, Schema } from "effect"
 import type { Rating } from "./check.ts"
 
 /**
- * A skill's review card. The ladder is the only schedule today; another one adds its own case here, behind the same
- * ReviewScheduler. step is -1 before the first rating.
+ * A card scheduled by the ladder: which rung it is on, -1 before the first rating, and when it is due.
  */
 export const LadderCard = Schema.TaggedStruct("Ladder", {
   step: Schema.Int,
