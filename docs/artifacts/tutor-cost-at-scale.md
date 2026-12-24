@@ -186,6 +186,14 @@ Run on Workers Paid from the first deploy, offer learners a free tier on their o
 
 **A free tier for learners.** A learner on their own agent costs under half a cent a month to serve, so the MCP path can be free with the quotas the design already has (2,000 topics, 500,000 events, 200 MB). The hosted agent on our key is the only part that needs a limit: either bring-your-own-key only on the free tier, or a small monthly budget on Haiku 5.5 (25 cents covers about 10 sessions).
 
+**One free lesson, built 2026-12-24.** Someone new, with no agent and no key, couldn't be taught at all. So each account gets one lesson on our key, and can't have more than we mean to give:
+
+- *Each account* gets 10 cents, once, for life (`BILLING_FREE_CENTS`). At our estimate of 5 to 7 cents that is a lesson and a little more. It isn't a monthly allowance, so an account that stays free costs nothing after it.
+- *Everyone together* gets $20 a month (`BILLING_FREE_MONTH_CENTS`), about 300 first lessons. Past it the lesson page offers an agent, a plan or a key instead, and the Worker logs a warning once. This is what holds when someone makes accounts by the hundred.
+- *Drafting a course* costs about a tenth of a cent and comes out of the same money. An account that pays nothing gets ten drafts, so a script can't spend its lesson on them.
+
+Either amount can be 0, which turns the free lesson off. The estimate has to be checked against the real API's usage on the `dev` stage before the amounts are trusted.
+
 **Signing up costs almost nothing.** A Durable Object exists only once something is written to it, so create the learner's object on their first write, not at sign-up. An account that never tutors costs one D1 row.
 
 Abuse controls, cheapest first:

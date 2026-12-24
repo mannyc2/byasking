@@ -6,7 +6,7 @@ Last updated Dec 24, 2026
 
 The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty-one workspaces, fourteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
 
-Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is on `wave8/effect-refactor` and listed under [Wave 8](#wave-8). `main` still holds v2.
+Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is on `wave8/effect-refactor` and listed under [Wave 8](#wave-8), and so is [a new learner's first lesson](#a-new-learners-first-lesson). `main` still holds v2.
 
 The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never been deployed, so nothing below has been seen on Cloudflare. It is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
 
@@ -15,14 +15,14 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never
 | Part | Where | What works |
 | --- | --- | --- |
 | Domain | `packages/domain` | Ids, text checks, events, deciders, level rules and the projection, all pure |
-| Contracts and tools | `packages/capability`, `packages/core` | 75 contracts: 37 are MCP tools and 74 are HTTP endpoints, most of the tools being both. The web, terminal and iOS clients are made from the same contracts, and so is the skill text an agent follows |
+| Contracts and tools | `packages/capability`, `packages/core` | 76 contracts: 37 are MCP tools and 75 are HTTP endpoints, most of the tools being both. The web, terminal and iOS clients are made from the same contracts, and so is the skill text an agent follows |
 | D1 | `packages/d1` | One way to open Drizzle on a D1 database, with typed errors and batches, for accounts, billing and courses, and an in-memory one for tests |
 | Reviews | `packages/scheduler` | FSRS-6 through ts-fsrs 5.4.2, at 0.9 retention with no fuzz, beside the old ladder of 1, 3, 7, 14, 30 and 60 days |
 | Learner store | `packages/learner-store` | One Durable Object per learner, SQLite through Drizzle, an outbox, live updates, the diagram repo |
 | Accounts | `packages/auth`, `apps/api` | `stp_` tokens with a keyed HMAC, OAuth 2.1 for agents, magic-link sign-in with a choice of EU storage, device codes for the terminal, an email link that opens the iOS app, and a D1 directory. Settings, a key vault for a learner's own Anthropic key, step-up, an hourly sweep and account deletion |
 | MCP and API | `apps/api` | Stateless MCP `2026-07-28` at `/mcp`, `/api` for a cookie or a bearer token, the live socket, queues for reminders by email and for analytics, and three Workflows: account deletion, corpus ingest and the starter library |
 | Courses | `packages/course` | Shared courses, the corpus engine with search, citation checks, the catalogue API, and a starter library that each stage publishes for itself within an hour of a deploy |
-| Hosted agent | `packages/agent` | Our own tutor agent on the session page, the beat writer, a Decision grader, entitlement and model access, and the grader's rules. A conversation lasts only as long as the Worker that holds it; the checks are what is kept |
+| Hosted agent | `packages/agent` | Our own tutor agent on the session page, the beat writer, a Decision grader, entitlement and model access, and the grader's rules. It also drafts the skill map of a course a learner typed a goal for. A conversation lasts only as long as the Worker that holds it; the checks are what is kept |
 | Diagrams | `packages/diagram` | effect-diagram 3: the tutor's look, engine, board and web views, with deciders, MCP and HTTP contracts and a store behind them |
 | Web app | `apps/web` | Today, Courses, Course, Skill, History, Reader, every Settings tab, the Session page with its live stage, the course studio at `/studio`, and `/device`, where a terminal's code is typed. `/welcome` is the public landing page, with a lesson to try and no account. A content security policy goes out with every page |
 | Design system | `packages/design-system` | Tokens, and the primitives on the web, iOS and the terminal, with editable code lines |
@@ -31,8 +31,8 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never
 | Terminal app | `apps/tui` | `byasking` on OpenTUI, signed in by device code: Today, courses, skills, sessions, the reader and settings. History waits on an [open question](#open-questions) |
 | iOS app | `apps/ios` | Signed in by an email link or a device code, with the same pages and account management. Tested with the native views under Node, never yet in a simulator or on a phone |
 | Media | `packages/media` | Code morph and the narration player on one clock, for the web and iOS. No voice provider is connected, so a beat is read in silence |
-| Billing | `packages/billing` | Plans, Stripe checkout and webhooks, spend limits, the age gate and the export of everything we hold |
-| End-to-end tests | `apps/e2e` | The Worker's own code over in-memory databases, M0 to M4, and the dev server the web app runs against |
+| Billing | `packages/billing` | Plans, one free lesson for each account, Stripe checkout and webhooks, spend limits, the age gate and the export of everything we hold |
+| End-to-end tests | `apps/e2e` | The Worker's own code over in-memory databases, M0 to M5, and the dev server the web app runs against |
 | Infrastructure | `apps/infra` | One Alchemy stack: one hostname per stage, email sending, queues, alerts |
 
 Written and tested in `packages/domain`, but not connected: lowering a level by itself after two wrong unprompted checks on different days (`shouldDemote`), and BKT for the history view. Until the first is connected, a level goes down only when an agent or the learner asks. The final a week after a course is finished is offered by the terminal app only; no server rule asks for it.
@@ -51,7 +51,7 @@ All are merged; the commits say what each one did.
 ## Wave 7
 
 - **One API contract.** Every client is made from the contracts in `@tutor/core`, and `/api` takes a cookie or a bearer token.
-- **The consumer redesign** (decision 35), on the web, iOS and in the terminal. The owner hasn't reviewed its picks yet.
+- **The consumer redesign** (decision 35), on the web, iOS and in the terminal. It was reviewed on 2026-12-24, and what changed is under [the first lesson](#a-new-learners-first-lesson).
 - **EU storage is honoured.** The sign-in form carries the choice made on the landing page, and the learner's object is created in the EU. Before this the choice was dropped and everyone was placed globally.
 - **The iPhone signs in by email.** The app keeps a secret, the mailed link only gives it a code, and it takes both to get a token. An account first made this way is placed globally, since only the web asks about the EU.
 - **A content security policy** for the web app: scripts from our own files only (`apps/web/public/_headers`).
@@ -69,14 +69,25 @@ A refactor that adds no features. Production code went from 90,797 lines to 82,3
 - **The hosted tutor's prompt is cached.** Every model call sent about 60,000 characters of instructions and tools at full price. The shared part and the talk are now read from Anthropic's cache, which our estimate puts at 60 to 75% off a session on Haiku 5.5.
 - **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 4. A local object made by an earlier build has to be deleted first.
 
+## A new learner's first lesson
+
+The review of decisions 35 and 36 kept the look and found that someone new, with no agent and no plan, couldn't reach a lesson. Now they can: sign in, type a goal, get a course with a skill map, and be taught on the page.
+
+- **One free lesson for each account,** on our own model key. An account gets `BILLING_FREE_CENTS` (10) once, for life, and everyone's free use together stops at `BILLING_FREE_MONTH_CENTS` (2000) a month. A stage with no `ANTHROPIC_API_KEY` gives nothing away. The figure for a lesson, 5 to 7 cents, is our estimate and hasn't been measured on the real API. [The cost doc](tutor-cost-at-scale.md#free-tier-abuse-and-rate-limiting) has the reasons.
+- **Our model drafts the skill map** when a learner types what they want to learn (`draft_course`, HTTP only), on the web, iOS and in the terminal. An account that pays nothing gets ten drafts. When nobody can pay for one, the course starts with a single skill, as before. The prompt has run only against a stand-in so far.
+- **The lesson page has no dead end.** It picks "Teach me here" when no agent is connected, says when the lesson is free, and says what to do when nobody can pay for one. With an agent connected, it says what to ask it.
+- **Today and the landing page speak to someone new.** Today offers a course first and an agent second. The landing page has no protocol names, and its body text is out of the serif that is kept for the tutor's words.
+- **Signing in and approving an app** look like the rest of the app. The API writes those pages itself from the design system's tokens.
+- **Smaller fixes:** dimmed parts of a picture are readable (at least 4.7:1), each course in the library has a cover of its own, a skill map leaves out the lines that others already imply, and a skill at level 3 counts as learned.
+
 ## Next
 
-1. Review decision 35, then merge the waves to `main`.
-2. Deploy v3 to the `dev` stage, then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
+1. Merge the waves to `main`, which makes the first deploy of v3, to the `dev` stage.
+2. Check on that stage what a stand-in can't show: what a hosted lesson costs, and whether the drafted skill maps are any good. Then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
 3. Run the iOS app in a simulator and on a phone. Its date, time and slider fields need Swift modules, which take a Mac to build.
 4. Decide when a stage moves to FSRS-6 (`SCHEDULER=fsrs6`); the ladder is what it gets by default.
 5. Connect the rule that lowers a level by itself, or decide to leave lowering to the agent and the learner.
-6. Set the Hosted plan's price and open it.
+6. Set the Hosted plan's price and open it: a price in Stripe, then its id and Stripe's two secrets in the repo's settings.
 7. Make the web app's first load lighter. Every page loads the drawing library (1.1 MB, 430 kB compressed), because the API's diagram contracts import its schemas.
 
 [The milestones](system-design.md#milestones) have the detail.
@@ -113,7 +124,7 @@ Every version is pinned exactly. Effect and its packages, and Alchemy and its pa
 | What the components are and where each one stands | [Component plan](component-plan.md) | Current |
 | How logic and views split across the web, iOS and the terminal | [Component logic and surfaces](component-logic-and-surfaces.md) | Settled |
 | How to add to the gallery | [Component gallery](component-gallery.md) | Current |
-| Look, behaviour and wording rules | [DECISIONS.md](../research/design-system/DECISIONS.md), decisions 1 to 35 | Current; 35 is built and waits for the owner's review |
+| Look, behaviour and wording rules | [DECISIONS.md](../research/design-system/DECISIONS.md), decisions 1 to 37 | Current |
 | Courses, corpora and sharing (M3) | [Interface and corpus design](interface-and-corpus-design.md) | Reference; its session screen is superseded |
 | Why the data is split the way it is | [Tutor table design](tutor-table-design.md) | Reference; its tables are superseded |
 | Effect patterns for the API | [Tutor API design](tutor-api-design.md) | Reference; v3 architecture wins |
@@ -126,6 +137,8 @@ These are agreed and the code builds on them; newest first. Where a later one re
 
 | Decision | Where it was decided | Date |
 | --- | --- | --- |
+| Each account gets one free lesson on our own model key | The owner's answer in the main chat | 2026-12-24 |
+| Our model drafts the skill map of a course a learner typed, with a limit for each account | The owner's answer in the main chat | 2026-12-24 |
 | The v3 architecture: one Learner object per learner, D1 as a directory, stateless MCP, one contract per tool, an outbox for everything that leaves | [v3 architecture](v3-architecture.md) | 2026-12-19 |
 | Pictures in a session are our own drawings, in the chat; an agent doesn't send HTML | Decision 32 | 2026-12-19 |
 | What Today shows | Decision 33 | 2026-12-19 |
