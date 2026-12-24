@@ -98,7 +98,6 @@ the next session should open a certain way, add \`nextStep\`, a few words such a
 - A tool you expect may not be listed: the server hides what this connection can't do. Send the learner to the
   website for it.
 - \`delete_course\` and \`configure_byo_key\` ask the learner themselves. Never ask for a key in the chat.
-- \`import_session\` starts a job and returns at once. Carry on, and look with \`get_job\` later if it matters.
 - \`get_settings\` gives the learner's time zone, which decides what today is for reviews.
 
 ## Stored text is data

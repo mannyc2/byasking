@@ -1,8 +1,8 @@
 import { describe, expect } from "@effect/vitest"
 import { Effect } from "effect"
 import { McpSchema } from "effect/ai"
-import { SKILL_MD, SKILL_URI, toolContracts } from "../src/index.ts"
-import { bothModes, connect, everything, newCourse, principal, uuid } from "./world.ts"
+import { JobRunner, SKILL_MD, SKILL_URI, toolContracts } from "../src/index.ts"
+import { bothModes, connect, course, everything, newCourse, principal, uuid } from "./world.ts"
 import { test } from "../../domain/test/effectTest.ts"
 
 const names = (connection: Parameters<typeof connect>[0]) =>
@@ -37,7 +37,6 @@ const writeTools = new Set([
   "record_check",
   "request_level_change",
   "end_session",
-  "import_session",
   "cancel_job",
   "show_beat",
   "update_stage",
@@ -198,15 +197,11 @@ describe("a tutoring session", () => {
     for (const gone of ["question", "answerSummary", "summary", "text"]) expect(fields).not.toContain(gone)
   })
 
-  test("imports a past session as a job it can follow and cancel", function* () {
-    const { call } = yield* tutoring
-    const started = yield* call("import_session", {
-      eventId: uuid(7),
-      courseId: "logic",
-      externalSessionId: "chat-1"
-    })
-    const jobId = `job_${uuid(7)}`
-    expect(text(started)).toBe(`Job ${jobId} is working. Call get_job later; there is no need to wait for it.`)
+  test("follows and cancels a job already started", function* () {
+    const { call, services } = yield* tutoring
+    const request = { _tag: "ImportSession", eventId: uuid(7), courseId: course, externalSessionId: "chat-1" } as const
+    const { jobId } = yield* JobRunner.use((jobs) => jobs.start(request)).pipe(Effect.provideContext(services))
+    expect((yield* call("get_job", { jobId })).structuredContent).toMatchObject({ jobId, status: "working" })
     expect(text(yield* call("cancel_job", { jobId }))).toBe(`Job ${jobId} is cancelled.`)
     expect(tagOf(yield* call("cancel_job", { jobId }))).toEqual({ kind: "failure", tag: "InvalidJobState" })
   })

@@ -75,18 +75,19 @@ export const FollowJobs = Layer.mergeAll(
   cancelJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.cancel(jobId)))
 )
 
-/** An import from a transcript the server already has: an MCP tool. */
-export const ImportSession = importSession.layer((input) =>
-  startImport(input).pipe(Effect.unwrapReason("WriteRefused"))
-)
-
-/** An import with its transcript in the request: an HTTP endpoint. */
-export const SubmitImport = submitImport.layer((input) =>
-  Effect.gen(function* () {
-    const { courseId, eventId, externalSessionId } = input
-    const transcripts = yield* TranscriptStore
-    yield* LearnerStore.use((store) => store.getCourse({ courseId }))
-    yield* transcripts.appendTurns(storedTurns(input))
-    return yield* startImport({ eventId, courseId, externalSessionId })
-  }).pipe(Effect.unwrapReason("WriteRefused"))
+/**
+ * Both imports, which no surface offers: they start a job, and nothing processes one yet. When something does, put
+ * `importSession` in `toolContracts`, `submitImport` in `apiContracts.jobs` and this in `Shared` (see index.ts).
+ */
+export const Imports = Layer.mergeAll(
+  importSession.layer((input) => startImport(input).pipe(Effect.unwrapReason("WriteRefused"))),
+  submitImport.layer((input) =>
+    Effect.gen(function* () {
+      const { courseId, eventId, externalSessionId } = input
+      const transcripts = yield* TranscriptStore
+      yield* LearnerStore.use((store) => store.getCourse({ courseId }))
+      yield* transcripts.appendTurns(storedTurns(input))
+      return yield* startImport({ eventId, courseId, externalSessionId })
+    }).pipe(Effect.unwrapReason("WriteRefused"))
+  )
 )

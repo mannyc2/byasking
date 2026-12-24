@@ -32,7 +32,7 @@ import {
 } from "./diagrams.ts"
 import { correctGrade, Grades } from "./grades.ts"
 import { takeTurn } from "./hosted.ts"
-import { cancelJob, FollowJobs, getJob, ImportSession, importSession, SubmitImport, submitImport } from "./jobs.ts"
+import { cancelJob, FollowJobs, getJob } from "./jobs.ts"
 import { deleteKey, getKeyStatus, Keys, saveKey } from "./keys.ts"
 import { getCourseLearners, Learners, showOnCourse } from "./learners.ts"
 import { Levels, requestLevelChange } from "./levels.ts"
@@ -92,7 +92,6 @@ export const toolContracts = [
   recordCheck,
   requestLevelChange,
   endSession,
-  importSession,
   cancelJob,
   showBeat,
   updateStage,
@@ -190,7 +189,7 @@ export const apiContracts = {
     deleteAccount,
     undoAccountDeletion
   ],
-  jobs: [getJob, cancelJob, submitImport],
+  jobs: [getJob, cancelJob],
   transcripts: [ingestTurns]
 } as const
 
@@ -213,7 +212,7 @@ const Shared = Layer.mergeAll(
 )
 
 /** The capabilities behind `toolContracts`. */
-export const McpCapabilities = Layer.mergeAll(Shared, ImportSession, ByoKey)
+export const McpCapabilities = Layer.mergeAll(Shared, ByoKey)
 
 /**
  * The capabilities behind `apiContracts`, but for the ones only a server has: billing, the age gate, the hosted tutor,
@@ -221,7 +220,6 @@ export const McpCapabilities = Layer.mergeAll(Shared, ImportSession, ByoKey)
  */
 export const HttpCapabilities = Layer.mergeAll(
   Shared,
-  SubmitImport,
   Transcripts,
   Grades,
   Learners,

@@ -10,8 +10,6 @@ import {
   getDueReviews,
   getJob,
   getSkillHistory,
-  ImportSession,
-  importSession,
   Levels,
   listCourses,
   requestLevelChange,
@@ -74,7 +72,6 @@ const hostedCore = [
   startSession,
   requestLevelChange,
   endSession,
-  importSession,
   cancelJob
 ] as const
 
@@ -121,16 +118,7 @@ export const talkTools = TalkTools.toolkit
 export const agentTools = AgentTools.toolkit
 
 /** What answers the tools of an agent that only talks: the core capabilities, and the graded `record_answer`. */
-export const TalkCapabilities = Layer.mergeAll(
-  WhoAmI,
-  Courses,
-  Reviews,
-  Sessions,
-  Levels,
-  FollowJobs,
-  ImportSession,
-  RecordAnswerLive
-)
+export const TalkCapabilities = Layer.mergeAll(WhoAmI, Courses, Reviews, Sessions, Levels, FollowJobs, RecordAnswerLive)
 
 /** What answers every hosted tool. Over the catalogue and the site's address; the stores come with each turn. */
 export const AgentCapabilities = Layer.mergeAll(
