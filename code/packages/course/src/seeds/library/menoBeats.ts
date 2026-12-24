@@ -1,17 +1,12 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
+import { agreed, part, struck, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Meno ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
-const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
-const struck = (id: string, text: string) => ({ ...part(id, text), signal: { state: "conflict" as const } })
 
 /** Beats for 70a to 81e: the search for one definition of virtue, Meno's paradox, and recollection. */
 export const menoBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("definitions"),
+    skillId: "definitions",
     title: "One virtue, not a swarm",
     says: [
       {
@@ -46,7 +41,7 @@ export const menoBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("refutation"),
+    skillId: "refutation",
     title: "Testing a definition against a case",
     says: [
       { text: "Meno's first single answer: “virtue is the power of governing mankind.”", cite: at("73c") },
@@ -81,7 +76,7 @@ export const menoBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("paradox"),
+    skillId: "paradox",
     title: "Meno's paradox",
     says: [
       {
@@ -109,7 +104,7 @@ export const menoBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("recollection"),
+    skillId: "recollection",
     title: "Learning as recollection",
     says: [
       {

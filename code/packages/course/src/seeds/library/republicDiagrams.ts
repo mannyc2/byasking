@@ -1,4 +1,3 @@
-import { SkillId } from "@tutor/domain"
 import { simple, type StarterDiagram } from "./types.ts"
 
 const LINE = "From the divided line (509d to 511e), which 517b says this allegory is to be appended to."
@@ -72,7 +71,7 @@ export const dividedLine = simple({
 /** The whole allegory as one round trip: up from the den to the good, and back down to rule. */
 export const roundTrip: StarterDiagram = {
   id: "round-trip",
-  skillId: SkillId.make("descent"),
+  skillId: "descent",
   title: "Up to the good, and back down to the den",
   source: {
     _tag: "Mermaid",

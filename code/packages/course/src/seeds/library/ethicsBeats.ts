@@ -1,19 +1,13 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { masterArts } from "./ethicsDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { agreed, diagramScene, part, struck, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Nicomachean Ethics ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
-const agreed = (id: string, text: string) => ({ ...part(id, text), signal: { state: "agree" as const } })
-const struck = (id: string, text: string) => ({ ...part(id, text), signal: { state: "conflict" as const } })
 
 /** Beats for Book I, each sentence cited by Bekker number and checked against Ross's words. */
 export const ethicsBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("ends"),
+    skillId: "ends",
     title: "Every art aims at some good",
     says: [
       {
@@ -39,7 +33,7 @@ export const ethicsBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("master-arts"),
+    skillId: "master-arts",
     title: "The arts fall under one another",
     says: [
       {
@@ -54,7 +48,7 @@ export const ethicsBeats: ReadonlyArray<AuthoredBeat> = [
     scene: diagramScene(masterArts)
   },
   {
-    skillId: s("chief-good"),
+    skillId: "chief-good",
     title: "Why there must be a chief good",
     says: [
       {
@@ -87,7 +81,7 @@ export const ethicsBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("politics"),
+    skillId: "politics",
     title: "Politics, the master art",
     says: [
       {
@@ -113,7 +107,7 @@ export const ethicsBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("precision"),
+    skillId: "precision",
     title: "As much precision as the subject admits",
     says: [
       {

@@ -1,9 +1,9 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { MENO_70A_86C } from "../texts/menoText.ts"
 import { menoBeats } from "./menoBeats.ts"
 import { boyAnswers, diagonalSquare, sidesAndAreas } from "./menoDiagrams.ts"
 import { menoSquareBeats } from "./menoSquareBeats.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * The Meno from its first question to the return to it: what virtue is, Meno's paradox, recollection, the boy and the
@@ -26,8 +26,6 @@ const skills = [
   )
 ]
 
-const s = (id: string) => SkillId.make(id)
-
 export const meno: StarterCourse = {
   courseId: CourseId.make("plato-meno-70-86"),
   title: "Plato's Meno: Virtue, Enquiry and Recollection",
@@ -47,9 +45,9 @@ export const meno: StarterCourse = {
     }
   ],
   diagrams: [
-    { id: "boy-answers", skillId: s("doubling"), title: boyAnswers.label, source: boyAnswers },
+    drawing("boy-answers", "doubling", boyAnswers),
     sidesAndAreas,
-    { id: "diagonal-square", skillId: s("diagonal"), title: diagonalSquare.label, source: diagonalSquare }
+    drawing("diagonal-square", "diagonal", diagonalSquare)
   ],
   beats: [...menoBeats, ...menoSquareBeats]
 }

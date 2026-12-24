@@ -1,9 +1,9 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { EUCLID_BOOK_I } from "../texts/euclidText.ts"
 import { euclidBeats } from "./euclidBeats.ts"
 import { euclidParallelBeats } from "./euclidParallelBeats.ts"
 import { angleSum, equilateral, pythagoras, spine } from "./euclidDiagrams.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * Book I of the Elements as Euclid builds it: every skill is a proposition or a group of them, and each one needs
@@ -22,8 +22,6 @@ const skills = [
   skill("prop-47", "Prove the theorem of Pythagoras (I.47)", "prop-4", "areas", "prop-46"),
   skill("prop-48", "Prove the converse of the theorem of Pythagoras (I.48)", "prop-47")
 ]
-
-const s = (id: string) => SkillId.make(id)
 
 export const euclid: StarterCourse = {
   courseId: CourseId.make("euclid-elements-1"),
@@ -44,9 +42,9 @@ export const euclid: StarterCourse = {
     }
   ],
   diagrams: [
-    { id: "equilateral", skillId: s("prop-1"), title: equilateral.label, source: equilateral },
-    { id: "angle-sum", skillId: s("prop-32"), title: angleSum.label, source: angleSum },
-    { id: "pythagoras", skillId: s("prop-47"), title: pythagoras.label, source: pythagoras },
+    drawing("equilateral", "prop-1", equilateral),
+    drawing("angle-sum", "prop-32", angleSum),
+    drawing("pythagoras", "prop-47", pythagoras),
     spine
   ],
   beats: [...euclidBeats, ...euclidParallelBeats]

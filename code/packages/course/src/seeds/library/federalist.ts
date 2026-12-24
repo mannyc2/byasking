@@ -1,8 +1,8 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { FEDERALIST_10, FEDERALIST_51 } from "../texts/federalist.ts"
 import { federalistBeats } from "./federalistBeats.ts"
 import { compound, remedies, sphere, twoPapers } from "./federalistDiagrams.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * Madison on faction and on the structure that checks it: No. 10's argument for a large republic, then No. 51's
@@ -22,7 +22,6 @@ const skills = [
   skill("double-security", "Explain the double security of the compound republic", "separation", "extended-sphere")
 ]
 
-const s = (id: string) => SkillId.make(id)
 const paper = (number: 10 | 51, text: string) => ({
   title: `Federalist No. ${number}`,
   edition: "The Federalist Papers, Project Gutenberg ebook 1404, the body of the paper",
@@ -42,10 +41,10 @@ export const federalist: StarterCourse = {
   skills,
   sources: [paper(10, FEDERALIST_10), paper(51, FEDERALIST_51)],
   diagrams: [
-    { id: "remedies", skillId: s("causes"), title: remedies.label, source: remedies },
-    { id: "sphere", skillId: s("extended-sphere"), title: sphere.label, source: sphere },
-    { id: "compound", skillId: s("double-security"), title: compound.label, source: compound },
-    { id: "two-papers", skillId: s("double-security"), title: "Nos. 10 and 51 as one argument", source: twoPapers }
+    drawing("remedies", "causes", remedies),
+    drawing("sphere", "extended-sphere", sphere),
+    drawing("compound", "double-security", compound),
+    { id: "two-papers", skillId: "double-security", title: "Nos. 10 and 51 as one argument", source: twoPapers }
   ],
   beats: federalistBeats
 }

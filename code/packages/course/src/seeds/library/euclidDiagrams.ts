@@ -1,7 +1,4 @@
-import { SkillId } from "@tutor/domain"
 import { simple, type StarterDiagram } from "./types.ts"
-
-const s = (id: string) => SkillId.make(id)
 
 /** I.1 as its construction runs: each step and the postulate, definition or common notion that licenses it. */
 export const equilateral = simple({
@@ -87,7 +84,7 @@ export const pythagoras = simple({
 /** Book I's deductive spine: which propositions the five proved here stand on, drawn by effect-diagram from Mermaid. */
 export const spine: StarterDiagram = {
   id: "book-one-spine",
-  skillId: s("prop-47"),
+  skillId: "prop-47",
   title: "What I.47 stands on",
   source: {
     _tag: "Mermaid",

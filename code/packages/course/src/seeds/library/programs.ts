@@ -1,8 +1,8 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { PROGRAMS_AND_PROCESSES } from "../texts/programsText.ts"
 import { programsBeats } from "./programsBeats.ts"
 import { closure, fixedPoint, iterative, recursive, shapes, substitution } from "./programsDiagrams.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * Programs and Processes: evaluation by substitution first, then the shapes processes take, then procedures as
@@ -32,8 +32,6 @@ const skills = [
   )
 ]
 
-const s = (id: string) => SkillId.make(id)
-
 export const programs: StarterCourse = {
   courseId: CourseId.make("programs-and-processes"),
   title: "Programs and Processes: Lambda Calculus Foundations",
@@ -53,12 +51,12 @@ export const programs: StarterCourse = {
     }
   ],
   diagrams: [
-    { id: "substitution-trace", skillId: s("substitution"), title: substitution.label, source: substitution },
-    { id: "recursive-trace", skillId: s("recursion-iteration"), title: recursive.label, source: recursive },
-    { id: "iterative-trace", skillId: s("recursion-iteration"), title: iterative.label, source: iterative },
+    drawing("substitution-trace", "substitution", substitution),
+    drawing("recursive-trace", "recursion-iteration", recursive),
+    drawing("iterative-trace", "recursion-iteration", iterative),
     shapes,
-    { id: "closure-frames", skillId: s("closures"), title: closure.label, source: closure },
-    { id: "fixed-point", skillId: s("y-combinator"), title: fixedPoint.label, source: fixedPoint }
+    drawing("closure-frames", "closures", closure),
+    drawing("fixed-point", "y-combinator", fixedPoint)
   ],
   beats: programsBeats
 }

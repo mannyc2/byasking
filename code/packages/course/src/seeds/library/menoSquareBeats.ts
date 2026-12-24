@@ -1,17 +1,13 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { boyAnswers, diagonalSquare } from "./menoDiagrams.ts"
-import { diagramScene } from "./types.ts"
+import { diagramScene, part, words } from "./types.ts"
 
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
 const at = (place: string) => `Meno ${place}`
-const part = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
 
 /** Beats for 82a to 86c: the boy and the square, perplexity, true notions, and the return to Meno's question. */
 export const menoSquareBeats: ReadonlyArray<AuthoredBeat> = [
   {
-    skillId: s("doubling"),
+    skillId: "doubling",
     title: "The boy doubles the side",
     says: [
       {
@@ -42,7 +38,7 @@ export const menoSquareBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("perplexity"),
+    skillId: "perplexity",
     title: "Better off for the torpedo's shock",
     says: [
       { text: "At first the boy “thought that he knew, and answered confidently as if he knew”.", cite: at("84a") },
@@ -70,7 +66,7 @@ export const menoSquareBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("diagonal"),
+    skillId: "diagonal",
     title: "The square on the diagonal",
     says: [
       {
@@ -92,7 +88,7 @@ export const menoSquareBeats: ReadonlyArray<AuthoredBeat> = [
     pinned: true
   },
   {
-    skillId: s("true-opinion"),
+    skillId: "true-opinion",
     title: "True notions, stirred up as in a dream",
     says: [
       {
@@ -127,7 +123,7 @@ export const menoSquareBeats: ReadonlyArray<AuthoredBeat> = [
     }
   },
   {
-    skillId: s("hypothesis"),
+    skillId: "hypothesis",
     title: "Enquiring without knowing first",
     says: [
       {

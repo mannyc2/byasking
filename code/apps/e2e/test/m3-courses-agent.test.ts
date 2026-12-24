@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { BeatCheck } from "@tutor/course"
-import { MENO_SOURCE } from "@tutor/course/seeds/meno"
+import { MENO_SOURCE } from "../../../packages/course/test/meno.ts"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { CourseId, type LearnerId, SkillId } from "@tutor/domain"
 import { makeStack, type Stack } from "../src/harness.ts"

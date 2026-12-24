@@ -4,7 +4,7 @@ import { TestClock } from "effect/testing"
 import { CourseId, CourseVersion, LearnerId, SkillId } from "@tutor/domain"
 import type { CountEvent } from "@tutor/core/ports/courseRules"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
-import { MENO_COURSE, seedMeno } from "../src/seeds/meno.ts"
+import { MENO_COURSE, seedMeno } from "./meno.ts"
 import {
   ada,
   bob,

@@ -1,9 +1,9 @@
-import { CourseId, SkillId } from "@tutor/domain"
+import { CourseId } from "@tutor/domain"
 import { ETHICS_1094A_1098B } from "../texts/ethicsText.ts"
 import { ethicsBeats } from "./ethicsBeats.ts"
 import { ethicsLifeBeats } from "./ethicsLifeBeats.ts"
 import { kindsOfLife, masterArts } from "./ethicsDiagrams.ts"
-import { skill, type StarterCourse } from "./types.ts"
+import { drawing, skill, type StarterCourse } from "./types.ts"
 
 /**
  * Nicomachean Ethics I, chapters 1 to 8: from ends and the arts that serve them to the chief good, the three lives, the
@@ -25,8 +25,6 @@ const skills = [
   )
 ]
 
-const s = (id: string) => SkillId.make(id)
-
 export const ethics: StarterCourse = {
   courseId: CourseId.make("aristotle-ethics-1"),
   title: "Aristotle's Nicomachean Ethics, Book I",
@@ -46,11 +44,11 @@ export const ethics: StarterCourse = {
     }
   ],
   diagrams: [
-    { id: "master-arts", skillId: s("master-arts"), title: masterArts.label, source: masterArts },
-    { id: "kinds-of-life", skillId: s("function-argument"), title: kindsOfLife.label, source: kindsOfLife },
+    drawing("master-arts", "master-arts", masterArts),
+    drawing("kinds-of-life", "function-argument", kindsOfLife),
     {
       id: "ends-ladder",
-      skillId: s("final-good"),
+      skillId: "final-good",
       title: "Ends chosen for the sake of others, and the end chosen for itself",
       source: {
         _tag: "Mermaid",

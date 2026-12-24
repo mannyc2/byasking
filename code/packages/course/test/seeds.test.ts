@@ -3,11 +3,10 @@ import { Effect } from "effect"
 import { type SkillSeed, validateSkillMap } from "@tutor/domain"
 import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
-import { agentLayer, checkDiagram, type DiagramSource } from "@tutor/diagram"
+import { DiagramEngine } from "@tutor/core/capabilities/diagramEngine"
 import { BeatCheck } from "../src/index.ts"
 import { comparable, paragraphsIn, quotationsIn } from "../src/citations.ts"
-import { LIBRARY_OWNER, seedStarterCatalogue, type SeedOptions } from "../src/seeds/catalogueSeed.ts"
-import { ethics } from "../src/seeds/library/ethics.ts"
+import { LIBRARY_OWNER, seedStarterCatalogue } from "../src/seeds/catalogueSeed.ts"
 import { euclid } from "../src/seeds/library/euclid.ts"
 import { STARTER_LIBRARY } from "../src/seeds/library/index.ts"
 import type { StarterCourse } from "../src/seeds/library/types.ts"
@@ -15,11 +14,9 @@ import { checkedWords, decodeDraft, draftOf } from "../src/studio/beatPayload.ts
 import { catalogue } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
-const drawn = (source: DiagramSource) => checkDiagram(source).pipe(Effect.provide(agentLayer()))
-const seed = (options: SeedOptions = {}) =>
+const seed = (library: ReadonlyArray<StarterCourse> = STARTER_LIBRARY) =>
   Effect.gen(function* () {
-    const [store, search] = [yield* CourseStore, yield* CorpusSearch]
-    return yield* seedStarterCatalogue(store, search, { checkDiagram: drawn, ...options })
+    return yield* seedStarterCatalogue(yield* CourseStore, yield* CorpusSearch, { library })
   })
 
 /** Kahn's algorithm: the skills in an order where each comes after its prerequisites, or the ones left in a cycle. */
@@ -83,8 +80,9 @@ describe("the starter library", () => {
   it.effect("draws every diagram with no errors", () =>
     Effect.gen(function* () {
       const sources = STARTER_LIBRARY.flatMap(({ courseId, diagrams }) => diagrams.map((one) => ({ courseId, ...one })))
+      const engine = yield* DiagramEngine
       for (const { courseId, id, source } of sources) {
-        const { ok, problems } = yield* drawn(source)
+        const { ok, problems } = (yield* engine.check(source)).report
         expect(
           problems.filter(({ severity }) => severity === "error"),
           `${courseId} ${id}`
@@ -92,7 +90,7 @@ describe("the starter library", () => {
         expect(ok, `${courseId} ${id}`).toBe(true)
       }
       expect(sources.length).toBeGreaterThanOrEqual(3 * STARTER_LIBRARY.length)
-    })
+    }).pipe(Effect.provide(DiagramEngine.layer))
   )
 })
 
@@ -175,7 +173,7 @@ describe("seedStarterCatalogue", () => {
     }
   })
 
-  test("refuses a course whose beat misquotes its text, or whose drawing has errors, and publishes none of it", function* () {
+  test("refuses a course whose beat misquotes its text, or whose text can't be cited, and publishes none of it", function* () {
     const [first] = euclid.beats
     expect(first).toBeDefined()
     if (first === undefined) return
@@ -188,22 +186,15 @@ describe("seedStarterCatalogue", () => {
         }
       ]
     }
-    const refused = yield* Effect.flip(seed({ library: [misquoted] }))
+    const refused = yield* Effect.flip(seed([misquoted]))
     expect(refused._tag).toBe("StarterRejected")
     expect(refused.message).toMatch(/isn't in Elements sec-1\.1/)
-    const badDrawing: StarterCourse = {
-      ...ethics,
-      diagrams: [
-        {
-          id: "broken",
-          skillId: ethics.skills[0]?.id ?? first.skillId,
-          title: "Broken",
-          source: { _tag: "Mermaid", text: "flowchart TD\n  A -->" }
-        }
-      ]
-    }
-    const drawing = yield* Effect.flip(seed({ library: [badDrawing] }))
-    expect(drawing.problems.join(" ")).toMatch(/Diagram broken/)
+    const [elements] = euclid.sources
+    expect(elements).toBeDefined()
+    if (elements === undefined) return
+    const gap = "[Def. I.1] A point is that which has no part.\n[Def. I.3] The extremities of a line are points."
+    const missing = yield* Effect.flip(seed([{ ...euclid, sources: [{ ...elements, text: gap }] }]))
+    expect(missing.problems.join(" ")).toMatch(/Def\. I\.3 is item 2 of its section/)
     const store = yield* CourseStore
     expect((yield* store.listPublicCourses({ query: "", limit: 50 })).courses).toEqual([])
   })

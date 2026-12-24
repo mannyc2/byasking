@@ -1,14 +1,9 @@
-import { SkillId } from "@tutor/domain"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { angleSum, pythagoras } from "./euclidDiagrams.ts"
-import { diagramScene } from "./types.ts"
-
-const s = (id: string) => SkillId.make(id)
-const words = (text: string) => ({ _tag: "Words" as const, says: { text } })
-const source = (id: string, text: string) => ({ id, text, madeBy: "source" as const })
+import { diagramScene, part, words } from "./types.ts"
 
 const parallels: AuthoredBeat = {
-  skillId: s("parallels"),
+  skillId: "parallels",
   title: "Parallels and the fifth postulate",
   says: [
     {
@@ -58,7 +53,7 @@ const parallels: AuthoredBeat = {
 }
 
 const prop32: AuthoredBeat = {
-  skillId: s("prop-32"),
+  skillId: "prop-32",
   title: "The angles of a triangle make two right angles",
   says: [
     {
@@ -84,7 +79,7 @@ const prop32: AuthoredBeat = {
 }
 
 const areas: AuthoredBeat = {
-  skillId: s("areas"),
+  skillId: "areas",
   title: "A parallelogram is double the triangle in the same parallels",
   says: [
     {
@@ -98,15 +93,15 @@ const areas: AuthoredBeat = {
     label: "I.41",
     layout: "converging",
     premises: [
-      source("base", "The parallelogram and the triangle stand on the same base"),
-      source("between", "Both lie between the same parallels")
+      part("base", "The parallelogram and the triangle stand on the same base"),
+      part("between", "Both lie between the same parallels")
     ],
-    conclusion: { ...source("double", "The parallelogram is double of the triangle"), signal: { state: "agree" } }
+    conclusion: { ...part("double", "The parallelogram is double of the triangle"), signal: { state: "agree" } }
   }
 }
 
 const prop47: AuthoredBeat = {
-  skillId: s("prop-47"),
+  skillId: "prop-47",
   title: "The theorem of Pythagoras, as Euclid proves it",
   says: [
     {
