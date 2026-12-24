@@ -18,7 +18,8 @@ import {
   type Principal,
   TutorApi
 } from "../src/index.ts"
-import { DiagramStore } from "../src/ports/DiagramStore.ts"
+import type { DiagramStore } from "../src/ports/DiagramStore.ts"
+import { MemoryDiagrams } from "./memoryDiagrams.ts"
 import { MemoryTx } from "./memoryStore.ts"
 import { everything, newCourse, principal, serverFor, uuid } from "./world.ts"
 import { test } from "../../domain/test/effectTest.ts"
@@ -27,7 +28,7 @@ const DiagramTools = toToolkit(diagramToolContracts)
 
 /** One learner's store and diagrams on the same in-memory journal. */
 const learner = (caller: Principal) =>
-  Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory).pipe(
+  Layer.mergeAll(LearnerStoreLive, MemoryDiagrams).pipe(
     Layer.provideMerge(MemoryTx(caller)),
     Layer.provideMerge(Layer.succeed(CurrentPrincipal, caller))
   )

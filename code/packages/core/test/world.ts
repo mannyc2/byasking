@@ -30,7 +30,6 @@ import {
   CurrentVisitor,
   describeText,
   DeviceCodes,
-  DiagramStore,
   ElicitOutcome,
   getPlan,
   getUsage,
@@ -64,6 +63,7 @@ import {
   TutorRegistrations,
   WebApp
 } from "../src/index.ts"
+import { MemoryDiagrams } from "./memoryDiagrams.ts"
 import { MemoryGrades, MemoryTx } from "./memoryStore.ts"
 
 export const uuid = (n: number) => EventId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`)
@@ -188,7 +188,7 @@ export const requestServices = (caller: Principal) =>
     CurrentReader,
     LearnerStore.useSync((courses) => ({ reader: { learnerId: caller.learnerId, courses } }))
   ).pipe(
-    Layer.provideMerge(Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory, MemoryGrades)),
+    Layer.provideMerge(Layer.mergeAll(LearnerStoreLive, MemoryDiagrams, MemoryGrades)),
     Layer.provide(MemoryTx(caller)),
     Layer.merge(
       Layer.mergeAll(

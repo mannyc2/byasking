@@ -11,6 +11,7 @@ import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import { StageStore } from "@tutor/core/ports/StageStore"
 import type { SessionHandle } from "@tutor/domain"
+import { MemoryDiagrams } from "../../../core/test/memoryDiagrams.ts"
 import { MemoryTx } from "../../../core/test/memoryStore.ts"
 import { Site } from "../../../core/test/world.ts"
 import { ClientMap, PlatformKey } from "../../src/clientMap.ts"
@@ -23,7 +24,7 @@ import { type Script, scripted } from "./scripted.ts"
 import { caller, course, Learner, proofs, tables } from "./world.ts"
 
 /** The learner, with their diagrams on the same journal as their courses. `fresh`, for `Learner` has a store of its own. */
-export const StageLearner = Layer.fresh(Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory)).pipe(
+export const StageLearner = Layer.fresh(Layer.mergeAll(LearnerStoreLive, MemoryDiagrams)).pipe(
   Layer.provide(MemoryTx(caller)),
   Layer.provideMerge(Learner)
 )

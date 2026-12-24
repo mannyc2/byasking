@@ -8,6 +8,7 @@ import { ShowBeat } from "@tutor/core/capabilities/stage"
 import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import { StageStore, SubmitAnswer } from "@tutor/core/ports/StageStore"
 import { Level } from "@tutor/domain"
+import { MemoryDiagrams } from "../../core/test/memoryDiagrams.ts"
 import { MemoryTx } from "../../core/test/memoryStore.ts"
 import { course, newCourse, principal, proofs, tables, uuid } from "../../core/test/world.ts"
 import { canonicalJson } from "../src/canonicalJson.ts"
@@ -38,7 +39,7 @@ const Settings = Layer.succeed(SettingsStore, {
   get: Effect.succeed(preferences),
   update: () => Effect.succeed(preferences)
 })
-const Learner = Layer.merge(LearnerStoreLive, DiagramStore.inMemory).pipe(Layer.provide(MemoryTx(caller)))
+const Learner = Layer.merge(LearnerStoreLive, MemoryDiagrams).pipe(Layer.provide(MemoryTx(caller)))
 const Export = ExportBundler.layer.pipe(
   Layer.provideMerge(governed(1_000_000)),
   Layer.provideMerge(Digest.layerWebCrypto)
