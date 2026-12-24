@@ -1,7 +1,7 @@
 import { Cause, Effect, ErrorReporter, Option, Stream } from "effect"
 import { AiError } from "effect/ai"
 import { BudgetExhausted } from "./errors.ts"
-import type { AgentStreamEvent } from "./events.ts"
+import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { exhaustedNotice } from "./spend.ts"
 
 const MODEL_UNAVAILABLE =

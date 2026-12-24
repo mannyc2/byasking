@@ -1,57 +1,71 @@
-/* Signing in, connecting agents, the settings tabs and the mails. Most of each is primitives, so there's little here. */
+/* Signing in, connecting agents, the settings tabs and the mails. Most of each is the kit, so there's little here. */
 
-/* Sign-in pages are one narrow column, centred by the page around them, on a card that stands off it. */
-.c-auth-form,
-.c-consent {
-  padding: var(--sp-8);
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-md);
-}
-.c-auth-form {
+/* ---- one card for every page of signing in ---- */
+.c-auth {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
+  overflow: hidden;
+  border-radius: 28px;
+  box-shadow: var(--sh-md);
+}
+.c-auth-head {
+  padding: var(--sp-10) var(--sp-8) var(--sp-6);
+  text-align: center;
+  text-wrap: balance;
+}
+.c-auth-head > .p-row {
+  align-items: center;
+}
+.c-auth-body {
+  padding: 0 var(--sp-8) var(--sp-8);
+}
+.c-auth-foot {
+  padding: var(--sp-5) var(--sp-8);
+  text-align: center;
+  background: var(--n-sunken);
 }
 .c-auth-submit {
-  align-self: flex-start;
-}
-/* The skeleton fills the column while the link is checked. */
-.c-auth-wait {
   width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+.c-auth-inline {
+  width: 100%;
+  max-width: 400px;
+}
+.c-auth-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+.c-auth-well {
+  padding: var(--sp-4);
+  background: var(--n-sunken);
+  border-radius: var(--r-2);
+}
+.c-auth-alert {
+  display: contents;
+}
+.c-auth-next {
+  text-align: center;
 }
 /* The code another device types, large enough to read across a room. */
 .c-auth-code {
   width: 100%;
 }
 .c-auth-code .p-command > code {
-  font-size: 22px;
+  font-size: 26px;
   letter-spacing: 0.12em;
 }
 
-.c-consent {
-  width: 100%;
-  max-width: 520px;
-}
-.c-consent-scopes {
-  display: grid;
-  gap: var(--sp-1);
-  margin: 0;
-  padding-left: 1.2em;
-}
-
-/* A settings tab reads as one panel: its parts sit on the page, and a list in it is its own sheet. */
+/* ---- the settings tabs: a panel for each thing that can be set ---- */
 .c-settings {
   width: 100%;
-  max-width: 720px;
-}
-.c-settings-time .p-input,
-.c-settings-field .p-input {
-  background: var(--n-surface);
+  max-width: 760px;
 }
 .c-settings-field {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
 }
 .c-settings-time {
   width: 100%;
@@ -59,20 +73,21 @@
 }
 .c-settings-secret {
   width: 100%;
-  max-width: 560px;
 }
-.c-settings-words {
-  max-width: 36em;
+/* Under a heading a list is ruled off from it, and its words and buttons line up with the heading's own. */
+.c-settings .c-panel-head + .c-panel-body .c-rows > li {
+  padding-inline: var(--panel-pad);
 }
-.c-settings-list {
-  display: grid;
-  gap: var(--sp-1);
-  margin: 0;
-  padding-left: 1.2em;
+.c-settings .c-panel-head + .c-panel-body .c-rows > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--panel-pad);
+  left: var(--panel-pad);
+  border-top: 1px solid var(--n-line);
 }
-.c-settings-code {
-  font: var(--t-code);
-  color: var(--n-text);
+.c-settings .c-list-act {
+  margin-right: 0;
 }
 
 /* A mail is at most 560 px wide in a mail client, and that's how it's previewed. */
@@ -84,7 +99,9 @@
   background: var(--n-surface);
   border: 1px solid var(--n-line);
   border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-sm);
+}
+.c-email-reviews {
+  align-self: stretch;
 }
 .c-email-address {
   font: var(--t-code);
@@ -94,11 +111,13 @@
 }
 
 @media (max-width: 640px) {
-  .c-auth-submit {
-    align-self: stretch;
+  .c-auth-head {
+    padding: var(--sp-8) var(--sp-5) var(--sp-5);
   }
-  .c-auth-form,
-  .c-consent {
-    padding: var(--sp-5);
+  .c-auth-body {
+    padding: 0 var(--sp-5) var(--sp-6);
+  }
+  .c-auth-foot {
+    padding: var(--sp-4) var(--sp-5);
   }
 }

@@ -11,12 +11,12 @@ import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { go } from "../../navigation.ts"
-import { IosRoute } from "../../routes.ts"
-import { notThereYet } from "../../services/api.ts"
-import { CatalogueLive, CopyCourse, GetSharedCourse, StartOwnCourse } from "../../services/catalogue.ts"
-import { PlayHaptic } from "../../services/haptics.ts"
-import { ListCourses, ReadsLive } from "../../services/queries.ts"
-import { sharedCard } from "./view.ts"
+import { IosRoute, courseLinks } from "../../routes.ts"
+import { CatalogueLive } from "@tutor/client/courses"
+import { felt, PlayHaptic } from "../../services/haptics.ts"
+import { sharedCard } from "@tutor/client/courseCards"
+import { ListCourses, ReadsLive } from "@tutor/client/reads"
+import { CopyCourse, GetSharedCourse, StartOwnCourse } from "@tutor/client/courses"
 
 const StartMessage = UiSchema.TaggedEnum({
   TypedGoal: { goal: Schema.String },
@@ -26,13 +26,7 @@ const StartMessage = UiSchema.TaggedEnum({
 })
 
 const failedWords = (status: number) =>
-  notThereYet(status)
-    ? "Courses can't be started here yet. Ask your agent to make one with you."
-    : status === 0
-      ? "The tutor can't be reached. Try again once you're online."
-      : "The course didn't start. Try again."
-
-const felt = (kind: "success" | "error") => PlayHaptic.make({ kind }).pipe(Command.asNoop)
+  status === 0 ? "The tutor can't be reached. Try again once you're online." : "The course didn't start. Try again."
 
 export const StartForm = Native.component({
   name: "StartForm",
@@ -80,7 +74,7 @@ export const StartForm = Native.component({
       const { start } = h.props
       const { mine, shared } = h.queries
       const own = AsyncResult.isSuccess(mine) ? mine.value.courses : []
-      const offered = start === undefined ? undefined : sharedCard(shared, own, start)
+      const offered = start === undefined ? undefined : sharedCard(courseLinks, shared, own, start)
       return StartCourse(h, {
         key: start === undefined ? "start:blank" : `start:${start}`,
         source: start === undefined ? "blank" : "fromSharedLink",

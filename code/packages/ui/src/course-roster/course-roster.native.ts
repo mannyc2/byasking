@@ -1,26 +1,29 @@
 import type { Native } from "@effect/ui-native"
-import { Mark, Span } from "@tutor/design-system/native"
+import { Meter } from "@tutor/design-system/native"
 import { DataList } from "../data-list/data-list.native.ts"
-import { LevelMeter } from "../level/level.native.ts"
-import { type CourseRosterOptions, dueWords, rosterDetail } from "./course-roster.logic.ts"
+import { Emblem } from "../emblem/emblem.native.ts"
+import { type CourseRosterOptions, goesOnWith, progressWords } from "./course-roster.logic.ts"
 
-/** On iOS each course is a row that opens it: its size and next skill under its name, its level and what's due at its end. */
-export const CourseRoster = <M>(h: Native.Tags<M>, o: CourseRosterOptions) =>
+/** On a phone both layouts are rows that open the course. One to go on with has its next skill and its progress below. */
+export const CourseRoster = <M>(h: Native.Tags<M>, { courses, label, layout }: CourseRosterOptions) =>
   DataList<M>(
     h,
-    { label: o.label },
-    o.courses.map((course) => ({
+    { label },
+    courses.map((course) => ({
       key: course.key,
       title: course.title,
       href: course.href,
-      detail: rosterDetail(course),
-      ends: [
-        ...(course.nextSkill !== null && course.nextSkillLevel !== undefined
-          ? [LevelMeter(h, { skill: course.nextSkill, level: course.nextSkillLevel })]
-          : []),
-        Span(h, { role: "small", tone: course.due > 0 ? "default" : "quiet", nowrap: true }).children(
-          course.due > 0 ? Mark(h, { state: "attention" }).children(dueWords(course.due)) : dueWords(course.due)
-        )
-      ]
+      lead: Emblem(h, { title: course.title }),
+      ...(layout === "progress"
+        ? {
+            detail: goesOnWith(course),
+            meta: Meter(h, {
+              label: `Progress in ${course.title}`,
+              value: course.learned,
+              max: course.skills,
+              words: progressWords(course)
+            })
+          }
+        : {})
     }))
   )

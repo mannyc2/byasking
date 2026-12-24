@@ -83,6 +83,9 @@ importers:
       '@tutor/capability':
         specifier: workspace:*
         version: link:../../packages/capability
+      '@tutor/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -119,6 +122,9 @@ importers:
 
   apps/e2e:
     dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/sql-sqlite-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
@@ -240,6 +246,9 @@ importers:
       '@tutor/capability':
         specifier: workspace:*
         version: link:../../packages/capability
+      '@tutor/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -276,6 +285,9 @@ importers:
       '@tutor/capability':
         specifier: workspace:*
         version: link:../../packages/capability
+      '@tutor/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -336,6 +348,9 @@ importers:
       '@effect-diagram/types':
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
+      '@tutor/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@tutor/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -468,6 +483,27 @@ importers:
 
   packages/capability:
     dependencies:
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+
+  packages/client:
+    dependencies:
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../capability
+      '@tutor/core':
+        specifier: workspace:*
+        version: link:../core
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../design-system
+      '@tutor/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@tutor/ui':
+        specifier: workspace:*
+        version: link:../ui
       effect:
         specifier: 4.2.1
         version: 4.2.1

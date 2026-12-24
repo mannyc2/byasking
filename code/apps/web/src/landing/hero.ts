@@ -1,7 +1,8 @@
 /** The landing page's bar and its first screen: what the tutor is, the ways in, and a stage to press at once. */
 import { Heading, NavLink, Pressable, Row, Span, Stack, Text } from "@tutor/design-system/web"
+import { BrandMark } from "@tutor/ui/web"
 import type { Html } from "effect/ui/html"
-import { BrandMark, Glyph, type GlyphName } from "./glyphs.ts"
+import { Glyph, type GlyphName } from "./glyphs.ts"
 import { HeroStage } from "./heroStage.ts"
 
 export interface MastheadOptions {

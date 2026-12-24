@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest"
 import { LIVE_PRINCIPAL_HEADER } from "@tutor/learner-store/live"
+import { agentOf } from "./support/agent.ts"
 import { makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const app = makeTestApp()
@@ -11,7 +12,8 @@ const upgrade = (path: string, headers: Record<string, string> = {}) =>
 
 describe("/api/live", () => {
   it("refuses a plain request, another site, a bad course, and a signed-out page", async () => {
-    expect((await call("/api/live?course=meno")).status).toBe(426)
+    const plain = await call("/api/live?course=meno", { headers: { cookie: "test_session=ada" } })
+    expect(plain.status).toBe(426)
     expect((await upgrade("/api/live?course=meno", { origin: "https://evil.test" })).status).toBe(403)
     expect((await upgrade("/api/live?course=meno", { "sec-fetch-site": "cross-site" })).status).toBe(403)
     expect((await upgrade("/api/live?course=Bad Course")).status).toBe(404)
@@ -35,5 +37,22 @@ describe("/api/live", () => {
       tokenId: `web:${learnerId}`,
       jurisdiction: "g"
     })
+  })
+
+  it("takes the learner's own token from a phone or a terminal, whatever origin its socket gives", async () => {
+    const { token } = await agentOf(app).personalToken("ada")
+    const before = seen.live.length
+    const res = await call("/api/live?course=meno", {
+      headers: { upgrade: "websocket", origin: "https://tutor.elsewhere", authorization: `Bearer ${token}` }
+    })
+    expect(res.status).toBe(200)
+    const { request } = seen.live[before]!
+    expect(request.headers.authorization).toBeUndefined()
+    const { learnerId } = await app.learnerFor("ada")
+    expect(JSON.parse(request.headers[LIVE_PRINCIPAL_HEADER]!)).toMatchObject({ learnerId, client: "personal" })
+    const forged = await call("/api/live?course=meno", {
+      headers: { upgrade: "websocket", authorization: `Bearer ${token.slice(0, -2)}xx` }
+    })
+    expect(forged.status).toBe(401)
   })
 })

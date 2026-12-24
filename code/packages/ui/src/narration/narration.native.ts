@@ -1,11 +1,12 @@
 import * as Native from "@effect/ui-native/Native"
 import { onChange } from "@effect/ui-native/kit/AccessibilityInfo"
-import { ChoiceGroup, Meter, Pressable, Row, Span, Stack, Text, Word } from "@tutor/design-system/native"
+import { Meter, Row, Span, Stack, Text, Word } from "@tutor/design-system/native"
 import { kitHelper } from "@tutor/design-system/native/theme"
 import { SilentAudioPlayer } from "@tutor/media"
 import { Layer } from "effect"
 import { Component } from "effect/ui"
-import { deckLayer, hasVoice } from "./deck.logic.ts"
+import { nativeKit } from "../kit/kit.native.ts"
+import { deckLayer } from "./deck.logic.ts"
 import {
   type NarratedCaptionOptions,
   narratedSentence,
@@ -15,11 +16,9 @@ import {
   type NarrationBarOptions,
   type NarrationBarProps,
   NarrationMessage as Message,
-  paceChoices,
-  paceOf,
-  placeWords,
-  playLabel
+  placeWords
 } from "./narration.logic.ts"
+import { narrationParts } from "./narration.view.ts"
 
 /** The caption being said, with the word the voice is at. VoiceOver reads a paragraph as one, so it gets it whole. */
 export const NarratedCaption = <M>(h: Native.Tags<M>, o: NarratedCaptionOptions<M>) => {
@@ -40,14 +39,10 @@ export const NarratedCaption = <M>(h: Native.Tags<M>, o: NarratedCaptionOptions<
 }
 
 /** What the bar draws, for a screen that keeps the clock itself. */
-export const NarrationControls = (
-  h: Native.Tags<Message>,
-  { hideCaption, timeline, track }: NarrationBarProps,
-  { clock }: NarrationBarModel
-) => {
-  const playing = clock.status === "playing"
-  const control = (label: string, icon: "back" | "forward", onPress: Message) =>
-    Pressable(h, { label, icon, iconOnly: true, emphasis: "bare", onPress })
+export const NarrationControls = (h: Native.Tags<Message>, props: NarrationBarProps, model: NarrationBarModel) => {
+  const { hideCaption, timeline } = props
+  const { clock } = model
+  const parts = narrationParts(nativeKit(h), props, model)
   return Stack(h, { gap: 4 }).children(
     hideCaption !== true &&
       NarratedCaption(h, { timeline, clock, onWord: (wordIndex) => Message.PickedWord({ wordIndex }) }),
@@ -61,28 +56,10 @@ export const NarrationControls = (
     }),
     Row(h, { gap: 3, justify: "between" }).children(
       Span(h, { role: "small", tone: "quiet", numeric: true }).children(placeWords(clock)),
-      Row(h, { gap: 2 }).children(
-        control("Back a step", "back", Message.SteppedBack()),
-        Pressable(h, {
-          label: playLabel(clock),
-          icon: playing ? "pause" : clock.status === "ended" ? "replay" : "play",
-          iconOnly: true,
-          onPress: Message.ToggledPlay()
-        }),
-        control("On a step", "forward", Message.SteppedForward())
-      ),
-      hasVoice(track) &&
-        Pressable(h, { label: "Voice", size: "small", pressed: !clock.muted, onPress: Message.ToggledMute() })
+      Row(h, { gap: 2 }).children(parts.transport),
+      parts.voice
     ),
-    ChoiceGroup(h, {
-      key: "pace",
-      label: "Pace",
-      hideLabel: true,
-      layout: "segmented",
-      value: String(clock.pace),
-      choices: paceChoices,
-      onPick: (value) => Message.PickedPace({ pace: paceOf(value) })
-    })
+    parts.pace
   )
 }
 

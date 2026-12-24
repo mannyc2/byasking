@@ -6,34 +6,35 @@ import { at, field, open, pass, path } from "./support/app.ts"
 import { type Answer, type FakeTutor, fakeTutor, moved, refused, turnOf } from "./support/tutor.ts"
 import * as wire from "./support/wire.ts"
 
-const STAGE = "GET /api/sessions/meno/stage"
-const ANSWERS = "/api/sessions/meno/answers"
-const STEER = "/api/sessions/meno/steer"
+const STAGE = "GET /api/courses/meno/stage"
+const ANSWERS = "/api/sessions/session-1/answers"
+const STEER = "/api/sessions/session-1/steer"
 const TURN = "/api/agent/turn"
 
 /** The server's word that it has the answer it was sent. */
 const took: Answer = ({ body }) => {
-  const { beatId, sessionId } = JSON.parse(body)
-  return { answer: { answerId: "answer-1", beatId, sessionId, submittedAt: wire.at }, ownNode: null }
+  const { beatId } = JSON.parse(body)
+  return { answer: { answerId: "answer-1", beatId, sessionId: "session-1", submittedAt: wire.at }, ownNode: null }
 }
 
 /** Claude Code teaching the Meno, with these beats on the stage. */
-const taught = (beats: ReadonlyArray<object>, answers: Record<string, Answer> = {}) => {
+const taught = (beats: ReadonlyArray<object>, answers: Record<string, Answer> = {}, url = "/sessions/meno") => {
   const tutor = fakeTutor({
     "GET /api/courses/meno": () => wire.taught,
     [STAGE]: () => wire.session(...beats),
     [`POST ${ANSWERS}`]: took,
-    [`POST ${STEER}`]: ({ body }) => ({ ...JSON.parse(body), beatId: "beat-1", at: wire.at }),
+    [`POST ${STEER}`]: ({ body }) => ({ ...JSON.parse(body), sessionId: "session-1", beatId: "beat-1", at: wire.at }),
     ...answers
   })
-  return { tutor, layer: at("/sessions/meno", tutor) }
+  return { tutor, layer: at(url, tutor) }
 }
 
 /** Nobody teaching, so the tutor here does. */
-const alone = (...events: ReadonlyArray<object>) => {
+const aloneAt = (url: string, ...events: ReadonlyArray<object>) => {
   const tutor = fakeTutor({ [`POST ${TURN}`]: () => turnOf(...events) })
-  return { tutor, layer: at("/sessions/meno", tutor) }
+  return { tutor, layer: at(url, tutor) }
 }
+const alone = (...events: ReadonlyArray<object>) => aloneAt("/sessions/meno", ...events)
 
 const sent = (tutor: FakeTutor, to: string) => tutor.to("POST", to).map(({ body }) => JSON.parse(body))
 const exactly = (words: string) => Locator.text(words, { exact: true })
@@ -52,7 +53,7 @@ describe("Answering on the stage", () => {
       expect(path(play)).toEqual(["Session"])
       yield* play.click(exactly("Send"))
       yield* pass("1 second")
-      expect(sent(tutor, ANSWERS)).toMatchObject([{ beatId: "beat-2", sessionId: "session-1", pickedChoice: "late" }])
+      expect(sent(tutor, ANSWERS)).toMatchObject([{ beatId: "beat-2", pickedChoice: "late" }])
       expect(play.root.text()).toContain("Claude Code")
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
@@ -117,7 +118,7 @@ describe("Steering", () => {
         yield* pass("1 second")
       }
       expect(sent(tutor, STEER).map(({ signal }) => signal)).toEqual(["harder", "easier", "just_tell_me"])
-      expect(sent(tutor, STEER)[0]).toMatchObject({ sessionId: "session-1" })
+      expect(sent(tutor, STEER)[0]).toMatchObject({ signal: "harder" })
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 })
@@ -260,7 +261,7 @@ describe("The tutor here", () => {
   const beat = { _tag: "BeatReady", beat: wire.hostedBeat }
 
   it.effect("starts with Enter, and its beat comes onto the stage", () => {
-    const { layer, tutor } = alone({ _tag: "TextDelta", text: "Let's begin." }, beat, { _tag: "Done" })
+    const { layer, tutor } = alone({ _tag: "TextDelta", text: "Let's begin." }, beat, wire.done)
     return Effect.gen(function* () {
       const play = yield* open
       expect(play.root.text()).toContain("Nobody is teaching this course right now.")
@@ -282,6 +283,25 @@ describe("The tutor here", () => {
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 
+  it.effect("begins with the review the learner came for, once", () => {
+    const { layer, tutor } = aloneAt("/sessions/meno?review=paradox", beat, wire.done)
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* pass("1 minute")
+      expect(sent(tutor, TURN).map(({ message }) => message)).toEqual([`Review "Meno's paradox" with me. It's due.`])
+      expect(play.root.text()).toContain("So inquiry is impossible.")
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+
+  it.effect("asks for no review while the learner's own agent is teaching", () => {
+    const { layer, tutor } = taught([wire.asksWords], {}, "/sessions/meno?review=paradox")
+    return Effect.gen(function* () {
+      const play = yield* open
+      expect(play.root.text()).toContain("Which premise is the weak one?")
+      expect(sent(tutor, TURN)).toEqual([])
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+
   it.effect("says what went wrong, and sends the same thing again", () => {
     const { layer, tutor } = alone({ _tag: "Failed", error: "Busy", message: "The tutor is busy. Try again soon." })
     return Effect.gen(function* () {
@@ -291,8 +311,7 @@ describe("The tutor here", () => {
       yield* play.click(exactly("Send"))
       yield* pass("1 second")
       expect(play.root.text()).toContain("The tutor is busy. Try again soon.")
-      tutor.answers[`POST ${TURN}`] = () =>
-        turnOf({ _tag: "TextDelta", text: "Meno asked that too." }, { _tag: "Done" })
+      tutor.answers[`POST ${TURN}`] = () => turnOf({ _tag: "TextDelta", text: "Meno asked that too." }, wire.done)
       yield* play.click("Send it again")
       yield* pass("1 second")
       expect(sent(tutor, TURN).map(({ message }) => message)).toEqual(["what is virtue?", "what is virtue?"])

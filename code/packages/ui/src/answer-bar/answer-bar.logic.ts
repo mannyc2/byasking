@@ -14,6 +14,8 @@ export interface AnswerBarOptions<M> {
   /** What the learner pressed on the stage, which goes along with the words. */
   readonly selection?: { readonly text: string; readonly onClear: M } | undefined
   readonly sending?: boolean
+  /** Calls back what's on its way, where that can be done: the button stops it while it's `sending`. */
+  readonly onStop?: M | undefined
   /** Why it didn't send. The words stay, so the learner can try again. */
   readonly error?: string | undefined
   readonly onUpdate: (value: string) => M
@@ -41,15 +43,20 @@ export const answerBar = <M>(
       placeholder: o.placeholder,
       value: o.value,
       error: o.error,
+      grows: true,
       onUpdate: o.onUpdate,
       onSubmit: () => (ready ? o.onSubmit : undefined)
     },
-    send: {
-      label: o.sending === true ? "Sending" : "Send",
-      emphasis: ready ? "primary" : "plain",
-      disabled: !ready,
-      ...(ready ? { onPress: o.onSubmit } : {})
-    },
+    send:
+      o.sending === true && o.onStop !== undefined
+        ? { label: "Stop", icon: "stop", emphasis: "plain", onPress: o.onStop }
+        : {
+            label: o.sending === true ? "Sending" : "Send",
+            icon: "send",
+            emphasis: ready ? "primary" : "plain",
+            disabled: !ready,
+            ...(ready ? { onPress: o.onSubmit } : {})
+          },
     // What was pressed goes along with the words, so it stays while they're on their way.
     clear:
       o.selection === undefined

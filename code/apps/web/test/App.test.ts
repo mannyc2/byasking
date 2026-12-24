@@ -11,7 +11,6 @@ import { BOOKMARK, button, goTo, heading, inPage, link, morning, open, openApp }
 const alert = HtmlLocator.role("alert")
 const nav = HtmlLocator.role("navigation", { name: "Main" })
 const inNav = (name: string) => Locator.inside(nav, link(name))
-const tab = (name: string) => HtmlLocator.role("tab", { name })
 
 describe("App", () => {
   it.effect("opens on today's reviews, and moves to the course that was asked for", () => {
@@ -32,25 +31,25 @@ describe("App", () => {
       yield* play.expect(Locator.text("Truth tables")).toBeAbsent()
       expect(play.root.head().title).toBe("Geometry in Socratic tutor")
       // The pages share one client, so the second page's read carries the first one's bookmark.
-      expect(api.requests.at(-1)).toMatchObject({
-        path: "/api/courses/geometry",
+      expect(api.requests.find(({ path }) => path === "/api/courses/geometry")).toMatchObject({
         headers: { [BOOKMARK_HEADER]: BOOKMARK }
       })
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect("opens the session of the course with the oldest review due, not the first course", () => {
+  it.effect("gives a session the whole window, and a socket of its own", () => {
     const { layer, sockets } = open("/")
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
-      yield* play.click(button("Start review"))
+      yield* play.expect(heading("Today")).toExist()
+      expect(sockets).toEqual([])
+      yield* goTo(AppRoute.Session({ params: { courseId: CourseId.make("geometry") } }))
       yield* play.expect(heading("Geometry")).toExist()
       // Only the session's page says who is teaching, and only it dials a socket.
       yield* play.expect(Locator.text("Cursor is teaching this course.")).toExist()
       yield* play.expect(Locator.text("Live")).toExist()
       expect(sockets.map(({ url }) => url)).toEqual(["wss://tutor.test/api/live?course=geometry"])
-      // A session has the whole window: no nav.
       yield* play.expect(nav).toBeAbsent()
     }).pipe(Effect.provide(layer))
   })
@@ -61,35 +60,40 @@ describe("App", () => {
       const play = yield* openApp
       yield* play.expect(inNav("Settings")).toHaveAttributes({ href: "/settings", "aria-current": "page" })
       yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses" })
-      yield* play.expect(inNav("Studio")).toHaveAttributes({ href: "/studio" })
+      yield* play.expect(inNav("Studio")).toBeAbsent()
       yield* play.expect(inNav("History")).toHaveAttributes({ href: "/history" })
       // The count is drawn as a number, and said with what it counts.
       yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ href: "/" })
       yield* play.expect(link("Skip to the page")).toHaveAttributes({ href: "#main" })
       yield* play.expect(HtmlLocator.role("main")).toHaveAttributes({ id: "main", tabindex: "-1" })
+      // An open course is marked by its own link, not by the way to all of them.
       yield* goTo(AppRoute.Course({ params: { courseId: CourseId.make("logic") } }))
-      yield* play.expect(inNav("Courses")).toHaveAttributes({ "aria-current": "page" })
+      const mine = HtmlLocator.role("navigation", { name: "Your courses" })
+      yield* play
+        .expect(Locator.inside(mine, HtmlLocator.role("link", { name: /^Logic/ })))
+        .toHaveAttributes({ "aria-current": "page" })
+      yield* play.expect(inNav("Courses")).toHaveAttribute("aria-current", false)
       yield* goTo(AppRoute.Today())
       yield* play.expect(inNav("Today, 2 due")).toHaveAttributes({ "aria-current": "page" })
     }).pipe(Effect.provide(open("/settings").layer))
   )
 
-  it.effect("opens the studio, and a course in it, from its own chunk, marked in the nav", () =>
+  it.effect("sends old links to the studio's own page to Courses, and opens a course's editor as part of it", () =>
     Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
       const play = yield* openApp
-      yield* play.expect(heading("Course studio")).toExist()
-      yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
-      expect(play.root.head().title).toBe("Studio in Socratic tutor")
+      yield* play.expect(heading("Courses")).toExist()
+      yield* play.expect(inNav("Courses")).toHaveAttributes({ "aria-current": "page" })
       yield* goTo(AppRoute.StudioCourse({ params: { courseId: CourseId.make("logic") } }))
-      // The real studio, on the course: its title, and a tab for each part of making it.
-      yield* play.expect(heading("Logic")).toExist()
-      yield* play.expect(heading("Course studio")).toBeAbsent()
-      yield* play.expect(tab("Skill map")).toHaveAttributes({ "aria-selected": "true" })
-      yield* play.expect(tab("Texts")).toHaveAttributes({ "aria-selected": "false" })
-      yield* play.expect(tab("Publish")).toHaveAttributes({ "aria-selected": "false" })
-      expect(play.root.head().title).toBe("Studio: Logic in Socratic tutor")
-      yield* play.expect(inNav("Studio")).toHaveAttributes({ "aria-current": "page" })
-      yield* play.expect(inNav("Courses")).toHaveAttributes({ href: "/courses", "aria-current": false })
+      yield* play.expect(heading("Edit Logic")).toExist()
+      expect(play.root.head().title).toBe("Edit Logic in Socratic tutor")
+      yield* play.expect(link("Back to the course")).toHaveAttributes({ href: "/courses/logic" })
+      yield* play.expect(button("Edit Truth tables")).toExist()
+      // The course stays marked as the one that's open.
+      const mine = HtmlLocator.role("navigation", { name: "Your courses" })
+      yield* play
+        .expect(Locator.inside(mine, HtmlLocator.role("link", { name: /^Logic/ })))
+        .toHaveAttributes({ "aria-current": "page" })
     }).pipe(Effect.provide(open("/studio").layer))
   )
 
@@ -142,7 +146,7 @@ describe("App", () => {
   it.effect("opens a link to the session page from before it moved", () =>
     Effect.gen(function* () {
       const play = yield* openApp
-      yield* play.expect(Locator.text("Level 3 of 5")).toExist()
+      yield* play.expect(HtmlLocator.role("img", { name: /level 3 of 5/ })).toExist()
     }).pipe(Effect.provide(open("/session/geometry").layer))
   )
 

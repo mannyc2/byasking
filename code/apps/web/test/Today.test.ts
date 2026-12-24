@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
+import { CourseId, SkillId } from "@tutor/domain"
 import { Deferred, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { vi } from "vitest"
 import { AppRoute } from "../src/routes.ts"
-import { address, courses, dueReviews, refused } from "./support/api.ts"
+import { address, courses, dueReviews, geometry, refused } from "./support/api.ts"
 import { button, dialog, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
 import { separatorsIn } from "./support/records.ts"
 
@@ -13,6 +14,8 @@ const AGENTS = "/api/agents"
 const connecting = dialog("Connect an agent")
 const agentsAnswer = (...agents: ReadonlyArray<string>) => Response.json({ agents, address })
 const nothingDue = (nextDueAt: string | null) => Response.json({ dueNow: [], dueLaterToday: [], nextDueAt })
+/** A learner with no course yet, which is who the page helps to connect an agent. */
+const noCourse = { "/api/courses": () => Response.json({ courses: [] }), "/api/reviews/due": () => nothingDue(null) }
 
 describe("Today, signed out", () => {
   it.effect("offers to sign in, and never asks about agents again", () => {
@@ -43,29 +46,15 @@ describe("Today, when a read fails", () => {
     }).pipe(Effect.provide(open("/", { answers }).layer))
   })
 
-  it.effect("keeps the reviews when only the agents are missing, and asks about them again on request", () => {
+  it.effect("doesn't need to know the agents once there's a course, since a review needs none", () => {
     const answers: Record<string, () => Response> = { [AGENTS]: () => refused(503) }
-    const { api, layer } = open("/", { answers })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(heading("2 reviews are due")).toExist()
-      yield* play.expect(heading("Couldn't load your agents")).toExist()
-      yield* TestClock.adjust("5 minutes")
-      expect(api.count(AGENTS)).toBe(1)
-
-      // Start asks again, and stays here for as long as nobody knows.
-      yield* play.click(button("Start review"))
-      expect(api.count(AGENTS)).toBe(2)
-      yield* play.expect(heading("Today")).toExist()
-
-      answers[AGENTS] = () => agentsAnswer()
-      yield* play.click(button("Try again"))
       yield* play.expect(heading("Couldn't load your agents")).toBeAbsent()
-      yield* play.expect(connecting).toBeAbsent()
-      yield* play.click(button("Start review"))
-      yield* play.expect(connecting).toExist()
-    }).pipe(Effect.provide(layer))
+      yield* play.expect(link("Review Area")).toExist()
+    }).pipe(Effect.provide(open("/", { answers }).layer))
   })
 
   it.effect("keeps the last answer up when a later read fails", () => {
@@ -83,48 +72,37 @@ describe("Today, when a read fails", () => {
   })
 })
 
-describe("Today, starting a review", () => {
-  it.effect("waits to hear of the agents, then goes by way of the dialog when there are none", () =>
-    Effect.gen(function* () {
-      const heard = yield* Deferred.make<Response>()
-      const { layer } = open("/", { answers: { [AGENTS]: () => Deferred.await(heard) } })
-      yield* Effect.gen(function* () {
-        yield* TestClock.setTime(morning)
-        const play = yield* openApp
-        yield* play.click(button("Start review"))
-        yield* play.expect(heading("Today")).toExist()
-        yield* play.expect(Locator.text("Checking which agents are connected.")).toExist()
-        yield* Deferred.succeed(heard, agentsAnswer())
-        yield* play.expect(connecting).toExist()
-        yield* play.expect(heading("Geometry")).toBeAbsent()
-      }).pipe(Effect.provide(layer))
-    })
-  )
+describe("Today, reviewing", () => {
+  it.effect("opens the session on the skill that was pressed, and asks our tutor for it", () => {
+    const due = { ...geometry, skills: [{ ...geometry.skills[0], dueAt: dueReviews.dueNow[0]?.dueAt }] }
+    const answers = { "/api/courses/geometry": () => Response.json(due) }
+    const { api, layer } = open("/", { answers })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(morning)
+      const play = yield* openApp
+      yield* play.expect(link("Review Truth tables")).toHaveAttributes({ href: "/sessions/logic?review=truth-tables" })
+      const search = { review: SkillId.make("area") }
+      yield* goTo(AppRoute.Session({ params: { courseId: CourseId.make("geometry") }, search }))
+      // This server has no tutor of its own, so what was asked for waits in the box.
+      yield* play
+        .expect(HtmlLocator.role("textbox", { name: "What to work on" }))
+        .toHaveValue('Review "Area" with me. It\'s due.')
+      expect(api.count("/api/agent/turn")).toBe(1)
+    }).pipe(Effect.provide(layer))
+  })
+})
 
-  it.effect("waits to hear of the agents, then opens the session when there is one", () =>
-    Effect.gen(function* () {
-      const heard = yield* Deferred.make<Response>()
-      const { layer } = open("/", { answers: { [AGENTS]: () => Deferred.await(heard) } })
-      yield* Effect.gen(function* () {
-        yield* TestClock.setTime(morning)
-        const play = yield* openApp
-        yield* play.click(button("Start review"))
-        yield* Deferred.succeed(heard, agentsAnswer("cursor"))
-        yield* play.expect(Locator.text("Cursor is teaching this course.")).toExist()
-      }).pipe(Effect.provide(layer))
-    })
-  )
-
+describe("Today, connecting the first agent", () => {
   it.effect("asks every ten seconds with the dialog open, until an agent has come", () => {
     const agents: Array<string> = []
-    const { api, layer } = open("/", { agents })
+    const { api, layer } = open("/", { agents, answers: noCourse })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* TestClock.adjust("1 minute")
       // Nobody is waiting for an agent yet.
       expect(api.count(AGENTS)).toBe(1)
-      yield* play.click(button("Start review"))
+      yield* play.click(button("Connect an agent"))
       yield* play.expect(connecting).toExist()
       yield* play.expect(Locator.text("claude mcp add --transport http tutor https://tutor.test/mcp")).toExist()
       const asked = api.count(AGENTS)
@@ -135,18 +113,16 @@ describe("Today, starting a review", () => {
       yield* play.expect(dialog("Claude Code is connected")).toExist()
       yield* TestClock.adjust("1 minute")
       expect(api.count(AGENTS)).toBe(asked + 2)
-      yield* play.click(button("Open the session"))
-      yield* play.expect(Locator.text("Cursor is teaching this course.")).toExist()
     }).pipe(Effect.provide(layer))
   })
 
   it.effect("keeps the dialog through a failed answer, and stops asking until something changes", () => {
-    const answers: Record<string, () => Response> = { [AGENTS]: () => agentsAnswer() }
+    const answers: Record<string, () => Response> = { ...noCourse, [AGENTS]: () => agentsAnswer() }
     const { api, layer } = open("/", { answers })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
-      yield* play.click(button("Start review"))
+      yield* play.click(button("Connect an agent"))
       yield* play.expect(connecting).toExist()
       answers[AGENTS] = () => refused(503)
       yield* TestClock.adjust("10 seconds")
@@ -160,12 +136,10 @@ describe("Today, starting a review", () => {
 })
 
 describe("Today, with no course yet", () => {
-  const none = { "/api/courses": () => Response.json({ courses: [] }), "/api/reviews/due": () => nothingDue(null) }
-
   it.effect("says nothing of agents until it knows whether one is connected", () =>
     Effect.gen(function* () {
       const heard = yield* Deferred.make<Response>()
-      const { layer } = open("/", { answers: { ...none, [AGENTS]: () => Deferred.await(heard) } })
+      const { layer } = open("/", { answers: { ...noCourse, [AGENTS]: () => Deferred.await(heard) } })
       yield* Effect.gen(function* () {
         yield* TestClock.setTime(morning)
         const play = yield* openApp
@@ -185,12 +159,12 @@ describe("Today, with no course yet", () => {
       const play = yield* openApp
       yield* play.expect(heading("Couldn't load your agents")).toExist()
       yield* play.expect(heading("Start your first course")).toBeAbsent()
-    }).pipe(Effect.provide(open("/", { answers: { ...none, [AGENTS]: () => refused(500) } }).layer))
+    }).pipe(Effect.provide(open("/", { answers: { ...noCourse, [AGENTS]: () => refused(500) } }).layer))
   )
 })
 
-describe("Today's desk and courses", () => {
-  it.effect("puts what's due now and what comes due later today on two tabs, and lists the courses as a roster", () => {
+describe("Today's reviews and courses", () => {
+  it.effect("lists what's due, what comes later today, and how far along each course is", () => {
     const later = {
       courseId: "logic",
       skillId: "validity",
@@ -198,24 +172,30 @@ describe("Today's desk and courses", () => {
       level: 0,
       dueAt: "2026-12-19T15:00:00.000Z"
     }
-    const answers = { "/api/reviews/due": () => Response.json({ ...dueReviews, dueLaterToday: [later] }) }
+    const [logic, geometry] = courses.courses
+    const answers = {
+      "/api/reviews/due": () => Response.json({ ...dueReviews, dueLaterToday: [later] }),
+      "/api/courses": () => Response.json({ courses: [{ ...logic, started: false }, geometry] })
+    }
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
-      const tab = (name: string) => HtmlLocator.role("tab", { name })
-      yield* play.expect(tab("Due now")).toHaveAttributes({ "aria-selected": "true" })
-      yield* play.expect(HtmlLocator.role("list", { name: "The oldest reviews due" })).toExist()
-      yield* play.expect(Locator.text("First up is Area, in Geometry.")).toExist()
-      yield* play.click(tab("Later today"))
-      yield* play.expect(HtmlLocator.role("list", { name: "Reviews due later today" })).toExist()
-      yield* play.expect(Locator.text("17:00")).toExist()
+      yield* play.expect(heading("2 reviews are due")).toExist()
+      const listed = HtmlLocator.role("list", { name: "Reviews to do" })
+      yield* play.expect(Locator.inside(listed, HtmlLocator.role("listitem"))).toHaveCount(3)
+      yield* play.expect(Locator.inside(listed, Locator.text("Area"))).toExist()
+      yield* play.expect(Locator.inside(listed, Locator.text("At 17:00"))).toExist()
 
-      const roster = HtmlLocator.role("list", { name: "Your courses" })
-      yield* play.expect(Locator.inside(roster, link("Map of Logic"))).toHaveAttributes({ href: "/courses/logic" })
+      const begun = HtmlLocator.role("list", { name: "Keep going" })
+      const fresh = HtmlLocator.role("list", { name: "Not started yet" })
+      yield* play.expect(Locator.inside(begun, link("Geometry"))).toHaveAttributes({ href: "/courses/geometry" })
+      yield* play.expect(Locator.inside(begun, Locator.text("1 learned"))).toExist()
       yield* play
-        .expect(Locator.inside(roster, link("Review Geometry")))
+        .expect(Locator.inside(begun, link("Resume Geometry")))
         .toHaveAttributes({ href: "/sessions/geometry" })
-      yield* play.expect(Locator.inside(roster, Locator.text("2 skills"))).toExist()
+      yield* play
+        .expect(Locator.inside(fresh, link("Start Logic: Validity")))
+        .toHaveAttributes({ href: "/sessions/logic" })
       expect(separatorsIn(play.root.text())).toEqual([])
     }).pipe(Effect.provide(open("/", { answers }).layer))
   })
@@ -270,7 +250,7 @@ describe("Today, copying how to connect", () => {
   const atDialog = Effect.gen(function* () {
     yield* TestClock.setTime(morning)
     const play = yield* openApp
-    yield* play.click(button("Start review"))
+    yield* play.click(button("Connect an agent"))
     yield* play.expect(connecting).toExist()
     return play
   })
@@ -288,7 +268,7 @@ describe("Today, copying how to connect", () => {
       yield* TestClock.adjust("1 second")
       yield* play.expect(button("Copy")).toExist()
       expect(copied).toEqual(Array.from({ length: 2 }, () => `claude mcp add --transport http tutor ${address}`))
-    }).pipe(Effect.provide(open("/", { agents: [] }).layer))
+    }).pipe(Effect.provide(open("/", { agents: [], answers: noCourse }).layer))
   )
 
   it.effect("goes back to Copy for another way in, and gives that one its own two seconds", () =>
@@ -304,7 +284,7 @@ describe("Today, copying how to connect", () => {
       expect(copied.at(-1)).toBe(address)
       yield* TestClock.adjust("1 second")
       yield* play.expect(button("Copy")).toExist()
-    }).pipe(Effect.provide(open("/", { agents: [] }).layer))
+    }).pipe(Effect.provide(open("/", { agents: [], answers: noCourse }).layer))
   )
 
   it.effect("leaves the text to select by hand when the browser blocks the clipboard", () =>
@@ -314,6 +294,6 @@ describe("Today, copying how to connect", () => {
       yield* play.click(button("Copy"))
       yield* play.expect(button("Copy")).toExist()
       yield* play.expect(connecting).toExist()
-    }).pipe(Effect.provide(open("/", { agents: [] }).layer))
+    }).pipe(Effect.provide(open("/", { agents: [], answers: noCourse }).layer))
   )
 })

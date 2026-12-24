@@ -1,7 +1,7 @@
 import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { and, eq, sql } from "drizzle-orm"
+import type { AgeAttestation } from "@tutor/core/capabilities/billing"
 import { LearnerId } from "@tutor/domain"
-import type { AgeAttestation } from "../ageGate.ts"
 import { MicroCents, type MonthKey, periodAt, type SourceUsage, type Subscription, type UsageEntry } from "../schema.ts"
 import { BillingDb } from "./client.ts"
 import { ageAttestations, billingEvents, subscriptions, usageLedger } from "./schema.ts"

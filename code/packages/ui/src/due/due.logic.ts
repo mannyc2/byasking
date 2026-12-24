@@ -1,7 +1,7 @@
 import { daysAway } from "@tutor/design-system/options"
 import { DateTime } from "effect"
 
-/** When a skill's next review is, in words. Only an overdue one is marked. */
+/** When a skill's next review is, in words. One that's due wears a badge. */
 export interface DueOptions {
   /** `null` when nothing is planned. */
   readonly at: DateTime.DateTime | null

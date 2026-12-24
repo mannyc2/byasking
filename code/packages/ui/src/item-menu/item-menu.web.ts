@@ -4,7 +4,7 @@ import type { Html } from "effect/ui/html"
 import { itemMenu, type ItemMenuOptions } from "./item-menu.logic.ts"
 
 /** The button sits in the thing's corner. With a mouse it shows on hover and on focus; on a touch screen, always. */
-export const ItemMenu = <M>(h: Html.H<M>, o: ItemMenuOptions<M>, content: View.Content<M, never>) =>
+export const ItemMenu = <M>(h: Html.H<M>, o: ItemMenuOptions<M>, content: View.Input<M>) =>
   h.div
     .class("c-item")
     .key(o.key)

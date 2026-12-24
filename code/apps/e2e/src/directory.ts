@@ -1,9 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the harness runs on Node, and reads the migrations a deploy applies
-import { readdirSync, readFileSync } from "node:fs"
-import { DatabaseSync } from "node:sqlite"
 import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
 import type { User } from "@tutor/api/services"
-import { fakeD1 } from "./fakes.ts"
+import { fakeD1, migrated } from "@tutor/api/testing/sqlite"
 
 /** The people who sign in, by the name a test calls them. */
 export const USERS = {
@@ -30,24 +27,18 @@ CREATE TABLE "account" ("id" text PRIMARY KEY, "accountId" text NOT NULL, "provi
  * and Better Auth's sign-in tables beside them. `sql` reads it directly, for what a test has to see for itself.
  */
 export const globalDatabase = () => {
-  const sql = new DatabaseSync(":memory:")
-  const migrations = readdirSync(AUTH_MIGRATIONS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .toSorted()
-  for (const name of migrations) sql.exec(readFileSync(`${AUTH_MIGRATIONS_DIR}/${name}/migration.sql`, "utf8"))
+  const sql = migrated(AUTH_MIGRATIONS_DIR)
   sql.exec(SIGN_IN_TABLES)
 
   /** What Better Auth writes when a person signs in by magic link: them, the email account, and a new session. */
-  const recordSignIn = (who: Person, at: number) => {
-    const { email, id } = USERS[who]
-    sql.prepare(`INSERT OR IGNORE INTO "user" VALUES (?, ?, ?, 1, ?, ?)`).run(id, who, email, at, at)
+  const recordSignIn = ({ email, id }: User, at: number) => {
+    sql.prepare(`INSERT OR IGNORE INTO "user" VALUES (?, ?, ?, 1, ?, ?)`).run(id, email, email, at, at)
     sql
       .prepare(`INSERT OR IGNORE INTO "account" VALUES (?, ?, 'magic-link', ?, ?, ?)`)
-      .run(`acc_${who}`, email, id, at, at)
+      .run(`acc_${id}`, email, id, at, at)
     sql
-      .prepare(`INSERT INTO "session" VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(`ses_${who}_${at}`, at + 7 * 86_400_000, `tok_${who}_${at}`, at, at, id)
+      .prepare(`INSERT OR IGNORE INTO "session" VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(`ses_${id}_${at}`, at + 7 * 86_400_000, `tok_${id}_${at}`, at, at, id)
   }
   /** How many rows still name the person in Better Auth's tables. */
   const signInRows = (who: Person) => {
@@ -59,5 +50,5 @@ export const globalDatabase = () => {
       count(`SELECT count(*) AS n FROM "account" WHERE "userId" = ?`)
     )
   }
-  return { d1: fakeD1(sql), sql, recordSignIn, signInRows }
+  return { d1: fakeD1(sql).d1, sql, recordSignIn, signInRows }
 }

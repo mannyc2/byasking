@@ -13,9 +13,9 @@ import { AsyncResult } from "effect/reactivity"
 import { UiSchema } from "effect/ui"
 import { ListSources, ReadPassage, SearchTexts } from "../queries.ts"
 import { TuiRoute } from "../routes.ts"
-import { detailsOf } from "../views/reader.ts"
+import { detailsOf } from "@tutor/client/reader"
 import { type Place, placeOf, placeTitle } from "../views/sources.ts"
-import { statusOf } from "./parts.ts"
+import { statusOf } from "@tutor/client/failures"
 
 const Message = UiSchema.TaggedEnum({ PressedClose: {} })
 const Closed = UiSchema.TaggedEnum({ Closed: {} })

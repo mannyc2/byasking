@@ -33,7 +33,7 @@ const drawEntry = (context: ScreenContext) => (s: Native.H<never>, entry: Router
       CallbackScreen(s, {
         key,
         props: {
-          ...(search.token === undefined ? {} : { token: search.token }),
+          ...(search.code === undefined ? {} : { code: search.code }),
           ...(search.return_to === undefined ? {} : { returnTo: search.return_to })
         }
       }),
@@ -41,7 +41,7 @@ const drawEntry = (context: ScreenContext) => (s: Native.H<never>, entry: Router
     Courses: ({ search }) => CoursesScreen(s, { key, props: search }),
     Course: ({ params }) => CourseScreen(s, { key, props: { ...params, now } }),
     Skill: ({ params }) => SkillScreen(s, { key, props: { ...params, now } }),
-    Session: ({ params }) => SessionScreen(s, { key, props: params }),
+    Session: ({ params, search }) => SessionScreen(s, { key, props: { ...params, ...search } }),
     History: ({ search }) => HistoryScreen(s, { key: `${entry.id}:history`, props: { ...search, now } }),
     Reader: ({ params, search }) => ReaderScreen(s, { key, props: { ...params, ...search } }),
     Settings: ({ search }) => SettingsScreen(s, { key: `${entry.id}:settings`, props: { ...search, now } }),

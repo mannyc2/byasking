@@ -6,6 +6,7 @@ import {
   ByoKeys,
   ChatThreadStore,
   ClientMap,
+  CourseAuthor,
   HostedStores,
   ModelAccess,
   PlatformKey,
@@ -16,8 +17,7 @@ import { BillingDb, BillingLive, KnownLearner, proBudgetFromConfig, StripeConfig
 import type { Principal } from "@tutor/core"
 import { BeatCheck, CorpusSearchLive, CourseDb, CourseStoreLive, VectorIndex } from "@tutor/course"
 import type { LearnerId } from "@tutor/domain"
-import { ANTHROPIC_KEY, type BoardClient, diagramClient, type LearnerClient, stageClient } from "@tutor/learner-store"
-import { LearnerAccounts } from "./background/deleteAccount.ts"
+import { ANTHROPIC_KEY, type LearnerClient, learnerPorts } from "@tutor/learner-store"
 import { WebAppLive } from "./config.ts"
 
 /** Finds a learner's object: the same id in another jurisdiction is another object. */
@@ -27,7 +27,7 @@ export type LearnerAddress = Pick<Principal, "learnerId" | "jurisdiction">
 export class Learners extends Context.Service<
   Learners,
   {
-    readonly object: (learner: LearnerAddress) => LearnerClient<never>
+    readonly object: (learner: LearnerAddress) => LearnerClient
     /** Forwards a WebSocket upgrade. The answer is the object's own, a 101 that carries the socket. */
     readonly live: (
       learner: LearnerAddress,
@@ -80,12 +80,6 @@ export class LearnerContacts extends Context.Service<
   }
 >()("@tutor/api/services/LearnerContacts") {}
 
-/** Each learner's board: their stage, diagrams and skill map, behind typed calls on their object. */
-export class LearnerBoards extends Context.Service<
-  LearnerBoards,
-  { readonly object: (learner: LearnerAddress) => BoardClient<never> }
->()("@tutor/api/services/LearnerBoards") {}
-
 /** The learner directory over a database, outside any request: for the cron, the workflows and the hosted agent. */
 export const directoryOver = (database: D1Database) =>
   AccountDirectory.layer.pipe(Layer.provide(AuthDb.layer), Layer.provide(D1Client.layer({ db: database })))
@@ -99,7 +93,7 @@ export const ByoKeysLive = Layer.effect(
   ByoKeys,
   Effect.gen(function* () {
     const directory = yield* AccountDirectory
-    const accounts = yield* LearnerAccounts
+    const learners = yield* Learners
     return ByoKeys.of({
       keyOf: (learnerId) =>
         directory.findByLearnerId(learnerId).pipe(
@@ -107,7 +101,7 @@ export const ByoKeysLive = Layer.effect(
             Option.match({
               onNone: () => Effect.succeedNone,
               onSome: ({ jurisdiction }) =>
-                accounts.object({ learnerId, jurisdiction }).getSecret({ name: ANTHROPIC_KEY })
+                learners.object({ learnerId, jurisdiction }).getSecret({ name: ANTHROPIC_KEY })
             })
           ),
           Effect.orDie
@@ -119,22 +113,16 @@ export const ByoKeysLive = Layer.effect(
 /** Where a hosted turn draws: the caller's own stage and diagrams, over their object, which their page shows live. */
 export const HostedStoresLive = Layer.effect(
   HostedStores,
-  Effect.map(LearnerBoards, (boards) =>
-    HostedStores.of({
-      of: (caller) => {
-        const board = boards.object(caller)
-        return { diagrams: diagramClient(board, caller), stage: stageClient(board) }
-      }
-    })
-  )
+  Effect.map(Learners, (learners) => HostedStores.of({ of: (caller) => learnerPorts(learners.object(caller), caller) }))
 )
 
 /**
  * The hosted tutor, drawing on the learner's own stage. Who pays is `ModelAccess.governed`'s to say: a learner with a key
  * of their own runs on that key alone, one on the paid plan runs on the platform's under the month's budget, and anyone
- * else is told to add a key or upgrade. Threads are kept in the isolate.
+ * else is told to add a key or upgrade. Threads are kept in the isolate. What the studio asks the model is paid for the
+ * same way.
  */
-export const AgentLive = TutorAgent.withStage.pipe(
+export const AgentLive = Layer.mergeAll(TutorAgent.withStage, CourseAuthor.layer).pipe(
   Layer.provide(ModelAccess.governed),
   Layer.provide([ClientMap.layer, PlatformKey.layerConfig, ChatThreadStore.memory]),
   Layer.provide([HostedStoresLive, ByoKeysLive, WebAppLive])

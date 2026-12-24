@@ -1,55 +1,41 @@
 import * as Ios from "@tutor/design-system/native"
 import { type Signal, wordState } from "@tutor/design-system/options"
 import { grid, Join, Node, Point, Scene, SceneBody, Span, Stack, Text, Track, Word } from "@tutor/design-system/web"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit } from "../core/define.ts"
+
+const words = "Then if half knowing is possible, the first premise is false.".split(" ")
+const revealedIn = ({ state }: Ctx) => (state === "early" ? 3 : state === "mid" ? 6 : words.length)
 
 export const stagePrimitivesExhibit = defineExhibit({
   id: "stage-primitives",
   title: "Track, Join, and Word clock",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "Timeline tracks, argument brackets, and the timed word reveal clock that synchronises captions with the stage.",
   code: [
     'Track(h, { axis: "horizontal", label: "Meno in order" })',
     "words.map((w, i) => Word(h, wordState(i, revealed)).children(w))"
   ],
-  variants: [
-    {
-      key: "axis",
-      label: "Track axis",
-      defaultValue: "horizontal",
-      options: [
-        { value: "horizontal", label: "Horizontal" },
-        { value: "vertical", label: "Vertical" }
-      ]
-    }
-  ],
-  states: [
-    { id: "early", label: "Early reveal", description: "First three words out on the text clock." },
-    { id: "mid", label: "Mid reveal", description: "Six words revealed; remaining words wait quietly." },
-    { id: "full", label: "Revealed", description: "Entire sentence revealed on the clock." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  variants: [axis("axis", "Track axis", { horizontal: "Horizontal", vertical: "Vertical" })],
+  states: {
+    early: ["Early reveal", "First three words out on the text clock."],
+    mid: ["Mid reveal", "Six words revealed; remaining words wait quietly."],
+    full: ["Revealed", "Entire sentence revealed on the clock."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const axis = variantValue(ctx.variants, "axis", "horizontal") === "vertical" ? "vertical" : "horizontal"
-    const words = "Then if half knowing is possible, the first premise is false.".split(" ")
-    const revealed = ctx.state === "early" ? 3 : ctx.state === "mid" ? 6 : words.length
+    const axis = ctx.option("axis", ["horizontal", "vertical"])
+    const revealed = revealedIn(ctx)
+    const point = (place: string, title: string, signal?: Signal) =>
+      Point(h, { axis, ...(signal === undefined ? {} : { signal }) }).children(
+        Span(h, { role: "small", tone: "muted" }).children(place),
+        Span(h, { role: "small" }).children(title)
+      )
     return Stack(h, { gap: 5 }).children(
       Track(h, { axis, label: "The dialogue in order" }).children(
-        Point(h, { axis }).children(
-          Span(h, { role: "small", tone: "muted" }).children("70a"),
-          Span(h, { role: "small" }).children("Can virtue be taught?")
-        ),
-        Point(h, { axis, signal: { link: "link1" } }).children(
-          Span(h, { role: "small", tone: "muted" }).children("80d"),
-          Span(h, { role: "small" }).children("The paradox")
-        ),
-        Point(h, { axis }).children(
-          Span(h, { role: "small", tone: "muted" }).children("82b"),
-          Span(h, { role: "small" }).children("The slave boy")
-        )
+        point("70a", "Can virtue be taught?"),
+        point("80d", "The paradox", { link: "link1" }),
+        point("82b", "The slave boy")
       ),
       Scene(h, { label: "Join example", size: "compact" }).children(
         SceneBody(h).children(
@@ -68,8 +54,7 @@ export const stagePrimitivesExhibit = defineExhibit({
     )
   },
   renderTerminal: (h, ctx) => {
-    const words = "Then if half knowing is possible, the first premise is false.".split(" ")
-    const revealed = ctx.state === "early" ? 3 : ctx.state === "mid" ? 6 : words.length
+    const revealed = revealedIn(ctx)
     return h.div
       .class("g-tui-body")
       .children(
@@ -86,9 +71,8 @@ export const stagePrimitivesExhibit = defineExhibit({
       )
   },
   renderNative: (h, ctx) => {
-    const axis = variantValue(ctx.variants, "axis", "horizontal") === "vertical" ? "vertical" : "horizontal"
-    const words = "Then if half knowing is possible, the first premise is false.".split(" ")
-    const revealed = ctx.state === "early" ? 3 : ctx.state === "mid" ? 6 : words.length
+    const axis = ctx.option("axis", ["horizontal", "vertical"])
+    const revealed = revealedIn(ctx)
     const point = (place: string, title: string, signal?: Signal) =>
       Ios.Point(h, { axis, signal }).children(
         Ios.Text(h, { role: "small", tone: "muted" }).children(place),

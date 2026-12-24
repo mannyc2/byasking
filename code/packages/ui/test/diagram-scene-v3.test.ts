@@ -1,5 +1,3 @@
-import { TestDevice } from "@effect/ui-native/testing"
-import { Native } from "@effect/ui-native"
 import * as Board from "@effect-diagram/board/Board"
 import * as TestBoard from "@effect-diagram/board/ui/testing"
 import * as Look from "@effect-diagram/scene/Look"
@@ -9,13 +7,12 @@ import { Flowchart } from "@effect-diagram/types/types/flowchart"
 import { describe, expect, it } from "@effect/vitest"
 import type { DiagramProblem, DiagramSource } from "@tutor/diagram/types"
 import { Effect, Layer, Schema, SubscriptionRef } from "effect"
-import { Route, Router, UiSchema, type View } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay, TestAnimationFrames } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { TestAnimationFrames } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
 import * as logic from "../src/session-stage.logic.ts"
 import * as native from "../src/session-stage.native.ts"
 import * as web from "../src/session-stage.web.ts"
+import { Browser, type Sent, button, itOn, itOnPhone, itOnWeb, onPhone, onWeb, send } from "./support/hosts.ts"
 
 /** Decision 14: two values never share a line with a mark between them. */
 const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
@@ -63,45 +60,12 @@ const mermaid = ofSpec({ _tag: "Mermaid", text: "mindmap\n  root((Virtue))\n    
 
 /* ---- pages ---- */
 
-const Said = UiSchema.TaggedEnum({ Said: { what: Schema.String } })
-type Said = typeof Said.Type
-const say = (what: string): Said => Said.Said({ what })
-const page = { name: "Page", model: Schema.String, message: Said }
-
-const onWeb = (draw: (h: Html.H<Said>) => View.Content<Said, never>) =>
-  HtmlPlay.make(
-    Html.component(page).make({
-      init: () => "nothing yet",
-      update: (_, { what }) => what,
-      view: (h, said) => h.div.children(draw(h), h.p.children(`Said: ${said}`))
-    }),
-    {}
-  )
-
-const onPhone = (draw: (h: Native.Tags<Said>) => Native.NoTextInput<Said, Router.Router>) =>
-  Play.make(
-    Native.component(page).make({
-      init: () => "nothing yet",
-      update: (_, { what }) => what,
-      view: (h) => h.view.children(draw(h))
-    }),
-    {}
-  )
-
-const PageRoute = Route.union({ Home: Route.make("/"), NotFound: Route.make("/*") })
-const inBrowser = Effect.provide(TestHost.layer())
-const onDevice = Effect.provide(
-  Layer.merge(Router.memory({ routes: PageRoute, url: "/" }), TestDevice.layer("ios")).pipe(
-    Layer.provideMerge(TestHost.layer())
-  )
-)
-
-const options = (state: logic.DiagramState): logic.DiagramSceneOptions<Said> => ({
+const options = (state: logic.DiagramState): logic.DiagramSceneOptions<Sent> => ({
   key: "diagram",
   label: diagram.label,
   diagram: state,
   outlineOpen: false,
-  onToggleOutline: (open) => say(`outline ${open}`)
+  onToggleOutline: (open) => send(`outline ${open}`)
 })
 const ready = (model: logic.DiagramModel) => options({ _tag: "Ready", diagram: model })
 
@@ -220,18 +184,16 @@ describe("tutorLook", () => {
 /* ---- drawn once ---- */
 
 describe("DiagramScene with effect-diagram", () => {
-  it.effect("draws our nodes and edges as an svg, with the words under it", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => web.DiagramScene(h, ready(diagram)))
-      expect(play.root.all(drawing)).not.toEqual([])
-      yield* play.expect(ourGraph).toBeAbsent()
-      for (const { text } of diagram.nodes) expect(play.root.text()).toContain(text)
-      const svg = play.root.all(drawing)[0]
-      expect(svg?._tag === "Element" ? svg.attrs["aria-label"] : undefined).toBe(diagram.label)
-      yield* play.click(HtmlLocator.role("button", { name: "In words" }))
-      yield* play.expect(Locator.text("Said: outline true")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("draws our nodes and edges as an svg, with the words under it", function* () {
+    const play = yield* onWeb((h) => web.DiagramScene(h, ready(diagram)))
+    expect(play.root.all(drawing)).not.toEqual([])
+    yield* play.expect(ourGraph).toBeAbsent()
+    for (const { text } of diagram.nodes) expect(play.root.text()).toContain(text)
+    const svg = play.root.all(drawing)[0]
+    expect(svg?._tag === "Element" ? svg.attrs["aria-label"] : undefined).toBe(diagram.label)
+    yield* play.click(button("In words"))
+    expect(play.root.model()?.at(-1)).toBe("outline true")
+  })
 
   it.effect.each([
     ["a sequence", sequence, "How long is the side?"],
@@ -242,70 +204,62 @@ describe("DiagramScene with effect-diagram", () => {
       expect(play.root.all(drawing)).not.toEqual([])
       expect(play.root.text()).toContain(words)
       expect(play.root.text()).not.toContain(logic.DIAGRAM_FAILED)
-    }).pipe(Effect.scoped, inBrowser)
+    }).pipe(Effect.scoped, Effect.provide(Browser))
   )
 
-  it.effect("marks the selected part with a filter, which the page's style draws as a ring", () =>
-    Effect.gen(function* () {
-      const filtered = Locator.and(Locator.tag("g"), Locator.attr("filter"))
-      const plain = yield* onWeb((h) => web.DiagramScene(h, ready(diagram)))
-      yield* plain.expect(filtered).toBeAbsent()
-      const picked = yield* onWeb((h) => web.DiagramScene(h, { ...ready(diagram), selectedId: "why" }))
-      expect(picked.root.all(filtered).length).toBeGreaterThan(0)
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("marks the selected part with a filter, which the page's style draws as a ring", function* () {
+    const filtered = Locator.and(Locator.tag("g"), Locator.attr("filter"))
+    const plain = yield* onWeb((h) => web.DiagramScene(h, ready(diagram)))
+    yield* plain.expect(filtered).toBeAbsent()
+    const picked = yield* onWeb((h) => web.DiagramScene(h, { ...ready(diagram), selectedId: "why" }))
+    expect(picked.root.all(filtered).length).toBeGreaterThan(0)
+  })
 
-  it.effect("draws several in one component, each by its own key", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) =>
-        h.div.children(
-          ["first", "second"].flatMap((key) => [
-            web.DiagramScene(h, { ...ready(diagram), key }),
-            web.DiagramScene(h, { ...ready(sequence), key: `${key}-sequence` })
-          ])
-        )
+  itOnWeb("draws several in one component, each by its own key", function* () {
+    const play = yield* onWeb((h) =>
+      h.div.children(
+        ["first", "second"].flatMap((key) => [
+          web.DiagramScene(h, { ...ready(diagram), key }),
+          web.DiagramScene(h, { ...ready(sequence), key: `${key}-sequence` })
+        ])
       )
-      expect(new Set(play.root.all(drawing)).size).toBeGreaterThanOrEqual(4)
-    }).pipe(Effect.scoped, inBrowser)
-  )
+    )
+    expect(new Set(play.root.all(drawing)).size).toBeGreaterThanOrEqual(4)
+  })
 
-  it.effect("draws our own graph when it's asked to, and while a part takes a press or has a menu", () =>
-    Effect.gen(function* () {
-      const menu = { open: null, onToggle: (part: string) => say(`menu ${part}`), onPick: () => say("picked") }
-      const tutors = { ...diagram, nodes: diagram.nodes.map((node) => ({ ...node, madeBy: "tutor" as const })) }
-      const asked = [
-        { ...ready(diagram), renderer: "graph" as const },
-        { ...ready(diagram), state: "answering" as const, onPress: (part: string | null) => say(`pressed ${part}`) },
-        { ...ready(tutors), menu }
-      ]
-      for (const o of asked) {
-        const play = yield* onWeb((h) => web.DiagramScene(h, o))
-        yield* play.expect(drawing).toBeAbsent()
-        expect(play.root.all(ourGraph)).toHaveLength(diagram.nodes.length)
-      }
-      // Nothing on a held stage opens, so the drawing is back.
-      const held = yield* onWeb((h) => web.DiagramScene(h, { ...ready(tutors), menu, state: "held" }))
-      expect(held.root.all(drawing)).not.toEqual([])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("draws our own graph when it's asked to, and while a part takes a press or has a menu", function* () {
+    const menu = { open: null, onToggle: (part: string) => send(`menu ${part}`), onPick: () => send("picked") }
+    const tutors = { ...diagram, nodes: diagram.nodes.map((node) => ({ ...node, madeBy: "tutor" as const })) }
+    const asked = [
+      { ...ready(diagram), renderer: "graph" as const },
+      { ...ready(diagram), state: "answering" as const, onPress: (part: string | null) => send(`pressed ${part}`) },
+      { ...ready(tutors), menu }
+    ]
+    for (const o of asked) {
+      const play = yield* onWeb((h) => web.DiagramScene(h, o))
+      yield* play.expect(drawing).toBeAbsent()
+      expect(play.root.all(ourGraph)).toHaveLength(diagram.nodes.length)
+    }
+    // Nothing on a held stage opens, so the drawing is back.
+    const held = yield* onWeb((h) => web.DiagramScene(h, { ...ready(tutors), menu, state: "held" }))
+    expect(held.root.all(drawing)).not.toEqual([])
+  })
 
-  it.effect("falls back to our graph, or to words, when the spec can't be drawn", () =>
-    Effect.gen(function* () {
-      const broken: ReadonlyArray<DiagramSource> = [
-        { _tag: "Model", type: "flowchart", model: { nodes: "none" } },
-        { _tag: "Model", type: "sequence", model: 12 },
-        { _tag: "Mermaid", text: "not a diagram" }
-      ]
-      for (const spec of broken) {
-        const graph = yield* onWeb((h) => web.DiagramScene(h, ready({ ...diagram, spec })))
-        yield* graph.expect(drawing).toBeAbsent()
-        expect(graph.root.all(ourGraph)).toHaveLength(diagram.nodes.length)
-        const words = yield* onWeb((h) => web.DiagramScene(h, ready(ofSpec(spec))))
-        yield* words.expect(Locator.text(logic.DIAGRAM_FAILED)).toExist()
-        expect(words.root.text()).toContain("Working out why ties an opinion down")
-      }
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("falls back to our graph, or to words, when the spec can't be drawn", function* () {
+    const broken: ReadonlyArray<DiagramSource> = [
+      { _tag: "Model", type: "flowchart", model: { nodes: "none" } },
+      { _tag: "Model", type: "sequence", model: 12 },
+      { _tag: "Mermaid", text: "not a diagram" }
+    ]
+    for (const spec of broken) {
+      const graph = yield* onWeb((h) => web.DiagramScene(h, ready({ ...diagram, spec })))
+      yield* graph.expect(drawing).toBeAbsent()
+      expect(graph.root.all(ourGraph)).toHaveLength(diagram.nodes.length)
+      const words = yield* onWeb((h) => web.DiagramScene(h, ready(ofSpec(spec))))
+      yield* words.expect(Locator.text(logic.DIAGRAM_FAILED)).toExist()
+      expect(words.root.text()).toContain("Working out why ties an opinion down")
+    }
+  })
 })
 
 /* ---- when the check fails ---- */
@@ -322,34 +276,30 @@ describe("DiagramScene after a failed check", () => {
     }
   })
 
-  it.effect("gives each problem a line of its own, then the words, on the web", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => web.DiagramScene(h, failed))
-      for (const line of [logic.DIAGRAM_FAILED, "Two boxes overlap.", "The text is small."]) {
-        yield* play.expect(Locator.text(line)).toExist()
-      }
-      yield* play.expect(Locator.text("Working out why ties an opinion down")).toExist()
-      yield* play.expect(drawing).toBeAbsent()
-      expect(play.root.text()).not.toMatch(SEPARATOR)
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("gives each problem a line of its own, then the words, on the web", function* () {
+    const play = yield* onWeb((h) => web.DiagramScene(h, failed))
+    for (const line of [logic.DIAGRAM_FAILED, "Two boxes overlap.", "The text is small."]) {
+      yield* play.expect(Locator.text(line)).toExist()
+    }
+    yield* play.expect(Locator.text("Working out why ties an opinion down")).toExist()
+    yield* play.expect(drawing).toBeAbsent()
+    expect(play.root.text()).not.toMatch(SEPARATOR)
+  })
 
-  it.effect("does the same on iOS, where a diagram of another type is in words", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => native.DiagramScene(h, failed))
-      for (const line of [logic.DIAGRAM_FAILED, "Two boxes overlap.", "The text is small."]) {
-        yield* play.expect(Locator.text(line)).toExist()
-      }
-      const words = yield* onPhone((h) => native.DiagramScene(h, ready(sequence)))
-      yield* words.expect(Locator.text("Working out why ties an opinion down")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("does the same on iOS, where a diagram of another type is in words", function* () {
+    const play = yield* onPhone((h) => native.DiagramScene(h, failed))
+    for (const line of [logic.DIAGRAM_FAILED, "Two boxes overlap.", "The text is small."]) {
+      yield* play.expect(Locator.text(line)).toExist()
+    }
+    const words = yield* onPhone((h) => native.DiagramScene(h, ready(sequence)))
+    yield* words.expect(Locator.text("Working out why ties an opinion down")).toExist()
+  })
 })
 
 /* ---- on a live board ---- */
 
 describe("DiagramScene with a live board", () => {
-  const onBoard = Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, DiagramText.layerBuiltin))
+  const itOnBoard = itOn(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, DiagramText.layerBuiltin))
   const mounted = Effect.gen(function* () {
     const recorded = yield* Board.makeRecorded(Flowchart)(logic.diagramToFlowchartModel(diagram), {
       look: logic.tutorLook,
@@ -370,40 +320,34 @@ describe("DiagramScene with a live board", () => {
   const selection = (board: TestBoard.TestBoard<typeof Flowchart.schema.Type>) =>
     Effect.map(SubscriptionRef.get(board.board.state), (state) => state.selection)
 
-  it.effect("selects the part that's pressed", () =>
-    Effect.gen(function* () {
-      const board = yield* mounted
-      const { scene } = yield* SubscriptionRef.get(board.board.state)
-      const box = Scene.bounds(Scene.ofPart(scene, "nodes/why"))
-      yield* board.press({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
-      expect(yield* selection(board)).toEqual(["nodes/why"])
-      // The page's style makes the board's ring ink by what only the ring is, so this fails if that changes.
-      const ring = Locator.and(Locator.tag("rect"), Locator.and(Locator.attr("rx", "6"), Locator.attr("fill", "none")))
-      expect(board.page.all(Locator.and(ring, Locator.not(Locator.attr("data-mark"))))).toHaveLength(1)
-    }).pipe(Effect.scoped, onBoard)
-  )
+  itOnBoard("selects the part that's pressed", function* () {
+    const board = yield* mounted
+    const { scene } = yield* SubscriptionRef.get(board.board.state)
+    const box = Scene.bounds(Scene.ofPart(scene, "nodes/why"))
+    yield* board.press({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+    expect(yield* selection(board)).toEqual(["nodes/why"])
+    // The page's style makes the board's ring ink by what only the ring is, so this fails if that changes.
+    const ring = Locator.and(Locator.tag("rect"), Locator.and(Locator.attr("rx", "6"), Locator.attr("fill", "none")))
+    expect(board.page.all(Locator.and(ring, Locator.not(Locator.attr("data-mark"))))).toHaveLength(1)
+  })
 
-  it.effect("walks the parts with the keyboard, and says where it is", () =>
-    Effect.gen(function* () {
-      const board = yield* mounted
-      yield* board.focus
-      yield* board.key("Home")
-      const first = yield* selection(board)
-      yield* board.key("ArrowDown")
-      const second = yield* selection(board)
-      expect(first).toHaveLength(1)
-      expect(second).toHaveLength(1)
-      expect(second).not.toEqual(first)
-      expect(board.said()).not.toBe("")
-    }).pipe(Effect.scoped, onBoard)
-  )
+  itOnBoard("walks the parts with the keyboard, and says where it is", function* () {
+    const board = yield* mounted
+    yield* board.focus
+    yield* board.key("Home")
+    const first = yield* selection(board)
+    yield* board.key("ArrowDown")
+    const second = yield* selection(board)
+    expect(first).toHaveLength(1)
+    expect(second).toHaveLength(1)
+    expect(second).not.toEqual(first)
+    expect(board.said()).not.toBe("")
+  })
 
-  it.effect("has its zoom beside it unless the caller says otherwise", () =>
-    Effect.gen(function* () {
-      const board = yield* mounted
-      expect(board.camera().zoom).toBe(1)
-      yield* board.click(HtmlLocator.role("button", { name: "Zoom in" }))
-      expect(board.camera().zoom).toBeGreaterThan(1)
-    }).pipe(Effect.scoped, onBoard)
-  )
+  itOnBoard("has its zoom beside it unless the caller says otherwise", function* () {
+    const board = yield* mounted
+    expect(board.camera().zoom).toBe(1)
+    yield* board.click(button("Zoom in"))
+    expect(board.camera().zoom).toBeGreaterThan(1)
+  })
 })

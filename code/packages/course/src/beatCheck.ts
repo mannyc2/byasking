@@ -1,6 +1,12 @@
-import { Array as Arr, Context, Effect, ErrorReporter, Layer, Schema } from "effect"
+import { Array as Arr, Context, Effect, Layer } from "effect"
 import type { CourseId, UnknownCourse } from "@tutor/domain"
-import { type Passage, rangeText, type SourceView } from "@tutor/core/ports/CorpusSearch"
+import {
+  type CitationProblem,
+  CitationRejected,
+  type Passage,
+  rangeText,
+  type SourceView
+} from "@tutor/core/ports/CorpusSearch"
 import { CourseStore, type Viewer } from "@tutor/core/ports/CourseStore"
 import {
   type Citation,
@@ -12,25 +18,7 @@ import {
   quotationsIn
 } from "./citations.ts"
 
-/** One thing a beat says about a text that the text doesn't bear out. */
-export const CitationProblem = Schema.Struct({
-  kind: Schema.Literals(["malformed", "unknown-work", "unknown-passage", "misquoted"]),
-  /** The citation or the quotation, as the beat has it. */
-  written: Schema.String,
-  message: Schema.String
-})
-export type CitationProblem = typeof CitationProblem.Type
-
-export class CitationRejected extends Schema.TaggedError<CitationRejected, { readonly brand: unique symbol }>()(
-  "CitationRejected",
-  { problems: Schema.NonEmptyArray(CitationProblem) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    const said = this.problems.map(({ message }) => message).join(" ")
-    return `${said} Every citation has to be in the course's texts, and every quotation word for word. Fix: look the passage up with search_corpus and get_passage, then quote what it says or take the quotation marks off.`
-  }
-}
+export { CitationProblem, CitationRejected } from "@tutor/core/ports/CorpusSearch"
 
 /** A citation and the passages it can mean. Two translations of one work can share a title, and either will do. */
 interface Resolved {

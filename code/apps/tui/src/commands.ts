@@ -5,10 +5,10 @@ import { DueReviews } from "@tutor/core/views"
 import { agentNames, dueOf } from "@tutor/ui/logic"
 import { Console, Context, DateTime, Effect, Option, Redacted, Result, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
-import { TutorTuiApi } from "./api.ts"
+import { MOST_DUE } from "@tutor/client/reads"
 import { Auth, CredentialStore } from "./auth.ts"
 import { APP_NAME, Server } from "./config.ts"
-import type { ApiFailed } from "./http.ts"
+import { ApiClient, type ApiFailed, asApiFailed } from "@tutor/core/client"
 import { THEMES, type Theme } from "./look.ts"
 import { TuiRoute } from "./routes.ts"
 
@@ -43,12 +43,14 @@ const whyNot = ({ status }: ApiFailed): CommandFailed => {
 }
 
 /** Something only a signed-in learner can ask. With no token at all, the server isn't asked. */
-const asLearner = <A>(ask: (api: TutorTuiApi["Service"]) => Effect.Effect<A, ApiFailed>) =>
+const asLearner = <A, E>(ask: (client: ApiClient["Service"]) => Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const { source } = yield* Auth
     if ((yield* source) === "none") return yield* new CommandFailed({ message: SIGN_IN })
-    return yield* Effect.mapError(ask(yield* TutorTuiApi), whyNot)
+    return yield* Effect.mapError(asApiFailed(ask(yield* ApiClient)), whyNot)
   })
+
+const readDue = (read: ApiClient["Service"]["read"]) => read.get_due_reviews({ query: { limit: MOST_DUE } })
 
 /** Rows in columns, each as wide as its longest cell. */
 export const columns = (rows: ReadonlyArray<ReadonlyArray<string>>): string => {
@@ -99,7 +101,7 @@ const login = Command.make(
     if (Option.isSome(token)) {
       yield* auth.useToken(Redacted.value(token.value))
       // A token that doesn't work is worse than none, so it's tried before this says it's signed in.
-      const tried = yield* Effect.result(Effect.flatMap(TutorTuiApi, ({ me }) => me))
+      const tried = yield* Effect.result(Effect.flatMap(ApiClient, ({ open }) => asApiFailed(open.get_me())))
       if (Result.isFailure(tried)) {
         if (tried.failure.status === 401) {
           yield* auth.signOut
@@ -147,8 +149,8 @@ const status = Command.make(
       yield* Console.log(columns([["Server", origin]]))
       return yield* new CommandFailed({ message: SIGN_IN })
     }
-    const { agents, due, me } = yield* asLearner((api) =>
-      Effect.all({ me: api.me, due: api.due, agents: api.agents }, { concurrency: "unbounded" })
+    const { agents, due, me } = yield* asLearner(({ open, read }) =>
+      Effect.all({ me: open.get_me(), due: readDue(read), agents: read.list_agents() }, { concurrency: "unbounded" })
     )
     yield* Console.log(
       columns([
@@ -170,8 +172,8 @@ const due = Command.make(
   "due",
   { json: asJson },
   Effect.fn(function* ({ json }) {
-    const { courses, reviews } = yield* asLearner((api) =>
-      Effect.all({ reviews: api.due, courses: api.courses }, { concurrency: "unbounded" })
+    const { courses, reviews } = yield* asLearner(({ read }) =>
+      Effect.all({ reviews: readDue(read), courses: read.list_courses() }, { concurrency: "unbounded" })
     )
     if (json) return yield* printed(DueReviews, reviews)
     const all = [...reviews.dueNow, ...reviews.dueLaterToday]
@@ -199,7 +201,7 @@ const courses = Command.make(
   "courses",
   { json: asJson },
   Effect.fn(function* ({ json }) {
-    const list = yield* asLearner((api) => api.courses)
+    const list = yield* asLearner(({ read }) => read.list_courses())
     if (json) return yield* printed(CourseList, list)
     if (list.courses.length === 0) return yield* Console.log(`You have no courses yet. Run ${APP_NAME} to start one.`)
     yield* Console.log(
@@ -224,7 +226,7 @@ const start = Command.make(
     theme
   },
   Effect.fn(function* ({ courseId, theme: picked }) {
-    const list = yield* asLearner((api) => api.courses)
+    const list = yield* asLearner(({ read }) => read.list_courses())
     const course = list.courses.find((each) => each.courseId === courseId)
     if (course === undefined) {
       return yield* new CommandFailed({

@@ -1,18 +1,23 @@
+import { onNative } from "./kit/kit.native.ts"
+import * as views from "./views.ts"
+
 export { ArgumentMap } from "./argument-map/argument-map.native.ts"
 export { ArtifactScene } from "./artifact-scene/artifact-scene.native.ts"
 export { ChoiceAnswer } from "./choice-answer/choice-answer.native.ts"
-export { CodeWalk } from "./code-walk/code-walk.native.ts"
 export { ConfidencePicker } from "./confidence-picker/confidence-picker.native.ts"
-export { DiagramScene } from "./diagram-scene/diagram-scene.native.ts"
-export { FinalCheck } from "./final-check/final-check.native.ts"
 export { KeyHints } from "./key-hints/key-hints.native.ts"
-export { LeaseNotice } from "./lease-notice/lease-notice.native.ts"
-export { LevelChange } from "./level-change/level-change.native.ts"
-export { ReplayBanner } from "./replay-banner/replay-banner.native.ts"
 export { SessionBar } from "./session-bar/session-bar.native.ts"
 export { SessionShell } from "./session-shell/session-shell.native.ts"
-export { SessionSummary } from "./session-summary/session-summary.native.ts"
 export { Stage } from "./stage/stage.native.ts"
-export { SteerMenu } from "./steer-menu/steer-menu.native.ts"
 export { Timeline } from "./timeline/timeline.native.ts"
-export { TutorWaiting } from "./tutor-waiting/tutor-waiting.native.ts"
+
+export const CodeWalk = onNative(views.CodeWalk)
+export const DiagramScene = onNative(views.DiagramScene)
+export const FinalCheck = onNative(views.FinalCheck)
+export const LeaseNotice = onNative(views.LeaseNotice)
+export const LevelChange = onNative(views.LevelChange)
+export const ReplayBanner = onNative(views.ReplayBanner)
+export const SessionSummary = onNative(views.SessionSummary)
+export const SteerMenu = onNative(views.SteerMenu)
+export const TeacherMenu = onNative(views.TeacherMenu)
+export const TutorWaiting = onNative(views.TutorWaiting)

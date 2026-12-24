@@ -1,15 +1,18 @@
 /** What the studio changes on the server. Each command says what it touched, so the panels read it again. */
+import { DescribeText, MapProposal, ProposeMapChanges, TextDescription } from "@tutor/core/capabilities/authoring"
 import { SharedCourse, Visibility } from "@tutor/core/capabilities/catalogue"
 import { SkillMapChange, SkillMapView } from "@tutor/core/capabilities/skillMap"
-import { ReferenceScheme } from "@tutor/core/ports/CorpusSearch"
+import { ReferenceScheme, SourceAdded } from "@tutor/core/ports/CorpusSearch"
 import { CourseId, CourseVersion } from "@tutor/domain"
 import { Context, Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Command } from "effect/ui"
-import { ApiFailed } from "../services/apiClient.ts"
-import { newEventId } from "../services/levels.ts"
-import { CitationAnswer, SourceAdded, StudioApi } from "./api.ts"
-import { StudioCounts, StudioCourse, StudioCourses, StudioDetails, StudioSources } from "./reads.ts"
+import { ApiFailed } from "@tutor/core/client"
+import { GetCourseLearners } from "../course/learners.ts"
+import { StudioApi } from "./api.ts"
+import { StudioDetails, StudioSources } from "./reads.ts"
+import { GetCourse, ListCourses } from "@tutor/client/reads"
+import { newEventId } from "@tutor/client/ids"
 
 /** How a save went: every change on the server, or the first one that wasn't and how many went before it. */
 export const SaveOutcome = Schema.TaggedUnion({
@@ -26,7 +29,7 @@ export class SaveSkillMap extends Command.Service<SaveSkillMap>()("tutor/web/stu
   args: { courseId: CourseId, version: CourseVersion, edits: Schema.Array(SkillMapChange) },
   success: SaveOutcome,
   mode: "queue",
-  invalidates: ({ courseId }) => [StudioCourse.entry({ courseId }), StudioCourses]
+  invalidates: ({ courseId }) => [GetCourse.entry({ courseId }), ListCourses]
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
@@ -87,7 +90,7 @@ export class PublishStudio extends Command.Service<PublishStudio>()("tutor/web/s
   success: SharedCourse,
   error: ApiFailed,
   mode: "switch",
-  invalidates: ({ courseId }) => [StudioDetails.entry({ courseId }), StudioCounts.entry({ courseId })]
+  invalidates: ({ courseId }) => [StudioDetails.entry({ courseId }), GetCourseLearners.entry({ courseId })]
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -99,21 +102,24 @@ export class PublishStudio extends Command.Service<PublishStudio>()("tutor/web/s
   )
 }
 
-/** The server's citation check of a beat. */
-export class CheckCitation extends Command.Service<CheckCitation>()("tutor/web/studio/CheckCitation", {
-  args: { courseId: CourseId, text: Schema.String },
-  success: CitationAnswer,
+/** What the assistant would change about the map. A new question stops the one before it. */
+export class ProposeMap extends Command.Service<ProposeMap>()("tutor/web/studio/ProposeMap", {
+  args: ProposeMapChanges.fields,
+  success: MapProposal,
   error: ApiFailed,
   mode: "switch"
 }) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      StudioApi,
-      (api) =>
-        ({ courseId, text }) =>
-          api.checkCitation(courseId, text)
-    )
-  )
+  static readonly layer = this.toLayer(Effect.map(StudioApi, (api) => (asked) => api.proposeMap(asked)))
+}
+
+/** What a text says about itself. Another text stops the reading of the one before it. */
+export class ReadDetails extends Command.Service<ReadDetails>()("tutor/web/studio/ReadDetails", {
+  args: DescribeText.fields,
+  success: TextDescription,
+  error: ApiFailed,
+  mode: "switch"
+}) {
+  static readonly layer = this.toLayer(Effect.map(StudioApi, (api) => (text) => api.describeText(text)))
 }
 
 /** The browser wouldn't let the page write to the clipboard. */
@@ -138,13 +144,11 @@ export const Clipboard = Context.Reference<{ readonly write: (text: string) => E
 
 /** Every write and read the studio makes, over the page's HttpClient. */
 export const StudioLive = Layer.mergeAll(
-  StudioCourses.layer,
-  StudioCourse.layer,
   StudioSources.layer,
-  StudioCounts.layer,
   StudioDetails.layer,
   SaveSkillMap.layer,
   AddStudioSource.layer,
   PublishStudio.layer,
-  CheckCitation.layer
+  ProposeMap.layer,
+  ReadDetails.layer
 ).pipe(Layer.provideMerge(StudioApi.layer))

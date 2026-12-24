@@ -1,8 +1,8 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import type { Signal } from "@tutor/design-system/options"
 import { Box, color, Graph, grow, hue, LinkBox, Mark, Row, Stack, Text, OWN_BORDER } from "@tutor/design-system/tui"
-import { Due } from "../due/due.tui.ts"
-import { listRow } from "../evidence-list/evidence-list.tui.ts"
+import { Due } from "../due/due.view.ts"
+import { listRow } from "../page/page.tui.ts"
 import { ItemMenu } from "../item-menu/item-menu.tui.ts"
 import { LevelMeter } from "../level/level.tui.ts"
 import {
@@ -18,6 +18,7 @@ import {
   skillStateWords,
   stateMark
 } from "./skill-map.logic.ts"
+import { tuiKit } from "../kit/kit.tui.ts"
 
 /** The name, as a link while the map is only being looked at. */
 const SkillName = <M>(h: OpenTui.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill, mark?: Signal) => {
@@ -77,7 +78,11 @@ const Card = <M>(h: OpenTui.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) =>
         SkillName(h, o, skill),
         Stack(h)
           .style({ paddingX: 1 })
-          .children(StateLine(h, skill, stateMark(skill)), Level(h, skill), Due(h, { at: skill.due, now: o.now }))
+          .children(
+            StateLine(h, skill, stateMark(skill)),
+            Level(h, skill),
+            Due(tuiKit(h), { at: skill.due, now: o.now })
+          )
       )
   )
 
@@ -107,7 +112,7 @@ const Outline = <M>(h: OpenTui.Tags<M>, o: SkillMapOptions<M>) =>
                 ),
                 Stack(h, { align: "end" })
                   .style({ flexShrink: 0 })
-                  .children(Level(h, skill), Due(h, { at: skill.due, now: o.now }))
+                  .children(Level(h, skill), Due(tuiKit(h), { at: skill.due, now: o.now }))
               )
             )
           )

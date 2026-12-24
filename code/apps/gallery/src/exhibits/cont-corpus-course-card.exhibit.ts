@@ -1,7 +1,8 @@
 import type { CourseCardOptions } from "@tutor/ui/corpus/logic"
 import * as IosCorpus from "@tutor/ui/corpus/native"
 import { CourseCard } from "@tutor/ui/corpus/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 
 export const menoCourse = {
   title: "Plato's Meno",
@@ -13,8 +14,8 @@ export const menoCourse = {
   href: "#course-meno"
 } as const satisfies CourseCardOptions
 
-const card = <M>(ctx: RenderContext<M>): CourseCardOptions => {
-  const layout = variantValue(ctx.variants, "layout", "row") === "tile" ? "tile" : "row"
+const card = (ctx: Ctx): CourseCardOptions => {
+  const layout = ctx.option("layout", ["row", "tile"])
   const { owner: _, ...own } = menoCourse
   return ctx.state === "own"
     ? { ...own, visibility: "private", progress: "6 of 12 skills at their level", layout }
@@ -25,26 +26,14 @@ export const courseCardExhibit = defineExhibit({
   id: "course-card",
   title: "CourseCard",
   group: "Components",
-  kind: "component",
   summary: "A course to open: what it teaches, whose it is, and how much is in it.",
   code: ["CourseCard(h, { layout, title, description, skills, sources, visibility, owner, progress, href })"],
-  variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "row",
-      options: [
-        { value: "row", label: "Row" },
-        { value: "tile", label: "Tile" }
-      ]
-    }
-  ],
-  states: [
-    { id: "public", label: "Someone else's", description: "Says whose it is." },
-    { id: "own", label: "The learner's own", description: "How far they are, in words." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  variants: [axis("layout", "Layout", { row: "Row", tile: "Tile" })],
+  states: {
+    public: ["Someone else's", "Says whose it is."],
+    own: ["The learner's own", "How far they are, in words."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => CourseCard(h, card(ctx)),
-  renderNative: (h, ctx) => IosCorpus.CourseCard(h, card(ctx))
+  ...drawn(CourseCard<Sync>, IosCorpus.CourseCard, card)
 })

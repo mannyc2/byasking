@@ -1,5 +1,5 @@
 import { SkillId } from "@tutor/domain"
-import { splitMarkdown } from "../../ingest/markdown.ts"
+import { splitMarkdown } from "@tutor/core/corpus/markdown"
 import type { AuthoredBeat } from "../../studio/beatPayload.ts"
 import { PROGRAMS_AND_PROCESSES } from "../texts/programsText.ts"
 import { closure, fixedPoint, iterative, recursive, substitution } from "./programsDiagrams.ts"

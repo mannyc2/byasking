@@ -1,9 +1,10 @@
-import { ChoiceGroup, Pressable, Row, shortcuts, Slider, stack, Word } from "@tutor/design-system/web"
+import { Row, shortcuts, Slider, stack, Word } from "@tutor/design-system/web"
 import { WebAudioPlayer } from "@tutor/media/audioWeb"
 import { Layer } from "effect"
 import { Component } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import { deckLayer, hasVoice } from "./deck.logic.ts"
+import { webKit } from "../kit/kit.web.ts"
+import { deckLayer } from "./deck.logic.ts"
 import {
   type NarratedCaptionOptions,
   narratedSentence,
@@ -14,11 +15,9 @@ import {
   type NarrationBarProps,
   NarrationMessage as Message,
   narrationShortcuts,
-  paceChoices,
-  paceOf,
-  placeWords,
-  playLabel
+  placeWords
 } from "./narration.logic.ts"
+import { narrationParts } from "./narration.view.ts"
 
 /** The caption being said, with the word the voice is at. A screen reader gets the sentence whole, from the start. */
 export const NarratedCaption = <M>(h: Html.H<M>, o: NarratedCaptionOptions<M>) => {
@@ -41,30 +40,17 @@ export const NarratedCaption = <M>(h: Html.H<M>, o: NarratedCaptionOptions<M>) =
 }
 
 /** What the bar draws, for a page that keeps the clock itself. */
-export const NarrationControls = (
-  h: Html.H<Message>,
-  { hideCaption, timeline, track }: NarrationBarProps,
-  { clock }: NarrationBarModel
-) => {
-  const playing = clock.status === "playing"
-  const control = (label: string, icon: "back" | "forward", onPress: Message) =>
-    Pressable(h, { label, icon, iconOnly: true, emphasis: "bare", onPress })
+export const NarrationControls = (h: Html.H<Message>, props: NarrationBarProps, model: NarrationBarModel) => {
+  const { hideCaption, timeline } = props
+  const { clock } = model
+  const parts = narrationParts(webKit(h), props, model)
   return stack(h.div.class("u-narration-bar"), { gap: 4 })
     .attrs({ role: "group", "aria-label": "Narration" })
     .children(
       hideCaption !== true &&
         NarratedCaption(h, { timeline, clock, onWord: (wordIndex) => Message.PickedWord({ wordIndex }) }),
       h.div.class("u-narration-controls").children(
-        Row(h, { gap: 1 }).children(
-          control("Back a step", "back", Message.SteppedBack()),
-          Pressable(h, {
-            label: playLabel(clock),
-            icon: playing ? "pause" : clock.status === "ended" ? "replay" : "play",
-            iconOnly: true,
-            onPress: Message.ToggledPlay()
-          }),
-          control("On a step", "forward", Message.SteppedForward())
-        ),
+        Row(h, { gap: 1 }).children(parts.transport),
         h.div.class("u-narration-scrub").children(
           Slider(h, {
             key: "place",
@@ -78,17 +64,8 @@ export const NarrationControls = (
             onMove: (ms) => Message.Scrubbed({ ms })
           })
         ),
-        ChoiceGroup(h, {
-          key: "pace",
-          label: "Pace",
-          hideLabel: true,
-          layout: "segmented",
-          value: String(clock.pace),
-          choices: paceChoices,
-          onPick: (value) => Message.PickedPace({ pace: paceOf(value) })
-        }),
-        hasVoice(track) &&
-          Pressable(h, { label: "Voice", size: "small", pressed: !clock.muted, onPress: Message.ToggledMute() })
+        parts.pace,
+        parts.voice
       )
     )
 }

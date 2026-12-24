@@ -1,6 +1,5 @@
 import type { Signal } from "@tutor/design-system/options"
 import type { Phrase, Reading } from "@tutor/ui/logic"
-import { Schema } from "effect"
 
 export interface Premise {
   readonly id: string
@@ -15,8 +14,7 @@ export const PREMISES: ReadonlyArray<Premise> = [
 
 export const CONCLUSION = "So inquiry is impossible."
 
-export const ReadingId = Schema.Literals(["half", "knowing", "not"])
-export type ReadingId = typeof ReadingId.Type
+export type ReadingId = "half" | "knowing" | "not"
 
 /** What the tutor may take the learner's example for. */
 export const READINGS: ReadonlyArray<Reading> = [
@@ -54,6 +52,23 @@ const FIRST_BEAT: SessionBeat = {
   half: false
 }
 
+/** What half knowing does to the argument. */
+const REFUTED: SessionBeat = {
+  id: "beat-4",
+  label: "Beat 4",
+  summary: "Conflict strike hits premise one; attention fills the conclusion.",
+  says: [
+    "So if half knowing is possible, ",
+    { text: "the first premise is false", signal: { link: "link1", state: "conflict" } },
+    ", and ",
+    { text: "the conclusion", signal: { state: "attention" } },
+    " no longer follows."
+  ],
+  p1: { link: "link1", state: "conflict" },
+  half: true,
+  conclusion: { state: "attention" }
+}
+
 export const SESSION_BEATS: ReadonlyArray<SessionBeat> = [
   FIRST_BEAT,
   {
@@ -80,36 +95,13 @@ export const SESSION_BEATS: ReadonlyArray<SessionBeat> = [
     p1: { link: "link1" },
     half: true
   },
+  REFUTED,
   {
-    id: "beat-4",
-    label: "Beat 4",
-    summary: "Conflict strike hits premise one; attention fills the conclusion.",
-    says: [
-      "So if half knowing is possible, ",
-      { text: "the first premise is false", signal: { link: "link1", state: "conflict" } },
-      ", and ",
-      { text: "the conclusion", signal: { state: "attention" } },
-      " no longer follows."
-    ],
-    p1: { link: "link1", state: "conflict" },
-    half: true,
-    conclusion: { state: "attention" }
-  },
-  {
+    ...REFUTED,
     id: "beat-5",
     label: "Beat 5",
     summary: "Socratic question opens the stage for pressing a premise or typing.",
-    says: [
-      "So if half knowing is possible, ",
-      { text: "the first premise is false", signal: { link: "link1", state: "conflict" } },
-      ", and ",
-      { text: "the conclusion", signal: { state: "attention" } },
-      " no longer follows."
-    ],
-    ask: "Which premise would Meno try to defend now?",
-    p1: { link: "link1", state: "conflict" },
-    half: true,
-    conclusion: { state: "attention" }
+    ask: "Which premise would Meno try to defend now?"
   }
 ]
 

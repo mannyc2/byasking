@@ -7,15 +7,14 @@ import type { Native } from "@effect/ui-native"
 import { Stack, Text } from "@tutor/design-system/native"
 import type { Agent } from "@tutor/domain"
 import { agentNames } from "@tutor/ui/logic"
-import type { SessionSummaryContent } from "@tutor/ui/session-stage/logic"
 import { AnswerBar, PageHeader } from "@tutor/ui/native"
 import { SessionSummary, TutorWaiting } from "@tutor/ui/session-stage/native"
-import { DateTime } from "effect"
-import type { LiveCourse } from "../../services/live.ts"
 import { Loading, SkillList } from "../parts.ts"
-import { SessionMessage as Message, type Ran, ranOf, type SessionModel } from "./model.ts"
+import { SessionMessage as Message, ranOf, type SessionModel } from "./model.ts"
 import { isHosted } from "./showing.ts"
 import { TopBar, TurnReply } from "./view.ts"
+import { summaryOf } from "@tutor/client/session"
+import { type LiveCourse } from "@tutor/client/stage"
 
 type H = Native.H<Message>
 
@@ -58,28 +57,6 @@ export const Overview = (h: H, model: SessionModel, { connected, course, stage }
   )
 }
 
-const minutesBetween = (from: DateTime.DateTime, to: DateTime.DateTime) =>
-  Math.max(1, Math.round((DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 60_000))
-
-/** What the session came to, from what the screen saw of it and how the course's levels moved while it was open. */
-export const summaryOf = (model: SessionModel, ran: Ran, { course }: LiveCourse): SessionSummaryContent => {
-  const worked = new Set(ran.skills)
-  const covered = course.skills.filter(({ skillId }) => worked.has(skillId))
-  const before = model.before ?? {}
-  return {
-    covered: covered.map(({ name }) => name),
-    struggled: covered.filter(({ misconceptions }) => misconceptions.length > 0).map(({ name }) => name),
-    next: course.nextSkill === null ? undefined : `Next time starts with ${course.nextSkill.name}.`,
-    reviews: covered.flatMap(({ dueAt, name }) => (dueAt === null ? [] : [{ skill: name, at: dueAt }])),
-    levels: course.skills.flatMap(({ level, name, skillId }) => {
-      const from = before[skillId]
-      return from === undefined || from === level ? [] : [{ skill: name, from, to: level }]
-    }),
-    checks: ran.checks,
-    minutes: minutesBetween(ran.firstAt, ran.lastAt)
-  }
-}
-
 /** The session closed while the screen was open: what it came to, and the way out. */
 export const Ended = (h: H, model: SessionModel, live: LiveCourse) => {
   const ran = ranOf(model.ran, live.stage)
@@ -93,7 +70,7 @@ export const Ended = (h: H, model: SessionModel, live: LiveCourse) => {
         : SessionSummary(h, {
             key: "summary",
             size: "full",
-            summary: summaryOf(model, ran, live),
+            summary: summaryOf({ ...ran, before: model.before ?? {} }, live.course),
             made: { by: live.course.activeAgent ?? "hosted", at: ran.lastAt, now: model.now },
             onDone: Message.Closed()
           })

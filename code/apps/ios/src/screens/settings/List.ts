@@ -6,13 +6,13 @@
 import type { Native } from "@effect/ui-native"
 import { Pressable, SFSymbol } from "@effect/ui-native/kit"
 import { Stack, Text } from "@tutor/design-system/native"
-import { color, kitHelper, pressedStyle, textStyle } from "@tutor/design-system/native/theme"
-import { layout, space } from "@tutor/design-system/tokens"
+import { color, kitHelper, pressedStyle, soft, textStyle } from "@tutor/design-system/native/theme"
+import { radius, space } from "@tutor/design-system/tokens"
 import type { SettingsTab } from "../../routes.ts"
 import { GROUPS, type SectionItem } from "./common.ts"
 
 export type ListOptions<M> = {
-  /** What some rows are set to, said after their name: the email on Profile, the time on Nudges. */
+  /** What some rows are set to, said after their name: the email on Profile, the time on Notifications. */
   readonly details: Partial<Record<SettingsTab, string>>
   readonly onPick: (tab: SettingsTab) => M
   readonly onSignOut: M
@@ -20,11 +20,10 @@ export type ListOptions<M> = {
   readonly signingOut: boolean
 }
 
-const RADIUS = 12
-
 const groupStyle: Native.ViewStyle = {
   backgroundColor: color.surface,
-  borderRadius: RADIUS,
+  borderRadius: radius[3],
+  borderCurve: "continuous",
   borderWidth: 1,
   borderColor: color.line,
   overflow: "hidden"
@@ -34,7 +33,7 @@ const rowStyle: Native.ViewStyle = {
   flexDirection: "row",
   alignItems: "center",
   gap: space[3],
-  minHeight: layout.touchTarget,
+  minHeight: 52,
   paddingVertical: space[2],
   paddingHorizontal: space[4]
 }
@@ -43,12 +42,13 @@ const Glyph = <M>(h: Native.H<M>, item: SectionItem) =>
   h.view
     .props({ accessibilityElementsHidden: true })
     .style({
-      width: 30,
-      height: 30,
-      borderRadius: 7,
+      width: 32,
+      height: 32,
+      borderRadius: 9,
+      borderCurve: "continuous",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: color.ground
+      backgroundColor: soft.fill
     })
     .children(
       SFSymbol(h, {
@@ -56,7 +56,7 @@ const Glyph = <M>(h: Native.H<M>, item: SectionItem) =>
           name: item.symbol,
           size: 17,
           weight: "regular",
-          tint: color.text
+          tint: soft.text
         }
       })
     )
@@ -76,7 +76,7 @@ const ItemRow = <M>(h: Native.H<M>, o: ListOptions<M>, item: SectionItem, first:
     .children(
       Glyph(h, item),
       h.text
-        .style({ ...textStyle.body, flex: 1, color: color.text })
+        .style({ ...textStyle.label, flex: 1, color: color.text })
         .prop("numberOfLines", 1)
         .children(item.label),
       detail !== undefined &&
@@ -93,9 +93,7 @@ const Group = <M>(h: Native.H<M>, o: ListOptions<M>, title: string, items: Reado
     .key(title)
     .props({ role: "list", accessibilityLabel: title })
     .children(
-      Text(h, { role: "small", tone: "muted" })
-        .style({ paddingHorizontal: space[4], textTransform: "uppercase" })
-        .children(title),
+      Text(h, { role: "label", tone: "quiet" }).style({ paddingHorizontal: space[4] }).children(title),
       h.view.style(groupStyle).children(items.map((item, index) => ItemRow(h, o, item, index === 0)))
     )
 

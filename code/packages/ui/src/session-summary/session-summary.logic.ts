@@ -3,6 +3,7 @@ import type { DateTime } from "effect"
 import type { Fact } from "@tutor/design-system/options"
 import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 import type { ProvenanceOptions } from "../provenance/provenance.logic.ts"
+import type { StatOptions } from "../stat/stat.logic.ts"
 
 /** What a session came to. A part with nothing in it is left out. */
 export interface SessionSummaryContent {
@@ -49,6 +50,17 @@ export const summaryFacts = ({ checks, minutes }: SessionSummaryContent): Readon
   { label: "Answers checked", value: String(checks) },
   { label: "Time", value: minutes === 1 ? "1 minute" : `${minutes} minutes` }
 ]
+
+/** The same, and what was worked on, as numbers to read at a glance. */
+export const summaryStats = ({ checks, covered, minutes }: SessionSummaryContent): ReadonlyArray<StatOptions> => [
+  { value: String(minutes), label: minutes === 1 ? "minute" : "minutes" },
+  { value: String(checks), label: checks === 1 ? "answer checked" : "answers checked" },
+  { value: String(covered.length), label: covered.length === 1 ? "skill worked on" : "skills worked on" }
+]
+
+/** "Up from level 2 to level 3". */
+export const moveWords = ({ from, to }: SessionSummaryContent["levels"][number]): string =>
+  `${to > from ? "Up" : "Back"} from level ${from} to level ${to}`
 
 export const summaryMenu = <M>({ key, menu }: SessionSummaryOptions<M>): ItemMenuOptions<M> | undefined =>
   menu === undefined ? undefined : { ...menu, key: `${key}:menu`, name: "this summary", made: "tutor" }

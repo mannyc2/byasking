@@ -63,76 +63,57 @@ export type BoardExport = typeof BoardExport.Type
 export const SkillMapEditResult = Schema.Struct({ map: SkillMapView, seq: Schema.Int, replayed: Schema.Boolean })
 
 /**
- * The learner's stage, diagrams and skill maps, beside {@link LearnerMethods}: what `StageStore`, `DiagramStore` and
+ * The learner's stage, diagrams and skill maps: what `StageStore`, `DiagramStore` and
  * `SkillMapEditor` need of the object, and the export of all of it.
  */
 export const BoardMethods = {
-  showBeat: method({
-    input: ShowBeat,
-    success: StageBeat,
-    failure: Schema.Union([SessionClosed, UnknownSkill, IdempotencyConflict, BeatRejected, StageFull])
-  }),
-  updateStage: method({
-    input: UpdateStage,
-    success: StageUpdated,
-    failure: Schema.Union([SessionClosed, UnknownBeat, BeatNotCurrent, UnknownNode, StageFull])
-  }),
-  listBeats: method({ input: InSession, success: Schema.Array(StageBeat), failure: Schema.Never }),
-  submitAnswer: method({
-    input: SubmitAnswer,
-    success: AnswerSubmitted,
-    failure: Schema.Union([SessionClosed, UnknownBeat, UnknownNode, BeatRejected, StageFull, IdempotencyConflict])
-  }),
-  readAnswer: method({ input: InSession, success: LatestAnswer, failure: SessionClosed }),
-  steerSession: method({ input: SteerSession, success: StageSteer, failure: SessionClosed }),
-  listOwnNodes: method({ input: InCourse, success: Schema.Array(OwnNode), failure: Schema.Never }),
-  removeOwnNode: method({
-    input: RemoveOwnNode,
-    success: OwnNode,
-    failure: Schema.Union([SessionClosed, UnknownNode])
-  }),
-  courseStage: method({ input: InCourse, success: CourseStage, failure: Schema.Never }),
-  showDiagram: method({
-    input: withInput(ShowDiagramInput),
-    success: StoredDiagram,
-    failure: Schema.Union([UnknownCourse, UnknownSkill, SessionClosed, WriteRefused])
-  }),
-  patchDiagram: method({
-    input: withInput(PatchDiagramInput),
-    success: StoredDiagram,
-    failure: Schema.Union([UnknownDiagram, SessionClosed, StaleDiagramRevision, WriteRefused])
-  }),
-  recordBoardAction: method({
-    input: withInput(RecordActionInput),
-    success: RecordedAction,
-    failure: Schema.Union([UnknownDiagram, SessionClosed, InvalidBoardAction, WriteRefused])
-  }),
-  getDiagram: method({
-    input: Schema.Struct({ diagramId: DiagramId }),
-    success: Schema.OptionFromNullOr(StoredDiagram),
-    failure: Schema.Never
-  }),
-  listDiagrams: method({
-    input: Schema.Struct({ courseId: CourseId, skillId: Schema.NullOr(SkillId) }),
-    success: Schema.Array(StoredDiagram),
-    failure: Schema.Never
-  }),
-  editSkillMap: method({
-    input: withInput(EditSkillMap),
-    success: SkillMapEditResult,
-    failure: Schema.Union([
-      UnknownCourse,
-      UnknownSkill,
-      VersionConflict,
-      InvalidSkillMap,
-      QuotaExceeded,
-      TextRejected,
-      WriteRefused
-    ])
-  }),
-  exportBoard: method({ input: Schema.Struct({}), success: BoardExport, failure: Schema.Never })
+  showBeat: method(ShowBeat, StageBeat, [SessionClosed, UnknownSkill, IdempotencyConflict, BeatRejected, StageFull]),
+  updateStage: method(UpdateStage, StageUpdated, [SessionClosed, UnknownBeat, BeatNotCurrent, UnknownNode, StageFull]),
+  listBeats: method(InSession, Schema.Array(StageBeat)),
+  submitAnswer: method(SubmitAnswer, AnswerSubmitted, [
+    SessionClosed,
+    UnknownBeat,
+    UnknownNode,
+    BeatRejected,
+    StageFull,
+    IdempotencyConflict
+  ]),
+  readAnswer: method(InSession, LatestAnswer, [SessionClosed]),
+  steerSession: method(SteerSession, StageSteer, [SessionClosed]),
+  listOwnNodes: method(InCourse, Schema.Array(OwnNode)),
+  removeOwnNode: method(RemoveOwnNode, OwnNode, [SessionClosed, UnknownNode]),
+  courseStage: method(InCourse, CourseStage),
+  showDiagram: method(withInput(ShowDiagramInput), StoredDiagram, [
+    UnknownCourse,
+    UnknownSkill,
+    SessionClosed,
+    WriteRefused
+  ]),
+  patchDiagram: method(withInput(PatchDiagramInput), StoredDiagram, [
+    UnknownDiagram,
+    SessionClosed,
+    StaleDiagramRevision,
+    WriteRefused
+  ]),
+  recordBoardAction: method(withInput(RecordActionInput), RecordedAction, [
+    UnknownDiagram,
+    SessionClosed,
+    InvalidBoardAction,
+    WriteRefused
+  ]),
+  getDiagram: method(Schema.Struct({ diagramId: DiagramId }), Schema.OptionFromNullOr(StoredDiagram)),
+  listDiagrams: method(
+    Schema.Struct({ courseId: CourseId, skillId: Schema.NullOr(SkillId) }),
+    Schema.Array(StoredDiagram)
+  ),
+  editSkillMap: method(withInput(EditSkillMap), SkillMapEditResult, [
+    UnknownCourse,
+    UnknownSkill,
+    VersionConflict,
+    InvalidSkillMap,
+    QuotaExceeded,
+    TextRejected,
+    WriteRefused
+  ]),
+  exportBoard: method(Schema.Struct({}), BoardExport)
 }
-
-export type BoardMethodName = keyof typeof BoardMethods
-
-export const isBoardMethod = (name: string): name is BoardMethodName => Object.hasOwn(BoardMethods, name)

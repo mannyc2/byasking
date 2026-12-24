@@ -1,15 +1,13 @@
-import { TestDevice } from "@effect/ui-native/testing"
-import * as Native from "@effect/ui-native/Native"
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Effect, Layer, Result, Schema } from "effect"
-import { UiSchema, type View } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime, Result } from "effect"
+import { HtmlLocator } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import * as corpus from "../src/corpus.logic.ts"
 import * as corpusNative from "../src/corpus.native.ts"
 import * as corpusWeb from "../src/corpus.web.ts"
 import * as native from "../src/native.ts"
+import { button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
+import { now } from "./support/lesson.ts"
 
 const {
   AddSourceState,
@@ -44,7 +42,7 @@ const read = ({ end, ref, start }: corpus.RefSpan) => at(ref).text.slice(start, 
 describe("the corpus entry points", () => {
   it("name the same components on the web and on iOS, and none that the main ones have", () => {
     expect(Object.keys(corpusNative).sort()).toEqual(Object.keys(corpusWeb).sort())
-    expect(Object.keys(corpusWeb)).toHaveLength(13)
+    expect(Object.keys(corpusWeb)).toHaveLength(14)
     expect(Object.keys(corpusNative).filter((name) => name in native)).toEqual([])
   })
 })
@@ -243,8 +241,6 @@ describe("Passage", () => {
 })
 
 describe("what the rest of the components say", () => {
-  const now = DateTime.makeZonedUnsafe("2026-12-19T10:20:00Z", { timeZone: "Europe/Athens" })
-
   it("PassageNote saves only words, with neither button primary", () => {
     const quiet = {
       onUpdate: () => "",
@@ -352,8 +348,8 @@ describe("what the rest of the components say", () => {
   it("SavedBeats puts pinned ones first and keeps the order otherwise", () => {
     const beats = [1, 2, 3, 4].map((n) => ({ n, pinned: n % 2 === 0 }))
     expect(corpus.inOrder(beats).map(({ n }) => n)).toEqual([2, 4, 1, 3])
-    const facts = corpus.beatFacts({ skill: "Recollection", savedAt: DateTime.subtract(now, { days: 1 }) }, now)
-    expect(facts.map(({ value }) => value)).toEqual(["Recollection", "Yesterday"])
+    const meta = corpus.beatMeta({ skill: "Recollection", savedAt: DateTime.subtract(now, { days: 1 }) }, now)
+    expect(meta.map(({ label, words }) => `${label} ${words}`)).toEqual(["On Recollection", "Saved Yesterday"])
   })
 
   const share = (state: corpus.ShareCourseState, uploads: ReadonlyArray<string> = []) => ({
@@ -419,16 +415,16 @@ describe("what the rest of the components say", () => {
       ["Later", "bare"]
     ])
     const card = { title: "Meno", description: "", skills: 12, sources: 2, visibility: "link", href: "/c" } as const
-    expect(corpus.courseFacts({ ...card, owner: "Ada" }).map(({ value }) => value)).toEqual([
+    expect(corpus.courseMeta({ ...card, owner: "Ada" }).map(({ words }) => words)).toEqual([
       "Ada",
-      "12",
-      "2",
+      "12 skills",
+      "2 sources",
       "Link only"
     ])
-    expect(corpus.courseFacts(card)).toHaveLength(3)
+    expect(corpus.courseMeta(card)).toHaveLength(3)
   })
 
-  it("CourseBrowser counts in words, and uses tiles for three at most", () => {
+  it("CourseBrowser counts in words, and uses covers until there are more than a shelf holds", () => {
     const say = (count: number, query: string) => corpus.resultWords({ state: "ready", count, query })
     expect([say(14, "virtue"), say(1, " virtue "), say(1, ""), say(0, "")]).toEqual([
       "14 public courses match virtue",
@@ -445,7 +441,7 @@ describe("what the rest of the components say", () => {
       visibility: "public",
       href: ""
     } as const
-    expect([3, 4].map((n) => corpus.cardLayout({ courses: Array(n).fill(course) }))).toEqual(["tile", "row"])
+    expect([12, 13].map((n) => corpus.cardLayout({ courses: Array(n).fill(course) }))).toEqual(["tile", "row"])
   })
 
   it("ReportCourse needs a reason, and then says what happens next", () => {
@@ -490,40 +486,6 @@ describe("what the rest of the components say", () => {
   })
 })
 
-/** What was sent, in order, by a view drawn on its own. */
-const Log = Schema.Array(Schema.String)
-const Sent = UiSchema.TaggedEnum({ Sent: { what: Schema.String } })
-type Sent = typeof Sent.Type
-const sent = (what: string): Sent => Sent.Sent({ what })
-const named = (name: string) => HtmlLocator.role("button", { name })
-
-const onWeb = (draw: (h: Html.H<Sent>) => View.Content<Sent, never>) =>
-  HtmlPlay.make(
-    Html.component({ name: "Web", model: Log, message: Sent }).make({
-      init: () => [],
-      update: ($, { what }) => [...$.model, what],
-      view: draw
-    }),
-    {}
-  )
-
-const onPhone = (draw: (h: Native.Tags<Sent>) => View.Content<Sent, never>) =>
-  Play.make(
-    Native.component({ name: "Phone", model: Log, message: Sent }).make({
-      init: () => [],
-      update: ($, { what }) => [...$.model, what],
-      view: draw
-    }),
-    {}
-  )
-
-const called = (name: string) =>
-  Locator.make(`view named ${JSON.stringify(name)}`, (root) =>
-    Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-  )
-const press = { x: 0, y: 0 }
-const TestLive = Layer.merge(TestHost.layer(), TestDevice.layer("ios"))
-
 const passage = {
   key: "passage",
   source: "Meno",
@@ -536,159 +498,143 @@ const passage = {
       key: "note",
       ref: "82c",
       state: PassageNoteState.Saved({ text: "He agrees too fast." }),
-      onUpdate: sent,
-      onSave: sent("save"),
-      onCancel: sent("cancel"),
-      menu: { open: true, onToggle: () => sent("toggle"), onPick: sent }
+      onUpdate: send,
+      onSave: send("save"),
+      onCancel: send("cancel"),
+      menu: { open: true, onToggle: () => send("toggle"), onPick: send }
     }
   ],
-  onPress: sent,
-  actions: [{ label: "Highlight", onPress: sent("highlight") }]
+  onPress: send,
+  actions: [{ label: "Highlight", onPress: send("highlight") }]
 }
 
 describe("on the web", () => {
-  it.effect("a passage is pressed by its references, and says what's picked and marked", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => corpusWeb.Passage(h, passage))
-      yield* play.expect(named("Select 82b")).toHaveAttributes({ "aria-pressed": "true" })
-      yield* play.expect(named("Select 80e")).toHaveAttributes({ "aria-pressed": "false" })
-      yield* play.click(named("Select 80e"))
-      yield* play.click(named("Highlight"))
-      yield* play.click(HtmlLocator.role("menuitem", { name: "Remove" }))
-      expect(play.root.model()).toEqual(expect.arrayContaining(["80e", "highlight", "remove"]))
-      const marks = (state: string) => Locator.attr("data-state", state).pipe(Locator.and(Locator.tag("mark")))
-      yield* play.expect(marks("own")).toHaveText(at("80d").text)
-      yield* play.expect(marks("attention")).toHaveText("a square")
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnWeb("a passage is pressed by its references, and says what's picked and marked", function* () {
+    const play = yield* onWeb((h) => corpusWeb.Passage(h, passage))
+    yield* play.expect(button("Select 82b")).toHaveAttributes({ "aria-pressed": "true" })
+    yield* play.expect(button("Select 80e")).toHaveAttributes({ "aria-pressed": "false" })
+    yield* play.click(button("Select 80e"))
+    yield* play.click(button("Highlight"))
+    yield* play.click(HtmlLocator.role("menuitem", { name: "Remove" }))
+    expect(play.root.model()).toEqual(expect.arrayContaining(["80e", "highlight", "remove"]))
+    const marks = (state: string) => Locator.attr("data-state", state).pipe(Locator.and(Locator.tag("mark")))
+    yield* play.expect(marks("own")).toHaveText(at("80d").text)
+    yield* play.expect(marks("attention")).toHaveText("a square")
+  })
 
-  it.effect("a passage with nothing to press has no buttons", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => corpusWeb.Passage(h, { key: "p", source: "Meno", units }))
-      yield* play.expect(Locator.tag("button")).toBeAbsent()
-      yield* play.expect(Locator.text("82b")).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnWeb("a passage with nothing to press has no buttons", function* () {
+    const play = yield* onWeb((h) => corpusWeb.Passage(h, { key: "p", source: "Meno", units }))
+    yield* play.expect(Locator.tag("button")).toBeAbsent()
+    yield* play.expect(Locator.text("82b")).toExist()
+  })
 
-  it.effect("a note is typed and saved, and can't be saved empty", () =>
-    Effect.gen(function* () {
-      const [note] = passage.notes
-      if (note === undefined) return
-      const editing = (draft: string) =>
-        onWeb((h) => corpusWeb.PassageNote(h, { ...note, state: PassageNoteState.Editing({ draft }) }))
-      const play = yield* editing("He counts")
-      yield* play.type(HtmlLocator.label("Your note on 82c"), "He counts it")
-      yield* play.click(named("Save note"))
-      expect(play.root.model()).toEqual(["He counts it", "save"])
-      yield* (yield* editing("")).expect(named("Save note")).toHaveAttributes({ "aria-disabled": "true" })
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnWeb("a note is typed and saved, and can't be saved empty", function* () {
+    const [note] = passage.notes
+    if (note === undefined) return
+    const editing = (draft: string) =>
+      onWeb((h) => corpusWeb.PassageNote(h, { ...note, state: PassageNoteState.Editing({ draft }) }))
+    const play = yield* editing("He counts")
+    yield* play.type(HtmlLocator.label("Your note on 82c"), "He counts it")
+    yield* play.click(button("Save note"))
+    expect(play.root.model()).toEqual(["He counts it", "save"])
+    yield* (yield* editing("")).expect(button("Save note")).toHaveAttributes({ "aria-disabled": "true" })
+  })
 
-  it.effect("the reader jumps on Return, and marks where it is", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) =>
-        corpusWeb.Reader(h, {
-          key: "reader",
-          layout: "full",
-          state: ReaderState.AtReference({ ref: "82c" }),
-          title: "Meno",
-          text: { units, onPress: sent },
-          hrefOf: (ref) => `/read/${ref}`,
-          contents: { open: false, onToggle: () => sent("contents") },
-          jump: { value: "82c", onUpdate: sent, onSubmit: sent("jump") }
-        })
-      )
-      yield* play.expect(HtmlLocator.role("link", { name: "Page 82" })).toHaveAttributes({ "aria-current": "page" })
-      yield* play.expect(named("Select 82c")).toHaveAttributes({ "aria-current": "location" })
-      yield* play.expect(Locator.text("At 82c")).toExist()
-      const field = HtmlLocator.label("Jump to a reference, e.g. 82b")
-      yield* play.submit(field)
-      expect(play.root.model()).toEqual(["jump"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnWeb("the reader jumps on Return, and marks where it is", function* () {
+    const play = yield* onWeb((h) =>
+      corpusWeb.Reader(h, {
+        key: "reader",
+        layout: "full",
+        state: ReaderState.AtReference({ ref: "82c" }),
+        title: "Meno",
+        text: { units, onPress: send },
+        hrefOf: (ref) => `/read/${ref}`,
+        contents: { open: false, onToggle: () => send("contents") },
+        jump: { value: "82c", onUpdate: send, onSubmit: send("jump") }
+      })
+    )
+    yield* play.expect(HtmlLocator.role("link", { name: "Page 82" })).toHaveAttributes({ "aria-current": "page" })
+    yield* play.expect(button("Select 82c")).toHaveAttributes({ "aria-current": "location" })
+    yield* play.expect(Locator.text("At 82c")).toExist()
+    const field = HtmlLocator.label("Jump to a reference, e.g. 82b")
+    yield* play.submit(field)
+    expect(play.root.model()).toEqual(["jump"])
+  })
 
-  it.effect("the browser announces that nothing matched", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) =>
+  itOnWeb("the browser announces that nothing matched", function* () {
+    const search = { key: "browser", query: "beekeeping", onQuery: send }
+    const play = yield* onWeb((h) =>
+      h.div.children(
+        corpusWeb.CourseSearch(h, search),
         corpusWeb.CourseBrowser(h, {
-          key: "browser",
+          ...search,
           state: "empty",
-          query: "beekeeping",
           count: 0,
           courses: [],
-          onQuery: sent,
-          start: { label: "Start a course", onPress: sent("start") }
+          start: { label: "Start a course", onPress: send("start") }
         })
       )
-      yield* play.expect(Locator.attr("aria-live", "polite")).toHaveText("No public courses match beekeeping")
-      yield* play.type(HtmlLocator.label("Find a course"), "bees")
-      yield* play.click(named("Start a course"))
-      expect(play.root.model()).toEqual(["bees", "start"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+    )
+    yield* play.expect(Locator.attr("aria-live", "polite")).toHaveText("No public courses match beekeeping")
+    yield* play.type(HtmlLocator.label("Find a course"), "bees")
+    yield* play.click(button("Start a course"))
+    expect(play.root.model()).toEqual(["bees", "start"])
+  })
 })
 
 describe("on iOS", () => {
-  it.effect("a passage is pressed anywhere in a unit while one is picked, and says what it holds", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => corpusNative.Passage(h, passage))
-      yield* play.fire(called(`Select 80e. ${at("80e").text}`), "press", press)
-      yield* play.fire(called("Highlight"), "press", press)
-      expect(play.root.model()).toEqual(["80e", "highlight"])
-      yield* play.expect(called("Your note on 82c: He agrees too fast.")).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnPhone("a passage is pressed anywhere in a unit while one is picked, and says what it holds", function* () {
+    const play = yield* onPhone((h) => corpusNative.Passage(h, passage))
+    yield* play.fire(named(`Select 80e. ${at("80e").text}`), "press", touch)
+    yield* play.fire(named("Highlight"), "press", touch)
+    expect(play.root.model()).toEqual(["80e", "highlight"])
+    yield* play.expect(named("Your note on 82c: He agrees too fast.")).toExist()
+  })
 
-  it.effect("only the reference is pressed while reading, so the text can be scrolled", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => corpusNative.Passage(h, { ...passage, state: PassageState.Reading() }))
-      yield* play.fire(called("Select 82b"), "press", press)
-      expect(play.root.model()).toEqual(["82b"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnPhone("only the reference is pressed while reading, so the text can be scrolled", function* () {
+    const play = yield* onPhone((h) => corpusNative.Passage(h, { ...passage, state: PassageState.Reading() }))
+    yield* play.fire(named("Select 82b"), "press", touch)
+    expect(play.root.model()).toEqual(["82b"])
+  })
 
-  it.effect("a file is asked for with a button, since there's nowhere to drop one", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) =>
-        corpusNative.AddSource(h, {
-          key: "add",
-          state: AddSourceState.Idle(),
-          input: "upload",
-          value: "",
-          onInput: sent,
-          onUpdate: sent,
-          onFind: sent("find"),
-          onAdd: sent("add"),
-          onAgain: sent("again"),
-          onRetry: sent("retry"),
-          onDone: sent("done"),
-          onChooseFile: sent("choose")
-        })
-      )
-      yield* play.fire(called("Choose a file"), "press", press)
-      expect(play.root.model()).toEqual(["choose"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnPhone("a file is asked for with a button, since there's nowhere to drop one", function* () {
+    const play = yield* onPhone((h) =>
+      corpusNative.AddSource(h, {
+        key: "add",
+        state: AddSourceState.Idle(),
+        input: "upload",
+        value: "",
+        onInput: send,
+        onUpdate: send,
+        onFind: send("find"),
+        onAdd: send("add"),
+        onAgain: send("again"),
+        onRetry: send("retry"),
+        onDone: send("done"),
+        onChooseFile: send("choose")
+      })
+    )
+    yield* play.fire(named("Choose a file"), "press", touch)
+    expect(play.root.model()).toEqual(["choose"])
+  })
 
-  it.effect("a report is picked, written and sent", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) =>
-        corpusNative.ReportCourse(h, {
-          key: "report",
-          open: true,
-          course: "Meno",
-          state: ReportCourseState.Idle(),
-          reason: "spam",
-          details: "",
-          onReason: sent,
-          onDetails: sent,
-          onSend: sent("send"),
-          onClose: sent("close")
-        })
-      )
-      yield* play.fire(called("Tell us more, if it helps"), "input", { value: "It's an advert" })
-      yield* play.fire(called("Send report"), "press", press)
-      expect(play.root.model()).toEqual(["It's an advert", "send"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itOnPhone("a report is picked, written and sent", function* () {
+    const play = yield* onPhone((h) =>
+      corpusNative.ReportCourse(h, {
+        key: "report",
+        open: true,
+        course: "Meno",
+        state: ReportCourseState.Idle(),
+        reason: "spam",
+        details: "",
+        onReason: send,
+        onDetails: send,
+        onSend: send("send"),
+        onClose: send("close")
+      })
+    )
+    yield* play.fire(named("Tell us more, if it helps"), "input", { value: "It's an advert" })
+    yield* play.fire(named("Send report"), "press", touch)
+    expect(play.root.model()).toEqual(["It's an advert", "send"])
+  })
 })

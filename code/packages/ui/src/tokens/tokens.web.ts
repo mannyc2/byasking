@@ -1,50 +1,62 @@
-import {
-  Announce,
-  ChoiceGroup,
-  Command,
-  Facts,
-  Icon,
-  Pressable,
-  Row,
-  Span,
-  Stack,
-  Text,
-  TextField,
-  Time
-} from "@tutor/design-system/web"
+import { Announce, ChoiceGroup, Command, Dialog, Pressable, Stack, TextField } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.web.ts"
-import { revokeButton, revokedWords } from "../connected-agents/connected-agents.logic.ts"
+import { Badge } from "../badge/badge.web.ts"
+import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.view.ts"
+import { revokeButton, revokedWords, usedMeta } from "../connected-agents/connected-agents.logic.ts"
 import { DataList } from "../data-list/data-list.web.ts"
-import { Section } from "../page/page.web.ts"
+import { Meta } from "../meta/meta.web.ts"
+import { Panel } from "../panel/panel.web.ts"
+import { StatusLine } from "../status-line/status-line.web.ts"
 import {
-  onceWords,
+  makeTokenHead,
+  onceHead,
   revokeToken,
   shownOnce,
+  tokenMeta,
   type TokenRow,
-  tokenScopeWords,
+  type TokensDialogOptions,
   tokensForm,
+  tokensHead,
   type TokensOptions,
   tokensStatus
 } from "./tokens.logic.ts"
+import type { Content } from "../kit/kit.ts"
+import { webKit } from "../kit/kit.web.ts"
 
-const Make = <M>(h: Html.H<M>, o: TokensOptions<M>) => {
+/** What stands in for a button when the sign-in is too old for it: why, and the way to a fresh one. */
+export interface SignInSlot<M> {
+  readonly notice: Content<M>
+  readonly action: Content<M>
+}
+
+/** Takes a name and a scope, then turns into the secret. Only Done closes that, so a press outside can't lose it. */
+const NewToken = <M>(h: Html.H<M>, o: TokensDialogOptions<M>, signIn: SignInSlot<M> | undefined) => {
+  const key = `${o.key}:new`
   const once = shownOnce(o)
   if (once !== undefined) {
-    return Stack(h, { gap: 3, align: "start" }).children(
+    return Dialog(
+      h,
+      { key, open: true, title: onceHead.title, description: onceHead.detail, locked: true, onClose: o.onDismiss },
       h.div.class("c-settings-secret").children(Command(h, once.command)),
-      Row(h, { gap: 2 }).children(
-        Icon(h, { name: "notice", role: "small" }),
-        Text(h, { tone: "quiet" }).children(onceWords)
-      ),
-      Pressable(h, once.done)
+      [Pressable(h, once.done).key("done")]
     )
   }
   const { create, name, scope } = tokensForm(o)
-  return Stack(h, { gap: 4, align: "start" }).children(
-    h.div.class("c-settings-field").children(TextField(h, name)),
-    ChoiceGroup(h, scope),
-    Pressable(h, create)
+  const busy = o.state._tag === "Creating"
+  return Dialog(
+    h,
+    { key, open: o.making, title: makeTokenHead.title, locked: busy, onClose: o.onClose },
+    Stack(h, { gap: 5 }).children(
+      TextField(h, name),
+      ChoiceGroup(h, scope),
+      signIn?.notice,
+      o.making && o.error !== undefined && StatusLine(h, { words: o.error })
+    ),
+    // Without a `cancel` focus starts on the name, which is what the dialog is for.
+    [
+      Pressable(h, { label: "Cancel", disabled: busy, onPress: o.onClose }).key("cancel"),
+      signIn?.action ?? Pressable(h, create).key("create")
+    ]
   )
 }
 
@@ -53,33 +65,26 @@ const tokenRow = <M>(h: Html.H<M>, o: TokensOptions<M>, token: TokenRow) => {
   return {
     key: token.key,
     title: token.name,
-    ends: [
-      Facts(h, { layout: "columns" }, [
-        { label: "Ends in", value: h.code.class("c-settings-code").children(token.lastFour) },
-        { label: "Can", value: tokenScopeWords[token.scope] },
-        { label: "Made", value: Time(h, { at: token.created, now: o.now, form: "date" }) },
-        { label: "Last used", value: token.lastUsed === null ? "Never" : Time(h, { at: token.lastUsed, now: o.now }) }
-      ]),
-      revoke === undefined ? Span(h, { role: "small", tone: "muted" }).children(revokedWords) : Pressable(h, revoke)
-    ]
+    meta: Meta(h, [...tokenMeta(token, o.now), usedMeta(token.lastUsed, o.now)]),
+    act: revoke === undefined ? Badge(h, { label: revokedWords }) : Pressable(h, revoke)
   }
 }
 
-export const Tokens = <M>(h: Html.H<M>, o: TokensOptions<M>) =>
-  Stack(h, { gap: 8 })
-    .class("c-settings")
-    .children(
-      Section(h, { title: "Make a token" }, Make(h, o)),
-      o.tokens.length > 0 &&
-        Section(
-          h,
-          { title: "Your tokens" },
-          DataList(
+export const Tokens = <M>(h: Html.H<M>, o: TokensDialogOptions<M>, signIn?: SignInSlot<M>) =>
+  h.div.class("c-settings").children(
+    Panel(
+      h,
+      { ...tokensHead, flush: true },
+      o.tokens.length === 0
+        ? undefined
+        : DataList(
             h,
-            { label: "Your tokens" },
+            { label: tokensHead.title },
             o.tokens.map((token) => tokenRow(h, o, token))
-          )
-        ),
-      ConfirmDialog(h, revokeToken(o)),
-      Announce(h, { text: tokensStatus(o) })
-    )
+          ),
+      { actions: Pressable(h, { label: "New token", icon: "plus", size: "small", onPress: o.onMake }) }
+    ),
+    NewToken(h, o, signIn),
+    ConfirmDialog(webKit(h), revokeToken(o)),
+    Announce(h, { text: tokensStatus(o) })
+  )

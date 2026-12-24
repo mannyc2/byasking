@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { SpendSnapshot } from "@tutor/core/capabilities/billing"
+import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { vi } from "vitest"
 import { dollars, filledPercent, planName, spendWords, standingOf } from "../src/services/settings/billingWords.ts"
-import { refused } from "./support/api.ts"
 import { button, heading, link, morning, open, openApp } from "./support/app.ts"
 import { separatorsIn } from "./support/records.ts"
 
@@ -83,7 +83,7 @@ afterEach(() => {
 describe("the Plan & billing tab", () => {
   it.effect("shows the free plan, sends the learner to Stripe's checkout, and has no separators", () => {
     const { api, layer } = billing(free, 0, {
-      "/api/billing/checkout": () => Response.json({ url: "https://checkout.stripe.test/c/pay" })
+      "/api/billing/checkout": () => Response.json({ url: "https://checkout.stripe.com/c/pay" })
     })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
@@ -93,7 +93,7 @@ describe("the Plan & billing tab", () => {
       expect(play.root.head().title).toBe("Plan & billing settings in Socratic tutor")
       yield* play.expect(heading("Free")).toExist()
       yield* play.expect(text("The free plan doesn't pay for the tutor's model.")).toExist()
-      yield* play.expect(link("Your tutor key")).toHaveAttributes({ href: "/settings?tab=key" })
+      yield* play.expect(link("Your Anthropic key")).toHaveAttributes({ href: "/settings?tab=connections" })
       // No budget, so no meter and no table of what spent it.
       yield* play.expect(meter).toBeAbsent()
       yield* play.expect(HtmlLocator.role("table")).toBeAbsent()
@@ -102,7 +102,7 @@ describe("the Plan & billing tab", () => {
       expect(api.requests.filter(({ path }) => path === "/api/billing/checkout").map(({ method }) => method)).toEqual([
         "POST"
       ])
-      expect(went).toEqual(["https://checkout.stripe.test/c/pay"])
+      expect(went).toEqual(["https://checkout.stripe.com/c/pay"])
       // A second press would open a second checkout.
       yield* play.expect(button("Upgrade to Hosted Pro")).toHaveAttributes({ "aria-disabled": "true" })
     }).pipe(Effect.provide(layer))
@@ -142,7 +142,7 @@ describe("the Plan & billing tab", () => {
         .toHaveText(
           "You've used 80% of this month's budget.The tutor keeps going until it's spent. Your own model key can take over from there."
         )
-      yield* play.expect(link("Use your own model key")).toHaveAttributes({ href: "/settings?tab=key" })
+      yield* play.expect(link("Use your own model key")).toHaveAttributes({ href: "/settings?tab=connections" })
     }).pipe(Effect.provide(billing(pro(420), 420).layer))
   )
 
@@ -160,14 +160,14 @@ describe("the Plan & billing tab", () => {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(text("Your own model key runs the tutor")).toExist()
-      yield* play.expect(link("Your tutor key")).toHaveAttributes({ href: "/settings?tab=key" })
+      yield* play.expect(link("Your Anthropic key")).toHaveAttributes({ href: "/settings?tab=connections" })
       yield* play.expect(meter).toBeAbsent()
     }).pipe(Effect.provide(billing(pro(0, { spend: spendOf(0, 500, true) })).layer))
   )
 
   it.effect("opens Stripe's portal, and says why when it can't", () => {
     const { layer } = billing(pro(10, { cancelAtPeriodEnd: true }), 10, {
-      "/api/billing/portal": () => refused(502)
+      "/api/billing/portal": () => Response.json({ _tag: "PaymentPageFailed", page: "portal" }, { status: 502 })
     })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
@@ -193,17 +193,31 @@ describe("the Plan & billing tab", () => {
       yield* play
         .expect(HtmlLocator.role("alert"))
         .toHaveText("A parent or guardian has to agree before a plan can be bought.")
-    }).pipe(Effect.provide(billing(free, 0, { "/api/billing/checkout": () => refused(403) }).layer))
+    }).pipe(
+      Effect.provide(
+        billing(free, 0, {
+          "/api/billing/checkout": () => Response.json({ _tag: "ParentalConsentNeeded" }, { status: 403 })
+        }).layer
+      )
+    )
   )
 
-  it.effect("says billing isn't open yet on a server without it, and still points at the key", () =>
+  it.effect("says so when the server has no Stripe set up, and still points at the key", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
-      yield* play.expect(text("Plans aren't open on this server yet.")).toExist()
-      yield* play.expect(link("Your tutor key")).toExist()
-      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent()
-    }).pipe(Effect.provide(billing(free, 0, { "/api/billing/plan": () => refused(503) }).layer))
+      yield* play.click(button("Upgrade to Hosted Pro"))
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Billing isn't open on this server yet. Nothing was charged.")
+      yield* play.expect(link("Your Anthropic key")).toExist()
+    }).pipe(
+      Effect.provide(
+        billing(free, 0, {
+          "/api/billing/checkout": () => Response.json({ _tag: "BillingUnavailable" }, { status: 503 })
+        }).layer
+      )
+    )
   )
 
   it("puts money, the meter and the plan in words", () => {
@@ -214,6 +228,6 @@ describe("the Plan & billing tab", () => {
     expect(standingOf({ exhausted: false, warningAt80: true })).toBe("warning")
     expect(standingOf({ exhausted: true, warningAt80: true })).toBe("spent")
     expect(planName("pro")).toBe("Hosted Pro")
-    expect(separatorsIn(spendWords(spendOf(120, 500)))).toEqual([])
+    expect(separatorsIn(spendWords(Schema.decodeSync(SpendSnapshot)(spendOf(120, 500))))).toEqual([])
   })
 })

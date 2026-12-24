@@ -1,13 +1,13 @@
 /** What opens over the screen, in the system's own windows. */
 import type { Native } from "@effect/ui-native"
 import { Modal } from "@effect/ui-native/kit/Modal"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { SafeArea } from "@effect/ui-native/kit/SafeArea"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
 import { layout, radius, space } from "../tokens.ts"
 import { Pressable } from "./action.ts"
 import { Text } from "./text.ts"
-import { color, kitHelper, pressedStyle } from "./theme.ts"
+import { press } from "./press.ts"
+import { color, kitHelper } from "./theme.ts"
 
 /**
  * Asks before going on. The system's alert holds only words, and these list
@@ -92,11 +92,11 @@ export const Peek = <M, R = never>(h: Native.Tags<M>, o: PeekOptions<M>, content
     .key(o.key)
     .style({ alignItems: "flex-start" })
     .children(
-      KitPressable(h, {
+      press(h, {
+        label: o.label,
         onPress: o.onToggle(true),
-        props: { pressedStyle, hitSlop: { top: 11, bottom: 11, left: space[1], right: space[1] } }
+        hitSlop: { top: 11, bottom: 11, left: space[1], right: space[1] }
       })
-        .props({ role: "button", accessible: true, accessibilityLabel: o.label })
         .style(
           chip
             ? { paddingHorizontal: 6, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius[1] }

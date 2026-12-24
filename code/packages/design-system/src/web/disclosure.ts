@@ -5,7 +5,7 @@ import type { DisclosureOptions } from "../options/disclosure.ts"
 import { glyph } from "./icon.ts"
 
 /** Shows more in place, on the kit Collapsible: find-in-page opens it too. */
-export const Disclosure = <M>(h: Html.H<M>, o: DisclosureOptions<M>, content: View.Content<M, never>) =>
+export const Disclosure = <M>(h: Html.H<M>, o: DisclosureOptions<M>, content: View.Input<M>) =>
   Collapsible(h, {
     key: o.key,
     props: { open: o.open, hiddenUntilFound: true },

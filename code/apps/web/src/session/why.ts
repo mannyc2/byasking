@@ -3,8 +3,9 @@ import { DateTime } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { WhyPanel } from "@tutor/ui/web"
-import { partsOf } from "./beats.ts"
-import { GUESS, Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
+import { partsOf } from "@tutor/client/sessionStage"
+import { closeWhy, evidenceIn, NO_REASON } from "@tutor/client/sessionView"
+import { GUESS, type SessionMessage as Message, type SessionModel } from "./definition.ts"
 import type { Showing } from "./showing.ts"
 
 interface Reason {
@@ -30,10 +31,8 @@ const reasonFor = (id: string, shown: Showing): Reason | undefined => {
   const part = partsOf(on.beat.scene).find((each) => each.id === id)
   if (part === undefined) return undefined
   return {
-    claim: part.why ?? "The tutor didn't give a reason.",
-    evidence: (on.source?.citations ?? []).flatMap(({ passage, title }) =>
-      passage === undefined ? [] : [{ quote: passage, from: title }]
-    )
+    claim: part.why ?? NO_REASON,
+    evidence: evidenceIn(on)
   }
 }
 
@@ -44,7 +43,7 @@ export const whyPanel = (h: Html.H<Message>, model: SessionModel, shown: Showing
   return WhyPanel(h, {
     key: "why",
     open: reason !== undefined,
-    onClose: Message.Toggled({ panel: Panel.Why({ part: part ?? "" }), open: false }),
+    onClose: closeWhy(part),
     content:
       reason === undefined || now === null
         ? { _tag: "Loading" }

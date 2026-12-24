@@ -1,21 +1,17 @@
-import { Context, Effect, ErrorReporter, Schema } from "effect"
-import { AnalyticsFact } from "@tutor/domain"
+import { Context, Effect, Schema } from "effect"
+import { AnalyticsFact, Refusal } from "@tutor/domain"
 import { ReviewDue } from "@tutor/core"
 import type { OutboxMessage } from "./repos/outbox.ts"
 
 /** A queue refused a batch. The rows stay pending and the next alarm sends them again. */
-export class OutboxDispatchFailed extends Schema.TaggedError<OutboxDispatchFailed, { readonly brand: unique symbol }>()(
+export class OutboxDispatchFailed extends Refusal<OutboxDispatchFailed, { readonly brand: unique symbol }>()(
   "OutboxDispatchFailed",
   {
     channel: Schema.Literals(["notification", "analytics"]),
     reason: Schema.String
-  }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The ${this.channel} queue refused a batch: ${this.reason}. The rows stay pending for the next alarm.`
-  }
-}
+  },
+  ({ channel, reason }) => `The ${channel} queue refused a batch: ${reason}. The rows stay pending for the next alarm.`
+) {}
 
 export interface QueueSenders {
   /** The `NotificationsQueue` producer. */

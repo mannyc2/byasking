@@ -1,6 +1,11 @@
+import type { IconName } from "./icon.ts"
+
 export interface Tab<V extends string> {
   readonly value: V
   readonly label: string
+  readonly icon?: IconName
+  /** How many things are in it, beside its name. Leave it out for none: a zero says nothing. */
+  readonly count?: number | undefined
 }
 
 /** Switches between a few views that share a place. The page owns which one, so a link can open any. */

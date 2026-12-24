@@ -6,6 +6,7 @@ import { Locator } from "effect/ui/testing"
 import { refused } from "./support/api.ts"
 import { button, dialog, heading, link, morning, open, openApp } from "./support/app.ts"
 import {
+  CHECK_RIGHT,
   CHECK_WRONG,
   logicReviewed,
   notEarned,
@@ -25,6 +26,9 @@ const visit = (answers: Record<string, () => Response> = {}) =>
       ...answers
     }
   })
+
+/** Where the server records the check once its grade is changed. */
+const CHECK_AGAIN = "00000000-0000-4000-8000-000000000199"
 
 const tab = (name: string) => HtmlLocator.role("tab", { name })
 
@@ -102,8 +106,16 @@ describe("Skill", () => {
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect("says a grade can't be changed here yet while the server has no route for it", () => {
-    const { layer } = visit()
+  it.effect("changes a grade, says when that didn't go through, and puts the agent's back on Undo", () => {
+    let down = true
+    const standing = { skillId: "truth-tables", level: 2, dueAt: null, misconceptions: [] }
+    // The server records the corrected check under a new id, and a later change has to name that one.
+    const { api, layer } = visit({
+      [`/api/checks/${CHECK_RIGHT}/correct`]: () =>
+        down ? refused(503) : Response.json({ ...standing, checkId: CHECK_AGAIN, from: "correct", to: "wrong" }),
+      [`/api/checks/${CHECK_AGAIN}/correct`]: () =>
+        Response.json({ ...standing, checkId: CHECK_AGAIN, from: "wrong", to: "correct" })
+    })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
@@ -113,7 +125,20 @@ describe("Skill", () => {
       // Each grade's name carries what it means: "Wrong. What you said wasn't right."
       yield* play.click(HtmlLocator.role("radio", { name: /^Wrong/ }))
       yield* play.click(button("Save the change"))
-      yield* play.expect(Locator.text("Grades can't be changed here yet.", { exact: false })).toExist()
+      yield* play.expect(Locator.text("The grade couldn't be changed. Try again.")).toExist()
+      down = false
+      yield* play.click(button("Save the change"))
+      expect(api.requests.findLast(({ method }) => method === "POST")?.body).toEqual({
+        eventId: expect.any(String),
+        outcome: "wrong"
+      })
+      yield* play.expect(Locator.text("The grade couldn't be changed. Try again.")).toBeAbsent()
+      yield* play.click(button("Undo"))
+      yield* play.expect(button("Undo")).toBeAbsent()
+      expect(api.requests.findLast(({ method }) => method === "POST")).toMatchObject({
+        path: `/api/checks/${CHECK_AGAIN}/correct`,
+        body: { outcome: "correct", reason: "Undone by the learner" }
+      })
     }).pipe(Effect.provide(layer))
   })
 

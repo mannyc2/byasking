@@ -38,12 +38,28 @@ export const meno = {
   activeAgent: null
 }
 
-const summary = (course: typeof meno, due: number) => ({ ...course, skills: course.skills.length, due })
+const summary = (course: typeof meno, due: number) => ({
+  ...course,
+  skills: course.skills.length,
+  due,
+  started: true,
+  learned: 0
+})
 
 export const courses = {
   courses: [
     summary(meno, 1),
-    { courseId: "fibers", title: "Effect fibers", version: 1, skills: 4, due: 0, nextSkill: null, activeAgent: null }
+    {
+      courseId: "fibers",
+      title: "Effect fibers",
+      version: 1,
+      skills: 4,
+      due: 0,
+      started: false,
+      learned: 0,
+      nextSkill: null,
+      activeAgent: null
+    }
   ]
 }
 
@@ -223,21 +239,43 @@ export const session = (...beats: ReadonlyArray<object>) => ({
 /** The course while Claude Code teaches it. */
 export const taught = { ...meno, activeAgent: "claude_code" }
 
+/** A part as the tutor draws one of its own, with why it's there: only a course's texts can be the source's words. */
+const drawn = (piece: object) => ({ why: "It's how Meno argues.", ...piece, madeBy: "tutor" })
+
 /** A hosted turn's own beat, as it comes over the stream. */
 export const hostedBeat = {
   id: "reading",
   says: ["He asks how you would even begin."],
-  scene: { ...argument, additions: [] },
+  scene: {
+    ...argument,
+    premises: argument.premises.map(drawn),
+    conclusion: drawn(argument.conclusion),
+    additions: []
+  },
   cues: [],
   ask: { _tag: "Words", says: ["What would you say to him?"] }
 }
 
+/** The last event of a turn that was kept. */
+export const done = { _tag: "Done", finishReason: "stop", inputTokens: 900, outputTokens: 60 }
+
 export const settings = {
+  name: "Ada",
   timeZone: "Europe/Athens",
   nudgesEnabled: true,
   nudgeTime: "08:30",
   appearance: { theme: "light", motion: "device", pace: null }
 }
+
+/** What `byasking login` is let do. The website's own sign-in may also manage the account. */
+export const whoami = {
+  learnerId: "learner-1",
+  client: "byasking",
+  agent: "other",
+  scopes: ["tutor:read", "tutor:write"],
+  timeZone: "Europe/Athens"
+}
+export const manager = { ...whoami, scopes: [...whoami.scopes, "tutor:manage"] }
 
 export const token = {
   tokenId: "token-1",

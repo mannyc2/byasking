@@ -1,16 +1,18 @@
+import { detailsOf, passageNotes } from "@tutor/client/reader"
 import { NavLink, Row, Stack, Text, TextField } from "@tutor/design-system/tui"
-import { PassageNoteState, PassageState, ReaderState, selectedRange } from "@tutor/ui/corpus/logic"
+import { PassageState, ReaderState, selectedRange } from "@tutor/ui/corpus/logic"
 import { Reader } from "@tutor/ui/corpus/tui"
 import { DataList } from "@tutor/ui/tui"
 import { Cause, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ApiFailed } from "../http.ts"
+import { ApiFailed } from "@tutor/core/client"
 import { ScreenKeys } from "../keys.ts"
 import { FIND, marksNow, READER, ReaderDefinition, ReaderMessage as Message, sourceIn } from "../reader/definition.ts"
 import { update } from "../reader/update.ts"
 import { TuiRoute } from "../routes.ts"
-import { detailsOf, passageFor, readsBack, readsOn, typedRef } from "../views/reader.ts"
-import { Failure, isBroken, Loading, Problem, Screen, statusOf } from "./parts.ts"
+import { passageFor, readsBack, readsOn, typedRef } from "../views/reader.ts"
+import { isBroken, statusOf } from "@tutor/client/failures"
+import { Failure, Loading, Problem, Screen } from "./parts.ts"
 
 /** The course has no text of that name. */
 const NOT_HERE = Cause.fail(new ApiFailed({ status: 404 }))
@@ -49,13 +51,6 @@ export const ReaderScreen = ReaderDefinition.make({
     const asked = ref === undefined ? undefined : typedRef(ref)
     const at = units.find((unit) => unit.ref === asked)?.ref
     const marks = marksNow(model.marks, { kept })
-    const { editing } = model
-    const notes = [
-      ...marks.notes
-        .filter((note) => note.ref !== editing?.ref)
-        .map((note) => ({ ref: note.ref, state: PassageNoteState.Saved({ text: note.text }) })),
-      ...(editing === null ? [] : [{ ref: editing.ref, state: PassageNoteState.Editing({ draft: editing.draft }) }])
-    ]
     const back = view === undefined ? undefined : readsBack(view)
     const on = view === undefined ? undefined : readsOn(view)
     const hits = found === undefined ? undefined : Option.getOrUndefined(AsyncResult.value(found))?.passages
@@ -98,18 +93,7 @@ export const ReaderScreen = ReaderDefinition.make({
         text: {
           units,
           highlights: marks.highlights,
-          notes: notes.map((note) => ({
-            key: `note:${note.ref}`,
-            ...note,
-            onUpdate: (draft: string) => Message.TypedNote({ draft }),
-            onSave: Message.SavedNote(),
-            onCancel: Message.CancelledNote(),
-            menu: {
-              open: model.noteMenu === note.ref,
-              onToggle: (open: boolean) => Message.ToggledNoteMenu({ ref: note.ref, open }),
-              onPick: (action: string) => Message.PickedNoteAction({ ref: note.ref, action })
-            }
-          })),
+          notes: passageNotes(marks, model),
           state: model.passage,
           onPress: units.length === 0 ? undefined : (pressed) => Message.PressedUnit({ ref: pressed }),
           actions:

@@ -1,6 +1,7 @@
 import type { Level } from "@tutor/domain"
 import { type Phrase, captionText } from "../caption/caption.logic.ts"
 import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { LevelRingOptions } from "../level-ring/level-ring.logic.ts"
 import { type LevelMeterOptions, type MissingEvidenceOptions, missingWords } from "../level/level.logic.ts"
 
 export type LevelNews = { readonly skill: string; readonly from: Level } & (
@@ -38,6 +39,14 @@ export const newsMeter = (news: LevelNews, state: LevelChangeOptions<unknown>["s
   level: news.change === "refused" ? news.from : news.to,
   size: state === "shown" ? "full" : "inline",
   ...(news.change === "refused" ? { target: news.missing.to } : {})
+})
+
+/** The level it's at now, with the one that was asked for marked when it was refused. */
+export const newsRing = (news: LevelNews, state: LevelChangeOptions<unknown>["state"]): LevelRingOptions => ({
+  skill: news.skill,
+  level: news.change === "refused" ? news.from : news.to,
+  size: state === "shown" ? "regular" : "small",
+  target: news.change === "refused" ? news.missing.to : undefined
 })
 
 export const levelChangeMenu = <M>({ key, menu, news }: LevelChangeOptions<M>): ItemMenuOptions<M> | undefined =>

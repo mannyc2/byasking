@@ -1,4 +1,5 @@
 /** Picking from a few things that are all in view, and turning one thing on or off. */
+import type { IconName } from "./icon.ts"
 import type { FieldOptions } from "./action.ts"
 
 export interface Choice<V extends string> {
@@ -6,6 +7,8 @@ export interface Choice<V extends string> {
   readonly label: string
   /** What picking it means: "Anyone with the link can learn from it". */
   readonly detail?: string
+  /** Stands before the label, which still says it all. */
+  readonly icon?: IconName
   readonly disabled?: boolean
 }
 
@@ -13,8 +16,11 @@ export interface Choice<V extends string> {
 export interface ChoiceGroupOptions<M, V extends string> extends FieldOptions {
   readonly value: V | null
   readonly choices: ReadonlyArray<Choice<V>>
-  /** `segmented` is one line of short labels, with no details. */
-  readonly layout?: "list" | "segmented"
+  /**
+   * `segmented` is one line of short labels, with no details. `grid` puts the choices side by side wherever two fit,
+   * which is never on a phone.
+   */
+  readonly layout?: "list" | "grid" | "segmented"
   readonly onPick: (value: V) => M
 }
 

@@ -12,7 +12,7 @@ export type AccessScope = (typeof accessScopes)[number]
 export const scopeWords: Record<AccessScope, string> = {
   "tutor:read": "See your courses and levels",
   "tutor:write": "Record checks and sessions",
-  "tutor:manage": "Delete courses and export data"
+  "tutor:manage": "Manage your account, delete courses and export data"
 }
 
 /** The scopes in plain words, narrowest first, each once. */

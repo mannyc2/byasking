@@ -43,9 +43,12 @@ export const CheckRecordedView = Schema.Struct({
 export type CheckRecordedView = typeof CheckRecordedView.Type
 
 /** A few short lines: the agent wrote the check, so it only needs what changed because of it. */
-const recorded = ({ dueAt, level, misconceptions, missing, raiseEligible }: CheckRecordedView) =>
+export const recordedText = (
+  { dueAt, level, misconceptions, missing, raiseEligible }: CheckRecordedView,
+  opening = "Recorded."
+) =>
   [
-    `Recorded. Level ${level}.`,
+    `${opening} Level ${level}.`,
     raiseEligible && `Level ${level + 1} is earned: call request_level_change.`,
     missing.length > 0 && `For level ${level + 1}: ${missing.join("; ")}.`,
     // The whole instant, in UTC: a date alone would be the UTC one, a day off for a learner far from it.
@@ -67,7 +70,7 @@ export const recordCheck = defineContract("record_check", {
   annotations: { title: "Record a check", readOnly: false, destructive: false, idempotent: true },
   dependencies: [LearnerStore],
   http: { method: "POST", path: "/api/checks" },
-  mcp: { exposed: true, toModelOutput: (view) => modelText(recorded(view)) }
+  mcp: { exposed: true, toModelOutput: (view) => modelText(recordedText(view)) }
 })
 
 export const VoidCheck = Schema.Struct({ eventId: EventId, checkId: EventId })

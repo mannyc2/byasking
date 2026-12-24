@@ -3,6 +3,7 @@
  * go; the other, signed in already, types it. The page asks the server and sets the state.
  */
 import type { CodeFieldOptions, CommandOptions, PressableOptions } from "@tutor/design-system/options"
+import { type AccessScope, accessWords } from "../consent-screen/consent-screen.logic.ts"
 
 export type DeviceCodeState =
   | { readonly _tag: "Waiting" }
@@ -30,8 +31,18 @@ export interface DeviceCodeEnter<M> {
   readonly typed: string
   /** Why the code was refused, other than its having expired. */
   readonly error?: string | undefined
+  /** What the device asked for, once its code is found. The learner reads it before letting the device in. */
+  readonly asks?: DeviceAsks<M> | undefined
   readonly onType: (typed: string) => M
   readonly onSubmit: M
+}
+
+export interface DeviceAsks<M> {
+  readonly scopes: ReadonlyArray<AccessScope>
+  /** While the server lets it in. */
+  readonly approving: boolean
+  readonly onApprove: M
+  readonly onDeny: M
 }
 
 export type DeviceCodeOptions<M> = (DeviceCodeShow<M> | DeviceCodeEnter<M>) & {
@@ -68,6 +79,10 @@ export const deviceCodeWords = <M>(
   }
   switch (o.state._tag) {
     case "Waiting":
+      if (o.asks !== undefined) {
+        const title = "Let this device in?"
+        return { title, body: "Only if you started signing it in just now.", status: title }
+      }
       return { title: "Sign in a device", body: "Type the code the other device shows.", status: "" }
     case "Approved":
       return {
@@ -112,3 +127,24 @@ export const enterParts = <M>(
     }
   }
 }
+
+/** What letting the device in would let it do, and the two answers. */
+export const askParts = <M>(
+  o: DeviceAsks<M>
+): {
+  readonly lead: string
+  readonly items: ReadonlyArray<string>
+  readonly deny: PressableOptions<M>
+  readonly approve: PressableOptions<M>
+} => ({
+  lead: "It will be able to:",
+  items: accessWords(o.scopes),
+  deny: { label: "Not now", size: "large", disabled: o.approving, onPress: o.onDeny },
+  approve: {
+    label: o.approving ? "Letting it in" : "Let it in",
+    emphasis: "primary",
+    size: "large",
+    disabled: o.approving,
+    onPress: o.onApprove
+  }
+})

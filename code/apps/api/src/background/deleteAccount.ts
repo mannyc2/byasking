@@ -2,24 +2,17 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider"
 import { Console, Context, DateTime, Duration, Effect, Option } from "effect"
 import { AccountDirectory } from "@tutor/auth"
 import { BillingRepo } from "@tutor/billing"
+import { DELETION_GRACE_DAYS } from "@tutor/core/capabilities/account"
+import { CourseStore } from "@tutor/core/ports/CourseStore"
 import type { LearnerId } from "@tutor/domain"
-import type { AccountClient } from "@tutor/learner-store/ports"
 import { allGrantsOf } from "../auth/grants.ts"
-import type { LearnerAddress } from "../services.ts"
+import { Learners } from "../services.ts"
 
 /** How long a deletion can be undone, from the moment the learner asks for it. */
-export const ACCOUNT_DELETION_GRACE = Duration.days(7)
+export const ACCOUNT_DELETION_GRACE = Duration.days(DELETION_GRACE_DAYS)
 
 /** How long a deleted learner's tombstone is kept: their id is never handed out again while backups may hold it. */
 export const TOMBSTONE_RETENTION = Duration.days(90)
-
-/** Each learner's object, for what their account asks of it: settings, secrets, corrections, wiping and waking. */
-export class LearnerAccounts extends Context.Service<
-  LearnerAccounts,
-  {
-    readonly object: (learner: LearnerAddress) => AccountClient<never>
-  }
->()("@tutor/api/background/deleteAccount/LearnerAccounts") {}
 
 /** Everything that lets someone in as the user: the agents' OAuth grants and the browser's sign-in sessions. */
 export class AccountAccess extends Context.Service<
@@ -62,7 +55,8 @@ export type DeletionOutcome = "deleted" | "not_due" | "cancelled" | "gone"
  * 1. The directory still has the learner, deleting, and the grace is over; an undo in time stops everything here.
  * 2. No agent and no browser can reach the account any longer.
  * 3. The learner's object deletes every row it has, closes their live sockets and clears its alarm.
- * 4. Billing forgets their plan, spend and age answer; then the directory forgets the learner and keeps a tombstone in
+ * 4. The catalogue takes them off every course they were shown on, and billing forgets their plan, spend and age answer;
+ *    then the directory forgets the learner and keeps a tombstone in
  *    its place, in one batch. The directory is last, since a learner it no longer has is never due again.
  * 5. One audit line says what was done, with counts and the learner's pseudonymous id: never their address or user.
  */
@@ -78,8 +72,9 @@ export const runAccountDeletion = Effect.fn("runAccountDeletion")(function* (lea
   const grants = yield* access.revokeGrants(userId)
   const sessions = yield* access.endSessions(userId)
 
-  const wiped = yield* (yield* LearnerAccounts).object({ learnerId, jurisdiction }).wipeAll({})
+  const wiped = yield* (yield* Learners).object({ learnerId, jurisdiction }).wipeAll({})
 
+  yield* (yield* CourseStore).forgetLearner(learnerId)
   yield* (yield* BillingRepo).forget(learnerId)
   yield* directory.clearAlarm(learnerId)
   yield* directory.recordTombstone({ learnerId, jurisdiction, purgeAfter: TOMBSTONE_RETENTION })

@@ -1,8 +1,9 @@
 import { grid, Row, row, Span, Stack, Text } from "@tutor/design-system/web"
 import { motion, radius, space, type } from "@tutor/design-system/tokens"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { axis, defineExhibit } from "../core/define.ts"
 
 const typeSamples: Record<keyof typeof type, string> = {
+  display: "Meno",
   title: "What is virtue?",
   heading: "Meno's paradox",
   subheading: "Recollection",
@@ -18,26 +19,15 @@ export const tokensTypeExhibit = defineExhibit({
   id: "tokens-type",
   title: "Type scale",
   group: "Tokens",
-  kind: "token",
   summary: "Source Serif 4 for reading, Atkinson Hyperlegible Next for UI, and Atkinson Hyperlegible Mono for code.",
-  variants: [
-    {
-      key: "tone",
-      label: "Tone",
-      defaultValue: "default",
-      options: [
-        { value: "default", label: "Default" },
-        { value: "quiet", label: "Quiet" },
-        { value: "muted", label: "Muted" }
-      ]
-    }
-  ],
-  states: [{ id: "scale", label: "All roles", description: "All eight type roles with line height and face." }],
-  surfaces: ["web-desktop", "web-phone"],
+  variants: [axis("tone", "Tone", { default: "Default", quiet: "Quiet", muted: "Muted" })],
+  states: {
+    scale: ["All roles", "All nine type roles with line height and face."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const toneVal = variantValue(ctx.variants, "tone", "default")
-    const tone = toneVal === "quiet" || toneVal === "muted" ? toneVal : "default"
+    const tone = ctx.option("tone", ["default", "quiet", "muted"])
     return Stack(h, { gap: 0 }).children(
       (Object.keys(type) as Array<keyof typeof type>).map((role) => {
         const [size, lh, weight, face] = type[role]
@@ -62,11 +52,11 @@ export const tokensScaleExhibit = defineExhibit({
   id: "tokens-scale",
   title: "Space, radius, and motion",
   group: "Tokens",
-  kind: "token",
   summary: "4 px spacing steps, cut radii, and overshoot-free motion that drops to zero under reduced motion.",
-  variants: [],
-  states: [{ id: "all", label: "All scales", description: "Spacing steps, radii, and motion durations." }],
-  surfaces: ["web-desktop", "web-phone"],
+  states: {
+    all: ["All scales", "Spacing steps, radii, and motion durations."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h) =>
     grid(h.div, { gap: 6, min: 280 }).children(

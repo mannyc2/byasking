@@ -1,12 +1,13 @@
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
+import { APP_CALLBACK, EMAIL_LINK_PATH, EMAIL_TOKEN_PATH } from "@tutor/core/emailLink"
+import { SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseId, SkillId } from "@tutor/domain"
 import { Effect, Ref } from "effect"
 import { Router } from "effect/ui"
 import { Locator } from "effect/ui/testing"
 import { IosRoute } from "../src/routes.ts"
 import { HapticLog } from "../src/services/haptics.ts"
-import { callbackFor } from "../src/services/signIn.ts"
 import { type Answer, goTo, named, openApp, phone, tab, TOKEN } from "./support/phone.ts"
 
 type AppPlay = Effect.Success<typeof openApp>
@@ -47,13 +48,14 @@ const due = {
 const learner =
   (signedIn: () => boolean) =>
   (url: URL, method: string): Answer => {
-    if (url.pathname.startsWith("/auth/")) return Response.json({ status: true })
+    if (url.pathname === EMAIL_LINK_PATH) return Response.json({ request: "r3quest", expires_in: 600 })
+    if (url.pathname === EMAIL_TOKEN_PATH) return Response.json({ access_token: TOKEN, token_type: "Bearer" })
     if (!signedIn()) return Response.json({ error: "signed_out" }, { status: 401 })
     switch (url.pathname) {
       case "/api/me":
         return Response.json({ email: "ada@example.com" })
       case "/api/courses":
-        return Response.json({ courses: [{ ...course, skills: 2, due: 1 }] })
+        return Response.json({ courses: [{ ...course, skills: 2, due: 1, started: true, learned: 0 }] })
       case "/api/courses/logic":
         return Response.json(course)
       case "/api/reviews/due":
@@ -101,7 +103,7 @@ describe("IosApp", () => {
       yield* press(play, "Email me a link")
       yield* play.expect(Locator.text("Check your email")).toExist()
       signedIn = true
-      device.receiveURL(`${callbackFor(undefined)}?token=${TOKEN}`)
+      device.receiveURL(`${APP_CALLBACK}?code=c0de&return_to=%2F`)
       yield* play.expect(tab("Today, 1 due")).toExist()
       expect(topOf(play)._tag).toBe("Today")
 
@@ -127,7 +129,7 @@ describe("IosApp", () => {
       yield* play.fire(tab("History"), "press", { x: 0, y: 0 })
       yield* play.expect(tab("History")).toExist()
       expect(play.root.model()!.stack.map((entry) => entry.route._tag)).toEqual(["History"])
-      yield* goTo(IosRoute.Reader({ params: { courseId: logic, sourceId: "meno" }, search: {} }))
+      yield* goTo(IosRoute.Reader({ params: { courseId: logic, sourceId: SourceId.make("meno") }, search: {} }))
       expect(topOf(play)._tag).toBe("Reader")
 
       // Settings, by its tab.

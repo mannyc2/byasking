@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Option, Schema } from "effect"
+import { zoneName } from "@tutor/ui/account/logic"
+import { DateTime, Effect, Option, Schema } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
 import type { SettingsTab } from "../src/routes.ts"
 import { Look, LOOK_KEY } from "../src/services/appearance.ts"
+import { Auth } from "../src/services/auth.ts"
 import { Preferences } from "../src/services/storage.ts"
-import { type Answer, button, named, tab } from "./support/phone.ts"
+import { type Answers, button, named, tab, TOKEN } from "./support/phone.ts"
 import {
   bodies,
   calls,
@@ -12,12 +14,18 @@ import {
   inSettings,
   onTop,
   open,
+  RENEWED,
   SECRET,
   sectionRoute,
   settingsServer,
   tap,
   top
 } from "./support/settings.ts"
+
+const bearer = Effect.flatMap(Auth, (auth) => auth.bearer)
+
+/** The site's page for the code the phone shows, opened on the phone itself. */
+const CODE_PAGE = "https://tutor.byasking.com/device?user_code=WDJB-MJHT"
 
 describe("SettingsScreen", () => {
   it.live("lists the nine sections, and opens each on its own screen with Back to the list", () =>
@@ -27,12 +35,12 @@ describe("SettingsScreen", () => {
         const sections: ReadonlyArray<readonly [string, SettingsTab, Locator.Locator]> = [
           ["Profile", "profile", Locator.text(EMAIL)],
           ["Connected agents", "agents", button("Revoke")],
-          ["Tokens", "tokens", button("Make token")],
-          ["Tutor key", "key", button("Save key")],
+          ["Access tokens", "tokens", button("Make token")],
+          ["Anthropic key", "key", button("Save key")],
           ["Plan and usage", "plan", button("Manage billing on the web")],
-          ["Nudges", "nudges", named("Remind me about reviews")],
-          ["Appearance", "appearance", named("Reading pace")],
-          ["Export your data", "export", button("Prepare an export")],
+          ["Notifications", "notifications", named("Email me when reviews are due")],
+          ["Appearance", "appearance", named("Motion")],
+          ["Export your data", "export", button("Export")],
           ["Delete your account", "delete", button("Delete account")]
         ]
         for (const [label] of sections) yield* play.expect(button(label)).toExist()
@@ -58,20 +66,20 @@ describe("SettingsScreen", () => {
     )
   )
 
-  it.live("saves the nudge time from the native time field, and turns nudges off with the switch", () =>
+  it.live("saves the reminder's time from the native time field, and turns it off with the switch", () =>
     inSettings(settingsServer(), (opened) =>
       Effect.gen(function* () {
         const { play } = opened
-        yield* open(opened, "Nudges")
-        yield* play.expect(named("When, hour")).toExist()
-        yield* play.fire(named("When, hour"), "accessibilityAction", { actionName: "increment" })
+        yield* open(opened, "Notifications")
+        yield* play.expect(named("Time, hour")).toExist()
+        yield* play.fire(named("Time, hour"), "accessibilityAction", { actionName: "increment" })
         yield* play.expect(Locator.text("Saved", { exact: true })).toExist()
         expect(bodies(opened, "PATCH", "/api/settings")).toEqual([{ nudgeTime: "09:30" }])
-        yield* play.fire(named("When, minute"), "accessibilityAction", { actionName: "decrement" })
+        yield* play.fire(named("Time, minute"), "accessibilityAction", { actionName: "decrement" })
         yield* play.expect(Locator.text("Saved", { exact: true })).toExist()
         expect(bodies(opened, "PATCH", "/api/settings").at(-1)).toEqual({ nudgeTime: "09:25" })
-        yield* play.fire(named("Remind me about reviews"), "change", { checked: false })
-        yield* play.expect(named("When, hour")).toBeAbsent()
+        yield* play.fire(named("Email me when reviews are due"), "change", { checked: false })
+        yield* play.expect(named("Time, hour")).toBeAbsent()
         expect(bodies(opened, "PATCH", "/api/settings").at(-1)).toEqual({ nudgesEnabled: false })
       })
     )
@@ -82,7 +90,7 @@ describe("SettingsScreen", () => {
     return inSettings(server, (opened) =>
       Effect.gen(function* () {
         const { device, play } = opened
-        yield* open(opened, "Tokens")
+        yield* open(opened, "Access tokens")
         yield* play.fire(button("Revoke"), "press", tap)
         yield* play.fire(button("Revoke token"), "press", tap)
         yield* play.expect(button("Revoke token")).toBeAbsent()
@@ -93,7 +101,7 @@ describe("SettingsScreen", () => {
         yield* play.fire(button("Make token"), "press", tap)
         yield* play.expect(Locator.text(SECRET)).toExist()
         expect(bodies(opened, "POST", "/api/tokens")).toEqual([
-          { name: "phone", agent: "other", scopes: ["tutor:read", "tutor:write"] }
+          { name: "phone", scopes: ["tutor:read", "tutor:write"] }
         ])
         yield* play.fire(button("Copy"), "press", tap)
         device.answerShare("com.apple.UIKit.activity.CopyToPasteboard")
@@ -105,30 +113,130 @@ describe("SettingsScreen", () => {
     )
   })
 
-  it.live("asks for a fresh sign-in when the server wants one before minting", () =>
-    inSettings(settingsServer({ freshSignIn: false }), (opened) =>
+  it.live("signs the phone in again with a code before minting, and keeps what was typed", () => {
+    const server = settingsServer({ signIn: "stale" })
+    return inSettings(server, (opened) =>
       Effect.gen(function* () {
-        const { play } = opened
-        yield* open(opened, "Tokens")
+        const { device, play } = opened
+        yield* open(opened, "Access tokens")
         yield* play.fire(named("Name"), "input", { value: "phone" })
+        yield* play.fire(named("See and record"), "press", tap)
         yield* play.fire(button("Make token"), "press", tap)
-        yield* play.expect(Locator.text("This needs a recent sign-in")).toExist()
-        yield* play.expect(Locator.text(SECRET)).toBeAbsent()
+        yield* play.expect(Locator.text("Making a token needs a sign-in from the last ten minutes.")).toExist()
+        yield* play.expect(Locator.text("WDJB-MJHT")).toExist()
+        yield* play.fire(button("Open the page on this phone"), "press", tap)
+        expect(device.log()).toContainEqual({ _tag: "OpenURL", url: CODE_PAGE })
+        // It asks for everything the phone does, so the new token can manage the account.
+        expect(new URLSearchParams(opened.api.sent("/oauth/device/code")[0]?.body).get("scope")).toBe(
+          "tutor:read tutor:write tutor:manage"
+        )
+
+        server.approve()
+        yield* play.expect(button("Make token")).toExist()
+        expect(top(opened)).toEqual(sectionRoute("tokens"))
+        // The new token took the old one's place, and the old one is no good to anyone.
+        expect(yield* bearer).toEqual(Option.some(RENEWED))
+        expect([...server.state.signedIn.keys()]).toEqual([RENEWED])
+
+        yield* play.fire(button("Make token"), "press", tap)
+        yield* play.expect(Locator.text(SECRET)).toExist()
+        expect(bodies(opened, "POST", "/api/tokens").at(-1)).toEqual({
+          name: "phone",
+          scopes: ["tutor:read", "tutor:write"]
+        })
       })
     )
-  )
+  })
 
-  it.live("saves a tutor key, refuses one that isn't Anthropic's, and removes it", () => {
+  it.live("keeps the phone's sign-in when another account approves the code", () => {
+    const server = settingsServer({ approvedBy: "bob", signIn: "stale" })
+    return inSettings(server, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        yield* open(opened, "Anthropic key")
+        yield* play.fire(named("Key"), "input", { value: "sk-ant-api03-secret-wxyz" })
+        yield* play.fire(button("Save key"), "press", tap)
+        yield* play.expect(Locator.text("Saving your key needs a sign-in from the last ten minutes.")).toExist()
+        server.approve()
+        yield* play.expect(Locator.text("That was another account.")).toExist()
+        expect(yield* bearer).toEqual(Option.some(TOKEN))
+        // The token it didn't keep is signed out too.
+        expect([...server.state.signedIn.keys()]).toEqual([TOKEN])
+
+        yield* play.fire(button("Not now"), "press", tap)
+        yield* play.fire(button("Save key"), "press", tap)
+        yield* play.expect(Locator.text("Saving your key needs a sign-in from the last ten minutes.")).toExist()
+        // The key was still there to send again.
+        expect(bodies(opened, "PUT", "/api/keys/anthropic")).toEqual([
+          { key: "sk-ant-api03-secret-wxyz" },
+          { key: "sk-ant-api03-secret-wxyz" }
+        ])
+        expect(server.state.key.configured).toBe(false)
+      })
+    )
+  })
+
+  it.live("says what a pasted token can't do, and lets a code take its place", () => {
+    const server = settingsServer({ signIn: "pasted" })
+    return inSettings(server, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        const instead = "Sign out in Settings, then sign in with a code."
+        yield* open(opened, "Connected agents")
+        yield* play.expect(Locator.text("This phone's token can't read your agents.")).toExist()
+        yield* play.expect(Locator.text(instead)).toExist()
+        yield* play.fire(button("Settings"), "press", tap)
+        yield* open(opened, "Notifications")
+        yield* play.fire(named("Email me when reviews are due"), "change", { checked: false })
+        yield* play.expect(Locator.text(`This phone's token can't change that. ${instead}`)).toExist()
+        yield* play.fire(button("Settings"), "press", tap)
+
+        server.approve()
+        yield* open(opened, "Anthropic key")
+        yield* play.fire(named("Key"), "input", { value: "sk-ant-api03-secret-wxyz" })
+        yield* play.fire(button("Save key"), "press", tap)
+        yield* play.expect(button("Save key")).toExist()
+        expect(yield* bearer).toEqual(Option.some(RENEWED))
+        yield* play.fire(button("Settings"), "press", tap)
+        yield* open(opened, "Connected agents")
+        yield* play.expect(Locator.text("Cursor")).toExist()
+      })
+    )
+  })
+
+  it.live("saves the name the tutor uses and the phone's own zone", () => {
+    const server = settingsServer()
+    server.state.settings["timeZone"] = "Asia/Kathmandu"
+    return inSettings(server, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        const here = DateTime.zoneToString(yield* DateTime.CurrentTimeZone)
+        yield* open(opened, "Profile")
+        yield* play.fire(named("Name"), "input", { value: "https://spam.test" })
+        yield* play.fire(button("Save"), "press", tap)
+        yield* play.expect(Locator.text("A name can't have a link or markup in it", { exact: false })).toExist()
+        expect(calls(opened, "PATCH", "/api/settings")).toBe(0)
+
+        yield* play.fire(named("Name"), "input", { value: "Ada" })
+        yield* play.fire(named(zoneName(here)), "press", tap)
+        yield* play.fire(button("Save"), "press", tap)
+        yield* play.expect(Locator.text("Saved", { exact: true })).toExist()
+        expect(bodies(opened, "PATCH", "/api/settings")).toEqual([{ name: "Ada", timeZone: here }])
+      })
+    )
+  })
+
+  it.live("saves an Anthropic key, refuses one that isn't Anthropic's, and removes it", () => {
     const server = settingsServer()
     return inSettings(server, (opened) =>
       Effect.gen(function* () {
         const { play } = opened
-        yield* open(opened, "Tutor key")
-        yield* play.fire(named("Your Anthropic key"), "input", { value: "not-a-key" })
+        yield* open(opened, "Anthropic key")
+        yield* play.fire(named("Key"), "input", { value: "not-a-key" })
         yield* play.fire(button("Save key"), "press", tap)
         yield* play.expect(Locator.text("That isn't an Anthropic API key")).toExist()
 
-        yield* play.fire(named("Your Anthropic key"), "input", { value: "sk-ant-api03-secret-wxyz" })
+        yield* play.fire(named("Key"), "input", { value: "sk-ant-api03-secret-wxyz" })
         yield* play.fire(button("Save key"), "press", tap)
         yield* play.expect(button("Remove key")).toExist()
         expect(bodies(opened, "PUT", "/api/keys/anthropic").at(-1)).toEqual({ key: "sk-ant-api03-secret-wxyz" })
@@ -163,7 +271,7 @@ describe("SettingsScreen", () => {
         expect(calls(opened, "POST", "/api/account/delete")).toBe(1)
         expect(server.state.account.status).toBe("deleting")
         // Still signed in, on the same screen, with the day it goes.
-        expect(calls(opened, "POST", "/auth/sign-out")).toBe(0)
+        expect(calls(opened, "POST", "/api/sign-out")).toBe(0)
         expect(top(opened)).toEqual(sectionRoute("delete"))
         yield* play.expect(tab("Settings")).toExist()
         yield* play.expect(Locator.text("Your account will be deleted on", { exact: false })).toExist()
@@ -190,19 +298,25 @@ describe("SettingsScreen", () => {
     )
   })
 
-  it.live("sends a fresh sign-in link when deleting needs one", () => {
-    const server = settingsServer({ freshSignIn: false })
+  it.live("signs in again before deleting, and deletes nothing until the learner asks once more", () => {
+    const server = settingsServer({ signIn: "stale" })
     return inSettings(server, (opened) =>
       Effect.gen(function* () {
         const { device, play } = opened
         yield* open(opened, "Delete your account")
         yield* play.fire(button("Delete account"), "press", tap)
         device.answerAlert("Delete account")
-        yield* play.expect(button("Send link")).toExist()
-        yield* play.fire(button("Send link"), "press", tap)
-        yield* play.expect(button("Send it again")).toExist()
-        expect(server.state.links).toEqual([EMAIL])
-        expect(calls(opened, "POST", "/auth/sign-out")).toBe(0)
+        yield* play.expect(Locator.text("Deleting your account needs a sign-in from the last ten minutes.")).toExist()
+        server.approve()
+        yield* play.expect(button("Delete account")).toExist()
+        expect(yield* bearer).toEqual(Option.some(RENEWED))
+        yield* TestHost.settle
+        expect(server.state.account.status).toBe("active")
+
+        yield* play.fire(button("Delete account"), "press", tap)
+        device.answerAlert("Delete account")
+        yield* play.expect(button("Cancel deletion")).toExist()
+        expect(server.state.account.status).toBe("deleting")
       })
     )
   })
@@ -213,13 +327,12 @@ describe("SettingsScreen", () => {
         const { play } = opened
         yield* open(opened, "Appearance")
         yield* play.fire(named("Theme"), "change", { index: 1 })
-        yield* play.fire(named("Reading pace"), "accessibilityAction", { actionName: "increment" })
-        yield* play.expect(named("Reading pace")).toExist()
+        yield* play.fire(named("Motion"), "change", { index: 1 })
         const kept = yield* Effect.flatMap(Preferences, (preferences) => preferences.get(LOOK_KEY))
         const look = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Look))(Option.getOrUndefined(kept))
-        expect(look).toMatchObject({ theme: "dark", wpm: 275 })
+        expect(look).toEqual({ theme: "dark", motion: "reduce" })
         expect(bodies(opened, "PATCH", "/api/settings").at(-1)).toEqual({
-          appearance: { theme: "dark", motion: "device", pace: 275 }
+          appearance: { theme: "dark", motion: "reduce", pace: null }
         })
         const schemes = opened.device.log().filter((entry) => JSON.stringify(entry).includes("dark"))
         expect(schemes.length).toBeGreaterThan(0)
@@ -243,6 +356,7 @@ describe("SettingsScreen", () => {
         yield* play.fire(onTop(button("Sign out")), "press", tap)
         yield* play.expect(tab("Settings")).toBeAbsent()
         expect(top(opened)?._tag).toBe("SignIn")
+        expect(server.state.signedIn.size).toBe(0)
       })
     )
   })
@@ -254,11 +368,11 @@ describe("SettingsScreen", () => {
       release = resolve
     })
     let tries = 0
-    const answer = (url: URL, method: string, body: string | undefined): Answer => {
-      if (method !== "DELETE" || url.pathname !== "/api/grants/grant_cursor") return server.answer(url, method, body)
+    const answer: Answers = (url, method, body, token) => {
+      const usual = () => server.answer(url, method, body, token)
+      if (method !== "DELETE" || url.pathname !== "/api/grants/grant_cursor") return usual()
       tries += 1
-      const down = () => Response.json({ error: "unavailable" }, { status: 500 })
-      return tries === 1 ? Effect.promise(() => held.then(down)) : server.answer(url, method, body)
+      return tries === 1 ? Effect.promise(() => held.then(() => new Response(null, { status: 500 }))) : usual()
     }
     return inSettings({ answer }, (opened) =>
       Effect.gen(function* () {
@@ -284,27 +398,12 @@ describe("SettingsScreen", () => {
     )
   })
 
-  it.live("lists the agents it knows with no way to revoke one while the server has no grants", () =>
-    inSettings(settingsServer({ grants: false }), (opened) =>
-      Effect.gen(function* () {
-        const { play } = opened
-        yield* open(opened, "Connected agents")
-        yield* play.expect(Locator.text("Cursor")).toExist()
-        yield* play
-          .expect(Locator.text("Revoke it on the web, in Settings, under Connected agents", { exact: false }))
-          .toExist()
-        yield* play.expect(button("Revoke")).toBeAbsent()
-        expect(opened.api.requests.filter(({ method }) => method === "DELETE")).toEqual([])
-      })
-    )
-  )
-
   it.live("prepares an export and hands it to the share sheet", () =>
     inSettings(settingsServer(), (opened) =>
       Effect.gen(function* () {
         const { device, play } = opened
         yield* open(opened, "Export your data")
-        yield* play.fire(button("Prepare an export"), "press", tap)
+        yield* play.fire(button("Export"), "press", tap)
         yield* play.expect(button("Share export")).toExist()
         device.answerShare()
         yield* play.expect(Locator.text("Your export is ready, with 0 events")).toExist()

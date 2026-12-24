@@ -4,6 +4,9 @@ import { DateTime } from "effect"
 /** A fixed moment, so a URL always shows the same thing. */
 export const now = DateTime.makeZonedUnsafe("2026-12-19T10:20:00Z", { timeZone: "Europe/Athens" })
 
+/** The learner's address, wherever an exhibit shows one. */
+export const EMAIL = "ada@example.com"
+
 /** The skills the exhibits talk about, as a learner a few weeks in has them. */
 export const skills = [
   { key: "paradox", title: "Meno's paradox", detail: "Plato's Meno", level: Level.make(3), due: { days: -2 } },

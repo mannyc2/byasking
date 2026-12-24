@@ -14,8 +14,10 @@ import {
   notificationRouter
 } from "../src/queues/notifications.ts"
 import { LearnerContacts } from "../src/services.ts"
-import { ConfigTest, CryptoTest, fakeHttp } from "./support/harness.ts"
-import { nodeSql } from "./support/nodeSql.ts"
+import { CryptoLive } from "../src/testing/bindings.ts"
+import { ConfigTest } from "./support/harness.ts"
+import { fakeHttp } from "../../../packages/domain/test/fakeHttp.ts"
+import { nodeSql } from "../src/testing/sqlite.ts"
 import { batchOf } from "./support/queue.ts"
 
 const SECRET = "endpoint-secret"
@@ -67,7 +69,7 @@ const setup = (
               )
       })
     ),
-    Layer.provide(Layer.merge(ConfigTest(), CryptoTest))
+    Layer.provide(Layer.merge(ConfigTest(), CryptoLive))
   )
   return { layer, mail, requests: http.requests }
 }

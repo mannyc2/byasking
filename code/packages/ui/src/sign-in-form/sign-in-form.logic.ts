@@ -36,6 +36,7 @@ export const isLimited = (state: SignInState, now: DateTime.Zoned): boolean =>
 export const canSendLink = ({ email, now, state }: SignInFormOptions<unknown>): boolean =>
   looksLikeEmail(email) && state._tag !== "Sending" && !isLimited(state, now)
 
+export const signInTitle = "Sign in"
 export const signInIntro = "We'll email you a link to sign in. There's no password."
 export const termsWords = "By going on, you agree to the terms and the privacy notice."
 

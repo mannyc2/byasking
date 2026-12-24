@@ -1,54 +1,42 @@
 import * as Ios from "@tutor/design-system/native"
 import type { ToastContent, ToastOptions } from "@tutor/design-system/options"
 import { Pressable, Stack, Toast } from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
+import { type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
-const contentFor = <M>(ctx: RenderContext<M>): ToastContent<M> | null => {
-  const onUndo = ctx.onSync({ state: "none" })
-  switch (ctx.state) {
-    case "removed":
-      return { id: "removed", text: "Removed from your courses", detail: "Meno, Part 1", removal: true, onUndo }
-    case "changed":
-      return { id: "changed", text: "Switched to version 4", detail: "Your levels carried over", onUndo }
-    case "saved":
-      return { id: "saved", text: "Link copied" }
-    default:
-      return null
+const toasts = (ctx: Ctx): Readonly<Record<string, ToastContent<Sync>>> => {
+  const onUndo = ctx.to("none")
+  return {
+    removed: { id: "removed", text: "Removed from your courses", detail: "Meno, Part 1", removal: true, onUndo },
+    changed: { id: "changed", text: "Switched to version 4", detail: "Your levels carried over", onUndo },
+    saved: { id: "saved", text: "Link copied" }
   }
 }
 
-const options = <M>(ctx: RenderContext<M>): ToastOptions<M> => ({
-  toast: contentFor(ctx),
-  onClose: ctx.onSync({ state: "none" })
+const options = (ctx: Ctx): ToastOptions<Sync> => ({
+  toast: toasts(ctx)[ctx.state] ?? null,
+  onClose: ctx.to("none")
 })
 
-const triggers = <M>(ctx: RenderContext<M>) => [
-  { label: "Remove the course", onPress: ctx.onSync({ state: "removed" }) },
-  { label: "Switch to version 4", onPress: ctx.onSync({ state: "changed" }) },
-  { label: "Copy the link", onPress: ctx.onSync({ state: "saved" }) }
+const triggers = (ctx: Ctx) => [
+  { label: "Remove the course", onPress: ctx.to("removed") },
+  { label: "Switch to version 4", onPress: ctx.to("changed") },
+  { label: "Copy the link", onPress: ctx.to("saved") }
 ]
 
 export const toastExhibit = defineExhibit({
   id: "toast",
   title: "Toast",
   group: "Overlays",
-  kind: "primitive",
   summary: "What just happened, and the way back. Anything that can be undone acts at once and says so here.",
   code: [
     'Toast(h, { toast: { id, text: "Removed from your courses", detail: "Meno, Part 1", removal: true, onUndo }, onClose })'
   ],
-  variants: [],
-  states: [
-    {
-      id: "none",
-      label: "Nothing to say",
-      description: "It's drawn all the same, so a screen reader hears the next one."
-    },
-    { id: "removed", label: "A removal", description: "Stays ten seconds, and longer while you point at it." },
-    { id: "changed", label: "A change", description: "Stays six seconds." },
-    { id: "saved", label: "One line", description: "Nothing to undo, so no button." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    none: ["Nothing to say", "It's drawn all the same, so a screen reader hears the next one."],
+    removed: ["A removal", "Stays ten seconds, and longer while you point at it."],
+    changed: ["A change", "Stays six seconds."],
+    saved: ["One line", "Nothing to undo, so no button."]
+  },
   defaultViewport: "phone",
   coversPage: true,
   renderWeb: (h, ctx) =>

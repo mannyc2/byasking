@@ -1,5 +1,6 @@
 export * from "./contract.ts"
 export * from "./endpoint.ts"
+export * from "./failureStatuses.ts"
 export * from "./implement.ts"
 export * from "./scope.ts"
 export * from "./serveHttpApi.ts"

@@ -1,21 +1,11 @@
-import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
-import { Command as Copyable, Facts, Meter, Notice, Pressable, Stack, Text } from "@tutor/design-system/tui"
+import { OpenTui } from "@effect/ui-opentui"
+import { Facts, Meter, Notice, Pressable, Stack, Text } from "@tutor/design-system/tui"
+import type { PlanSummary } from "@tutor/core/capabilities/billing"
 import { type DateTime, Effect, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetPlan, OpenBilling } from "../../account.ts"
-import type { PlanSummary } from "../../accountApi.ts"
-import {
-  billingAction,
-  budgetWarning,
-  NO_BILLING,
-  NO_BROWSER,
-  OPENED,
-  periodEnd,
-  planName,
-  spendOf,
-  standing,
-  startsOver
-} from "../../views/plan.ts"
+import { billingAction, budgetWarning, periodEnd, planName, spendOf, standing, startsOver } from "@tutor/client/plan"
+import { Away, AwayWords, copyAddress } from "../OnTheWeb.ts"
 import { Loaded } from "./common.ts"
 
 const Page = Schema.Literals(["checkout", "portal", "settings"])
@@ -28,29 +18,13 @@ const Message = UiSchema.TaggedEnum({
   PressedRetry: {}
 })
 
+const NO_BILLING = "Plans and billing aren't available from this server yet. Your plan is in the website's settings."
+
 const ReadAgain = Command.make("ReadPlanAgain", {}, () => Effect.as(GetPlan.invalidate(), Component.noop))
-
-const Opened = Schema.Struct({ url: Schema.String, opened: Schema.Boolean })
-
-/** Where the learner went to pay: open in their browser, or an address to copy when no browser here could show it. */
-const Away = <M>(
-  h: OpenTui.Tags<M>,
-  away: typeof Opened.Type,
-  o: { readonly copied: boolean; readonly onCopy: M; readonly onRetry: M }
-) =>
-  away.opened
-    ? Stack(h, { gap: 1 }).children(
-        Text(h).children(OPENED),
-        Pressable(h, { label: "Read my plan again", size: "small", emphasis: "bare", onPress: o.onRetry })
-      )
-    : Stack(h, { gap: 1 }).children(
-        Text(h).children(NO_BROWSER),
-        Copyable(h, { label: "The billing page", command: away.url, copied: o.copied, onCopy: o.onCopy })
-      )
 
 const Plan = <M>(h: OpenTui.Tags<M>, plan: PlanSummary, o: { readonly now: DateTime.Zoned }) => {
   const ends = periodEnd(plan, o.now)
-  const spend = spendOf(plan)
+  const spend = spendOf(plan, "Your own Anthropic key")
   const warning = budgetWarning(plan)
   return Stack(h, { gap: 2 }).children(
     Facts(h, { layout: "rows" }, [
@@ -70,7 +44,7 @@ const Plan = <M>(h: OpenTui.Tags<M>, plan: PlanSummary, o: { readonly now: DateT
 export const PlanTab = OpenTui.component({
   name: "PlanTab",
   props: Schema.Struct({ now: Schema.DateTimeZoned }),
-  model: Schema.Struct({ working: Schema.Boolean, away: Schema.NullOr(Opened), copied: Schema.Boolean }),
+  model: Schema.Struct({ working: Schema.Boolean, away: Schema.NullOr(Away), copied: Schema.Boolean }),
   message: Message,
   queries: { plan: { query: GetPlan, args: () => ({}) } }
 }).make({
@@ -86,11 +60,7 @@ export const PlanTab = OpenTui.component({
     PressedCopy: ($) => {
       const { away } = $.model
       if (away === null) return $.model
-      return $.run(
-        OpenTuiCommand.WriteClipboardText.make({ text: away.url }).pipe(
-          Command.map(({ status }) => (status === "written" || status === "sent" ? Message.Copied() : Component.noop))
-        )
-      )
+      return $.run(copyAddress(away, Message.Copied()))
     },
     Copied: ($) => $.evolve({ copied: true }),
     PressedRetry: ($) => $.evolve({ away: null }).run(ReadAgain.make())
@@ -107,11 +77,20 @@ export const PlanTab = OpenTui.component({
             onPress: Message.PressedBilling({ page: action.page })
           }),
         model.away !== null &&
-          Away(h, model.away, {
-            copied: model.copied,
-            onCopy: Message.PressedCopy(),
-            onRetry: Message.PressedRetry()
-          })
+          Stack(h, { gap: 1 }).children(
+            AwayWords(h, model.away, {
+              label: "The billing page",
+              copied: model.copied,
+              onCopy: Message.PressedCopy()
+            }),
+            model.away.opened &&
+              Pressable(h, {
+                label: "Read my plan again",
+                size: "small",
+                emphasis: "bare",
+                onPress: Message.PressedRetry()
+              })
+          )
       )
     })
 })

@@ -80,7 +80,10 @@ export const DirectoryMiddleware = HttpRouter.middleware<{ provides: AccountDire
   })
 ).combine(D1SessionMiddleware)
 
-/** The signed-in user's learner, made on first use. Nobody is asked yet where their data should live, so it's global. */
+/**
+ * The signed-in user's learner, made on first use. Someone who asked for the EU at sign-in has theirs already: the link
+ * in their mail made it there on its way back (`SignInRoutes`). Anyone else's is made wherever is nearest.
+ */
 export const learnerOf = Effect.fn("learnerOf")(function* ({ id: userId }: User) {
   const directory = yield* AccountDirectory
   const known = yield* directory.findByUserId(userId)

@@ -58,9 +58,33 @@ export const FieldFrame = <M>(h: Html.H<M>, o: FieldOptions, control: (field: Fi
 export const GroupFrame = <M>(h: Html.H<M>, o: FieldOptions, control: (field: FieldParts) => View.Content<M, never>) =>
   frame(h, o, "legend", control)
 
+/** One line that wraps and grows. A Return with nothing to send leaves the box as it was. */
+const GrowingField = <M>(h: Html.H<M>, o: TextFieldOptions<M>, field: FieldParts) =>
+  field
+    .control(
+      h.textarea
+        .class("p-input")
+        .attrs({
+          rows: "1",
+          placeholder: o.placeholder,
+          "data-grows": "",
+          enterkeyhint: "send"
+        })
+        .on(
+          "keydown",
+          // A Return while an input method is composing picks a word.
+          ({ composing, key, shift }) =>
+            key === "Enter" && !shift && !composing ? (o.onSubmit?.() ?? o.onUpdate(o.value)) : undefined,
+          { preventDefault: true }
+        )
+    )
+    .value(o.value)
+    .on("input", ({ value }) => o.onUpdate(value))
+
 /** A labelled text input. */
 export const TextField = <M>(h: Html.H<M>, o: TextFieldOptions<M>) =>
   FieldFrame(h, o, (field) => {
+    if (o.grows === true) return GrowingField(h, o, field)
     if (o.multiline === true) {
       return field
         .control(h.textarea.class("p-input").attr("placeholder", o.placeholder))

@@ -50,3 +50,6 @@ export class PlayHaptic extends Command.Service<PlayHaptic>()("tutor/ios/PlayHap
     )
   )
 }
+
+/** What an update runs so the learner feels it. */
+export const felt = (kind: HapticKind) => PlayHaptic.make({ kind }).pipe(Command.asNoop)

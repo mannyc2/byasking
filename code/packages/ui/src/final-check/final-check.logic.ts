@@ -38,4 +38,6 @@ export const finalWords = <M>(
 export const AGAIN_LABEL = "Next check"
 
 export const startButton = <M>(o: FinalCheckOptions<M>): PressableOptions<M> | undefined =>
-  o.stage === "offered" ? { label: "Start final check", emphasis: "primary", onPress: o.onStart } : undefined
+  o.stage === "offered"
+    ? { label: "Start final check", emphasis: "primary", size: "large", onPress: o.onStart }
+    : undefined

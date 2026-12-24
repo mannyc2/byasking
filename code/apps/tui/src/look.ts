@@ -1,12 +1,10 @@
-/** How the app looks in this terminal: the theme, the tutor's reading pace, and whether words come out one by one. */
+/** How the app looks in this terminal: the theme, and whether words come out one by one. */
 import { Context, Effect, Layer, Ref, Schema, Stream, SubscriptionRef } from "effect"
 import { Command, Query } from "effect/ui"
-import { motion } from "@tutor/design-system/tokens"
 import { KeptFiles, keptJson, NotKept } from "./config.ts"
 
 export const Look = Schema.Struct({
   theme: Schema.Literals(["light", "dark", "system"]),
-  wpm: Schema.Finite,
   motion: Schema.Literals(["device", "reduce", "full"])
 })
 export type Look = typeof Look.Type
@@ -15,7 +13,7 @@ export type Theme = Look["theme"]
 export const THEMES: ReadonlyArray<Theme> = Look.fields.theme.literals
 
 /** Light, as decision 4 wants: dark only when someone asks for it, in Settings or with `--theme`. */
-export const DEFAULT_LOOK: Look = { theme: "light", wpm: motion.readingWpm, motion: "device" }
+export const DEFAULT_LOOK: Look = { theme: "light", motion: "device" }
 
 /** What a theme comes to here. `system` follows the terminal's own background. */
 export const themeOf = (theme: Theme, background: "light" | "dark"): "light" | "dark" =>

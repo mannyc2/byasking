@@ -6,16 +6,15 @@ import { Kbd } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
 import { Frame, TitleBar } from "./previewsAgent.ts"
 
-/** The reviews both apps list on Today, as their rows say them. */
+/** The reviews both apps list on Today, oldest first, as their rows say them. Each has its own Review. */
 const DUE: ReadonlyArray<{
   readonly skill: string
   readonly course: string
-  readonly level: string
   readonly due: string
 }> = [
-  { skill: "Doubling the square", course: "Meno", level: "Level 2", due: "due now" },
-  { skill: "Truth tables", course: "Logic", level: "Level 3", due: "overdue" },
-  { skill: "Recollection", course: "Meno", level: "Level 1", due: "this evening" }
+  { skill: "Truth tables", course: "Logic", due: "Overdue" },
+  { skill: "Doubling the square", course: "Meno", due: "Due now" },
+  { skill: "Recollection", course: "Meno", due: "Due now" }
 ]
 
 /** byasking's keys, each beside what it does, as its foot shows them. */
@@ -23,7 +22,7 @@ const KEYS: ReadonlyArray<readonly [string, string]> = [
   ["1", "Today"],
   ["2", "Courses"],
   ["3", "History"],
-  ["Enter", "Start review"],
+  ["Enter", "Review"],
   ["?", "Keys"],
   ["q", "Quit"]
 ]
@@ -37,7 +36,7 @@ export const TerminalShot = <M>(h: Html.H<M>) =>
           h.span.class("l-tui-legend").children("Today"),
           h.div.class("l-tui-lead").children(h.b.children("3 reviews are due"), ", and 1 is overdue."),
           h.div.class("l-tui-rows").children(
-            DUE.map(({ course, due, level, skill }, i) =>
+            DUE.map(({ course, due, skill }, i) =>
               h.div
                 .class("l-tui-row")
                 .key(skill)
@@ -45,13 +44,12 @@ export const TerminalShot = <M>(h: Html.H<M>) =>
                 .children(
                   h.span.children(i === 0 ? "›" : " "),
                   h.span.children(skill),
-                  h.span.children(course),
-                  h.span.children(level),
-                  h.span.children(due)
+                  h.span.class("l-tui-course").children(course),
+                  h.span.children(due),
+                  h.span.children("Review")
                 )
             )
-          ),
-          h.div.class("l-tui-start").children(h.span.class("l-tui-button").children("Start review"))
+          )
         ),
         h.div.class("l-tui-keys").children(KEYS.map(([key, does]) => h.span.key(key).children(Kbd(h, key), does)))
       )
@@ -62,7 +60,7 @@ export const TerminalShot = <M>(h: Html.H<M>) =>
 const TABS = ["Today", "Courses", "History", "Settings"]
 
 export const IphoneShot = <M>(h: Html.H<M>) =>
-  Frame(h, "ios", "The iPhone app's Today screen: the reviews due, and Start review").children(
+  Frame(h, "ios", "The iPhone app's Today screen: the reviews due, each with its own Review").children(
     h.div.class("l-phone").children(
       h.div
         .class("l-phone-status")
@@ -71,17 +69,16 @@ export const IphoneShot = <M>(h: Html.H<M>) =>
         h.div.class("l-phone-title").children("Today"),
         h.div.class("l-phone-sub").children("3 reviews are due"),
         h.div.class("l-phone-list").children(
-          DUE.map(({ course, due, level, skill }) =>
+          DUE.map(({ course, due, skill }) =>
             h.div
               .class("l-phone-row")
               .key(skill)
               .children(
-                h.div.children(h.b.children(skill), h.span.children(`${course}, ${level.toLowerCase()}`)),
-                h.span.class("l-phone-due").children(due)
+                h.div.children(h.b.children(skill), h.span.children(`${course}, ${due.toLowerCase()}`)),
+                h.span.class("l-phone-review").children("Review")
               )
           )
-        ),
-        h.div.class("l-phone-start").children("Start review")
+        )
       ),
       h.div.class("l-phone-tabs").children(
         TABS.map((tab, i) =>

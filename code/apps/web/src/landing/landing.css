@@ -55,27 +55,6 @@
 .l-brand-name {
   letter-spacing: -0.01em;
 }
-.l-brand-mark {
-  width: 26px;
-  height: 26px;
-  flex: none;
-}
-.l-brand-first {
-  fill: var(--n-surface);
-  stroke: var(--n-action);
-  stroke-width: 2;
-}
-.l-brand-tilted {
-  fill: var(--sig-link1-fill);
-  stroke: var(--sig-link1-line);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-.l-brand-diagonal {
-  stroke: var(--n-action);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
 .l-sections {
   margin-left: auto;
 }
@@ -245,31 +224,31 @@
   background-size: 18px 18px;
   background-position: 9px 9px;
 }
-/* The modes are tabs set in a row of pills, inside the card. */
+/* The modes are tabs that look like a segmented choice, inside the card. */
 .l-stage-body .p-tab-list {
   align-self: flex-start;
   max-width: 100%;
   box-sizing: border-box;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--n-line);
-  border-radius: 999px;
+  border: 0;
+  border-radius: var(--r-2);
   background: var(--n-sunken);
 }
 .l-stage-body .p-tab {
-  min-height: 34px;
+  min-height: 38px;
   padding: 0 var(--sp-4);
-  border-radius: 999px;
-  transition:
-    color var(--d-quick) var(--ease),
-    background-color var(--d-quick) var(--ease);
+  border-radius: 9px;
+}
+.l-stage-body .p-tab::after {
+  content: none;
+}
+.l-stage-body .p-tab:hover:not([data-active]) {
+  background: var(--wash-strong);
 }
 .l-stage-body .p-tab[data-active] {
-  color: var(--n-text);
-  background: var(--n-surface);
-  box-shadow:
-    0 0 0 1px var(--n-line-strong),
-    var(--l-shadow-sm);
+  color: var(--n-on-inverse);
+  background: var(--n-inverse);
 }
 .l-mode {
   min-height: 360px;
@@ -782,7 +761,7 @@
   gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-5);
 }
-.l-connector-row .l-brand-mark {
+.l-connector-row .c-brand {
   width: 36px;
   height: 36px;
 }
@@ -940,7 +919,7 @@
 }
 .l-tui-row {
   display: grid;
-  grid-template-columns: 1.5ch minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: 1ch minmax(0, 1fr) 8ch 7ch 6ch;
   gap: var(--sp-2);
   padding: 2px var(--sp-1);
   color: var(--n-text-quiet);
@@ -953,13 +932,6 @@
 .l-tui-row[data-on] {
   color: var(--n-on-action);
   background: var(--n-action);
-}
-.l-tui-start {
-  display: flex;
-}
-.l-tui-button {
-  padding: 0 var(--sp-2);
-  border: 1px solid var(--n-text);
 }
 .l-tui-keys {
   display: flex;
@@ -1044,18 +1016,16 @@
 .l-phone-row div {
   display: grid;
 }
-.l-phone-row div span,
-.l-phone-due {
+.l-phone-row div span {
   color: var(--n-text-muted);
 }
-.l-phone-start {
-  margin-top: auto;
-  padding: var(--sp-3);
-  text-align: center;
+.l-phone-review {
+  flex: none;
+  padding: var(--sp-1) var(--sp-3);
   font: var(--t-label);
-  color: var(--n-on-action);
-  background: var(--n-action);
-  border-radius: 14px;
+  color: var(--on-soft);
+  background: var(--soft);
+  border-radius: 999px;
 }
 .l-phone-tabs {
   display: grid;
@@ -1215,7 +1185,7 @@
   align-items: center;
   gap: var(--sp-3);
 }
-.l-foot-brand .l-brand-mark {
+.l-foot-brand .c-brand {
   width: 20px;
   height: 20px;
 }
@@ -1291,5 +1261,11 @@
   }
   .l-capabilities {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .l-tui-row {
+    grid-template-columns: 1ch minmax(0, 1fr) 7ch 6ch;
+  }
+  .l-tui-course {
+    display: none;
   }
 }

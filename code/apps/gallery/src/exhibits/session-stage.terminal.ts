@@ -1,4 +1,4 @@
-import type { Html } from "effect/ui/html"
+import type { Ctx, WebTags } from "../core/define.ts"
 import {
   beatByState,
   beatIndexOf,
@@ -9,14 +9,13 @@ import {
   SESSION_BEATS,
   toReading
 } from "./session-stage.beats.ts"
-import { type RenderContext, variantValue } from "../core/exhibit.ts"
 
 /** The session as a tree of lines, for the terminal. */
-export const SessionTerminal = <M>(h: Html.H<M>, ctx: RenderContext<M>) => {
+export const SessionTerminal = (h: WebTags, ctx: Ctx) => {
   const step = beatIndexOf(ctx.state)
   const beat = beatByState(ctx.state)
-  const reading = toReading(variantValue(ctx.variants, "reading", "half"))
-  const picked = variantValue(ctx.variants, "picked", "none")
+  const reading = toReading(ctx.variants["reading"] ?? "half")
+  const picked = ctx.variants["picked"] ?? "none"
   const dots = SESSION_BEATS.map((_, i) => (i <= step ? "●" : "○")).join("")
   return h.div.class("g-tui-body").children(
     h.div
@@ -41,7 +40,7 @@ export const SessionTerminal = <M>(h: Html.H<M>, ctx: RenderContext<M>) => {
           .attr("type", "button")
           .key(p.id)
           .class(`g-tui-row ${cls}`)
-          .on("click", ctx.onSync({ variants: { ...ctx.variants, picked: picked === p.id ? "none" : p.id } }))
+          .on("click", ctx.pick("picked", picked === p.id ? "none" : p.id))
           .children(`${branch} [${idx + 1}] ${p.label}`)
       }),
       beat.half && h.div.class("g-tui-line g-tui-own").children(`│   └─ own  ${EXAMPLES[reading]}`),
@@ -59,15 +58,12 @@ export const SessionTerminal = <M>(h: Html.H<M>, ctx: RenderContext<M>) => {
         h.button
           .attr("type", "button")
           .class("g-tui-key")
-          .on("click", ctx.onSync({ state: SESSION_BEATS[Math.max(0, step - 1)]?.id ?? "beat-1" }))
+          .on("click", ctx.to(SESSION_BEATS[Math.max(0, step - 1)]?.id ?? "beat-1"))
           .children("← prev"),
         h.button
           .attr("type", "button")
           .class("g-tui-key")
-          .on(
-            "click",
-            ctx.onSync({ state: SESSION_BEATS[Math.min(SESSION_BEATS.length - 1, step + 1)]?.id ?? "beat-5" })
-          )
+          .on("click", ctx.to(SESSION_BEATS[Math.min(SESSION_BEATS.length - 1, step + 1)]?.id ?? "beat-5"))
           .children("→ next")
       )
     )

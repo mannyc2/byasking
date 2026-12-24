@@ -29,7 +29,7 @@ describe("The sources", () => {
   it.effect("open with s in a session at the passage the beat cites, with the way into the Reader", () => {
     const { layer, tutor } = on("/sessions/meno", {
       "GET /api/courses/meno": () => wire.taught,
-      "GET /api/sessions/meno/stage": () => wire.session(wire.asksWords)
+      "GET /api/courses/meno/stage": () => wire.session(wire.asksWords)
     })
     return Effect.gen(function* () {
       const play = yield* open
@@ -57,7 +57,7 @@ describe("The sources", () => {
       const play = yield* open
       yield* play.pressKey("t")
       yield* pass("1 second")
-      expect(tutor.to("GET", SEARCH).map(({ search }) => search.get("q"))).toEqual(["Meno's paradox"])
+      expect(tutor.to("GET", SEARCH).map(({ search }) => search.get("query"))).toEqual(["Meno's paradox"])
       expect(tutor.to("GET", PASSAGE).map(({ search }) => search.get("ref"))).toEqual(["80"])
       yield* play.expect(named("Meno 80e")).toExist()
       expect(play.root.all(Locator.attr("href", "/reader/meno/meno-text?ref=80e"))).toHaveLength(1)

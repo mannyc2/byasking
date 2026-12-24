@@ -7,14 +7,13 @@ import { CourseStage } from "@tutor/core/ports/StageStore"
 import { CourseView } from "@tutor/core/views"
 import { CourseId, EventId, Level } from "@tutor/domain"
 import { SessionPageNoDeps } from "../src/pages/Session.ts"
-import { ApiFailed } from "../src/services/apiClient.ts"
+import { ApiFailed } from "@tutor/core/client"
 import { BoardUndrawn } from "../src/session/Board.ts"
-import { AnswerNotSent, SendAnswer } from "../src/session/commands.ts"
 import { SessionMessage } from "../src/session/definition.ts"
 import { draw } from "../src/session/drawing.ts"
-import { emptyStage } from "../src/session/SessionFeed.ts"
-import type { LiveCourse } from "../src/session/SessionLive.ts"
+import { emptyStage } from "./support/stage.ts"
 import { logic } from "./support/api.ts"
+import { AnswerNotSent, SendAnswer, type LiveCourse } from "@tutor/client/stage"
 
 const props = { courseId: CourseId.make("logic") }
 const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(logic)
@@ -71,7 +70,7 @@ describe("SessionPage", () => {
         .toExist()
         .expect(Locator.text("Live"))
         .toExist()
-        .expect(Locator.text("Level 2 of 5"))
+        .expect(HtmlLocator.role("img", { name: /level 2 of 5/ }))
         .toExist()
         .expect(Locator.text("Takes truth for validity"))
         .toExist()
@@ -95,7 +94,7 @@ describe("SessionPage", () => {
       s.loaded("live", { course: { ...course, activeAgent: "cursor" }, stage, connected: false })
         .expect(Locator.text("Connecting"))
         .toExist()
-        .expect(Locator.text("Level 2 of 5"))
+        .expect(HtmlLocator.role("img", { name: /level 2 of 5/ }))
         .toExist()
         .expect(Locator.text("Cursor is teaching this course."))
         .toExist()
@@ -111,7 +110,7 @@ describe("SessionPage", () => {
         .loaded("live", { course, stage, connected: false })
         .expect(Locator.text("Connecting"))
         .toExist()
-        .expect(Locator.text("Level 2 of 5"))
+        .expect(HtmlLocator.role("img", { name: /level 2 of 5/ }))
         .toExist()
     })
   )
@@ -169,8 +168,8 @@ describe("a lesson on the page", () => {
       const steer = button("Steer the tutor")
       s.expect(Locator.text("Say it again")).toExist()
       s.fire(steer, "focusin", { within: false }).fireDocument("keydown", key(" ")).expectIgnored()
-      // Its hint goes quiet but keeps its place, so what's being pressed doesn't move.
-      s.expect(Locator.inside(Locator.attr("aria-hidden", "true"), Locator.className("c-keys"))).toExist()
+      // Its hint goes, but not the line it was on, so what's being pressed doesn't move.
+      s.expect(Locator.text("Say it again")).toBeAbsent().expect(Locator.className("c-sess-keys")).toExist()
       s.fire(steer, "focusout", { within: false, disabled: false })
         .fireDocument("keydown", key(" "))
         .expectDefaultPrevented()
@@ -181,7 +180,7 @@ describe("a lesson on the page", () => {
     Effect.gen(function* () {
       const s = yield* opened(seen(lesson([beat(1), beat(2), beat(3)])))
       const title = (name: string) => HtmlLocator.role("heading", { name })
-      s.click(button("Step 1 of 3"))
+      s.click(button("Step 1 of 3: Step 1"))
         .expect(title("Step 1"))
         .toExist()
         .expect(Locator.text("Viewing beat 1 of 3"))
@@ -208,7 +207,7 @@ describe("a lesson on the page", () => {
   it.effect("leaves someone who is looking back where they are when a new beat comes", () =>
     Effect.gen(function* () {
       const s = yield* opened(seen(lesson([beat(1), beat(2)])))
-      s.click(button("Step 1 of 2"))
+      s.click(button("Step 1 of 2: Step 1"))
         .loaded("live", seen(lesson([beat(1), beat(2), beat(3)])))
         .expect(HtmlLocator.role("heading", { name: "Step 1" }))
         .toExist()
@@ -225,7 +224,6 @@ describe("a lesson on the page", () => {
       s.click(button("You know it or you don't")).type(bar, "  You can half know it  ").click(button("Send"))
       expect(sentBy(s)).toEqual([
         {
-          courseId: "logic",
           sessionId: "session-1",
           beatId: "beat-1",
           content: { pickedNodeId: "p1", text: "You can half know it" },
@@ -246,15 +244,15 @@ describe("a lesson on the page", () => {
   it.effect("keeps the words when an answer doesn't arrive, and sends the same one again under its own id", () =>
     Effect.gen(function* () {
       const s = yield* opened(seen(lesson([beat(1)])))
-      s.type(bar, "Half knowing").submit(bar)
+      s.type(bar, "Half knowing").keydown(bar, "Enter")
       expect(sentBy(s)).toMatchObject([{ again: null }])
       s.fail(SendAnswer, new AnswerNotSent({ eventId, status: 0 }))
       s.expect(Locator.text("It didn't send. Check your connection, then send it again.")).toExist()
-      s.expect(bar).toHaveValue("Half knowing").submit(bar)
+      s.expect(bar).toHaveValue("Half knowing").keydown(bar, "Enter")
       expect(sentBy(s)).toMatchObject([{ again: eventId }])
       s.fail(SendAnswer, new AnswerNotSent({ eventId, status: 0 }))
       // Another word makes it another answer.
-      s.type(bar, "Half knowing it").submit(bar)
+      s.type(bar, "Half knowing it").keydown(bar, "Enter")
       expect(sentBy(s)).toMatchObject([{ again: null }])
       s.resolve(SendAnswer, undefined)
     })
@@ -263,11 +261,11 @@ describe("a lesson on the page", () => {
   it.effect("says what can't be sent before it sends it", () =>
     Effect.gen(function* () {
       const s = yield* opened(seen(lesson([beat(1)])))
-      s.type(bar, "<b>No</b>").submit(bar)
+      s.type(bar, "<b>No</b>").keydown(bar, "Enter")
       s.expect(Locator.text("Links, HTML and hidden characters can't be sent", { exact: false }))
         .toExist()
         .expectNone()
-      s.type(bar, "a".repeat(601)).submit(bar)
+      s.type(bar, "a".repeat(601)).keydown(bar, "Enter")
       s.expect(Locator.text("That's more than 600 characters", { exact: false }))
         .toExist()
         .expectNone()
@@ -356,7 +354,7 @@ describe("a diagram on the page", () => {
         .toHaveAttribute("aria-pressed", "true")
         // It goes with the answer.
         .type(bar, "This one")
-        .submit(bar)
+        .keydown(bar, "Enter")
       expect(sentBy(s)).toMatchObject([{ content: { pickedNodeId: "b", text: "This one" } }])
       s.resolve(SendAnswer, undefined)
     })

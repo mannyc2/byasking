@@ -4,8 +4,11 @@ import { CourseId, CourseVersion, EventId, Level, Name, SkillId } from "@tutor/d
 import { Declared, writeRefusals } from "../declared.ts"
 import { ClientInteraction, ElicitOutcome } from "../ports/ClientInteraction.ts"
 import { LearnerStore } from "../ports/LearnerStore.ts"
+import { CurrentPrincipal } from "../principal.ts"
 import type { SurfaceCapabilities } from "../surface.ts"
 import { CourseSummary, CourseView, DATA_NOTE, NextSkill } from "../views.ts"
+import { withCatalogue } from "./catalogue.ts"
+import { leaveCourse } from "./learners.ts"
 
 export const CourseList = Schema.Struct({ courses: Schema.Array(CourseSummary) })
 export type CourseList = typeof CourseList.Type
@@ -90,7 +93,7 @@ export const deleteCourse = defineContract("delete_course", {
   output: Schema.Struct({ outcome: Schema.Literals(["deleted", "declined", "cancelled"]) }),
   errors: [Declared.UnknownCourse, Declared.ElicitationUnsupported, ...writeRefusals],
   annotations: { title: "Delete a course", readOnly: false, destructive: true, idempotent: true },
-  dependencies: [LearnerStore, ClientInteraction],
+  dependencies: [CurrentPrincipal, LearnerStore, ClientInteraction],
   http: { method: "POST", path: "/api/courses/delete" },
   mcp: {
     exposed: true,
@@ -108,12 +111,18 @@ export const Courses = Layer.mergeAll(
   getCourse.layer((input) => LearnerStore.use((store) => store.getCourse(input))),
   createCourse.layer((input) =>
     LearnerStore.use((store) => store.createCourse(input)).pipe(Effect.unwrapReason("WriteRefused"))
-  ),
-  deleteCourse.layer((input) =>
+  )
+)
+
+/** Apart from the rest, since a learner shown on the course comes off it in the catalogue too. */
+export const CourseDeletion = deleteCourse.layer(
+  withCatalogue((input) =>
     Effect.gen(function* () {
       const store = yield* LearnerStore
       const interaction = yield* ClientInteraction
-      const remove = Effect.as(store.deleteCourse(input), { outcome: "deleted" } as const)
+      const remove = store
+        .deleteCourse(input)
+        .pipe(Effect.andThen(leaveCourse(input.courseId)), Effect.as({ outcome: "deleted" } as const))
       const course = yield* store.getCourse(input).pipe(Effect.catchTag("UnknownCourse", () => Effect.succeed(null)))
       // Gone already. A retry of the delete that removed it gets its answer back from the store, which keeps it by
       // eventId, so nobody is asked about a course that no longer exists; any other call fails there UnknownCourse.

@@ -1,8 +1,9 @@
 import { Level } from "@tutor/domain"
-import type { RaiseLevelOptions, RaiseLevelState } from "@tutor/ui/dashboard/logic"
+import type { RaiseLevelState } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { RaiseLevel } from "@tutor/ui/dashboard/web"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
+import { defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 
 const missing = {
   to: Level.make(3),
@@ -12,47 +13,34 @@ const missing = {
   ]
 }
 
-const stateOf = (state: string): RaiseLevelState => {
-  switch (state) {
-    case "requesting":
-      return { _tag: "Requesting" }
-    case "refused":
-      return { _tag: "Refused", missing }
-    case "raised":
-      return { _tag: "Raised", to: Level.make(3) }
-    case "stale":
-      return { _tag: "Stale" }
-    default:
-      return { _tag: "Idle" }
-  }
+const states: Readonly<Record<string, RaiseLevelState>> = {
+  requesting: { _tag: "Requesting" },
+  refused: { _tag: "Refused", missing },
+  raised: { _tag: "Raised", to: Level.make(3) },
+  stale: { _tag: "Stale" }
 }
-
-const raise = <M>(ctx: RenderContext<M>): RaiseLevelOptions<M> => ({
-  skill: "Recollection",
-  level: Level.make(ctx.state === "top" ? 5 : 2),
-  state: stateOf(ctx.state),
-  onRequest: ctx.onSync({ state: "requesting" }),
-  onReload: ctx.onSync({ state: "idle" })
-})
 
 export const raiseLevelExhibit = defineExhibit({
   id: "raise-level",
   title: "RaiseLevel",
   group: "Components",
-  kind: "component",
   summary: "The learner says they know it already. The tutor raises the level, or shows what's missing.",
   code: ["RaiseLevel(h, { skill, level, state, onRequest, onReload })"],
-  variants: [],
-  states: [
-    { id: "idle", label: "Ready", description: "A plain button: practising is the page's primary." },
-    { id: "requesting", label: "Asking", description: "The button waits, so it can't be asked twice." },
-    { id: "refused", label: "Not raised", description: "The same checklist an agent gets." },
-    { id: "raised", label: "Raised", description: "Agree's double underline on the new level." },
-    { id: "stale", label: "Out of date", description: "The level changed elsewhere, so it loads again first." },
-    { id: "top", label: "At the top", description: "Nothing higher to ask for." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  states: {
+    idle: ["Ready", "A plain button: practising is the page's primary."],
+    requesting: ["Asking", "The button waits, so it can't be asked twice."],
+    refused: ["Not raised", "The same checklist an agent gets."],
+    raised: ["Raised", "Agree's double underline on the new level."],
+    stale: ["Out of date", "The level changed elsewhere, so it loads again first."],
+    top: ["At the top", "Nothing higher to ask for."]
+  },
+  mcp: false,
   defaultViewport: "phone",
-  renderWeb: (h, ctx) => RaiseLevel(h, raise(ctx)),
-  renderNative: (h, ctx) => IosUi.RaiseLevel(h, raise(ctx))
+  ...drawn(RaiseLevel<Sync>, IosUi.RaiseLevel, (ctx) => ({
+    skill: "Recollection",
+    level: Level.make(ctx.state === "top" ? 5 : 2),
+    state: states[ctx.state] ?? { _tag: "Idle" },
+    onRequest: ctx.to("requesting"),
+    onReload: ctx.to("idle")
+  }))
 })

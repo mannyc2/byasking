@@ -1,7 +1,8 @@
 import * as Ios from "@tutor/design-system/native"
 import type { TextFieldOptions, TextKind } from "@tutor/design-system/options"
 import { TextField } from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 
 const answer = "He would defend the third premise because recognition needs a mark."
 
@@ -26,22 +27,22 @@ const errors: Record<TextKind, string> = {
   search: "Nothing in Meno matches that."
 }
 
-const field = <M>(ctx: RenderContext<M>): TextFieldOptions<M> => {
-  const kind = kinds.find(({ value }) => value === variantValue(ctx.variants, "kind", "text"))?.value ?? "text"
+const field = (ctx: Ctx): TextFieldOptions<Sync> => {
+  const kind = ctx.option("kind", ["text", "email", "url", "search"])
   const { label, placeholder, value } = samples[kind]
   const typed = ctx.state === "typing" || ctx.state === "error" || ctx.state === "disabled"
   return {
-    key: `field:${ctx.instance}`,
+    key: ctx.key("field"),
     label,
     placeholder,
     kind,
     value: typed ? value : "",
-    hideLabel: variantValue(ctx.variants, "hideLabel", "visible") === "hidden",
-    multiline: kind === "text" && variantValue(ctx.variants, "lines", "one") === "many",
+    hideLabel: ctx.variants["hideLabel"] === "hidden",
+    multiline: kind === "text" && ctx.variants["lines"] === "many",
     ...(kind === "text" ? { hint: "One sentence is enough." } : {}),
     ...(ctx.state === "error" ? { error: errors[kind] } : {}),
     disabled: ctx.state === "disabled",
-    onUpdate: (next) => ctx.onSync({ state: next.trim() === "" ? "empty" : "typing" })
+    onUpdate: (next) => ctx.to(next.trim() === "" ? "empty" : "typing")
   }
 }
 
@@ -49,7 +50,6 @@ export const textFieldExhibit = defineExhibit({
   id: "text-field",
   title: "TextField",
   group: "Fields",
-  kind: "primitive",
   summary: "A label that's always there, with help or what went wrong underneath in words.",
   code: ['TextField(h, { key: "reason", label: "Your reason", value, onUpdate, onSubmit })'],
   variants: [
@@ -59,33 +59,15 @@ export const textFieldExhibit = defineExhibit({
       defaultValue: "text",
       options: kinds
     },
-    {
-      key: "lines",
-      label: "Lines",
-      defaultValue: "one",
-      options: [
-        { value: "one", label: "One" },
-        { value: "many", label: "Grows" }
-      ]
-    },
-    {
-      key: "hideLabel",
-      label: "Field label",
-      defaultValue: "visible",
-      options: [
-        { value: "visible", label: "Visible label" },
-        { value: "hidden", label: "Screen reader only" }
-      ]
-    }
+    axis("lines", "Lines", { one: "One", many: "Grows" }),
+    axis("hideLabel", "Field label", { visible: "Visible label", hidden: "Screen reader only" })
   ],
-  states: [
-    { id: "empty", label: "Empty", description: "The placeholder is an example and never the label." },
-    { id: "typing", label: "Typing", description: "Full ink once there are words." },
-    { id: "error", label: "Wrong", description: "What's wrong and how to fix it. The edge turns ink, not red." },
-    { id: "disabled", label: "Disabled", description: "Drawn at 45 percent, and it can't be typed in." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    empty: ["Empty", "The placeholder is an example and never the label."],
+    typing: ["Typing", "Full ink once there are words."],
+    error: ["Wrong", "What's wrong and how to fix it. The edge turns ink, not red."],
+    disabled: ["Disabled", "Drawn at 45 percent, and it can't be typed in."]
+  },
   defaultViewport: "tablet",
-  renderWeb: (h, ctx) => TextField(h, field(ctx)),
-  renderNative: (h, ctx) => Ios.TextField(h, field(ctx))
+  ...drawn(TextField<Sync>, Ios.TextField, field)
 })

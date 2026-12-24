@@ -5,6 +5,7 @@
  */
 import { NativeApp, NativeRouter } from "@effect/ui-native"
 import { AppState } from "@effect/ui-native/kit"
+import { ApiClient } from "@tutor/core/client"
 import { DateTime, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 import type { Socket } from "effect/socket"
@@ -34,22 +35,23 @@ export type Platform = {
 }
 
 /**
- * Every service the screens share, built once: one bearer, one network
- * signal, one outbox, one router.
+ * Every service the screens share, built once: one bearer, one client for
+ * the API, one network signal, one outbox, one router.
  */
 export const layerServices = (platform: Platform) => {
   const auth = Auth.layer.pipe(Layer.provide(TokenVault.layer), Layer.provide(platform.vault))
   const shared = Layer.mergeAll(
     auth,
     Network.layer,
+    platform.vault,
     platform.preferences,
     platform.haptics,
     platform.sockets,
     platform.audio
   )
-  const http = layerAuthenticated(platform.http).pipe(Layer.provideMerge(shared))
+  const api = ApiClient.layer.pipe(Layer.provideMerge(layerAuthenticated(platform.http)), Layer.provideMerge(shared))
   return Layer.mergeAll(
-    Outbox.layer.pipe(Layer.provideMerge(http)),
+    Outbox.layer.pipe(Layer.provideMerge(api)),
     Network.layerConnectivity.pipe(Layer.provide(Network.layer)),
     NativeRouter.layer({ routes: IosRoute, prefixes: DEEP_LINK_PREFIXES }),
     AppState.layerVisibility,

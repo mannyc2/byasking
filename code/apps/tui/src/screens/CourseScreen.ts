@@ -1,3 +1,4 @@
+import { courseMap } from "@tutor/client/skill"
 import { OpenTui } from "@effect/ui-opentui"
 import { ChoiceGroup, LinkBox, Stack, Text } from "@tutor/design-system/tui"
 import { CourseId } from "@tutor/domain"
@@ -7,13 +8,13 @@ import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema } from "effect/ui"
 import { ScreenKeys } from "../keys.ts"
-import { GetCourse, ListSources } from "../queries.ts"
-import { TuiRoute } from "../routes.ts"
-import { GetShared } from "../share.ts"
-import { courseMap } from "../views/skill.ts"
-import { Failure, isBroken, Loading, Screen } from "./parts.ts"
+import { ListSources } from "../queries.ts"
+import { TuiRoute, courseLinks } from "../routes.ts"
+import { isBroken } from "@tutor/client/failures"
+import { Failure, Loading, Screen } from "./parts.ts"
 import { ShareBox } from "./ShareBox.ts"
 import { SourcesPanel } from "./SourcesPanel.ts"
+import { GetCourse } from "@tutor/client/reads"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
 
@@ -47,8 +48,7 @@ export const CourseScreen = OpenTui.component({
   message: Message,
   queries: {
     course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
-    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) },
-    shared: { query: GetShared, args: ({ props }) => ({ courseId: props.courseId }) }
+    sources: { query: ListSources, args: ({ props }) => ({ courseId: props.courseId }) }
   }
 }).make({
   init: () => ({ layout: "graph", sources: false }),
@@ -78,9 +78,6 @@ export const CourseScreen = OpenTui.component({
         title: course.title,
         ...(course.nextSkill === null ? {} : { description: `Next up: ${course.nextSkill.name}.` }),
         viewer: "owner",
-        owner: "You",
-        visibility: Option.getOrNull(AsyncResult.value(h.queries.shared))?.visibility ?? "private",
-        version: course.version,
         onStart: Message.PressedStart()
       }),
       Section(
@@ -107,7 +104,7 @@ export const CourseScreen = OpenTui.component({
                 mode: "view",
                 now,
                 columns,
-                ...courseMap(course, now)
+                ...courseMap(course, now, courseLinks.skill)
               })
             )
       ),

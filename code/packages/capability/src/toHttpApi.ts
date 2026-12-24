@@ -14,6 +14,8 @@ export interface HttpContract extends AnyContract {
 export type HttpContracts = Arr.NonEmptyReadonlyArray<HttpContract>
 
 export interface ApiGroups {
+  /** What anyone may call, signed in or not. */
+  readonly open: HttpContracts
   readonly read: HttpContracts
   readonly write: HttpContracts
   readonly manage: HttpContracts
@@ -26,31 +28,24 @@ export interface ApiMiddleware<
   Decode extends HttpApiMiddleware.AnyId,
   DecodeService,
   Authorize extends HttpApiMiddleware.AnyId,
-  AuthorizeService
+  AuthorizeService,
+  SignIn extends HttpApiMiddleware.AnyId,
+  SignInService,
+  Visitor extends HttpApiMiddleware.AnyId,
+  VisitorService
 > {
   /** Answers a request whose input doesn't decode. Its layer is `HttpApiMiddleware.layerSchemaErrorTransform`. */
   readonly decodeErrors: Context.Key<Decode, DecodeService>
   /** Turns away a caller whose scopes don't cover the endpoint's `EndpointScope`. */
   readonly authorize: Context.Key<Authorize, AuthorizeService>
+  /** Says who is calling, or turns them away. It guards every group but `open`. */
+  readonly signedIn: Context.Key<SignIn, SignInService>
+  /** Says who is calling the `open` group, if anyone is signed in. */
+  readonly visitor: Context.Key<Visitor, VisitorService>
 }
 
-const groupOf = <
-  const Id extends string,
-  C extends HttpContract,
-  Decode extends HttpApiMiddleware.AnyId,
-  DecodeService,
-  Authorize extends HttpApiMiddleware.AnyId,
-  AuthorizeService
->(
-  id: Id,
-  contracts: Arr.NonEmptyReadonlyArray<C>,
-  { authorize, decodeErrors }: ApiMiddleware<Decode, DecodeService, Authorize, AuthorizeService>
-) =>
-  HttpApiGroup.make(id)
-    .add(...Arr.map(contracts, (contract): C["endpoint"] => contract.endpoint))
-    .middleware(decodeErrors)
-    // The last one added runs first, so a call is authorized before anything reads its input.
-    .middleware(authorize)
+const endpointsOf = <C extends HttpContract>(contracts: Arr.NonEmptyReadonlyArray<C>) =>
+  Arr.map(contracts, (contract): C["endpoint"] => contract.endpoint)
 
 /** The typed HTTP API from contracts, grouped as clients see it. */
 export const toHttpApi = <
@@ -58,14 +53,32 @@ export const toHttpApi = <
   Decode extends HttpApiMiddleware.AnyId,
   DecodeService,
   Authorize extends HttpApiMiddleware.AnyId,
-  AuthorizeService
+  AuthorizeService,
+  SignIn extends HttpApiMiddleware.AnyId,
+  SignInService,
+  Visitor extends HttpApiMiddleware.AnyId,
+  VisitorService
 >(
   contracts: G,
-  middleware: ApiMiddleware<Decode, DecodeService, Authorize, AuthorizeService>
+  {
+    authorize,
+    decodeErrors,
+    signedIn,
+    visitor
+  }: ApiMiddleware<Decode, DecodeService, Authorize, AuthorizeService, SignIn, SignInService, Visitor, VisitorService>
 ) => {
-  const group = <const Id extends keyof ApiGroups>(id: Id) =>
-    groupOf<Id, G[Id][number], Decode, DecodeService, Authorize, AuthorizeService>(id, contracts[id], middleware)
+  // The last middleware added runs first: who is calling, then whether they may, and only then what they sent.
+  const group = <const Id extends Exclude<keyof ApiGroups, "open">>(id: Id) =>
+    HttpApiGroup.make(id)
+      .add(...endpointsOf<G[Id][number]>(contracts[id]))
+      .middleware(decodeErrors)
+      .middleware(authorize)
+      .middleware(signedIn)
   return HttpApi.make("TutorApi").add(
+    HttpApiGroup.make("open")
+      .add(...endpointsOf<G["open"][number]>(contracts.open))
+      .middleware(decodeErrors)
+      .middleware(visitor),
     group("read"),
     group("write"),
     group("manage"),

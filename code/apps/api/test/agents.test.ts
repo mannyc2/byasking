@@ -2,14 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { DateTime, Effect } from "effect"
 import { agentsOfGrants } from "../src/auth/grants.ts"
 import { agentOf } from "./support/agent.ts"
-import { makeTestApp, ORIGIN } from "./support/harness.ts"
+import { appForTest, ORIGIN } from "./support/harness.ts"
 
 const DAY = 86_400_000
 const START = 1_800_000_000_000
-const open: Array<ReturnType<typeof makeTestApp>> = []
 const setup = () => {
-  const app = makeTestApp()
-  open.push(app)
+  const app = appForTest()
   const ask = (headers: Record<string, string> = { cookie: "test_session=ada" }) => app.call("/api/agents", { headers })
   const agentsOf = async (user: string) => {
     const res = await ask({ cookie: `test_session=${user}` })
@@ -20,10 +18,7 @@ const setup = () => {
   }
   return { agent: agentOf(app), agentsOf, ask }
 }
-afterEach(async () => {
-  vi.useRealTimers()
-  await Promise.all(open.splice(0).map((app) => app.dispose()))
-})
+afterEach(() => void vi.useRealTimers())
 
 /** Moves the clock on, and leaves timers real. */
 const at = (time: number) => {

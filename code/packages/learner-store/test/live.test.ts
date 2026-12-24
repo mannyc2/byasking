@@ -21,6 +21,7 @@ import {
   Recorded,
   TestLearner
 } from "./support.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 const following = (courseId: CourseId | null): LiveAttachment => ({
   learnerId: LEARNER,
@@ -86,19 +87,15 @@ describe("deliver", () => {
     expect(concerns(following(GEOMETRY), job)).toBe(true)
   })
 
-  it.effect("skips sockets without an attachment, and one broken socket doesn't stop the rest", () =>
-    Effect.gen(function* () {
-      const broken = fakeSocket(following(ALGEBRA), true)
-      const stranger = fakeSocket(null)
-      const ok = fakeSocket(following(ALGEBRA))
-      const sent = yield* deliver([broken, stranger, ok], { _tag: "ProjectionChanged", courseId: ALGEBRA, seq: 1 })
-      expect(sent).toBe(1)
-      expect(ok.received.map((m) => JSON.parse(m))).toEqual([
-        { _tag: "ProjectionChanged", courseId: "algebra", seq: 1 }
-      ])
-      expect(stranger.received).toEqual([])
-    })
-  )
+  test("skips sockets without an attachment, and one broken socket doesn't stop the rest", function* () {
+    const broken = fakeSocket(following(ALGEBRA), true)
+    const stranger = fakeSocket(null)
+    const ok = fakeSocket(following(ALGEBRA))
+    const sent = yield* deliver([broken, stranger, ok], { _tag: "ProjectionChanged", courseId: ALGEBRA, seq: 1 })
+    expect(sent).toBe(1)
+    expect(ok.received.map((m) => JSON.parse(m))).toEqual([{ _tag: "ProjectionChanged", courseId: "algebra", seq: 1 }])
+    expect(stranger.received).toEqual([])
+  })
 })
 
 describe("LiveHub on the learner's object", () => {

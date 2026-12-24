@@ -1,16 +1,12 @@
 import * as Ios from "@tutor/design-system/native"
 import { type Link, type Signal, signalMeaning, type State } from "@tutor/design-system/options"
 import { Box, grid, Mark, Node, Row, Scene, SceneBody, Span, Stack, Text } from "@tutor/design-system/web"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { axis, defineExhibit } from "../core/define.ts"
 
-const allKinds: ReadonlyArray<Link | State> = ["link1", "link2", "link3", "agree", "conflict", "attention", "own"]
+const allKinds = ["link1", "link2", "link3", "agree", "conflict", "attention", "own"] as const
 
-const toSignal = (kind: string): Signal =>
-  kind === "link1" || kind === "link2" || kind === "link3"
-    ? { link: kind }
-    : kind === "agree" || kind === "conflict" || kind === "attention" || kind === "own"
-      ? { state: kind }
-      : { link: "link1" }
+const toSignal = (kind: Link | State): Signal =>
+  kind === "link1" || kind === "link2" || kind === "link3" ? { link: kind } : { state: kind }
 
 const tuiBadge: Record<Link | State, { readonly cls: string; readonly prefix: string }> = {
   link1: { cls: "g-tui-link1", prefix: "1" },
@@ -26,7 +22,6 @@ export const signalExhibit = defineExhibit({
   id: "signals",
   title: "Signals, Mark, and Node",
   group: "Primitives",
-  kind: "primitive",
   summary: "Every signal carries both a hue and a form so meaning survives colour blindness and greyscale.",
   code: [
     'Mark(h, { link: "link1" }).children("the first premise")',
@@ -39,26 +34,16 @@ export const signalExhibit = defineExhibit({
       defaultValue: "link1",
       options: allKinds.map((k) => ({ value: k, label: k }))
     },
-    {
-      key: "focusing",
-      label: "Scene focus",
-      defaultValue: "on",
-      options: [
-        { value: "on", label: "Focusing (dims others)" },
-        { value: "off", label: "Full brightness" }
-      ]
-    }
+    axis("focusing", "Scene focus", { on: "Focusing (dims others)", off: "Full brightness" })
   ],
-  states: [
-    { id: "default", label: "Signal only", description: "Node carries the chosen signal." },
-    { id: "selected", label: "Selected node", description: "2 px ink ring marks learner selection." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  states: {
+    default: ["Signal only", "Node carries the chosen signal."],
+    selected: ["Selected node", "2 px ink ring marks learner selection."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const kind = variantValue(ctx.variants, "kind", "link1")
-    const sig = toSignal(kind)
-    const focusing = variantValue(ctx.variants, "focusing", "on") === "on"
+    const sig = toSignal(ctx.option("kind", allKinds))
+    const focusing = ctx.variants["focusing"] === "on"
     const selected = ctx.state === "selected"
     return Stack(h, { gap: 4 }).children(
       Text(h, { role: "reading" }).children(
@@ -73,7 +58,7 @@ export const signalExhibit = defineExhibit({
               label: "You either know what you seek or you do not.",
               signal: sig,
               selected,
-              onPress: ctx.onSync({ state: selected ? "default" : "selected" })
+              onPress: ctx.to(selected ? "default" : "selected")
             }),
             Node(h, { label: "If you know it, you need not inquire.", dimmed: focusing })
           )
@@ -97,15 +82,14 @@ export const signalExhibit = defineExhibit({
               Node(h, {
                 label: "A premise on the stage",
                 signal: sig,
-                onPress: ctx.onSync({ variants: { ...ctx.variants, kind } })
+                onPress: ctx.pick("kind", kind)
               })
             )
           )
       })
     ),
   renderTerminal: (h, ctx) => {
-    const kind = variantValue(ctx.variants, "kind", "link1") as Link | State
-    const meta = tuiBadge[kind] ?? tuiBadge.link1
+    const meta = tuiBadge[ctx.option("kind", allKinds)]
     return h.div
       .class("g-tui-body")
       .children(
@@ -124,7 +108,7 @@ export const signalExhibit = defineExhibit({
       )
   },
   renderNative: (h, ctx) => {
-    const signal = toSignal(variantValue(ctx.variants, "kind", "link1"))
+    const signal = toSignal(ctx.option("kind", allKinds))
     const selected = ctx.state === "selected"
     return Ios.Stack(h, { gap: 4 }).children(
       Ios.Text(h, { role: "reading" }).children(
@@ -138,11 +122,11 @@ export const signalExhibit = defineExhibit({
             label: "You either know what you seek or you do not.",
             signal,
             selected,
-            onPress: ctx.onSync({ state: selected ? "default" : "selected" })
+            onPress: ctx.to(selected ? "default" : "selected")
           }),
           Ios.Node(h, {
             label: "If you know it, you need not inquire.",
-            dimmed: variantValue(ctx.variants, "focusing", "on") === "on"
+            dimmed: ctx.variants["focusing"] === "on"
           })
         )
       )

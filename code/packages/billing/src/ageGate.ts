@@ -3,14 +3,10 @@
  * and GDPR Article 8 as each member state set it. The answer is worked out from a birth month and dropped: only the
  * outcome, the country and the age it was held against are ever kept, for anyone.
  */
-import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import type { AgeAttestation, AgeDecision, AgeQuestion } from "@tutor/core/capabilities/billing"
 import type { LearnerId } from "@tutor/domain"
 import { BillingRepo } from "./db/repo.ts"
-
-/** An ISO 3166-1 alpha-2 code, or `EU` for someone in the Union whose member state isn't known. */
-export const CountryCode = Schema.String.check(
-  Schema.isPattern(/^[A-Z]{2}$/u, { message: "it isn't a two-letter country code such as US" })
-)
 
 /** GDPR's own age, where a member state set no lower one. Also ours for any country not listed. */
 export const DEFAULT_CONSENT_AGE = 16
@@ -59,27 +55,6 @@ export const consentAgeIn = (countryCode: string): number => {
   const code = ALIASES[countryCode] ?? countryCode
   return (Object.hasOwn(CONSENT_AGES, code) ? CONSENT_AGES[code] : undefined) ?? DEFAULT_CONSENT_AGE
 }
-
-/** What the gate asks. A year and a month are enough, so no day is ever asked for. */
-export const AgeQuestion = Schema.Struct({
-  birthYear: Schema.Int.check(Schema.isBetween({ minimum: 1900, maximum: 2200 })),
-  birthMonth: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
-  countryCode: CountryCode
-})
-export type AgeQuestion = typeof AgeQuestion.Type
-
-const held = { countryCode: CountryCode, consentAge: Schema.Int }
-export const AgeDecision = Schema.TaggedUnion({
-  /** Old enough to agree to their own account. */
-  Allowed: held,
-  /** A parent or guardian has to agree first. */
-  ParentalConsentRequired: held
-})
-export type AgeDecision = typeof AgeDecision.Type
-
-/** What is kept of an answer. */
-export const AgeAttestation = Schema.Struct({ decision: AgeDecision, decidedAt: Schema.DateTimeUtcFromString })
-export type AgeAttestation = typeof AgeAttestation.Type
 
 /**
  * Whether someone born in that month may agree for themselves now. Only the month is known, so a birthday counts from

@@ -1,6 +1,6 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Facts, Pressable, Stack, Text, Time } from "@tutor/design-system/tui"
-import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.tui.ts"
+import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.view.ts"
 import { DataList } from "../data-list/data-list.tui.ts"
 import { EmptyState } from "../page/page.tui.ts"
 import {
@@ -12,6 +12,7 @@ import {
   revokedWords,
   revokeGrant
 } from "./connected-agents.logic.ts"
+import { tuiKit } from "../kit/kit.tui.ts"
 
 export const ConnectedAgents = <M>(h: OpenTui.Tags<M>, o: ConnectedAgentsOptions<M>) => {
   if (o.grants.length === 0) return EmptyState(h, noAgents)
@@ -41,6 +42,6 @@ export const ConnectedAgents = <M>(h: OpenTui.Tags<M>, o: ConnectedAgentsOptions
         }
       })
     ),
-    ConfirmDialog(h, revokeGrant(o))
+    ConfirmDialog(tuiKit(h), revokeGrant(o))
   )
 }

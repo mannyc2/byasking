@@ -1,5 +1,5 @@
 /**
- * The landing page's own line drawings: the brand mark, and small 1.5 px icons for what the page lists. They're ink,
+ * The landing page's own line drawings: small 1.5 px icons for what the page lists. They're ink,
  * drawn with `currentColor`, so they take the text's colour in either theme and never carry a signal's hue.
  */
 import type { Html } from "effect/ui/html"
@@ -46,18 +46,4 @@ export const Glyph = <M>(h: Html.H<M>, name: GlyphName) =>
       ICONS[name].c.map(([cx, cy, r], i) =>
         h.circle.key(`c${i}`).attrs({ cx: String(cx), cy: String(cy), r: String(r) })
       )
-    )
-
-/**
- * The tutor's mark: the Meno's square with the square on its diagonal set across it, the figure the whole page
- * starts from. The first square is ink; the diagonal's square carries the first link hue, as it does on the stage.
- */
-export const BrandMark = <M>(h: Html.H<M>) =>
-  h.svg
-    .class("l-brand-mark")
-    .attrs({ viewBox: "0 0 32 32", "aria-hidden": "true" })
-    .children(
-      h.rect.class("l-brand-first").attrs({ x: "4", y: "4", width: "24", height: "24", rx: "2" }),
-      h.polygon.class("l-brand-tilted").attrs({ points: "16,4 28,16 16,28 4,16" }),
-      h.path.class("l-brand-diagonal").attr("d", "M4 16 16 4")
     )

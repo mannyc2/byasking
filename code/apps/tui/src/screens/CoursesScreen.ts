@@ -7,13 +7,13 @@ import { Section } from "@tutor/ui/tui"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema } from "effect/ui"
-import { notThereYet } from "../http.ts"
 import { ScreenKeys } from "../keys.ts"
-import { BrowseCatalogue, GetSharedCourse, ListCourses } from "../queries.ts"
-import { TuiRoute } from "../routes.ts"
-import { browserState, ownCards, ownMatching, results, sharedCard } from "../views/courses.ts"
-import { CopyCourse, StartOwnCourse } from "../writes.ts"
-import { Failure, isBroken, Loading, Screen } from "./parts.ts"
+import { TuiRoute, courseLinks } from "../routes.ts"
+import { browserState, ownCards, ownMatching, results, sharedCard } from "@tutor/client/courseCards"
+import { isBroken } from "@tutor/client/failures"
+import { Failure, Loading, Screen } from "./parts.ts"
+import { ListCourses } from "@tutor/client/reads"
+import { BrowseCatalogue, GetSharedCourse, CopyCourse, StartOwnCourse } from "@tutor/client/courses"
 
 const Message = UiSchema.TaggedEnum({
   PressedSearch: {},
@@ -36,10 +36,7 @@ const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
 const BROWSER = "browser"
 const formKey = (source: "blank" | "fromSharedLink") => `start:${source}`
 
-const failedWords = (status: number) =>
-  notThereYet(status)
-    ? "Courses can't be started here yet. Ask your agent to make one with you."
-    : "The course didn't start. Try again."
+const NOT_STARTED = "The course didn't start. Try again."
 
 /** The learner's courses, the shared ones anyone can start, and a way to start one of their own. */
 export const CoursesScreen = OpenTui.component({
@@ -79,7 +76,7 @@ export const CoursesScreen = OpenTui.component({
       if (start === undefined && goal === "") return $.model
       const started = Command.match({
         onSuccess: ({ courseId }: { readonly courseId: CourseId }) => Message.Started({ courseId }),
-        onFailure: ({ status }: { readonly status: number }) => Message.FailedStart({ reason: failedWords(status) })
+        onFailure: () => Message.FailedStart({ reason: NOT_STARTED })
       })
       return $.evolve({ state: StartCourseState.Creating() }).run(
         start === undefined
@@ -106,8 +103,8 @@ export const CoursesScreen = OpenTui.component({
     if (Option.isNone(read)) return Screen(h, "Courses", Loading(h, "Loading your courses.", 6))
     const own = read.value.courses
     const matching = ownMatching(own, typed)
-    const offered = start === undefined ? undefined : sharedCard(shared, own, start)
-    const found = results(catalogue, own)
+    const offered = start === undefined ? undefined : sharedCard(courseLinks, shared, own, start)
+    const found = results(courseLinks, catalogue, own)
     const startForm = (source: "blank" | "fromSharedLink") =>
       StartCourse(h, {
         key: formKey(source),
@@ -139,7 +136,9 @@ export const CoursesScreen = OpenTui.component({
           h,
           { title: "Your courses" },
           Stack(h, { gap: 4 }).children(
-            ownCards(matching).map(({ key, ...card }) => CourseCard(h, { ...card, layout: "row" }).key(key))
+            ownCards(courseLinks, matching).map(({ key, ...card }) =>
+              CourseCard(h, { ...card, layout: "row" }).key(key)
+            )
           )
         ).key("mine"),
       // Sections come and go as the learner types. With a key each, the field they type in stays the same one.

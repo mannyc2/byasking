@@ -23,9 +23,9 @@ interface Visit {
 /** What main.ts provides, with a Router in memory, a fake API behind the app's own HttpClient, and scripted sockets. */
 export const open = (url: string, { agents, answers = {}, dialled, email = "ada@example.com" }: Visit = {}) => {
   const usual = answersFor(email, agents)
-  const api = fakeApi((requested, method) => {
+  const api = fakeApi((requested, method, body) => {
     const special = answers[requested.pathname]
-    if (special !== undefined) return special(method)
+    if (special !== undefined) return special(method, body)
     const answer = usual(requested)
     answer.headers.set(BOOKMARK_HEADER, BOOKMARK)
     return answer

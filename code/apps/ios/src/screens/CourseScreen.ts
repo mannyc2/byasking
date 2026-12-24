@@ -13,11 +13,11 @@ import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { go, goBack } from "../navigation.ts"
-import { IosRoute } from "../routes.ts"
+import { courseMap } from "@tutor/client/skill"
+import { courseLinks, IosRoute } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
-import { GetCourse, ReadsLive } from "../services/queries.ts"
-import { courseMap, dueCount } from "./course/map.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
+import { GetCourse, ReadsLive } from "@tutor/client/reads"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
 type MapLayout = typeof MapLayout.Type
@@ -75,8 +75,9 @@ export const CourseScreen = Native.component({
             Failure(h, { cause, what: "this course", onRetry: CourseMessage.PressedRetry(), retrying: waiting })
           ),
         onSuccess: ({ value: course }) => {
-          const map = now === null ? undefined : courseMap(course, now)
-          const description = headerWords(course.nextSkill?.name, now === null ? 0 : dueCount(course, now))
+          const map = now === null ? undefined : courseMap(course, now, courseLinks.skill)
+          const due = map === undefined ? 0 : map.skills.filter(({ state }) => state === "due").length
+          const description = headerWords(course.nextSkill?.name, due)
           const picker = Segmented(h, {
             props: { segments: ["Map", "List"], selected: LAYOUTS.indexOf(model.layout) },
             onChange: ({ index }) => CourseMessage.PickedLayout({ layout: LAYOUTS[index] ?? "outline" })
@@ -105,9 +106,6 @@ export const CourseScreen = Native.component({
               title: course.title,
               ...(description === "" ? {} : { description }),
               viewer: "owner",
-              owner: "You",
-              visibility: "private",
-              version: course.version,
               onStart: CourseMessage.PressedStart()
             }),
             Section(h, { title: "Skills" }, skills)

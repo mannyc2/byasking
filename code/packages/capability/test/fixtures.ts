@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { HttpApiMiddleware, HttpApiSchema } from "effect/http-api"
 import { McpSchema } from "effect/ai"
 import { defineContract, EndpointScope, modelText, NoInput, toHttpApi, toToolkit } from "../src/index.ts"
@@ -62,6 +62,46 @@ export const dropNote = defineContract("drop_note", {
   mcp: { exposed: true, usesElicitation: true, visibleWhen: (screen: Screen) => screen.forms }
 })
 
+/** Its path names one field of its input, and its body carries the others. */
+export const renameNote = defineContract("rename_note", {
+  description: "Renames a note.",
+  scope: "tutor:write",
+  input: Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    at: Schema.optionalKey(Schema.DateTimeUtcFromMillis)
+  }),
+  output: Schema.Struct({ id: Schema.String, title: Schema.String }).pipe(HttpApiSchema.status(201)),
+  errors: [Missing.pipe(HttpApiSchema.status(404))],
+  annotations: { title: "Rename a note", readOnly: false },
+  dependencies: [],
+  http: { method: "PATCH", path: "/notes/:id" }
+})
+
+/** Answers with nothing but a status. */
+export const forgetNote = defineContract("forget_note", {
+  description: "Forgets a note.",
+  scope: "tutor:write",
+  input: Schema.Struct({ id: Schema.String, quietly: Schema.optional(Schema.Boolean) }),
+  output: HttpApiSchema.NoContent,
+  errors: [Missing.pipe(HttpApiSchema.status(404))],
+  annotations: { title: "Forget a note", readOnly: false },
+  dependencies: [],
+  http: { method: "DELETE", path: "/notes/:id" }
+})
+
+/** Answers with events, one at a time. */
+export const followNote = defineContract("follow_note", {
+  description: "Each word of a note as it comes.",
+  scope: "tutor:write",
+  input: Schema.Struct({ id: Schema.String, words: Schema.Int }),
+  output: HttpApiSchema.StreamSse({ data: Schema.Struct({ word: Schema.String, at: Schema.DateTimeUtcFromMillis }) }),
+  errors: [Missing.pipe(HttpApiSchema.status(404))],
+  annotations: { title: "Follow a note", readOnly: true },
+  dependencies: [Caller],
+  http: { method: "POST", path: "/notes/:id/follow" }
+})
+
 /** Fills a group the tests say nothing about. */
 const filler = <const Name extends string>(name: Name) =>
   defineContract(name, {
@@ -74,7 +114,7 @@ const filler = <const Name extends string>(name: Name) =>
     dependencies: [],
     http: { method: "POST", path: `/${name}` }
   })
-const [write, transcripts] = [filler("write"), filler("transcripts")]
+const transcripts = filler("transcripts")
 
 export const countJobs = defineContract("count_jobs", {
   description: "How many jobs there are.",
@@ -122,14 +162,47 @@ export class Authorize extends HttpApiMiddleware.Service<Authorize, { requires: 
   )
 }
 
+/** Whoever the request says it's from, before anyone has checked. */
+export class Claimed extends Context.Service<Claimed, { readonly name: string }>()(
+  "@tutor/capability/test/fixtures/Claimed"
+) {}
+export class SignedIn extends HttpApiMiddleware.Service<SignedIn, { provides: Caller; requires: Claimed }>()(
+  "test/SignedIn"
+) {
+  static readonly layer = Layer.succeed(SignedIn, (answer) =>
+    Claimed.use((claimed) => Effect.provideService(answer, Caller, claimed))
+  )
+}
+export class Visitor extends HttpApiMiddleware.Service<Visitor>()("test/Visitor") {
+  static readonly layer = Layer.succeed(Visitor, (answer) => answer)
+}
+
+/** Needs nobody signed in, so nothing gives it a caller. */
+export const greet = defineContract("greet", {
+  description: "Says hello.",
+  scope: "tutor:read",
+  input: NoInput,
+  output: Schema.Struct({ hello: Schema.String }),
+  errors: [],
+  annotations: { title: "Greet", readOnly: true },
+  dependencies: [],
+  http: { method: "GET", path: "/hello" }
+})
+
 export const groups = {
+  open: [greet],
   read: [readNote, searchNotes],
-  write: [write],
+  write: [renameNote, forgetNote, followNote],
   manage: [dropNote],
   jobs: [countJobs],
   transcripts: [transcripts]
 } as const
-export const Api = toHttpApi(groups, { decodeErrors: DecodeErrors, authorize: Authorize })
+export const Api = toHttpApi(groups, {
+  decodeErrors: DecodeErrors,
+  authorize: Authorize,
+  signedIn: SignedIn,
+  visitor: Visitor
+})
 export const Tools = toToolkit([readNote, dropNote, countJobs])
 
 export const ReadNote = readNote.layer(({ id }) =>
@@ -148,10 +221,25 @@ export const DropNote = dropNote.layer(({ id }) =>
 )
 const nothing = () => Effect.succeed({})
 export const Notes = Layer.mergeAll(
+  greet.layer(() => Effect.succeed({ hello: "anyone" })),
   ReadNote,
   SearchNotes,
   DropNote,
-  write.layer(nothing),
+  renameNote.layer(({ id, title }) =>
+    id === "gone" ? Effect.fail(new Missing({ id })) : Effect.succeed({ id, title })
+  ),
+  forgetNote.layer(({ id }) => (id === "gone" ? Effect.fail(new Missing({ id })) : Effect.void)),
+  followNote.layer(({ id, words }) =>
+    Effect.gen(function* () {
+      if (id === "gone") return yield* new Missing({ id })
+      const at = yield* DateTime.now
+      return Stream.range(1, words).pipe(
+        // Read as the stream runs, after the handler has answered.
+        Stream.mapEffect((n) => Effect.map(Caller, ({ name }) => ({ word: `${name} ${n}`, at }))),
+        Stream.provideContext(yield* Effect.context<Caller>())
+      )
+    })
+  ),
   countJobs.layer(() => Effect.succeed({ jobs: 3 })),
   transcripts.layer(nothing)
 )

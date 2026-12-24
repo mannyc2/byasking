@@ -2,7 +2,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Schema } from "effect"
 import { CourseList } from "@tutor/core/capabilities/courses"
 import { DueReviews } from "@tutor/core/views"
-import { reviewsOf, startsOn } from "../src/pages/Today.logic.ts"
+import { reviewsOf } from "@tutor/client/today"
+import { courseLinks } from "../src/routes.ts"
 import { courses, dueReviews } from "./support/api.ts"
 
 const now = DateTime.makeZonedUnsafe("2026-12-19T09:00:00Z", { timeZone: "Europe/Athens" })
@@ -23,7 +24,7 @@ const dueOf = (count: number, overdue: number) =>
     }))
   })
 const counts = (list: CourseList, due: DueReviews) => {
-  const { due: all, overdue } = reviewsOf(list, due, now)
+  const { due: all, overdue } = reviewsOf(courseLinks, list, due, now, true)
   return { due: all, overdue }
 }
 
@@ -42,10 +43,5 @@ describe("what's due", () => {
 
   it("gives no number for overdue when some that didn't fit may be overdue too", () => {
     expect(counts(listOf(100, 50), dueOf(100, 100))).toEqual({ due: 150, overdue: 0 })
-  })
-
-  it("starts with the oldest review's course, and else with the course taught last", () => {
-    expect(startsOn(listOf(1, 1), dueOf(1, 0))).toBe("geometry")
-    expect(startsOn(listOf(0, 0), dueOf(0, 0))).toBe("logic")
   })
 })

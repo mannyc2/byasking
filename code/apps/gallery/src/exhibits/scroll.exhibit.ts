@@ -1,7 +1,7 @@
 import * as Ios from "@tutor/design-system/native"
 import type { ScrollOptions } from "@tutor/design-system/options"
 import { Scroll, Stack, Text } from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 
 const passage = [
   "Meno asks how he can look for a thing when he doesn't know what it is.",
@@ -13,31 +13,21 @@ const passage = [
   "Nobody told him the answer. He was only asked."
 ]
 
-const scroll = (ctx: RenderContext<unknown>): ScrollOptions & { readonly axis: "down" | "across" } => ({
+const scroll = (ctx: Ctx): ScrollOptions & { readonly axis: "down" | "across" } => ({
   label: "The story so far",
-  axis: variantValue(ctx.variants, "axis", "down") === "across" ? "across" : "down"
+  axis: ctx.option("axis", ["down", "across"])
 })
 
 export const scrollExhibit = defineExhibit({
   id: "scroll",
   title: "Scroll",
   group: "Primitives",
-  kind: "primitive",
   summary: "Content that scrolls inside the page. It has a name and takes focus, so the keyboard can reach its end.",
   code: ['Scroll(h, { label: "The story so far" }).children(...)', 'Scroll(h, { label: "Steps", axis: "across" })'],
-  variants: [
-    {
-      key: "axis",
-      label: "Scrolls",
-      defaultValue: "down",
-      options: [
-        { value: "down", label: "Down" },
-        { value: "across", label: "Across" }
-      ]
-    }
-  ],
-  states: [{ id: "more", label: "More than fits", description: "Press Tab to stop on it, then use the arrow keys." }],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  variants: [axis("axis", "Scrolls", { down: "Down", across: "Across" })],
+  states: {
+    more: ["More than fits", "Press Tab to stop on it, then use the arrow keys."]
+  },
   defaultViewport: "phone",
   renderWeb: (h, ctx) => {
     const shown = scroll(ctx)

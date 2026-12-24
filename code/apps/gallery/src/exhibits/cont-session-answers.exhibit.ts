@@ -1,10 +1,9 @@
 /** Answers that are picked and not typed. */
-import type { Confidence } from "@tutor/domain"
-import type { ChoiceAnswerOptions, ChoiceAnswerState, ConfidencePickerOptions } from "@tutor/ui/session-stage/logic"
+import type { ChoiceAnswerOptions, ChoiceAnswerState } from "@tutor/ui/session-stage/logic"
 import * as Ios from "@tutor/ui/session-stage/native"
 import { ChoiceAnswer, ConfidencePicker } from "@tutor/ui/session-stage/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
-import { SESSION_SURFACES } from "./cont-session-samples.exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 
 const choices = [
   { value: "taught", label: "He was taught it", detail: "Socrates told him the answer" },
@@ -19,91 +18,57 @@ const answerState = (state: string, value: string): ChoiceAnswerState =>
       ? { _tag: "Submitted", value }
       : { _tag: "Idle" }
 
-export const choiceSample = <M>(ctx: RenderContext<M>): ChoiceAnswerOptions<M> => ({
-  key: `choice:${ctx.instance}`,
+export const choiceSample = (ctx: Ctx): ChoiceAnswerOptions<Sync> => ({
+  key: ctx.key("choice"),
   label: "How did the boy come to know it?",
-  form: variantValue(ctx.variants, "form", "onStage") === "list" ? "list" : "onStage",
+  form: ctx.option("form", ["onStage", "list"]),
   choices,
-  state: answerState(ctx.state, variantValue(ctx.variants, "picked", "recalled")),
+  state: answerState(ctx.state, ctx.variants["picked"] ?? "recalled"),
   onPick: (value) => ctx.onSync({ state: "picked", variants: { ...ctx.variants, picked: value } }),
-  onSubmit: ctx.onSync({ state: "submitted" })
+  onSubmit: ctx.to("submitted")
 })
 
 export const choiceAnswerExhibit = defineExhibit({
   id: "choice-answer",
   title: "Choice answer",
   group: "Session",
-  kind: "component",
   summary: "A few answers to pick from, as parts of the stage or as a list. Once sent, the pick is the learner's own.",
   code: [
     'ChoiceAnswer(h, { key: "choice", label, form: "onStage", choices, state: { _tag: "Idle" }, onPick, onSubmit })'
   ],
   variants: [
-    {
-      key: "form",
-      label: "Form",
-      defaultValue: "onStage",
-      options: [
-        { value: "onStage", label: "On the stage" },
-        { value: "list", label: "List" }
-      ]
-    },
-    {
-      key: "picked",
-      label: "Pick",
-      defaultValue: "recalled",
-      options: choices.map(({ label, value }) => ({ value, label }))
-    }
+    axis("form", "Form", { onStage: "On the stage", list: "List" }),
+    axis("picked", "Pick", choices, "recalled")
   ],
-  states: [
-    { id: "idle", label: "Idle", description: "Nothing is picked, so there's nothing to send." },
-    { id: "picked", label: "Picked", description: "An ink ring, and Send is ready." },
-    { id: "submitted", label: "Submitted", description: "Dashed, and the others step back." }
-  ],
-  surfaces: SESSION_SURFACES,
+  states: {
+    idle: ["Idle", "Nothing is picked, so there's nothing to send."],
+    picked: ["Picked", "An ink ring, and Send is ready."],
+    submitted: ["Submitted", "Dashed, and the others step back."]
+  },
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => ChoiceAnswer(h, choiceSample(ctx)),
-  renderNative: (h, ctx) => Ios.ChoiceAnswer(h, choiceSample(ctx))
-})
-
-const toConfidence = (value: string): Confidence => (value === "low" || value === "high" ? value : "medium")
-
-const confidenceSample = <M>(ctx: RenderContext<M>): ConfidencePickerOptions<M> => ({
-  key: `confidence:${ctx.instance}`,
-  state:
-    ctx.state === "picked"
-      ? { _tag: "Picked", confidence: toConfidence(variantValue(ctx.variants, "confidence", "medium")) }
-      : { _tag: "Asking" },
-  onPick: (confidence) => ctx.onSync({ state: "picked", variants: { ...ctx.variants, confidence } }),
-  onSkip: ctx.state === "required" ? undefined : ctx.onSync({ state: "asking" })
+  ...drawn(ChoiceAnswer<Sync>, Ios.ChoiceAnswer, choiceSample)
 })
 
 export const confidencePickerExhibit = defineExhibit({
   id: "confidence-picker",
   title: "Confidence picker",
   group: "Session",
-  kind: "component",
   summary: "How sure the learner is, asked before they hear whether they're right.",
   code: ['ConfidencePicker(h, { key: "confidence", state: { _tag: "Asking" }, onPick, onSkip })'],
-  variants: [
-    {
-      key: "confidence",
-      label: "Confidence",
-      defaultValue: "medium",
-      options: [
-        { value: "low", label: "Low" },
-        { value: "medium", label: "Medium" },
-        { value: "high", label: "High" }
-      ]
-    }
-  ],
-  states: [
-    { id: "asking", label: "Asking", description: "It can be skipped." },
-    { id: "picked", label: "Picked", description: "There's nothing left to skip." },
-    { id: "required", label: "No skip", description: "For a check that needs it." }
-  ],
-  surfaces: SESSION_SURFACES,
+  variants: [axis("confidence", "Confidence", { low: "Low", medium: "Medium", high: "High" }, "medium")],
+  states: {
+    asking: ["Asking", "It can be skipped."],
+    picked: ["Picked", "There's nothing left to skip."],
+    required: ["No skip", "For a check that needs it."]
+  },
   defaultViewport: "mcp",
-  renderWeb: (h, ctx) => ConfidencePicker(h, confidenceSample(ctx)),
-  renderNative: (h, ctx) => Ios.ConfidencePicker(h, confidenceSample(ctx))
+  ...drawn(ConfidencePicker<Sync>, Ios.ConfidencePicker, (ctx) => ({
+    key: ctx.key("confidence"),
+    state:
+      ctx.state === "picked"
+        ? { _tag: "Picked" as const, confidence: ctx.option("confidence", ["medium", "low", "high"]) }
+        : { _tag: "Asking" as const },
+    onPick: (confidence) => ctx.onSync({ state: "picked", variants: { ...ctx.variants, confidence } }),
+    onSkip: ctx.state === "required" ? undefined : ctx.to("asking")
+  }))
 })

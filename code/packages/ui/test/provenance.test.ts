@@ -1,14 +1,11 @@
-import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Agent } from "@tutor/domain"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { Html } from "effect/ui/html"
-import { HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime } from "effect"
+import { Locator } from "effect/ui/testing"
 import { agentInside, agentNames, makerName, type ProvenanceOptions } from "../src/logic.ts"
 import * as native from "../src/native.ts"
 import * as web from "../src/web.ts"
+import { itOnPhone, itOnWeb, onPhone, onWeb } from "./support/hosts.ts"
 
 const now = DateTime.makeZonedUnsafe("2026-12-19T10:00:00Z", { timeZone: "Europe/London" })
 const made = (o: Partial<ProvenanceOptions>): ProvenanceOptions => ({
@@ -17,7 +14,6 @@ const made = (o: Partial<ProvenanceOptions>): ProvenanceOptions => ({
   now,
   ...o
 })
-const page = { name: "Page", model: Schema.Null, message: Schema.Never }
 
 describe("agents' names", () => {
   it("has one for every agent", () => {
@@ -50,36 +46,19 @@ describe("agents' names", () => {
 })
 
 describe("Provenance", () => {
-  it.effect("says who made it and when on the web, and where from only when known", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(
-        Html.component(page).make({
-          init: () => null,
-          update: ($) => $.model,
-          view: (h) =>
-            h.div.children(web.Provenance(h, made({ from: "Meno 82b" })), web.Provenance(h, made({ by: "learner" })))
-        }),
-        {}
-      )
-      yield* play.expect(Locator.text("Made by")).toHaveCount(2)
-      yield* play.expect(Locator.text("From")).toHaveCount(1)
-      yield* play.expect(Locator.text("Meno 82b")).toExist()
-      yield* play.expect(Locator.text("You")).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("says who made it and when on the web, and where from only when known", function* () {
+    const play = yield* onWeb((h) =>
+      h.div.children(web.Provenance(h, made({ from: "Meno 82b" })), web.Provenance(h, made({ by: "learner" })))
+    )
+    yield* play.expect(Locator.text("Made by")).toHaveCount(2)
+    yield* play.expect(Locator.text("From")).toHaveCount(1)
+    yield* play.expect(Locator.text("Meno 82b")).toExist()
+    yield* play.expect(Locator.text("You")).toExist()
+  })
 
-  it.effect("says the same on iOS", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        Native.component(page).make({
-          init: () => null,
-          update: ($) => $.model,
-          view: (h) => h.view.children(native.Provenance(h, made({ by: "hosted" })))
-        }),
-        {}
-      )
-      yield* play.expect(Locator.text("The hosted tutor")).toExist()
-      yield* play.expect(Locator.text("From")).toHaveCount(0)
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios"))))
-  )
+  itOnPhone("says the same on iOS", function* () {
+    const play = yield* onPhone((h) => native.Provenance(h, made({ by: "hosted" })))
+    yield* play.expect(Locator.text("The hosted tutor")).toExist()
+    yield* play.expect(Locator.text("From")).toHaveCount(0)
+  })
 })

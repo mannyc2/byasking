@@ -1,4 +1,5 @@
-import { ErrorReporter, Schema } from "effect"
+import { Schema } from "effect"
+import { Refusal } from "@tutor/domain"
 
 // What the hosted agent can refuse. Each message reads `<what>. <why>. Fix: <step>`, and none is reported as a fault:
 // they are answers the learner or the page can act on. Who pays is billing's to say, so its refusals are billing's own.
@@ -16,23 +17,17 @@ const gradeWords: Record<GradeProblem, string> = {
 }
 
 /** The Decision grader gave no rating, so no check was recorded: nothing is ever recorded on a guess. */
-export class GradeUnavailable extends Schema.TaggedError<GradeUnavailable, { readonly brand: unique symbol }>()(
+export class GradeUnavailable extends Refusal<GradeUnavailable, { readonly brand: unique symbol }>()(
   "GradeUnavailable",
-  { problem: GradeProblem }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The answer wasn't graded: ${gradeWords[this.problem]}. No check was recorded. Fix: ask the learner the question again.`
-  }
-}
+  { problem: GradeProblem },
+  ({ problem }) =>
+    `The answer wasn't graded: ${gradeWords[problem]}. No check was recorded. Fix: ask the learner the question again.`
+) {}
 
 /** A beat our model wrote broke the stage's rules, so it isn't shown. */
-export class BeatRejected extends Schema.TaggedError<BeatRejected, { readonly brand: unique symbol }>()(
+export class BeatRejected extends Refusal<BeatRejected, { readonly brand: unique symbol }>()(
   "BeatRejected",
-  { problems: Schema.Array(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The beat wasn't shown: ${this.problems.join("; ")}. Scenes are our own drawings in plain text, with at most three link hues. Fix: write the beat again within those rules.`
-  }
-}
+  { problems: Schema.Array(Schema.String) },
+  ({ problems }) =>
+    `The beat wasn't shown: ${problems.join("; ")}. Scenes are our own drawings in plain text, with at most three link hues. Fix: write the beat again within those rules.`
+) {}

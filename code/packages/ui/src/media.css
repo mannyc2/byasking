@@ -120,9 +120,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .u-morph-step {
   min-width: 36px;
@@ -150,7 +147,7 @@
   font-weight: 700;
   background: var(--n-action);
   border: 2px solid var(--n-action);
-  box-shadow: var(--sh-shine), var(--sh-xs);
+  box-shadow: var(--sh-xs);
 }
 .u-morph-step:focus-visible {
   outline: 2px solid var(--n-focus);
@@ -271,11 +268,9 @@
   background: var(--n-surface);
   border: 1px solid var(--n-line);
   border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-sm);
+  box-shadow: var(--sh-sm);
 }
 .u-narration-controls .p-press[data-icon-only]:not([data-emphasis="bare"]) {
-  --shine: var(--sh-shine);
-  --rise: var(--sh-sm);
   color: var(--n-on-action);
   background: var(--n-action);
   border-color: color-mix(in srgb, var(--n-action) 82%, #000);

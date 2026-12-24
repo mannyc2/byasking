@@ -1,17 +1,8 @@
-import { Context, DateTime, Effect, Schema } from "effect"
+import { Context, Effect, Schema, Struct } from "effect"
 import { defineContract, modelText } from "@tutor/capability"
-import { type CheckRecordedView, CheckRecordedView as View, Declared, LearnerStore, writeRefusals } from "@tutor/core"
-import {
-  CheckKind,
-  Confidence,
-  type CourseId,
-  EventId,
-  HintCount,
-  Level,
-  SessionHandle,
-  SkillId,
-  UnknownSkill
-} from "@tutor/domain"
+import { CheckRecordedView, Declared, LearnerStore, RecordCheck, writeRefusals } from "@tutor/core"
+import { recordedText } from "@tutor/core/capabilities/checks"
+import { type CourseId, UnknownSkill } from "@tutor/domain"
 import { BudgetExhausted, GradeUnavailable, NotEntitled } from "./errors.ts"
 import { DecisionGrader, toGrade } from "./grader.ts"
 import { UsageMeter } from "./usage.ts"
@@ -22,32 +13,14 @@ export class CurrentExchange extends Context.Service<
   { readonly courseId: CourseId; readonly answer: string }
 >()("@tutor/agent/recordAnswer/CurrentExchange") {}
 
+/** A check without its grade, which our own grader gives. */
 export const RecordAnswer = Schema.Struct({
-  eventId: EventId,
-  sessionId: SessionHandle,
-  skillId: SkillId,
-  kind: CheckKind,
-  prompted: Schema.Boolean,
-  hintCount: HintCount,
-  targetLevel: Level,
-  confidence: Schema.optional(Confidence),
-  timeZone: Schema.optional(Schema.String.check(Schema.isMaxLength(64))),
+  ...Struct.omit(RecordCheck.fields, ["outcome", "misconceptions", "resolvedMisconceptions"]),
   question: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)).annotate({
     description: "The question the learner's last message answers, as you asked it. Read for grading, never stored."
   })
 })
 export type RecordAnswer = typeof RecordAnswer.Type
-
-const recorded = ({ dueAt, level, misconceptions, missing, raiseEligible }: CheckRecordedView) =>
-  [
-    `Graded and recorded. Level ${level}.`,
-    raiseEligible && `Level ${level + 1} is earned: call request_level_change.`,
-    missing.length > 0 && `For level ${level + 1}: ${missing.join("; ")}.`,
-    dueAt !== null && `Next review ${DateTime.formatIso(dueAt)}.`,
-    misconceptions.length > 0 && `Open misconceptions: ${misconceptions.join(", ")}.`
-  ]
-    .filter((line) => line !== false)
-    .join(" ")
 
 /**
  * `record_check` for the hosted agent. The agent says which skill the answer was for and how it was asked; our
@@ -61,7 +34,7 @@ export const recordAnswer = defineContract("record_answer", {
     "the outcome and any misconception codes. Neither text is stored. If it fails with GradeUnavailable, ask again.",
   scope: "tutor:write",
   input: RecordAnswer,
-  output: View,
+  output: CheckRecordedView,
   errors: [
     Declared.SessionClosed,
     Declared.UnknownCourse,
@@ -74,7 +47,7 @@ export const recordAnswer = defineContract("record_answer", {
   ],
   annotations: { title: "Grade and record an answer", readOnly: false, destructive: false, idempotent: true },
   dependencies: [LearnerStore, CurrentExchange],
-  mcp: { exposed: true, toModelOutput: (view) => modelText(recorded(view)) }
+  mcp: { exposed: true, toModelOutput: (view) => modelText(recordedText(view, "Graded and recorded.")) }
 })
 
 /**

@@ -20,6 +20,7 @@ const roleAttributes = {
   label: attribute.bold,
   small: attribute.none,
   code: attribute.none,
+  display: attribute.bold,
   title: attribute.bold,
   heading: attribute.bold,
   subheading: attribute.bold

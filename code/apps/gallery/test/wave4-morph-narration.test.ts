@@ -8,15 +8,7 @@ import { defaultState, defaultVariants, type Exhibit, ExhibitMeta } from "../src
 import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
 import { codeMorphExhibit, narrationBarExhibit } from "../src/exhibits/wave4-morph-narration.exhibit.ts"
 import { ExhibitPage } from "../src/frame/ExhibitPage.ts"
-
-/** Decision 14: two values never share a line with a mark between them. */
-const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
-/** What someone reads, without the code: a minus sign there is a minus sign. */
-const prose = (node: Locator.Node): string => {
-  if (node.text !== undefined) return node.text
-  if (node.tag === "code" || node.tag === "pre") return ""
-  return (node.children ?? []).map(prose).join("")
-}
+import { combinations, proseOf, SEPARATOR } from "./support.ts"
 
 const TestLive = Layer.merge(TestHost.layer(), TestMediaQueries.layer)
 
@@ -33,12 +25,6 @@ const draw = (exhibit: Exhibit, shown: Partial<PageProps> = {}) =>
     variants: { ...defaultVariants(exhibit), ...shown.variants }
   })
 
-/** Every way to pick one option from each variant. */
-const combinations = ({ variants }: Exhibit) =>
-  variants.reduce<ReadonlyArray<Readonly<Record<string, string>>>>(
-    (all, { key, options }) => all.flatMap((picked) => options.map(({ value }) => ({ ...picked, [key]: value }))),
-    [{}]
-  )
 const named = (name: string) => HtmlLocator.role("button", { name })
 const said = (state: string) => Locator.className("p-word").pipe(Locator.and(Locator.attr("data-state", state)))
 
@@ -73,7 +59,7 @@ describe.each([
           const { root } = yield* draw(exhibit, { ...shown, surface, theme })
           const where = JSON.stringify(shown)
           expect(root.text(), where).not.toContain("This exhibit has no")
-          expect(prose(root.container), where).not.toMatch(SEPARATOR)
+          expect(proseOf(root.container), where).not.toMatch(SEPARATOR)
           expect(root.text().length, where).toBeGreaterThan(40)
         }).pipe(Effect.scoped, Effect.provide(TestLive)),
       { discard: true }

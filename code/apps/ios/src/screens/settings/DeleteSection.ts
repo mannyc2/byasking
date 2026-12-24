@@ -1,58 +1,26 @@
 /**
  * Deleting the account. iOS asks first, in its own alert, with what goes and
- * until when it can be cancelled. Once it's scheduled the learner stays
+ * until when it can be cancelled, and a sign-in that's too old is renewed
+ * with a code first. Once it's scheduled the learner stays
  * signed in, as on the web: this section says the day it goes, with Cancel
  * deletion until then.
  */
 import { Native } from "@effect/ui-native"
 import { Alert } from "@effect/ui-native/kit"
+import { DeleteMessage, deleteLogic, deleteParts } from "@tutor/client/settingsDelete"
+import { DELETION_GRACE_DAYS } from "@tutor/core/capabilities/account"
 import { Text } from "@tutor/design-system/native"
 import { timeWords } from "@tutor/design-system/options"
-import { consequences, type DeleteAccountState } from "@tutor/ui/account/logic"
-import { DeleteAccount as DeleteAccountView } from "@tutor/ui/account/native"
-import { DateTime, Effect, Layer, Result, Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
-import { GetMe } from "../../services/queries.ts"
-import { DeleteAccount, SettingsLive, UndoDelete } from "../../services/settings.ts"
-import { type AccountStatus, GetAccountStatus } from "../../services/settingsApi.ts"
-import { RequestLink } from "../../services/signIn.ts"
-import { failedWords, Loaded, needsFreshSignIn } from "./common.ts"
-
-/** Days between confirming and the account being gone, as the API Worker waits them. */
-const GRACE_DAYS = 7
-
-const ReadAgain = Command.make("ReadAccountAgain", {}, () =>
-  Effect.as(Effect.all([GetAccountStatus.invalidate(), GetMe.invalidate()]), Component.noop)
-)
-
-const StepUp = Schema.TaggedUnion({ Idle: {}, Sending: {}, Sent: {}, Failed: { message: Schema.String } })
-
-const DeleteMessage = UiSchema.TaggedEnum({
-  PressedDelete: {},
-  Answered: { confirmed: Schema.Boolean },
-  Scheduled: {},
-  Refused: { status: Schema.Int },
-  PressedSendLink: {},
-  LinkSent: { stepUp: StepUp },
-  PressedCancel: {},
-  PressedUndo: {},
-  Undone: {},
-  PressedRetry: {}
-})
-
-/** What the section shows over what the server says, while the learner is acting on it. */
-const Local = Schema.TaggedUnion({
-  Server: {},
-  Deleting: {},
-  StepUp: { stepUp: StepUp },
-  Undone: {},
-  Failed: { message: Schema.String }
-})
-type Local = typeof Local.Type
+import { consequences } from "@tutor/ui/account/logic"
+import { DeleteAccount } from "@tutor/ui/account/native"
+import { GetMe } from "@tutor/client/reads"
+import { DateTime, Layer, Result } from "effect"
+import { Command, Component } from "effect/ui"
+import { SettingsLive } from "../../services/settings.ts"
+import { FreshSignIn, host, Loaded } from "./common.ts"
 
 const alertMessage = (now: DateTime.Zoned) => {
-  const lastDay = timeWords({ at: DateTime.add(now, { days: GRACE_DAYS }), now, form: "date" })
+  const lastDay = timeWords({ at: DateTime.add(now, { days: DELETION_GRACE_DAYS }), now, form: "date" })
   return `${consequences.join(". ")}. You can cancel here until ${lastDay}.`
 }
 
@@ -64,114 +32,38 @@ const confirm = (now: DateTime.Zoned) =>
       { id: "cancel", text: "Cancel", style: "cancel" },
       { id: "delete", text: "Delete account", style: "destructive" }
     ]
-  }).pipe(Command.map((pressed) => DeleteMessage.Answered({ confirmed: Result.getOrUndefined(pressed) === "delete" })))
+  }).pipe(
+    Command.map((pressed) =>
+      Result.getOrUndefined(pressed) === "delete" ? DeleteMessage.PressedConfirm() : DeleteMessage.PressedCancel()
+    )
+  )
 
-const stateOf = (local: Local, { deleteAfter, status }: AccountStatus, now: DateTime.Zoned): DeleteAccountState => {
-  switch (local._tag) {
-    case "StepUp":
-      return { _tag: "StepUpRequired", stepUp: local.stepUp }
-    case "Undone":
-      return { _tag: "Undone" }
-    default:
-      return status === "deleting" ? { _tag: "Scheduled", purgeAt: deleteAfter ?? now } : { _tag: "Idle" }
-  }
-}
-
-export const DeleteSection = Native.component({
-  name: "DeleteSection",
-  props: Schema.Struct({ now: Schema.DateTimeZoned }),
-  model: Local,
-  message: DeleteMessage,
-  queries: {
-    status: { query: GetAccountStatus, args: () => ({}) },
-    me: { query: GetMe, args: () => ({}) }
-  }
-})
+export const DeleteSection = Native.component(deleteLogic(host))
   .make({
-    init: () => Local.cases.Server.make({}),
-    update: {
-      PressedDelete: ($) => ($.model._tag === "Deleting" ? $.model : $.run(confirm($.props.now))),
-      Answered: ($, { confirmed }) =>
-        confirmed
-          ? $.set(Local.cases.Deleting.make({})).run(
-              DeleteAccount.make().pipe(
-                Command.match({
-                  onSuccess: () => DeleteMessage.Scheduled(),
-                  onFailure: ({ status }) => DeleteMessage.Refused({ status })
-                })
-              )
-            )
-          : $.model,
-      // Scheduled: the server's status says until when, and Cancel deletion stands in for Delete.
-      Scheduled: () => Local.cases.Server.make({}),
-      Refused: ($, { status }) =>
-        needsFreshSignIn(status)
-          ? Local.cases.StepUp.make({ stepUp: StepUp.cases.Idle.make({}) })
-          : Local.cases.Failed.make({ message: failedWords(status, "Deleting your account") }),
-      PressedSendLink: ($) => {
-        const { me } = $.queries
-        if (!AsyncResult.isSuccess(me) || me.value.email === null) return $.model
-        return $.set(Local.cases.StepUp.make({ stepUp: StepUp.cases.Sending.make({}) })).run(
-          RequestLink.make({ email: me.value.email }).pipe(
-            Command.map((outcome) =>
-              DeleteMessage.LinkSent({
-                stepUp:
-                  outcome._tag === "Sent"
-                    ? StepUp.cases.Sent.make({})
-                    : StepUp.cases.Failed.make({
-                        message: outcome._tag === "Failed" ? outcome.message : "Wait a minute, then send another."
-                      })
-              })
-            )
-          )
-        )
-      },
-      LinkSent: ($, { stepUp }) => Local.cases.StepUp.make({ stepUp }),
-      PressedCancel: () => Local.cases.Server.make({}),
-      PressedUndo: ($) =>
-        $.run(
-          UndoDelete.make().pipe(
-            Command.match({
-              onSuccess: () => DeleteMessage.Undone(),
-              onFailure: ({ status }) => DeleteMessage.Refused({ status })
-            })
-          )
-        ),
-      Undone: () => Local.cases.Undone.make({}),
-      PressedRetry: ($) => $.run(ReadAgain.make())
-    },
-    view: (h, local) => {
-      const { me, status } = h.queries
-      const { now } = h.props
+    update: { PressedDelete: ($) => ($.model.working ? $.model : $.run(confirm($.props.now))) },
+    view: (h, model) => {
+      // Either way it's back to the start: a fresh sign-in doesn't delete anything until the learner asks again.
+      const back = DeleteMessage.PressedCancel()
+      if (model.step._tag === "StepUpRequired") {
+        return FreshSignIn(h, { doing: "Deleting your account", onSignedIn: back, onCancel: back })
+      }
       return Loaded(
         h,
-        status,
-        {
-          what: "your account",
-          tab: "delete",
-          onRetry: DeleteMessage.PressedRetry(),
-          missing: "Deleting your account"
-        },
-        (account) =>
-          h.view.children(
-            DeleteAccountView(h, {
-              key: "delete",
-              now,
-              state: stateOf(local, account, now),
-              email: AsyncResult.isSuccess(me) ? (me.value.email ?? "") : "",
-              graceDays: GRACE_DAYS,
-              onDelete: DeleteMessage.PressedDelete(),
-              // iOS's alert asks; the in-page dialog never opens, so its buttons send nothing.
-              onConfirm: DeleteMessage.PressedDelete(),
-              onCancel: DeleteMessage.PressedCancel(),
-              onUndo: DeleteMessage.PressedUndo(),
-              onSendLink: DeleteMessage.PressedSendLink()
-            }),
-            local._tag === "Deleting" &&
+        h.queries.status,
+        { what: "your account", tab: "delete", onRetry: DeleteMessage.PressedRetry() },
+        () => {
+          const { box } = deleteParts(model, h.props.now, h.queries)
+          // iOS's alert asks, so the in-page dialog never opens.
+          const asking = box.state._tag === "Confirming"
+          return h.view.children(
+            DeleteAccount(h, { ...box, state: asking ? { _tag: "Idle" } : box.state }),
+            asking &&
+              model.working &&
               Text(h, { tone: "quiet" }).prop("role", "status").children("Deleting your account"),
-            local._tag === "Failed" && Text(h).prop("role", "alert").children(local.message)
+            model.error !== null && Text(h).prop("role", "alert").children(model.error)
           )
+        }
       )
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(SettingsLive, GetMe.layer, RequestLink.layer)))
+  .pipe(Component.provide(Layer.mergeAll(SettingsLive, GetMe.layer)))

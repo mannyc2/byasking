@@ -1,8 +1,9 @@
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect } from "@effect/vitest"
 import { Effect } from "effect"
 import { McpSchema } from "effect/ai"
 import { SKILL_MD, SKILL_URI, toolContracts } from "../src/index.ts"
 import { bothModes, connect, everything, newCourse, principal, uuid } from "./world.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 const names = (connection: Parameters<typeof connect>[0]) =>
   Effect.gen(function* () {
@@ -79,152 +80,136 @@ const check = {
 }
 
 describe("which tools a client sees", () => {
-  it.effect("follows its scopes", () =>
-    Effect.gen(function* () {
-      expect([...readTools, ...writeTools, ...manageTools].sort()).toEqual([...allTools].sort())
-      expect(yield* names({ caller: principal(["tutor:read"]), capabilities: bothModes })).toEqual(
-        allTools.filter((name) => readTools.has(name))
-      )
-      expect(yield* names({ caller: principal(["tutor:write"]), capabilities: bothModes })).toEqual(
-        allTools.filter((name) => readTools.has(name) || writeTools.has(name))
-      )
-      expect(yield* names({ caller: everything, capabilities: bothModes })).toEqual(allTools)
-      expect(yield* names({ caller: principal([]), capabilities: bothModes })).toEqual([])
-    }).pipe(Effect.scoped)
-  )
+  test("follows its scopes", function* () {
+    expect([...readTools, ...writeTools, ...manageTools].sort()).toEqual([...allTools].sort())
+    expect(yield* names({ caller: principal(["tutor:read"]), capabilities: bothModes })).toEqual(
+      allTools.filter((name) => readTools.has(name))
+    )
+    expect(yield* names({ caller: principal(["tutor:write"]), capabilities: bothModes })).toEqual(
+      allTools.filter((name) => readTools.has(name) || writeTools.has(name))
+    )
+    expect(yield* names({ caller: everything, capabilities: bothModes })).toEqual(allTools)
+    expect(yield* names({ caller: principal([]), capabilities: bothModes })).toEqual([])
+  })
 
-  it.effect("follows what the client can do: no way to ask, no tool that asks", () =>
-    Effect.gen(function* () {
-      const asking = ["delete_course", "configure_byo_key"]
-      const seen = (capabilities: object) =>
-        Effect.map(names({ caller: everything, capabilities }), (all) => all.filter((name) => asking.includes(name)))
-      expect(yield* seen({})).toEqual([])
-      expect(yield* seen({ elicitation: {} })).toEqual(["delete_course"])
-      expect(yield* seen({ elicitation: { form: {} } })).toEqual(["delete_course"])
-      expect(yield* seen({ elicitation: { url: {} } })).toEqual(["configure_byo_key"])
-      expect(yield* seen(bothModes)).toEqual(asking)
-    }).pipe(Effect.scoped)
-  )
+  test("follows what the client can do: no way to ask, no tool that asks", function* () {
+    const asking = ["delete_course", "configure_byo_key"]
+    const seen = (capabilities: object) =>
+      Effect.map(names({ caller: everything, capabilities }), (all) => all.filter((name) => asking.includes(name)))
+    expect(yield* seen({})).toEqual([])
+    expect(yield* seen({ elicitation: {} })).toEqual(["delete_course"])
+    expect(yield* seen({ elicitation: { form: {} } })).toEqual(["delete_course"])
+    expect(yield* seen({ elicitation: { url: {} } })).toEqual(["configure_byo_key"])
+    expect(yield* seen(bothModes)).toEqual(asking)
+  })
 
-  it.effect("holds for calls too, not only for the listing", () =>
-    Effect.gen(function* () {
-      const reader = yield* connect({ caller: principal(["tutor:read"]), capabilities: bothModes })
-      const refused = yield* Effect.flip(reader.call("create_course", newCourse))
-      expect(refused).toMatchObject({ code: McpSchema.INVALID_PARAMS_ERROR_CODE })
-      expect((yield* reader.call("list_courses")).structuredContent).toEqual({ courses: [] })
-      const plain = yield* connect({ caller: everything })
-      expect(yield* Effect.flip(plain.call("delete_course", { eventId: uuid(9), courseId: "logic" }))).toMatchObject({
-        code: McpSchema.INVALID_PARAMS_ERROR_CODE
-      })
-    }).pipe(Effect.scoped)
-  )
+  test("holds for calls too, not only for the listing", function* () {
+    const reader = yield* connect({ caller: principal(["tutor:read"]), capabilities: bothModes })
+    const refused = yield* Effect.flip(reader.call("create_course", newCourse))
+    expect(refused).toMatchObject({ code: McpSchema.INVALID_PARAMS_ERROR_CODE })
+    expect((yield* reader.call("list_courses")).structuredContent).toEqual({ courses: [] })
+    const plain = yield* connect({ caller: everything })
+    expect(yield* Effect.flip(plain.call("delete_course", { eventId: uuid(9), courseId: "logic" }))).toMatchObject({
+      code: McpSchema.INVALID_PARAMS_ERROR_CODE
+    })
+  })
 })
 
 describe("a tutoring session", () => {
-  it.effect("answers a check with one short line, and the client with the whole result", () =>
-    Effect.gen(function* () {
-      const { call } = yield* tutoring
-      const first = yield* call("record_check", { ...check, eventId: uuid(3), misconceptions: ["mixes_up_or"] })
-      expect(text(first)).toBe(
-        "Recorded. Level 0. For level 1: 1 more correct check. Next review 1970-01-02T00:00:00.000Z. Open misconceptions: mixes_up_or."
-      )
-      expect(first.structuredContent).toEqual({
-        skillId: "tables",
-        level: 0,
-        dueAt: "1970-01-02T00:00:00.000Z",
-        misconceptions: ["mixes_up_or"],
-        raiseEligible: false,
-        missing: ["1 more correct check"]
-      })
-      const second = yield* call("record_check", {
-        ...check,
-        eventId: uuid(4),
-        resolvedMisconceptions: ["mixes_up_or"]
-      })
-      expect(text(second)).toBe(
-        "Recorded. Level 0. Level 1 is earned: call request_level_change. Next review 1970-01-02T00:00:00.000Z."
-      )
-      const raised = yield* call("request_level_change", {
-        eventId: uuid(5),
-        sessionId: check.sessionId,
-        skillId: "tables",
-        expectedLevel: 0,
-        to: 1
-      })
-      expect(text(raised)).toBe("Now level 1. Next skill: tables.")
-    }).pipe(Effect.scoped)
-  )
+  test("answers a check with one short line, and the client with the whole result", function* () {
+    const { call } = yield* tutoring
+    const first = yield* call("record_check", { ...check, eventId: uuid(3), misconceptions: ["mixes_up_or"] })
+    expect(text(first)).toBe(
+      "Recorded. Level 0. For level 1: 1 more correct check. Next review 1970-01-02T00:00:00.000Z. Open misconceptions: mixes_up_or."
+    )
+    expect(first.structuredContent).toEqual({
+      skillId: "tables",
+      level: 0,
+      dueAt: "1970-01-02T00:00:00.000Z",
+      misconceptions: ["mixes_up_or"],
+      raiseEligible: false,
+      missing: ["1 more correct check"]
+    })
+    const second = yield* call("record_check", {
+      ...check,
+      eventId: uuid(4),
+      resolvedMisconceptions: ["mixes_up_or"]
+    })
+    expect(text(second)).toBe(
+      "Recorded. Level 0. Level 1 is earned: call request_level_change. Next review 1970-01-02T00:00:00.000Z."
+    )
+    const raised = yield* call("request_level_change", {
+      eventId: uuid(5),
+      sessionId: check.sessionId,
+      skillId: "tables",
+      expectedLevel: 0,
+      to: 1
+    })
+    expect(text(raised)).toBe("Now level 1. Next skill: tables.")
+  })
 
-  it.effect("carries a short next step and a focus to the next session", () =>
-    Effect.gen(function* () {
-      const { call } = yield* tutoring
-      const ended = yield* call("end_session", {
-        eventId: uuid(3),
-        sessionId: check.sessionId,
-        nextStep: "  Retry the truth table for \u201Cor\u201D ",
-        focusNext: "proofs"
-      })
-      expect(text(ended)).toBe("Session ended. No reviews are planned yet.")
-      const next = yield* call("start_session", { eventId: uuid(4), courseId: "logic" })
-      expect(next.structuredContent).toMatchObject({
-        nextStep: "Retry the truth table for \u201Cor\u201D",
-        focus: { skillId: "proofs" },
-        otherAgent: null
-      })
-    }).pipe(Effect.scoped)
-  )
+  test("carries a short next step and a focus to the next session", function* () {
+    const { call } = yield* tutoring
+    const ended = yield* call("end_session", {
+      eventId: uuid(3),
+      sessionId: check.sessionId,
+      nextStep: "  Retry the truth table for \u201Cor\u201D ",
+      focusNext: "proofs"
+    })
+    expect(text(ended)).toBe("Session ended. No reviews are planned yet.")
+    const next = yield* call("start_session", { eventId: uuid(4), courseId: "logic" })
+    expect(next.structuredContent).toMatchObject({
+      nextStep: "Retry the truth table for \u201Cor\u201D",
+      focus: { skillId: "proofs" },
+      otherAgent: null
+    })
+  })
 
-  it.effect("sends each declared error with its own tag, what happened and the fix", () =>
-    Effect.gen(function* () {
-      const { call } = yield* tutoring
-      const unknown = yield* call("get_course", { courseId: "nope" })
-      expect(unknown.isError).toBe(true)
-      expect(tagOf(unknown)).toEqual({ kind: "failure", tag: "UnknownCourse" })
-      expect(text(unknown)).toContain('No course "nope" for this learner.')
-      expect(text(unknown)).toContain("Fix: call list_courses")
+  test("sends each declared error with its own tag, what happened and the fix", function* () {
+    const { call } = yield* tutoring
+    const unknown = yield* call("get_course", { courseId: "nope" })
+    expect(unknown.isError).toBe(true)
+    expect(tagOf(unknown)).toEqual({ kind: "failure", tag: "UnknownCourse" })
+    expect(text(unknown)).toContain('No course "nope" for this learner.')
+    expect(text(unknown)).toContain("Fix: call list_courses")
 
-      yield* call("record_check", { ...check, eventId: uuid(3) })
-      const reused = yield* call("record_check", { ...check, eventId: uuid(3), outcome: "wrong" })
-      expect(tagOf(reused)).toEqual({ kind: "failure", tag: "IdempotencyConflict" })
-      const early = yield* call("request_level_change", {
-        eventId: uuid(4),
-        sessionId: check.sessionId,
-        skillId: "tables",
-        expectedLevel: 0,
-        to: 1
-      })
-      expect(tagOf(early)).toEqual({ kind: "failure", tag: "LevelChangeNotEarned" })
-      expect(tagOf(yield* call("get_job", { jobId: "job_none" }))).toEqual({ kind: "failure", tag: "UnknownJob" })
-    }).pipe(Effect.scoped)
-  )
+    yield* call("record_check", { ...check, eventId: uuid(3) })
+    const reused = yield* call("record_check", { ...check, eventId: uuid(3), outcome: "wrong" })
+    expect(tagOf(reused)).toEqual({ kind: "failure", tag: "IdempotencyConflict" })
+    const early = yield* call("request_level_change", {
+      eventId: uuid(4),
+      sessionId: check.sessionId,
+      skillId: "tables",
+      expectedLevel: 0,
+      to: 1
+    })
+    expect(tagOf(early)).toEqual({ kind: "failure", tag: "LevelChangeNotEarned" })
+    expect(tagOf(yield* call("get_job", { jobId: "job_none" }))).toEqual({ kind: "failure", tag: "UnknownJob" })
+  })
 
-  it.effect("takes no restatement of the talk", () =>
-    Effect.gen(function* () {
-      const { client } = yield* connect({ caller: everything })
-      const { tools } = yield* client.listTools()
-      // A source's text and a published course's summary are what an owner writes for the catalogue, not the talk.
-      const authoring = new Set(["add_source", "publish_course"])
-      const fields = tools
-        .filter((tool) => !authoring.has(tool.name))
-        .flatMap((tool) => Object.keys(Object(tool.inputSchema).properties ?? {}))
-      for (const gone of ["question", "answerSummary", "summary", "text"]) expect(fields).not.toContain(gone)
-    }).pipe(Effect.scoped)
-  )
+  test("takes no restatement of the talk", function* () {
+    const { client } = yield* connect({ caller: everything })
+    const { tools } = yield* client.listTools()
+    // A source's text and a published course's summary are what an owner writes for the catalogue, not the talk.
+    const authoring = new Set(["add_source", "publish_course"])
+    const fields = tools
+      .filter((tool) => !authoring.has(tool.name))
+      .flatMap((tool) => Object.keys(Object(tool.inputSchema).properties ?? {}))
+    for (const gone of ["question", "answerSummary", "summary", "text"]) expect(fields).not.toContain(gone)
+  })
 
-  it.effect("imports a past session as a job it can follow and cancel", () =>
-    Effect.gen(function* () {
-      const { call } = yield* tutoring
-      const started = yield* call("import_session", {
-        eventId: uuid(7),
-        courseId: "logic",
-        externalSessionId: "chat-1"
-      })
-      const jobId = `job_${uuid(7)}`
-      expect(text(started)).toBe(`Job ${jobId} is working. Call get_job later; there is no need to wait for it.`)
-      expect(text(yield* call("cancel_job", { jobId }))).toBe(`Job ${jobId} is cancelled.`)
-      expect(tagOf(yield* call("cancel_job", { jobId }))).toEqual({ kind: "failure", tag: "InvalidJobState" })
-    }).pipe(Effect.scoped)
-  )
+  test("imports a past session as a job it can follow and cancel", function* () {
+    const { call } = yield* tutoring
+    const started = yield* call("import_session", {
+      eventId: uuid(7),
+      courseId: "logic",
+      externalSessionId: "chat-1"
+    })
+    const jobId = `job_${uuid(7)}`
+    expect(text(started)).toBe(`Job ${jobId} is working. Call get_job later; there is no need to wait for it.`)
+    expect(text(yield* call("cancel_job", { jobId }))).toBe(`Job ${jobId} is cancelled.`)
+    expect(tagOf(yield* call("cancel_job", { jobId }))).toEqual({ kind: "failure", tag: "InvalidJobState" })
+  })
 })
 
 describe("asking the learner", () => {
@@ -242,97 +227,83 @@ describe("asking the learner", () => {
     return { ...connected, answer, pause }
   })
 
-  it.effect("stops delete_course to ask, then deletes on the same call sent again with a yes", () =>
-    Effect.gen(function* () {
-      const { answer, call, pause } = yield* asked
-      expect(pause.inputRequests?.confirm).toMatchObject({
-        method: "elicitation/create",
-        params: { mode: "form", requestedSchema: { type: "object", properties: { confirm: { type: "boolean" } } } }
-      })
-      expect(JSON.stringify(pause.inputRequests)).toContain('Delete the course \\"Logic\\"')
-      const done = yield* answer({ action: "accept", content: { confirm: true } })
-      expect(done.structuredContent).toEqual({ outcome: "deleted" })
-      expect(text(done)).toBe("The course is deleted.")
-      expect((yield* call("list_courses")).structuredContent).toEqual({ courses: [] })
-    }).pipe(Effect.scoped)
-  )
+  test("stops delete_course to ask, then deletes on the same call sent again with a yes", function* () {
+    const { answer, call, pause } = yield* asked
+    expect(pause.inputRequests?.confirm).toMatchObject({
+      method: "elicitation/create",
+      params: { mode: "form", requestedSchema: { type: "object", properties: { confirm: { type: "boolean" } } } }
+    })
+    expect(JSON.stringify(pause.inputRequests)).toContain('Delete the course \\"Logic\\"')
+    const done = yield* answer({ action: "accept", content: { confirm: true } })
+    expect(done.structuredContent).toEqual({ outcome: "deleted" })
+    expect(text(done)).toBe("The course is deleted.")
+    expect((yield* call("list_courses")).structuredContent).toEqual({ courses: [] })
+  })
 
-  it.effect("deletes nothing on a no, a cancel or an unticked box", () =>
-    Effect.gen(function* () {
-      const { answer, call } = yield* asked
-      const outcomes = yield* Effect.forEach(
-        [{ action: "decline" }, { action: "cancel" }, { action: "accept", content: { confirm: false } }],
-        (response) => answer(response)
-      )
-      expect(outcomes.map((o) => o.structuredContent)).toEqual([
-        { outcome: "declined" },
-        { outcome: "cancelled" },
-        { outcome: "declined" }
-      ])
-      expect((yield* call("list_courses")).structuredContent).toMatchObject({ courses: [{ courseId: "logic" }] })
-    }).pipe(Effect.scoped)
-  )
+  test("deletes nothing on a no, a cancel or an unticked box", function* () {
+    const { answer, call } = yield* asked
+    const outcomes = yield* Effect.forEach(
+      [{ action: "decline" }, { action: "cancel" }, { action: "accept", content: { confirm: false } }],
+      (response) => answer(response)
+    )
+    expect(outcomes.map((o) => o.structuredContent)).toEqual([
+      { outcome: "declined" },
+      { outcome: "cancelled" },
+      { outcome: "declined" }
+    ])
+    expect((yield* call("list_courses")).structuredContent).toMatchObject({ courses: [{ courseId: "logic" }] })
+  })
 
-  it.effect("asks again when a yes was given for another course", () =>
-    Effect.gen(function* () {
-      const { answer, call } = yield* asked
-      yield* call("create_course", { ...newCourse, eventId: uuid(10), courseId: "sets", title: "Sets" })
-      const pause = yield* paused(
-        answer({ action: "accept", content: { confirm: true } }, undefined, { courseId: "sets" })
-      )
-      expect(JSON.stringify(pause.inputRequests)).toContain("Sets")
-    }).pipe(Effect.scoped)
-  )
+  test("asks again when a yes was given for another course", function* () {
+    const { answer, call } = yield* asked
+    yield* call("create_course", { ...newCourse, eventId: uuid(10), courseId: "sets", title: "Sets" })
+    const pause = yield* paused(
+      answer({ action: "accept", content: { confirm: true } }, undefined, { courseId: "sets" })
+    )
+    expect(JSON.stringify(pause.inputRequests)).toContain("Sets")
+  })
 
-  it.effect("asks again when a yes was given for another delete of the same course", () =>
-    Effect.gen(function* () {
-      const { answer } = yield* asked
-      yield* paused(answer({ action: "accept", content: { confirm: true } }, undefined, { eventId: uuid(11) }))
-    }).pipe(Effect.scoped)
-  )
+  test("asks again when a yes was given for another delete of the same course", function* () {
+    const { answer } = yield* asked
+    yield* paused(answer({ action: "accept", content: { confirm: true } }, undefined, { eventId: uuid(11) }))
+  })
 
-  it.effect("answers a delete sent again after it went through, without asking, and only that one", () =>
-    Effect.gen(function* () {
-      const { answer, call } = yield* asked
-      yield* answer({ action: "accept", content: { confirm: true } })
-      const again = yield* call("delete_course", args)
-      expect(again.structuredContent).toEqual({ outcome: "deleted" })
-      expect(tagOf(yield* call("delete_course", { ...args, eventId: uuid(11) }))).toEqual({
-        kind: "failure",
-        tag: "UnknownCourse"
-      })
-    }).pipe(Effect.scoped)
-  )
+  test("answers a delete sent again after it went through, without asking, and only that one", function* () {
+    const { answer, call } = yield* asked
+    yield* answer({ action: "accept", content: { confirm: true } })
+    const again = yield* call("delete_course", args)
+    expect(again.structuredContent).toEqual({ outcome: "deleted" })
+    expect(tagOf(yield* call("delete_course", { ...args, eventId: uuid(11) }))).toEqual({
+      kind: "failure",
+      tag: "UnknownCourse"
+    })
+  })
 
-  it.effect("sends the learner to a page for a key, and never offers a form for it", () =>
-    Effect.gen(function* () {
-      const { client, call } = yield* tutoring
-      const pause = yield* paused(call("configure_byo_key"))
-      expect(pause.inputRequests?.open).toMatchObject({
-        method: "elicitation/create",
-        params: { mode: "url", url: "https://tutor.test/settings" }
-      })
-      const done = yield* client.callTool({
-        name: "configure_byo_key",
-        arguments: {},
-        inputResponses: { open: { action: "accept" } },
-        requestState: pause.requestState
-      })
-      expect(done.structuredContent).toEqual({ outcome: "opened" })
-    }).pipe(Effect.scoped)
-  )
+  test("sends the learner to a page for a key, and never offers a form for it", function* () {
+    const { client, call } = yield* tutoring
+    const pause = yield* paused(call("configure_byo_key"))
+    expect(pause.inputRequests?.open).toMatchObject({
+      method: "elicitation/create",
+      params: { mode: "url", url: "https://tutor.test/settings" }
+    })
+    const done = yield* client.callTool({
+      name: "configure_byo_key",
+      arguments: {},
+      inputResponses: { open: { action: "accept" } },
+      requestState: pause.requestState
+    })
+    expect(done.structuredContent).toEqual({ outcome: "opened" })
+  })
 })
 
 describe("the skill", () => {
-  it.effect("is served as a resource, and as a prompt without its front matter", () =>
-    Effect.gen(function* () {
-      const { client } = yield* connect({ caller: principal(["tutor:read"]) })
-      const { contents } = yield* client.readResource({ uri: SKILL_URI })
-      expect(contents[0]).toMatchObject({ uri: SKILL_URI, text: SKILL_MD })
-      const { messages } = yield* client.getPrompt({ name: "tutor" })
-      expect(JSON.stringify(messages)).toContain("You teach by asking.")
-      expect(JSON.stringify(messages)).not.toContain("name: socratic-tutor")
-      expect(messages[0]?.content).toMatchObject({ type: "text", text: expect.stringMatching(/^# Socratic tutor\n/) })
-    }).pipe(Effect.scoped)
-  )
+  test("is served as a resource, and as a prompt without its front matter", function* () {
+    const { client } = yield* connect({ caller: principal(["tutor:read"]) })
+    const { contents } = yield* client.readResource({ uri: SKILL_URI })
+    expect(contents[0]).toMatchObject({ uri: SKILL_URI, text: SKILL_MD })
+    const { messages } = yield* client.getPrompt({ name: "tutor" })
+    expect(JSON.stringify(messages)).toContain("You teach by asking.")
+    expect(JSON.stringify(messages)).not.toContain("name: socratic-tutor")
+    expect(messages[0]?.content).toMatchObject({ type: "text", text: expect.stringMatching(/^# Socratic tutor\n/) })
+  })
 })

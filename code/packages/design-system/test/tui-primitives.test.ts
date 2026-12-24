@@ -1,43 +1,15 @@
-import { OpenTui } from "@effect/ui-opentui"
-import { OpenTuiPlay } from "@effect/ui-opentui/testing"
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { UiSchema, type View } from "effect/ui"
+import { DateTime, Effect } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
 import { type Signal, State } from "../src/options/index.ts"
 import * as Tui from "../src/tui/index.ts"
 import { ansi256 } from "../src/tui/theme.ts"
 import { dark, light } from "../src/tokens.ts"
-
-const Sent = UiSchema.TaggedEnum({
-  Pressed: {},
-  Picked: { value: Schema.String },
-  Typed: { value: Schema.String },
-  Toggled: { open: Schema.Boolean },
-  Closed: {}
-})
-type Sent = typeof Sent.Type
-
-/** Draws one view on the test host, and keeps what it sends. */
-const show = <R = never>(view: (h: OpenTui.H<Sent>) => OpenTui.NoTextInput<Sent, R>) =>
-  OpenTuiPlay.make(
-    OpenTui.component({ name: "Shown", model: Schema.Array(Sent), message: Sent }).make({
-      init: () => [],
-      update: ($, message) => [...$.model, message],
-      view: (h): View.Content<Sent, R> => h.box.children(view(h))
-    }),
-    {}
-  )
-
-const followed: Array<string> = []
-const headless = Effect.provide(
-  Layer.merge(
-    TestHost.layer(),
-    Tui.FollowLink.toLayer(({ href }) => Effect.sync(() => void followed.push(href)))
-  )
-)
+import { Sent, inTerminal, itInTerminal } from "./support/hosts.ts"
 
 const named = (name: string) => Locator.attr("aria-label", name)
+const followed: Array<string> = []
+const itHeadless = itInTerminal(followed)
 
 /** Every run of text on the screen, as its own line. */
 const linesOf = (node: TestHost.TestNode): ReadonlyArray<string> =>
@@ -97,137 +69,119 @@ describe("a signal in a terminal", () => {
     expect(glyphs).toEqual(["✓", "✕", "◆", "◇", "①", "②", "③"])
   })
 
-  it.effect("is drawn before the words it marks", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Text(h).children("You read it as ", Tui.Mark(h, { state: "own" }).children("half knowing"), ".")
-      )
-      expect(play.root.text()).toBe("You read it as ◇ half knowing.")
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("is drawn before the words it marks", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Text(h).children("You read it as ", Tui.Mark(h, { state: "own" }).children("half knowing"), ".")
+    )
+    expect(play.root.text()).toBe("You read it as ◇ half knowing.")
+  })
 
-  it.effect("sits beside a node's words, and a picked node says so", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) => [
-        Tui.Node(h, { label: "It claims a rule", signal: { state: "attention" } }).key("a"),
-        Tui.Node(h, { label: "It names a case", selected: true, onPress: Sent.Pressed() }).key("b")
-      ])
-      expect(play.root.text()).toContain("◆It claims a rule")
-      const picked = play.root.get(named("It names a case"))
-      expect(picked).toMatchObject({ props: { title: ` ${Tui.PICKED} `, borderStyle: "heavy" } })
-      yield* play.click("It names a case")
-      expect(play.root.model()).toEqual([Sent.Pressed()])
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("sits beside a node's words, and a picked node says so", function* () {
+    const play = yield* inTerminal((h) => [
+      Tui.Node(h, { label: "It claims a rule", signal: { state: "attention" } }).key("a"),
+      Tui.Node(h, { label: "It names a case", selected: true, onPress: Sent.Pressed() }).key("b")
+    ])
+    expect(play.root.text()).toContain("◆It claims a rule")
+    const picked = play.root.get(named("It names a case"))
+    expect(picked).toMatchObject({ props: { title: ` ${Tui.PICKED} `, borderStyle: "heavy" } })
+    yield* play.click("It names a case")
+    expect(play.root.model()).toEqual([Sent.Pressed()])
+  })
 })
 
 describe("things to press", () => {
-  it.effect("are pressed with Enter and Space, and show their key", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Pressable(h, { label: "Start review", shortcut: "Enter", onPress: Sent.Pressed() }).focused(true)
-      )
-      expect(play.root.text()).toBe("Start reviewEnter")
-      yield* play.pressKey("return")
-      yield* play.pressKey("space")
-      yield* play.pressKey("x")
-      yield* play.expectIgnored()
-      expect(play.root.model()).toEqual([Sent.Pressed(), Sent.Pressed()])
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("are pressed with Enter and Space, and show their key", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Pressable(h, { label: "Start review", shortcut: "Enter", onPress: Sent.Pressed() }).focused(true)
+    )
+    expect(play.root.text()).toBe("Start reviewEnter")
+    yield* play.pressKey("return")
+    yield* play.pressKey("space")
+    yield* play.pressKey("x")
+    yield* play.expectIgnored()
+    expect(play.root.model()).toEqual([Sent.Pressed(), Sent.Pressed()])
+  })
 
-  it.effect("take no keyboard while they're off", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) => Tui.Pressable(h, { label: "Send", disabled: true, onPress: Sent.Pressed() }))
-      expect(play.root.get(named("Send"))).toMatchObject({ handlers: {} })
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("take no keyboard while they're off", function* () {
+    const play = yield* inTerminal((h) => Tui.Pressable(h, { label: "Send", disabled: true, onPress: Sent.Pressed() }))
+    expect(play.root.get(named("Send"))).toMatchObject({ handlers: {} })
+  })
 
-  it.effect("go where they point, whether a link is words or a whole row", () =>
-    Effect.gen(function* () {
-      followed.length = 0
-      const play = yield* show((h) => [
-        Tui.NavLink(h, { label: "Courses", href: "/courses" }),
-        Tui.LinkBox(h, { label: "Meno", href: "/courses/meno" }, Tui.Text(h).children("Plato's Meno"))
-      ])
-      yield* play.click("Courses")
-      yield* play.click("Plato's Meno")
-      expect(followed).toEqual(["/courses", "/courses/meno"])
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("go where they point, whether a link is words or a whole row", function* () {
+    followed.length = 0
+    const play = yield* inTerminal((h) => [
+      Tui.NavLink(h, { label: "Courses", href: "/courses" }),
+      Tui.LinkBox(h, { label: "Meno", href: "/courses/meno" }, Tui.Text(h).children("Plato's Meno"))
+    ])
+    yield* play.click("Courses")
+    yield* play.click("Plato's Meno")
+    expect(followed).toEqual(["/courses", "/courses/meno"])
+  })
 
-  it.effect("open a menu whose Enter picks and whose Escape closes", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Menu(h, {
-          key: "steer",
-          label: "Steer the tutor",
-          open: true,
-          items: [
-            { value: "harder", label: "Harder" },
-            { value: "easier", label: "Easier" }
-          ],
-          onToggle: (open) => Sent.Toggled({ open }),
-          onPick: (value) => Sent.Picked({ value })
-        })
-      )
-      yield* play.fire(Locator.tag("select"), "itemSelected", { index: 1, option: null })
-      yield* play.pressKey("escape")
-      expect(play.root.model()).toEqual([Sent.Picked({ value: "easier" }), Sent.Toggled({ open: false })])
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("open a menu whose Enter picks and whose Escape closes", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Menu(h, {
+        key: "steer",
+        label: "Steer the tutor",
+        open: true,
+        items: [
+          { value: "harder", label: "Harder" },
+          { value: "easier", label: "Easier" }
+        ],
+        onToggle: (open) => Sent.Toggled({ open }),
+        onPick: (value) => Sent.Picked({ value })
+      })
+    )
+    yield* play.fire(Locator.tag("select"), "itemSelected", { index: 1, option: null })
+    yield* play.pressKey("escape")
+    expect(play.root.model()).toEqual([Sent.Picked({ value: "easier" }), Sent.Toggled({ open: false })])
+  })
 })
 
 describe("fields", () => {
-  it.effect("send what's typed", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.TextField(h, { key: "goal", label: "Your goal", value: "", onUpdate: (value) => Sent.Typed({ value }) })
-      )
-      yield* play.click(Locator.tag("input"))
-      yield* play.type("Meno")
-      expect(play.root.model()).toContainEqual(Sent.Typed({ value: "M" }))
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("send what's typed", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.TextField(h, { key: "goal", label: "Your goal", value: "", onUpdate: (value) => Sent.Typed({ value }) })
+    )
+    yield* play.click(Locator.tag("input"))
+    yield* play.type("Meno")
+    expect(play.root.model()).toContainEqual(Sent.Typed({ value: "M" }))
+  })
 })
 
 describe("what opens over the page", () => {
-  it.effect("starts on the way out, and Escape takes it", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Dialog(
-          h,
-          {
-            key: "delete",
-            open: true,
-            title: "Delete this course?",
-            cancel: { label: "Keep it", onPress: Sent.Closed() },
-            onClose: Sent.Closed()
-          },
-          Tui.Text(h).children("Your 3 skills go with it."),
-          [Tui.Pressable(h, { label: "Delete", emphasis: "danger", onPress: Sent.Pressed() })]
-        )
+  itHeadless("starts on the way out, and Escape takes it", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Dialog(
+        h,
+        {
+          key: "delete",
+          open: true,
+          title: "Delete this course?",
+          cancel: { label: "Keep it", onPress: Sent.Closed() },
+          onClose: Sent.Closed()
+        },
+        Tui.Text(h).children("Your 3 skills go with it."),
+        [Tui.Pressable(h, { label: "Delete", emphasis: "danger", onPress: Sent.Pressed() })]
       )
-      yield* play.expect(named("Keep it")).toBeFocused()
-      yield* play.pressKey("escape")
-      expect(play.root.model()).toEqual([Sent.Closed()])
-    }).pipe(Effect.scoped, headless)
-  )
+    )
+    yield* play.expect(named("Keep it")).toBeFocused()
+    yield* play.pressKey("escape")
+    expect(play.root.model()).toEqual([Sent.Closed()])
+  })
 
-  it.effect("stays open while it's working", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Dialog(
-          h,
-          { key: "delete", open: true, locked: true, title: "Delete this course?", onClose: Sent.Closed() },
-          Tui.Text(h).children("Deleting"),
-          []
-        )
+  itHeadless("stays open while it's working", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Dialog(
+        h,
+        { key: "delete", open: true, locked: true, title: "Delete this course?", onClose: Sent.Closed() },
+        Tui.Text(h).children("Deleting"),
+        []
       )
-      expect(yield* Effect.exit(play.pressKey("escape"))).toMatchObject({ _tag: "Failure" })
-      expect(play.root.model()).toEqual([])
-    }).pipe(Effect.scoped, headless)
-  )
+    )
+    expect(yield* Effect.exit(play.pressKey("escape"))).toMatchObject({ _tag: "Failure" })
+    expect(play.root.model()).toEqual([])
+  })
 })
 
 describe("bars and lines of text", () => {
@@ -283,33 +237,29 @@ describe("a graph of text", () => {
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(60)
   })
 
-  it.effect("draws each thing once on the screen", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) => Tui.Graph(h, skills, (node) => Tui.Node(h, { label: node })))
-      for (const node of skills.nodes) expect(play.root.all(named(node))).toHaveLength(1)
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("draws each thing once on the screen", function* () {
+    const play = yield* inTerminal((h) => Tui.Graph(h, skills, (node) => Tui.Node(h, { label: node })))
+    for (const node of skills.nodes) expect(play.root.all(named(node))).toHaveLength(1)
+  })
 })
 
 describe("code in a terminal", () => {
-  it.effect("keeps its numbers, and puts a signal's glyph in the gutter", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) =>
-        Tui.Code(h, "recall.ts").children(
-          Tui.CodeLine(h, { number: 9 })
-            .key("9")
-            .children(Tui.Token(h, "keyword", "const"), " half = 0.5"),
-          Tui.CodeLine(h, { number: 10, signal: { state: "conflict" } })
-            .key("10")
-            .children(Tui.Token(h, "plain", "return half"))
-        )
+  itHeadless("keeps its numbers, and puts a signal's glyph in the gutter", function* () {
+    const play = yield* inTerminal((h) =>
+      Tui.Code(h, "recall.ts").children(
+        Tui.CodeLine(h, { number: 9 })
+          .key("9")
+          .children(Tui.Token(h, "keyword", "const"), " half = 0.5"),
+        Tui.CodeLine(h, { number: 10, signal: { state: "conflict" } })
+          .key("10")
+          .children(Tui.Token(h, "plain", "return half"))
       )
-      const text = play.root.text()
-      expect(text).toContain("const half = 0.5")
-      expect(text).toContain("✕")
-      expect(text).toMatch(/9.*10/s)
-    }).pipe(Effect.scoped, headless)
-  )
+    )
+    const text = play.root.text()
+    expect(text).toContain("const half = 0.5")
+    expect(text).toContain("✕")
+    expect(text).toMatch(/9.*10/s)
+  })
 })
 
 describe("the keyboard", () => {
@@ -342,50 +292,48 @@ describe("the keyboard", () => {
 })
 
 describe("Decision 14", () => {
-  it.effect("keeps every primitive free of characters between values", () =>
-    Effect.gen(function* () {
-      const play = yield* show((h) => [
-        Tui.Heading(h, 1).key("heading").children("Meno"),
-        Tui.Facts(h, { layout: "columns" }, [
-          { label: "Skills", value: "12" },
-          { label: "Sources", value: "3" }
-        ]),
-        Tui.Facts(h, { layout: "rows" }, [
-          { label: "Made by", value: "Claude" },
-          { label: "Made", value: Tui.Time(h, { at, now: at }) }
-        ]),
-        Tui.Meter(h, { label: "Level", value: 2, max: 5, steps: true, words: "Can use it" }),
-        Tui.StepList(h, {
-          label: "Making the course",
-          steps: [
-            { label: "Read the source", state: "done" },
-            { label: "Find the skills", state: "failed", detail: "The source has no text.", onRetry: Sent.Pressed() }
-          ]
-        }),
-        Tui.Notice(h, { text: "You're offline.", detail: "Changes wait until you're back." }),
-        Tui.Band(h, { text: "Claude Code is teaching this now.", onClose: Sent.Closed() }),
-        Tui.Command(h, {
-          label: "The command",
-          command: "claude mcp add tutor",
-          copied: false,
-          onCopy: Sent.Pressed()
-        }),
-        Tui.Toast(h, {
-          toast: { id: "1", text: "Check removed", detail: "It no longer counts.", onUndo: Sent.Pressed() },
-          onClose: Sent.Closed()
-        }),
-        Tui.Kbd(h, "Esc"),
-        Tui.Join(h, 3),
-        Tui.Track(h, { axis: "vertical", label: "Events" }).children(
-          Tui.Point(h, { axis: "vertical" }).children(Tui.Text(h).children("402 BCE"))
-        )
-      ])
-      const lines = linesOf(play.root.container)
-      expect(lines.length).toBeGreaterThan(20)
-      for (const line of lines) {
-        expect(line).not.toMatch(separator)
-        expect(line.trim()).not.toMatch(/^(·|•|\||\/|—|–|-)$/)
-      }
-    }).pipe(Effect.scoped, headless)
-  )
+  itHeadless("keeps every primitive free of characters between values", function* () {
+    const play = yield* inTerminal((h) => [
+      Tui.Heading(h, 1).key("heading").children("Meno"),
+      Tui.Facts(h, { layout: "columns" }, [
+        { label: "Skills", value: "12" },
+        { label: "Sources", value: "3" }
+      ]),
+      Tui.Facts(h, { layout: "rows" }, [
+        { label: "Made by", value: "Claude" },
+        { label: "Made", value: Tui.Time(h, { at, now: at }) }
+      ]),
+      Tui.Meter(h, { label: "Level", value: 2, max: 5, steps: true, words: "Can use it" }),
+      Tui.StepList(h, {
+        label: "Making the course",
+        steps: [
+          { label: "Read the source", state: "done" },
+          { label: "Find the skills", state: "failed", detail: "The source has no text.", onRetry: Sent.Pressed() }
+        ]
+      }),
+      Tui.Notice(h, { text: "You're offline.", detail: "Changes wait until you're back." }),
+      Tui.Band(h, { text: "Claude Code is teaching this now.", onClose: Sent.Closed() }),
+      Tui.Command(h, {
+        label: "The command",
+        command: "claude mcp add tutor",
+        copied: false,
+        onCopy: Sent.Pressed()
+      }),
+      Tui.Toast(h, {
+        toast: { id: "1", text: "Check removed", detail: "It no longer counts.", onUndo: Sent.Pressed() },
+        onClose: Sent.Closed()
+      }),
+      Tui.Kbd(h, "Esc"),
+      Tui.Join(h, 3),
+      Tui.Track(h, { axis: "vertical", label: "Events" }).children(
+        Tui.Point(h, { axis: "vertical" }).children(Tui.Text(h).children("402 BCE"))
+      )
+    ])
+    const lines = linesOf(play.root.container)
+    expect(lines.length).toBeGreaterThan(20)
+    for (const line of lines) {
+      expect(line).not.toMatch(separator)
+      expect(line.trim()).not.toMatch(/^(·|•|\||\/|—|–|-)$/)
+    }
+  })
 })

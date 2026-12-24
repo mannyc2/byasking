@@ -3,17 +3,18 @@ import { CourseId, SessionHandle } from "@tutor/domain"
 import { Deferred, Effect, Fiber, Layer, Ref, Stream } from "effect"
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
-import { HostedTurns, TurnLost, turnEvents, type TurnRequest } from "../src/session/agentStream.ts"
+import type { TakeTurn } from "@tutor/core/capabilities/hosted"
+import { HostedTurns, TurnLost, turnEvents } from "../src/session/agentStream.ts"
 
 const utf8 = new TextEncoder()
 const frame = (event: { readonly _tag: string; readonly [field: string]: unknown }) =>
-  `event: ${event._tag}\ndata: ${JSON.stringify(event)}\n\n`
+  `data: ${JSON.stringify(event)}\n\n`
 const bytesOf = (...chunks: ReadonlyArray<string>) => Stream.fromIterable(chunks.map((chunk) => utf8.encode(chunk)))
 
 const says = (text: string) => ({ _tag: "TextDelta", text })
 const done = { _tag: "Done", finishReason: "stop", inputTokens: 10, outputTokens: 4 }
 const lost = (status: number) => new TurnLost({ status })
-const request: TurnRequest = {
+const request: TakeTurn = {
   courseId: CourseId.make("logic"),
   sessionId: SessionHandle.make("session-1"),
   message: "Teach me"
@@ -124,7 +125,7 @@ const over = (answer: (request: HttpClientRequest.HttpClientRequest) => Response
     })
   )
   const layer = HostedTurns.layerHttp.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client)))
-  const turn = (asked: TurnRequest) => Stream.unwrap(Effect.map(HostedTurns, (turns) => turns.turn(asked)))
+  const turn = (asked: TakeTurn) => Stream.unwrap(Effect.map(HostedTurns, (turns) => turns.turn(asked)))
   return { layer, requests, turn }
 }
 

@@ -1,18 +1,20 @@
 import * as Ios from "@tutor/design-system/native"
 import { Box, box, Divider, Grid, grid, grow, Row, Span, Spacer, Stack, Text } from "@tutor/design-system/web"
-import type { Radius, Space } from "@tutor/design-system/tokens"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 
-const toSpace = (v: string): Space => (v === "2" ? 2 : v === "6" ? 6 : 4)
-const toRadius = (v: string): Radius => (v === "0" ? 0 : v === "1" ? 1 : v === "2" ? 2 : 3)
+const spaces = { "2": 2, "4": 4, "6": 6 } as const
+const radii = { "0": 0, "1": 1, "2": 2, "3": 3 } as const
 
-const toSurface = (v: string) => (v === "ground" || v === "sunken" ? v : "surface")
+const look = (ctx: Ctx) => ({
+  gap: spaces[ctx.option("gap", ["4", "2", "6"])],
+  surface: ctx.option("surface", ["surface", "ground", "sunken"]),
+  radius: radii[ctx.option("radius", ["3", "0", "1", "2"])]
+})
 
 export const layoutExhibit = defineExhibit({
   id: "layout",
   title: "Layout primitives",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "Composable decorators for stack, row, auto-collapsing grid, single-layer box, hairline dividers, and what takes the free space.",
   code: [
@@ -23,51 +25,22 @@ export const layoutExhibit = defineExhibit({
     "Row(h).children(grow(h.div).children(answer), send)"
   ],
   variants: [
-    {
-      key: "gap",
-      label: "Gap",
-      defaultValue: "4",
-      options: [
-        { value: "2", label: "8 px (2)" },
-        { value: "4", label: "16 px (4)" },
-        { value: "6", label: "24 px (6)" }
-      ]
-    },
-    {
-      key: "surface",
-      label: "Box surface",
-      defaultValue: "surface",
-      options: [
-        { value: "ground", label: "Ground" },
-        { value: "surface", label: "Surface" },
-        { value: "sunken", label: "Sunken" }
-      ]
-    },
-    {
-      key: "radius",
-      label: "Radius",
-      defaultValue: "3",
-      options: [
-        { value: "0", label: "0 px" },
-        { value: "1", label: "3 px" },
-        { value: "2", label: "6 px" },
-        { value: "3", label: "10 px" }
-      ]
-    }
+    axis("gap", "Gap", { "2": "8 px (2)", "4": "16 px (4)", "6": "24 px (6)" }, "4"),
+    axis("surface", "Box surface", { ground: "Ground", surface: "Surface", sunken: "Sunken" }, "surface"),
+    axis("radius", "Radius", { "0": "0 px", "1": "3 px", "2": "6 px", "3": "10 px" }, "3")
   ],
-  states: [
-    { id: "responsive", label: "Responsive grid", description: "Grid collapses cleanly to a single column on phones." },
-    { id: "fixed", label: "Three columns", description: "Fixed three-column grid with box container and divider." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  states: {
+    responsive: ["Responsive grid", "Grid collapses cleanly to a single column on phones."],
+    fixed: ["Three columns", "Fixed three-column grid with box container and divider."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
-    const gap = toSpace(variantValue(ctx.variants, "gap", "4"))
-    const surface = toSurface(variantValue(ctx.variants, "surface", "surface"))
-    const rad = toRadius(variantValue(ctx.variants, "radius", "3"))
+    const { gap, radius, surface } = look(ctx)
+    const cell = (item: string) =>
+      box(h.div, { pad: 3, surface: "sunken", radius }).children(Span(h, { role: "small" }).children(item))
     const items = ["Premise one", "Premise two", "Premise three", "Conclusion"]
     return Stack(h, { gap }).children(
-      Box(h, { pad: 4, surface, line: true, radius: rad }).children(
+      Box(h, { pad: 4, surface, line: true, radius }).children(
         Stack(h, { gap: 2 }).children(
           Span(h, { role: "label" }).children("Box container"),
           Text(h, { role: "small", tone: "quiet" }).children(
@@ -80,20 +53,12 @@ export const layoutExhibit = defineExhibit({
         ? Grid(
             h,
             { gap, cols: 3 },
-            items.slice(0, 3).map((item) =>
-              box(h.div, { pad: 3, surface: "sunken", radius: rad })
-                .key(item)
-                .children(Span(h, { role: "small" }).children(item))
-            )
+            items.slice(0, 3).map((item) => cell(item).key(item))
           )
         : Grid(
             h,
             { gap, min: 160 },
-            items.map((item) =>
-              box(h.div, { pad: 3, surface: "sunken", radius: rad })
-                .key(item)
-                .children(Span(h, { role: "small" }).children(item))
-            )
+            items.map((item) => cell(item).key(item))
           ),
       Divider(h, { space: 1 }),
       Row(h, { gap: 2 }).children(
@@ -102,12 +67,10 @@ export const layoutExhibit = defineExhibit({
         Span(h, { role: "small" }).children("pushes these apart")
       ),
       Row(h, { gap: 2 }).children(
-        box(grow(h.div), { pad: 3, surface: "sunken", radius: rad }).children(
+        box(grow(h.div), { pad: 3, surface: "sunken", radius }).children(
           Span(h, { role: "small" }).children("This one grows")
         ),
-        box(h.div, { pad: 3, surface: "sunken", radius: rad }).children(
-          Span(h, { role: "small" }).children("This one doesn't")
-        )
+        cell("This one doesn't")
       )
     )
   },
@@ -157,9 +120,7 @@ export const layoutExhibit = defineExhibit({
         ctx.state !== "fixed" && h.div.class("g-tui-line").children("└─ Conclusion")
       ),
   renderNative: (h, ctx) => {
-    const gap = toSpace(variantValue(ctx.variants, "gap", "4"))
-    const surface = toSurface(variantValue(ctx.variants, "surface", "surface"))
-    const radius = toRadius(variantValue(ctx.variants, "radius", "3"))
+    const { gap, radius, surface } = look(ctx)
     const cell = (item: string) =>
       Ios.Box(h, { pad: 3, surface: "sunken", radius }).children(Ios.Text(h, { role: "small" }).children(item))
     return Ios.Stack(h, { gap }).children(

@@ -1,11 +1,11 @@
+import { SessionFeedLive } from "../session/SessionFeed.ts"
 import "@tutor/ui/session-stage.css"
 import "@tutor/ui/corpus.css"
-import { motion } from "@tutor/design-system/tokens"
-import { shortcuts, Text } from "@tutor/design-system/web"
+import { tookLong, wordClock } from "@tutor/client/sessionModel"
+import { shortcuts, Span, Stack, Text } from "@tutor/design-system/web"
 import type { Agent } from "@tutor/domain"
 import { agentNames } from "@tutor/ui/logic"
-import { LiveDot } from "@tutor/ui/web"
-import { DateTime, Duration, Effect, Layer, Schedule, Stream } from "effect"
+import { DateTime, Layer, Schedule, Stream } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Head, Subscription } from "effect/ui"
@@ -13,15 +13,14 @@ import { type Html, HtmlSubscription } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { HostedTurns, RunTurn } from "../session/agentStream.ts"
 import { DrawBoard } from "../session/Board.ts"
-import { RemoveOwnNode, SendAnswer, SendSteer } from "../session/commands.ts"
-import { freshModel, SessionDefinition, SessionMessage } from "../session/definition.ts"
-import { HostedView, TeacherTabs } from "../session/hostedView.ts"
-import { SessionFeed } from "../session/SessionFeed.ts"
-import { type LiveCourse, SessionLive } from "../session/SessionLive.ts"
+import { freshModel, SessionDefinition, SessionMessage, type SessionModel } from "../session/definition.ts"
+import { HostedView } from "../session/hostedView.ts"
+import { Lobby, SessionFrame } from "../session/lobby.ts"
 import { showing } from "../session/showing.ts"
 import { update } from "../session/update.ts"
 import { keysFor, LessonView } from "../session/view.ts"
-import { Failure, Loading, Page, SkillList } from "./parts.ts"
+import { Failure, Loading, Page } from "./parts.ts"
+import { RemoveOwnNode, SendAnswer, SendSteer, type LiveCourse, SessionLive } from "@tutor/client/stage"
 
 /** Where the session stands, in one line. */
 const standing = (agent: Agent | null) =>
@@ -29,29 +28,27 @@ const standing = (agent: Agent | null) =>
     ? "No session right now. Ask your agent to teach this course, and it shows here."
     : `${agentNames[agent]} is teaching this course.`
 
-/** Whether the page hears of the session as it goes on. */
-const dot = (connecting: boolean) => ({ words: connecting ? "Connecting" : "Live", connecting })
+/** Whether the page follows the lesson yet. */
+const Connection = (h: Html.H<SessionMessage>, connecting: boolean) =>
+  Span(h, { role: "small", tone: "quiet" }).children(connecting ? "Connecting" : "Live")
 
-/** How far the learner has got, while there's nothing on the stage. */
-const overview = (h: Html.H<SessionMessage>, { connected, course, stage }: LiveCourse, waiting: boolean) =>
-  Page(h, course.title)(
-    // With nobody teaching there is nothing live to show, but a socket on its way back still says so.
-    (waiting || !connected || course.activeAgent !== null) && LiveDot(h, dot(waiting || !connected)),
-    Text(h, { tone: "quiet" }).attr("role", "status").children(standing(course.activeAgent)),
-    stage.sessionId !== null &&
-      course.activeAgent !== null &&
-      Text(h, { tone: "quiet" }).children("What it shows you comes up here. Until then, this is how far you've got."),
-    SkillList(h, course.skills)
+/** Waiting for an agent of the learner's, or for the first thing it shows. */
+const waitingRoom = (h: Html.H<SessionMessage>, model: SessionModel, live: LiveCourse, waiting: boolean) => {
+  const { connected, course, stage } = live
+  return Lobby(
+    h,
+    model,
+    live,
+    Stack(h, { gap: 2 }).children(
+      // With nobody teaching there is nothing live to show, but a socket on its way back still says so.
+      (waiting || !connected || course.activeAgent !== null) && Connection(h, waiting || !connected),
+      Text(h, { tone: "quiet" }).attr("role", "status").children(standing(course.activeAgent)),
+      stage.sessionId !== null &&
+        course.activeAgent !== null &&
+        Text(h, { tone: "quiet" }).children("What it shows you comes up here. Until then, this is how far you've got.")
+    )
   )
-
-/** The text clock: a word at a time, at the pace people read. */
-const words = Stream.fromEffectSchedule(
-  Effect.succeed(SessionMessage.SaidWord()),
-  Schedule.spaced(Duration.millis(60_000 / motion.readingWpm))
-)
-
-/** After this long without a word from the tutor, the page says it's taking a while. */
-const tookLong = Stream.fromEffect(Effect.as(Effect.sleep("20 seconds"), SessionMessage.TookLong()))
+}
 
 const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule.spaced("1 minute")).pipe(
   Stream.map((now) => SessionMessage.Ticked({ now }))
@@ -66,7 +63,8 @@ const WIDE = "(min-width: 720px)"
  * Otherwise it's the course's skills, which move as the tutor records checks.
  */
 export const SessionPageNoDeps = SessionDefinition.make({
-  init: () => freshModel,
+  init: ({ props: { review } }) =>
+    review === undefined ? freshModel : { ...freshModel, teacher: "here", opening: review },
   update,
   subscriptions: ({ model, queries: { live } }) => {
     const shown = AsyncResult.isSuccess(live) ? showing(model, live.value) : undefined
@@ -76,7 +74,7 @@ export const SessionPageNoDeps = SessionDefinition.make({
     return [
       HtmlSubscription.onMediaQuery(WIDE, (wide) => SessionMessage.Resized({ wide })),
       clock,
-      shown.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", words),
+      shown.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", wordClock),
       shown.standing === "AwaitingTutor" && shown.wait === "waiting" && Subscription.make("slow", tookLong),
       shortcuts(keysFor(model, shown))
     ]
@@ -86,7 +84,7 @@ export const SessionPageNoDeps = SessionDefinition.make({
   ],
   view: (h, model) =>
     AsyncResult.match(h.queries.live, {
-      onInitial: () => Page(h, "Session")(LiveDot(h, dot(true)), Loading(h, "Loading your session.")),
+      onInitial: () => Page(h, "Session")(Connection(h, true), Loading(h, "Loading your session.")),
       onFailure: ({ cause }) =>
         Page(
           h,
@@ -95,19 +93,21 @@ export const SessionPageNoDeps = SessionDefinition.make({
           Failure(h, {
             cause,
             what: "this session",
-            returnTo: AppRoute.Session.href({ params: { courseId: h.props.courseId } })
+            returnTo: AppRoute.Session.href({
+              params: { courseId: h.props.courseId }
+            })
           })
         ),
       onSuccess: ({ value, waiting }) => {
+        if (model.opening !== null) return Page(h, "Session")(Loading(h, "Starting your review."))
         const shown = showing(model, value)
         const { board } = h.queries
-        return TeacherTabs(
+        return SessionFrame(
           h,
-          model,
           model.teacher === "here"
             ? HostedView(h, model, value, shown, board)
             : shown === undefined
-              ? overview(h, value, waiting)
+              ? waitingRoom(h, model, value, waiting)
               : LessonView(h, model, shown, board)
         )
       }
@@ -126,6 +126,6 @@ export const sessionLayer = Layer.mergeAll(
 
 export const SessionPage = SessionPageNoDeps.pipe(
   Component.provide(
-    sessionLayer.pipe(Layer.provide([SessionFeed.layerHttp, HostedTurns.layerHttp, SecureRandom.layerWebCrypto]))
+    sessionLayer.pipe(Layer.provide([SessionFeedLive, HostedTurns.layerHttp, SecureRandom.layerWebCrypto]))
   )
 )

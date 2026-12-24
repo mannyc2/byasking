@@ -22,6 +22,8 @@ export interface StartCourseOptions<M> {
   readonly source: "blank" | "fromSharedLink"
   readonly state: StartCourseState
   readonly goal: string
+  /** The page's own heading asks the question, so the field's label is only for screen readers. */
+  readonly asked?: boolean
   /** One each for what it would use and where it would begin. */
   readonly guesses?: ReadonlyArray<StatedGuessOptions<M>>
   readonly shared?: Omit<CourseCardOptions, "layout"> | undefined
@@ -31,10 +33,12 @@ export interface StartCourseOptions<M> {
 
 const isCreating = (state: StartCourseState) => StartCourseState.is("Creating")(state)
 
+export const GOAL_QUESTION = "What do you want to learn?"
+
 export const goalField = <M>(o: StartCourseOptions<M>): TextFieldOptions<M> => ({
   key: `${o.key}:goal`,
-  label: "What do you want to learn?",
-  hint: "A subject, a book, or something you want to be able to do",
+  label: GOAL_QUESTION,
+  ...(o.asked === true ? { hideLabel: true } : { hint: "A subject, a book, or something you want to be able to do" }),
   value: o.goal,
   disabled: isCreating(o.state),
   onUpdate: o.onGoal,
@@ -52,6 +56,8 @@ export const canStart = ({
 export const startButton = <M>(o: StartCourseOptions<M>): PressableOptions<M> => ({
   label: isCreating(o.state) ? "Starting" : "Start course",
   emphasis: "primary",
+  icon: "arrow",
+  iconAfter: true,
   disabled: !canStart(o),
   onPress: o.onStart
 })

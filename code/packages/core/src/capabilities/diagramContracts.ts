@@ -22,7 +22,7 @@ import {
 } from "./diagramViews.ts"
 
 // The diagram tools: pick a type, check a diagram with its fixes, show it, patch it, and record what the learner did
-// on the board. Each HTTP route here is the typed API's; apps/api serves the REST paths over the same contracts.
+// on the board.
 
 const warningsLine = (warnings: ReadonlyArray<DiagramProblem>) =>
   warnings.length === 0 ? "" : ` Warnings: ${warnings.map(({ at, message }) => `${at || "/"} ${message}`).join("; ")}.`
@@ -38,7 +38,7 @@ export const guideDiagram = defineContract("guide_diagram", {
   errors: [],
   annotations: { title: "Guide to diagrams", readOnly: true, destructive: false, idempotent: true },
   dependencies: [],
-  http: { method: "GET", path: "/api/diagram-guide" },
+  http: { method: "GET", path: "/api/diagrams/guide" },
   mcp: { exposed: true }
 })
 
@@ -53,7 +53,7 @@ export const checkDiagram = defineContract("check_diagram", {
   errors: [],
   annotations: { title: "Check a diagram", readOnly: true, destructive: false, idempotent: true },
   dependencies: [],
-  http: { method: "POST", path: "/api/diagram-checks" },
+  http: { method: "POST", path: "/api/diagrams/check" },
   mcp: { exposed: true }
 })
 
@@ -74,7 +74,7 @@ export const showDiagram = defineContract("show_diagram", {
   ],
   annotations: { title: "Show a diagram", readOnly: false, destructive: false, idempotent: true },
   dependencies: [DiagramStore],
-  http: { method: "POST", path: "/api/diagrams" },
+  http: { method: "POST", path: "/api/courses/:courseId/diagrams" },
   mcp: {
     exposed: true,
     toModelOutput: ({ diagramId, outline, revision, title, type, warnings }) =>
@@ -102,7 +102,7 @@ export const patchDiagram = defineContract("patch_diagram", {
   ],
   annotations: { title: "Patch a diagram", readOnly: false, destructive: false, idempotent: true },
   dependencies: [DiagramStore],
-  http: { method: "POST", path: "/api/diagram-patches" },
+  http: { method: "PATCH", path: "/api/diagrams/:diagramId" },
   mcp: {
     exposed: true,
     toModelOutput: ({ diagramId, revision, undo, warnings }) =>
@@ -127,7 +127,7 @@ export const recordBoardAction = defineContract("record_board_action", {
   ],
   annotations: { title: "Record a board action", readOnly: false, destructive: false, idempotent: true },
   dependencies: [DiagramStore],
-  http: { method: "POST", path: "/api/board-actions" },
+  http: { method: "POST", path: "/api/diagrams/:diagramId/actions" },
   mcp: {
     exposed: true,
     toModelOutput: ({ eventId, picked }) =>
@@ -145,7 +145,7 @@ export const getDiagram = defineContract("get_diagram", {
   errors: [DiagramDeclared.UnknownDiagram],
   annotations: { title: "Read a diagram", readOnly: true, destructive: false, idempotent: true },
   dependencies: [DiagramStore],
-  http: { method: "GET", path: "/api/diagram" },
+  http: { method: "GET", path: "/api/diagrams/:diagramId" },
   mcp: { exposed: true }
 })
 
@@ -157,6 +157,6 @@ export const listDiagrams = defineContract("list_diagrams", {
   errors: [],
   annotations: { title: "List diagrams", readOnly: true, destructive: false, idempotent: true },
   dependencies: [DiagramStore],
-  http: { method: "GET", path: "/api/diagrams" },
+  http: { method: "GET", path: "/api/courses/:courseId/diagrams" },
   mcp: { exposed: true }
 })

@@ -2,7 +2,7 @@ import { DateField, FileDrop, SelectField, Slider, Stack, TimeField } from "@tut
 import { DateTime, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
+import { defineExhibit } from "../core/define.ts"
 import { now } from "./samples.ts"
 
 const paces: Record<string, { readonly value: number; readonly words: string }> = {
@@ -89,43 +89,37 @@ export const pickerExhibit = defineExhibit({
   id: "pickers",
   title: "Pickers",
   group: "Fields",
-  kind: "primitive",
   summary: "SelectField, DateField, TimeField, Slider and FileDrop. On iOS these will be the system's own controls.",
   code: [
     'SelectField(h, { key, label: "Course", value, choices, onPick })',
     'Slider(h, { key, label: "Reading pace", value, min: 150, max: 400, step: 10, words, onMove })'
   ],
   variants: [{ key: "course", label: "Course", defaultValue: "meno", options: courses }],
-  states: [
-    { id: "usual", label: "Usual", description: "The pace in words, not a bare number." },
-    { id: "slower", label: "Slower", description: "The caption preview follows it." },
-    { id: "faster", label: "Faster", description: "The words change as the slider moves." },
-    {
-      id: "error",
-      label: "Wrong",
-      description: "A file that can't be read, and an age that's too young, each say so."
-    },
-    { id: "disabled", label: "Disabled", description: "Drawn at 45 percent." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone"],
+  states: {
+    usual: ["Usual", "The pace in words, not a bare number."],
+    slower: ["Slower", "The caption preview follows it."],
+    faster: ["Faster", "The words change as the slider moves."],
+    error: ["Wrong", "A file that can't be read, and an age that's too young, each say so."],
+    disabled: ["Disabled", "Drawn at 45 percent."]
+  },
   defaultViewport: "phone",
   renderWeb: (h, ctx) => {
     const pace = paces[ctx.state] ?? { value: 250, words: "250 words a minute" }
     const wrong = ctx.state === "error"
     const shared = { disabled: ctx.state === "disabled" }
-    const same = ctx.onSync({ state: ctx.state })
+    const same = ctx.to(ctx.state)
     return Stack(h, { gap: 6 }).children(
       Picks(h, {
         key: `picks:${ctx.instance}:${ctx.state}`,
-        props: { ...shared, wrong, course: variantValue(ctx.variants, "course", "meno") },
+        props: { ...shared, wrong, course: ctx.variants["course"] ?? "meno" },
         onEmit: {
           Course: ({ course }) => ctx.onSync({ variants: { course } }),
-          Born: ({ tooYoung }) => (tooYoung === wrong ? undefined : ctx.onSync({ state: tooYoung ? "error" : "usual" }))
+          Born: ({ tooYoung }) => (tooYoung === wrong ? undefined : ctx.to(tooYoung ? "error" : "usual"))
         }
       }),
       Slider(h, {
         ...shared,
-        key: `pace:${ctx.instance}`,
+        key: ctx.key("pace"),
         label: "Reading pace",
         value: pace.value,
         min: 150,
@@ -137,18 +131,18 @@ export const pickerExhibit = defineExhibit({
           { at: 250, label: "Usual" },
           { at: 400, label: "Faster" }
         ],
-        onMove: (value) => ctx.onSync({ state: value < 220 ? "slower" : value > 300 ? "faster" : "usual" })
+        onMove: (value) => ctx.to(value < 220 ? "slower" : value > 300 ? "faster" : "usual")
       }),
       FileDrop(h, {
         ...shared,
-        key: `file:${ctx.instance}`,
+        key: ctx.key("file"),
         label: "A text to learn from",
         prompt: "Drop a PDF or a text file here",
         accept: [".pdf", ".txt"],
         maxMegabytes: 20,
         ...(wrong ? { error: "This file is over 20 MB. Try one chapter at a time." } : {}),
         onPick: () => same,
-        onReject: () => ctx.onSync({ state: "error" })
+        onReject: () => ctx.to("error")
       })
     )
   }

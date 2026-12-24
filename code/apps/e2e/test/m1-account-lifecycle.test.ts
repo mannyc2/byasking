@@ -17,6 +17,8 @@ const ETHICS = {
  * personal token and a model key come and go; a device signs in by code; a wrong grade is corrected with the original
  * kept; the data comes out; and a deletion, a week on, leaves nothing behind but a tombstone.
  */
+const LAPTOP = { name: "Laptop", scopes: ["tutor:read", "tutor:write"] }
+
 describe("M1: the account lifecycle", () => {
   let stack: Stack
   let agent: ReturnType<typeof agentOf>
@@ -31,14 +33,14 @@ describe("M1: the account lifecycle", () => {
   it("asks for a fresh sign-in before the account's most serious changes", async () => {
     await stack.advance("11 minutes")
     const blocked = [
-      ["POST", "/api/tokens", { name: "Laptop" }, "token"],
+      ["POST", "/api/tokens", LAPTOP, "token"],
       ["PUT", "/api/keys/anthropic", { key: OWN_KEY }, "key"],
       ["POST", "/api/account/delete", undefined, "delete"]
     ] as const
     for (const [method, path, body, reason] of blocked) {
       const res = await stack.page("ada", path, { method, body })
       expect(res.status, path).toBe(403)
-      expect(res.json).toEqual({ error: "step_up_required", reason, maxAgeSeconds: 600 })
+      expect(res.json).toEqual({ _tag: "StepUpRequired", reason, maxAgeSeconds: 600 })
     }
 
     // The sign-in page sends a magic link; following it is a new sign-in.
@@ -53,7 +55,7 @@ describe("M1: the account lifecycle", () => {
     expect(sent.status).toBe(200)
     expect(stack.outside.links).toEqual([{ email: "ada@example.com", callbackPath: "/settings" }])
     await stack.signIn("ada")
-    expect((await stack.page("ada", "/api/tokens", { method: "POST", body: { name: "Laptop" } })).status).toBe(201)
+    expect((await stack.page("ada", "/api/tokens", { method: "POST", body: LAPTOP })).status).toBe(201)
   })
 
   it("mints a personal token that works at /mcp, lists it without its secret, and revokes it", async () => {
@@ -129,11 +131,9 @@ describe("M1: the account lifecycle", () => {
 
     expect(await poll()).toEqual({ error: "authorization_pending" })
     expect(await poll()).toEqual({ error: "slow_down", interval: 10 })
-    const approved = await stack.page("ada", "/oauth/device/approve", {
-      method: "POST",
-      body: { user_code: grant.user_code.toLowerCase() }
-    })
-    expect(approved.json).toEqual({ approved: true })
+    const device = `/api/devices/${grant.user_code.toLowerCase()}`
+    expect((await stack.page("ada", device)).json).toEqual({ scopes: ["tutor:read", "tutor:write"] })
+    expect((await stack.page("ada", `${device}/approve`, { method: "POST" })).status).toBe(200)
     await stack.advance("10 seconds")
     const token = await poll()
     expect(token).toMatchObject({ token_type: "Bearer", scope: "tutor:read tutor:write" })

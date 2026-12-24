@@ -13,11 +13,21 @@ import {
   StageBeat,
   StageFull,
   StageMark,
+  StageSteer,
   UnknownBeat,
   UnknownNode
 } from "@tutor/domain/beat"
 import { Declared } from "../declared.ts"
-import { AnswerSubmitted, InSession, LatestAnswer, StageStore, SubmitAnswer } from "../ports/StageStore.ts"
+import {
+  AnswerSubmitted,
+  CourseStage,
+  InSession,
+  LatestAnswer,
+  RemoveOwnNode,
+  StageStore,
+  SteerSession,
+  SubmitAnswer
+} from "../ports/StageStore.ts"
 import { WebApp } from "../ports/WebApp.ts"
 import { DATA_NOTE } from "../views.ts"
 
@@ -109,8 +119,6 @@ export const showBeat = defineContract("show_beat", {
   }
 })
 
-// A contract can't name PATCH, so it's a tool here and `PATCH /api/sessions/:sessionId/beats/:beatId` is the API's
-// own route, which runs this same capability.
 export const updateStage = defineContract("update_stage", {
   description:
     "Change the beat that's on the stage now: mark parts of it, point at one (focus), or keep something the learner " +
@@ -128,6 +136,7 @@ export const updateStage = defineContract("update_stage", {
   ],
   annotations: { title: "Update the stage", readOnly: false, destructive: false, idempotent: true },
   dependencies: [StageStore],
+  http: { method: "PATCH", path: "/api/sessions/:sessionId/beats/:beatId" },
   mcp: {
     exposed: true,
     toModelOutput: ({ added, beat }) =>
@@ -156,6 +165,47 @@ export const submitAnswer = defineContract("submit_answer", {
   annotations: { title: "Submit an answer", readOnly: false, destructive: false, idempotent: true },
   dependencies: [StageStore],
   http: { method: "POST", path: "/api/sessions/:sessionId/answers" }
+})
+
+// The rest of what a page does with its stage. Each names the session the page is showing, so a press can't land in one
+// that has opened since.
+
+/** For the learner's own page, so it is no MCP tool. */
+export const getStage = defineContract("get_stage", {
+  description:
+    "A course's stage as its page draws it: the open session's beats, the learner's own nodes, and the answer the " +
+    "tutor hasn't moved on from.",
+  scope: "tutor:read",
+  input: Schema.Struct({ courseId: CourseId }),
+  output: CourseStage,
+  errors: [],
+  annotations: { title: "Read the stage", readOnly: true, idempotent: true },
+  dependencies: [StageStore],
+  http: { method: "GET", path: "/api/courses/:courseId/stage" }
+})
+
+/** For the learner's own page, so it is no MCP tool. */
+export const steerSession = defineContract("steer_session", {
+  description: "Ask the lesson to go harder, easier, or to just say it.",
+  scope: "tutor:write",
+  input: SteerSession,
+  output: StageSteer,
+  errors: [Declared.SessionClosed],
+  annotations: { title: "Steer the lesson", readOnly: false, destructive: false, idempotent: false },
+  dependencies: [StageStore],
+  http: { method: "POST", path: "/api/sessions/:sessionId/steer" }
+})
+
+/** For the learner's own page, so it is no MCP tool. */
+export const removeOwnNode = defineContract("remove_own_node", {
+  description: "Take one of the learner's own nodes off the map. Answers with what went.",
+  scope: "tutor:write",
+  input: RemoveOwnNode,
+  output: OwnNode,
+  errors: [Declared.SessionClosed, StageDeclared.UnknownNode],
+  annotations: { title: "Remove an own node", readOnly: false, destructive: true, idempotent: false },
+  dependencies: [StageStore],
+  http: { method: "DELETE", path: "/api/sessions/:sessionId/own-nodes/:nodeId" }
 })
 
 /** What the learner did, for a model: ids bare, and their words quoted so they can't pass for ours. */
@@ -204,7 +254,10 @@ export const listBeats = defineContract("list_beats", {
 export const stageToolContracts = [showBeat, updateStage, readAnswer] as const
 
 /** The stage's endpoints, by the API group each belongs to. */
-export const stageHttpContracts = { read: [readAnswer, listBeats], write: [showBeat, submitAnswer] } as const
+export const stageHttpContracts = {
+  read: [readAnswer, listBeats, getStage],
+  write: [showBeat, updateStage, submitAnswer, steerSession, removeOwnNode]
+} as const
 
 /** The stage's capabilities, over `StageStore`. */
 export const StageCapabilities = Layer.mergeAll(
@@ -228,6 +281,9 @@ export const StageCapabilities = Layer.mergeAll(
   ),
   updateStage.layer((input) => StageStore.use((stage) => stage.updateStage(input))),
   submitAnswer.layer((input) => StageStore.use((stage) => stage.submitAnswer(input))),
+  steerSession.layer((input) => StageStore.use((stage) => stage.steerSession(input))),
+  removeOwnNode.layer((input) => StageStore.use((stage) => stage.removeOwnNode(input))),
+  getStage.layer((input) => StageStore.use((stage) => stage.courseStage(input))),
   readAnswer.layer((input) => StageStore.use((stage) => stage.readAnswer(input))),
   listBeats.layer((input) => StageStore.use((stage) => stage.listBeats(input)).pipe(Effect.map((beats) => ({ beats }))))
 )

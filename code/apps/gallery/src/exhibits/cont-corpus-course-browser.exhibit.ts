@@ -1,8 +1,9 @@
 import { type CourseBrowserOptions, CourseBrowserState, type CourseResult } from "@tutor/ui/corpus/logic"
 import * as IosCorpus from "@tutor/ui/corpus/native"
-import { CourseBrowser } from "@tutor/ui/corpus/web"
+import { CourseBrowser, CourseSearch } from "@tutor/ui/corpus/web"
 import { Schema } from "effect"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 import { menoCourse } from "./cont-corpus-course-card.exhibit.ts"
 
 const courses: ReadonlyArray<CourseResult> = [
@@ -41,16 +42,16 @@ const courses: ReadonlyArray<CourseResult> = [
 
 const isState = Schema.is(CourseBrowserState)
 
-const browser = <M>(ctx: RenderContext<M>): CourseBrowserOptions<M> => {
-  const few = variantValue(ctx.variants, "results", "many") === "few"
+const browser = (ctx: Ctx): CourseBrowserOptions<Sync> => {
+  const few = ctx.variants["results"] === "few"
   return {
-    key: `browser:${ctx.instance}`,
+    key: ctx.key("browser"),
     state: isState(ctx.state) ? ctx.state : "ready",
     query: ctx.state === "empty" ? "beekeeping" : ctx.state === "all" ? "" : "virtue",
     count: few ? 3 : 14,
     courses: few ? courses.slice(0, 3) : courses,
-    onQuery: () => ctx.onSync({ state: "loading" }),
-    start: { label: "Start a course", emphasis: "primary", onPress: ctx.onSync({ state: ctx.state }) }
+    onQuery: () => ctx.to("loading"),
+    start: { label: "Start a course", emphasis: "primary", onPress: ctx.to(ctx.state) }
   }
 }
 
@@ -58,28 +59,25 @@ export const courseBrowserExhibit = defineExhibit({
   id: "course-browser",
   title: "CourseBrowser",
   group: "Screens",
-  kind: "screen",
-  summary: "Public courses, found by what they teach. It searches as the learner types.",
-  code: ["CourseBrowser(h, { key, state, query, count, courses, onQuery, start })"],
-  variants: [
-    {
-      key: "results",
-      label: "Results",
-      defaultValue: "many",
-      options: [
-        { value: "many", label: "Many" },
-        { value: "few", label: "Three" }
-      ]
-    }
+  summary: "Public courses, found by what they teach. The search is a part of its own, for the head of the page.",
+  code: [
+    "CourseSearch(h, { key, query, onQuery })",
+    "CourseBrowser(h, { key, state, query, count, courses, onQuery, start })"
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "How many match, in words, and then the courses." },
-    { id: "all", label: "Nothing typed", description: "Every public course." },
-    { id: "loading", label: "Loading", description: "Holds the space of three rows." },
-    { id: "empty", label: "No match", description: "Offers a course of the learner's own." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  variants: [axis("results", "Results", { many: "Many", few: "Three" })],
+  states: {
+    ready: ["Ready", "The courses that match. Screen readers hear how many."],
+    all: ["Nothing typed", "Every public course."],
+    loading: ["Loading", "Holds the space of three rows."],
+    empty: ["No match", "Offers a course of the learner's own."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => CourseBrowser(h, browser(ctx)),
-  renderNative: (h, ctx) => IosCorpus.CourseBrowser(h, browser(ctx))
+  ...composed(({ draw, Stack }, ctx) => {
+    const options = browser(ctx)
+    return Stack({ gap: 5 }).children(
+      draw(CourseSearch<Sync>, IosCorpus.CourseSearch, options),
+      draw(CourseBrowser<Sync>, IosCorpus.CourseBrowser, options)
+    )
+  })
 })

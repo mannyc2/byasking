@@ -81,3 +81,20 @@ export const enrolled: TutorEvent = {
 export const started: TutorEvent = { _tag: "SessionStarted", session, courseId: course }
 
 export const failureOf = <A, E>(result: Result.Result<A, E>): E => Result.getOrThrow(Result.flip(result))
+
+/** A beat as an agent sends it, but for whose it is: an argument with two premises, and a question about them. */
+export const twoPremises = {
+  title: "Two premises",
+  scene: {
+    _tag: "ArgumentMap",
+    label: "Meno's argument",
+    layout: "converging",
+    premises: [
+      { id: "p1", text: "You know it", madeBy: "source" },
+      { id: "p2", text: "Or you don't", madeBy: "source" }
+    ],
+    conclusion: { id: "c", text: "You can't look for it", madeBy: "source" }
+  },
+  captions: [{ text: "Meno gives two cases." }],
+  ask: { _tag: "Stage", says: { text: "Which would you give up?" } }
+}

@@ -10,10 +10,11 @@ import {
   fromDurableObjectState
 } from "@alchemy.run/cloudflare/Workers/DurableObjectState"
 import { RuntimeContext } from "alchemy/RuntimeContext"
-import { Effect, Layer, ManagedRuntime, Option, Redacted, Result, Schema } from "effect"
+import { Effect, Layer, ManagedRuntime, Redacted, Result, Schema } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { LearnerId } from "@tutor/domain"
+import { CurrentPrincipal } from "@tutor/core"
+import { LearnerId, TokenId } from "@tutor/domain"
 import {
   AlarmClock,
   AnalyticsKey,
@@ -26,10 +27,8 @@ import {
 import { layerDurableObject } from "@tutor/learner-store/db/durableObject"
 import { closeReply, LIVE_TAG, LiveAttachment, readLiveRequest } from "@tutor/learner-store/live"
 import { ReviewScheduler } from "@tutor/scheduler"
-import { GlobalDatabase } from "../../src/auth/d1Session.ts"
-import { OAuthServer } from "../../src/auth/oauthServer.ts"
-import { WebRoutes } from "../../src/http/webRoutes.ts"
-import { Learners, WebAccounts } from "../../src/services.ts"
+import { LiveRoute } from "../../src/http/webRoutes.ts"
+import { Learners } from "../../src/services.ts"
 
 interface Env {
   readonly LEARNER: DurableObjectNamespace<Learner>
@@ -96,49 +95,41 @@ export class Learner extends DurableObject<Env> {
   }
 }
 
-/** The user's row in the directory is all the route reads from D1. Here the user's id is the learner's too. */
-const directory = (): D1Database => {
-  const statement = { bind: (id: string) => ({ raw: async () => [[id, id, "g", "active", 0, null]] }) }
-  const database = { prepare: () => statement, withSession: () => ({ ...database, getBookmark: () => null }) }
-  return database as unknown as D1Database
-}
+/** Whoever `?user=` names, reading as a page of their own does. */
+const FakeSignIn = HttpRouter.middleware<{ provides: CurrentPrincipal }>()((answer) =>
+  Effect.gen(function* () {
+    const { originalUrl } = yield* HttpServerRequest.HttpServerRequest
+    const user = new URL(originalUrl, "https://tutor").searchParams.get("user")
+    if (user === null) return HttpServerResponse.empty({ status: 401 })
+    return yield* Effect.provideService(answer, CurrentPrincipal, {
+      learnerId: LearnerId.make(user),
+      tokenId: TokenId.make(`web:${user}`),
+      client: "web",
+      agent: "web",
+      scopes: ["tutor:read"],
+      jurisdiction: "g"
+    })
+  })
+)
 
 const services = (env: Env) =>
-  Layer.mergeAll(
-    Layer.succeed(GlobalDatabase, directory()),
-    Layer.succeed(WebAccounts, {
-      currentUser: Effect.map(HttpServerRequest.HttpServerRequest, ({ originalUrl }) =>
-        Option.map(Option.fromNullishOr(new URL(originalUrl, "https://tutor").searchParams.get("user")), (id) => ({
-          id,
-          email: `${id}@tutor.test`
-        }))
-      ),
-      sendMagicLink: () => Effect.void,
-      routes: Effect.succeed(HttpServerResponse.empty({ status: 404 }))
-    }),
-    Layer.mock(OAuthServer, {
-      address: "https://tutor.test/mcp",
-      routes: Effect.succeed(HttpServerResponse.empty({ status: 404 })),
-      stepUp: () => HttpServerResponse.empty({ status: 403 }),
-      agentsOf: () => Effect.succeed([])
-    }),
-    Layer.succeed(Learners, {
-      object: ({ learnerId }) =>
-        learnerClient((method, wire) => Effect.promise(() => env.LEARNER.getByName(learnerId).call(method, wire))),
-      // Alchemy's stub hands a 101 back the same way: the Response itself, with its socket.
-      live: ({ learnerId }, request) =>
-        Effect.gen(function* () {
-          const upgrade = yield* HttpServerRequest.toWeb(request)
-          const response = yield* Effect.promise(() => env.LEARNER.getByName(learnerId).fetch(upgrade))
-          return HttpServerResponse.raw(response, { status: response.status })
-        }).pipe(Effect.orDie)
-    }),
-    SecureRandom.layerWebCrypto
-  )
+  Layer.succeed(Learners, {
+    object: ({ learnerId }) =>
+      learnerClient((method, wire) => Effect.promise(() => env.LEARNER.getByName(learnerId).call(method, wire))),
+    // Alchemy's stub hands a 101 back the same way: the Response itself, with its socket.
+    live: ({ learnerId }, request) =>
+      Effect.gen(function* () {
+        const upgrade = yield* HttpServerRequest.toWeb(request)
+        const response = yield* Effect.promise(() => env.LEARNER.getByName(learnerId).fetch(upgrade))
+        return HttpServerResponse.raw(response, { status: response.status })
+      }).pipe(Effect.orDie)
+  })
 
 const serve = (request: Request, env: Env) =>
   Effect.gen(function* () {
-    const app = yield* HttpRouter.toHttpEffect(WebRoutes.pipe(Layer.provide(HttpServer.layerServices)))
+    const app = yield* HttpRouter.toHttpEffect(
+      LiveRoute.pipe(Layer.provide([FakeSignIn.layer, HttpServer.layerServices]))
+    )
     const response = yield* Effect.provideService(
       app,
       HttpServerRequest.HttpServerRequest,

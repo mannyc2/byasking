@@ -3,7 +3,7 @@ import { grow, Kbd, Row, shortcuts, Span, Stack } from "@tutor/design-system/web
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit } from "../core/define.ts"
 
 const Pressed = UiSchema.TaggedEnum({ Pressed: { id: Schema.String } })
 
@@ -47,25 +47,23 @@ export const shortcutsExhibit = defineExhibit({
   id: "shortcuts",
   title: "Shortcuts",
   group: "Primitives",
-  kind: "primitive",
   summary: "Keys that do something. One table binds them and fills the list, so the two can't disagree.",
   code: [
     "subscriptions: () => [shortcuts(table)]",
     "table.map(({ key, label }) => Row(h).children(label, Kbd(h, key)))"
   ],
-  variants: [],
-  states: [
-    { id: "idle", label: "Waiting", description: "Press one of the keys. They rest while a dialog is open." },
-    { id: "undo", label: "Undo", description: "Control on most keyboards, and Command on a Mac." },
-    { id: "next", label: "Next step", description: "A key alone rests while the learner is typing." },
-    { id: "list", label: "Show the list", description: "The question mark is the usual key for it." }
-  ],
-  surfaces: ["web-desktop", "web-phone"],
+  states: {
+    idle: ["Waiting", "Press one of the keys. They rest while a dialog is open."],
+    undo: ["Undo", "Control on most keyboards, and Command on a Mac."],
+    next: ["Next step", "A key alone rests while the learner is typing."],
+    list: ["Show the list", "The question mark is the usual key for it."]
+  },
+  mcp: false,
   defaultViewport: "phone",
   renderWeb: (h, ctx) =>
     Keys(h, {
-      key: `keys:${ctx.instance}`,
+      key: ctx.key("keys"),
       props: { last: ctx.state },
-      onEmit: { Pressed: ({ id }) => ctx.onSync({ state: id }) }
+      onEmit: { Pressed: ({ id }) => ctx.to(id) }
     })
 })

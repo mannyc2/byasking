@@ -51,71 +51,34 @@ const GradeSchema = Schema.Struct({ outcome: Outcome, grader: Grader })
 const forCaller = <F extends Schema.Struct.Fields>(fields: F) => Schema.Struct({ principal: Principal, ...fields })
 const withInput = <S extends Schema.Top>(input: S) => Schema.Struct({ principal: Principal, input })
 
-/** Typed RPC methods backing `@tutor/core`'s LearnerStore and JobRunner ports inside the Learner object. */
+/** The methods behind `@tutor/core`'s LearnerStore, JobRunner and GradeBook ports. */
 export const StoreMethods = {
-  listCourses: method({ input: forCaller({}), success: CourseList, failure: Schema.Never }),
-  getCourse: method({ input: withInput(GetCourse), success: CourseView, failure: UnknownCourse }),
-  getDueReviews: method({ input: withInput(GetDueReviews), success: DueReviews, failure: UnknownCourse }),
-  getSkillHistory: method({
-    input: withInput(GetSkillHistory),
-    success: SkillHistory,
-    failure: Schema.Union([UnknownCourse, UnknownSkill])
-  }),
-  exportMyData: method({ input: withInput(ExportMyData), success: DataPage, failure: Schema.Never }),
-  createCourse: method({
-    input: withInput(CreateCourse),
-    success: CourseCreated,
-    failure: Schema.Union([InvalidSkillMap, CoursePinned, WriteRefused])
-  }),
-  deleteCourse: method({
-    input: withInput(DeleteCourse),
-    success: Schema.Void,
-    failure: Schema.Union([UnknownCourse, WriteRefused])
-  }),
-  startSession: method({
-    input: withInput(StartSession),
-    success: SessionStartedView,
-    failure: Schema.Union([UnknownCourse, WriteRefused])
-  }),
-  endSession: method({
-    input: withInput(EndSession),
-    success: SessionEndedView,
-    failure: Schema.Union([SessionClosed, UnknownSkill, WriteRefused])
-  }),
-  recordCheck: method({
-    input: Schema.Struct({ principal: Principal, input: RecordCheck, grade: GradeSchema }),
-    success: CheckRecordedView,
-    failure: Schema.Union([SessionClosed, UnknownSkill, TextRejected, WriteRefused])
-  }),
-  voidCheck: method({
-    input: withInput(VoidCheck),
-    success: SkillStanding,
-    failure: Schema.Union([UnknownCheck, WriteRefused])
-  }),
-  requestLevelChange: method({
-    input: withInput(RequestLevelChange),
-    success: LevelView,
-    failure: Schema.Union([SessionClosed, UnknownSkill, StaleLevel, LevelChangeNotEarned, WriteRefused])
-  }),
-  startImportJob: method({
-    input: Schema.Struct({ principal: Principal, request: StartJobRequest }),
-    success: JobView,
-    failure: Schema.Union([UnknownCourse, WriteRefused])
-  }),
-  submitJobInput: method({
-    input: Schema.Struct({ jobId: JobId, input: Schema.Json }),
-    success: JobView,
-    failure: Schema.Union([UnknownJob, InvalidJobState])
-  })
-}
-
-export type StoreMethodName = keyof typeof StoreMethods
-
-/** The learner's own correction of a grade: a write like the store's, kept out of `StoreMethods` with the account's. */
-export const CorrectionMethods = {
-  correctGrade: method({
-    input: withInput(CorrectGrade),
-    success: GradeCorrected,
-    failure: Schema.Union([UnknownCheck, TextRejected, WriteRefused])
-  })
+  listCourses: method(forCaller({}), CourseList),
+  getCourse: method(withInput(GetCourse), CourseView, [UnknownCourse]),
+  getDueReviews: method(withInput(GetDueReviews), DueReviews, [UnknownCourse]),
+  getSkillHistory: method(withInput(GetSkillHistory), SkillHistory, [UnknownCourse, UnknownSkill]),
+  exportMyData: method(withInput(ExportMyData), DataPage),
+  createCourse: method(withInput(CreateCourse), CourseCreated, [InvalidSkillMap, CoursePinned, WriteRefused]),
+  deleteCourse: method(withInput(DeleteCourse), Schema.Void, [UnknownCourse, WriteRefused]),
+  startSession: method(withInput(StartSession), SessionStartedView, [UnknownCourse, WriteRefused]),
+  endSession: method(withInput(EndSession), SessionEndedView, [SessionClosed, UnknownSkill, WriteRefused]),
+  recordCheck: method(
+    Schema.Struct({ principal: Principal, input: RecordCheck, grade: GradeSchema }),
+    CheckRecordedView,
+    [SessionClosed, UnknownSkill, TextRejected, WriteRefused]
+  ),
+  voidCheck: method(withInput(VoidCheck), SkillStanding, [UnknownCheck, WriteRefused]),
+  requestLevelChange: method(withInput(RequestLevelChange), LevelView, [
+    SessionClosed,
+    UnknownSkill,
+    StaleLevel,
+    LevelChangeNotEarned,
+    WriteRefused
+  ]),
+  startImportJob: method(Schema.Struct({ principal: Principal, request: StartJobRequest }), JobView, [
+    UnknownCourse,
+    WriteRefused
+  ]),
+  submitJobInput: method(Schema.Struct({ jobId: JobId, input: Schema.Json }), JobView, [UnknownJob, InvalidJobState]),
+  correctGrade: method(withInput(CorrectGrade), GradeCorrected, [UnknownCheck, TextRejected, WriteRefused])
 }

@@ -1,17 +1,21 @@
 import type { Native } from "@effect/ui-native"
-import { Announce, Heading, Skeleton, Stack, TextField } from "@tutor/design-system/native"
+import { Announce, Skeleton, Stack, TextField } from "@tutor/design-system/native"
 import { space } from "@tutor/design-system/tokens"
 import { CourseCard } from "../course-card/course-card.native.ts"
+import { panelLook } from "../panel/panel.native.ts"
 import { EmptyState } from "../page/page.native.ts"
 import {
   cardLayout,
   type CourseBrowserOptions,
+  type CourseSearchOptions,
   loadingCards,
   noCourses,
-  resultWords,
   searchField,
   spokenResults
 } from "./course-browser.logic.ts"
+
+/** The search alone, for the head of what it searches. */
+export const CourseSearch = <M>(h: Native.Tags<M>, o: CourseSearchOptions<M>) => TextField(h, searchField(o))
 
 const Results = <M>(h: Native.Tags<M>, o: CourseBrowserOptions<M>) => {
   if (o.state === "empty") return EmptyState(h, noCourses(o))
@@ -20,13 +24,13 @@ const Results = <M>(h: Native.Tags<M>, o: CourseBrowserOptions<M>) => {
       loadingCards.map((key) =>
         h.view
           .key(key)
-          .style({ paddingVertical: space[5] })
+          .style({ ...panelLook(), padding: space[5], marginBottom: space[3] })
           .children(Skeleton(h, { role: "small", lines: 3 }))
       )
     )
   }
   const layout = cardLayout(o)
-  return Stack(h, { gap: layout === "tile" ? 4 : 0 })
+  return Stack(h, { gap: layout === "tile" ? 4 : 3 })
     .props({ role: "list", accessibilityLabel: "Courses" })
     .children(
       o.courses.map(({ key, ...course }) =>
@@ -38,12 +42,8 @@ const Results = <M>(h: Native.Tags<M>, o: CourseBrowserOptions<M>) => {
     )
 }
 
+/** What was found. How many there are is only said to VoiceOver. */
 export const CourseBrowser = <M>(h: Native.Tags<M>, o: CourseBrowserOptions<M>) =>
-  Stack(h, { gap: 6 })
+  Stack(h, { gap: 4 })
     .key(o.key)
-    .children(
-      TextField(h, searchField(o)),
-      o.state !== "empty" && Heading(h, 2, { role: "subheading" }).children(resultWords(o)),
-      Announce(h, { text: spokenResults(o) }),
-      Results(h, o)
-    )
+    .children(Announce(h, { text: spokenResults(o) }), Results(h, o))

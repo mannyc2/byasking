@@ -1,6 +1,8 @@
-import { Array as Arr, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
+import { Array as Arr, Context, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool } from "effect/ai"
 import { Digest } from "effect/crypto"
+import { HttpClientRequest, HttpRouter, HttpServer, HttpServerRequest } from "effect/http"
+import { HttpApiBuilder } from "effect/http-api"
 import type { Scope } from "@tutor/capability"
 import {
   CourseId,
@@ -14,28 +16,52 @@ import {
   UnknownJob
 } from "@tutor/domain"
 import {
+  Account,
+  attestAge,
+  type Caller,
+  Callers,
+  checkBeat,
   ClientInteraction,
+  ConnectedAgents,
   CorpusSearch,
   CourseStore,
   CurrentPrincipal,
+  CurrentReader,
+  CurrentVisitor,
+  describeText,
+  DeviceCodes,
   DiagramStore,
   ElicitOutcome,
+  getPlan,
+  getUsage,
   GradeBook,
   Grader,
+  HttpCapabilities,
   JobRunner,
   type JobView,
   KeyVault,
   type LearnerPreferences,
+  LearnerStore,
   LearnerStoreLive,
-  mergeAppearance,
+  patchPreferences,
+  openBillingPortal,
   parseSurface,
+  PersonalTokens,
   type Principal,
+  proposeMapChanges,
   type Question,
+  RecentSignIn,
   SettingsStore,
+  SignedOut,
   SkillMapEditor,
   StageStore,
+  startCheckout,
+  StepUpRequired,
+  takeTurn,
   TranscriptStore,
   type TranscriptTurn,
+  TutorApi,
+  TutorApiHandlers,
   TutorRegistrations,
   WebApp
 } from "../src/index.ts"
@@ -130,6 +156,7 @@ const MemoryTranscripts = Layer.effect(
 )
 
 export const startingPreferences: LearnerPreferences = {
+  name: null,
   timeZone: "UTC",
   nudgesEnabled: false,
   nudgeTime: "08:30",
@@ -142,13 +169,7 @@ const MemorySettings = Layer.effect(
   Effect.map(Ref.make(startingPreferences), (stored) =>
     SettingsStore.of({
       get: Ref.get(stored),
-      update: (patch) =>
-        Ref.updateAndGet(stored, (s) => ({
-          timeZone: patch.timeZone ?? s.timeZone,
-          nudgesEnabled: patch.nudgesEnabled ?? s.nudgesEnabled,
-          nudgeTime: patch.nudgeTime ?? s.nudgeTime,
-          appearance: mergeAppearance(s.appearance, patch.appearance)
-        }))
+      update: (patch) => Ref.updateAndGet(stored, (s) => patchPreferences(s, patch))
     })
   )
 )
@@ -164,7 +185,11 @@ const NoSkillMapEdits = Layer.succeed(
  * transaction, their jobs, transcripts, stage, settings and keys.
  */
 export const requestServices = (caller: Principal) =>
-  Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory, GradeBook.layer).pipe(
+  Layer.effect(
+    CurrentReader,
+    LearnerStore.useSync((courses) => ({ reader: { learnerId: caller.learnerId, courses } }))
+  ).pipe(
+    Layer.provideMerge(Layer.mergeAll(LearnerStoreLive, DiagramStore.inMemory, GradeBook.layer)),
     Layer.provide(MemoryTx(caller)),
     Layer.merge(
       Layer.mergeAll(
@@ -179,6 +204,51 @@ export const requestServices = (caller: Principal) =>
     )
   )
 
+/** An account with nothing connected to it, which signed in too long ago for its most serious changes. */
+const QuietAccount = Layer.mergeAll(
+  Layer.succeed(Account, {
+    status: Effect.succeedSome({ status: "active", deleteAfter: null } as const),
+    scheduleDeletion: Effect.succeedNone,
+    undoDeletion: Effect.succeedNone
+  }),
+  Layer.succeed(ConnectedAgents, {
+    agents: Effect.succeed({ agents: [], address: "https://tutor.test/mcp" }),
+    grants: Effect.succeed([]),
+    revoke: () => Effect.succeed(false)
+  }),
+  Layer.succeed(DeviceCodes, { find: () => Effect.succeedNone, approve: () => Effect.succeed(false) }),
+  Layer.succeed(PersonalTokens, {
+    list: Effect.succeed([]),
+    mint: () => Effect.die("no token was to be made here"),
+    revoke: () => Effect.succeed(false),
+    revokeCurrent: Effect.void
+  }),
+  Layer.succeed(RecentSignIn, {
+    require: (reason) => Effect.fail(new StepUpRequired({ reason, maxAgeSeconds: 600 }))
+  }),
+  Layer.succeed(CurrentVisitor, { email: Effect.succeedSome("ada@tutor.test") })
+)
+
+/** Every request's caller over HTTP: this one, by the sign-in cookie, and no bearer token. */
+const callersOf = (caller: Principal) => {
+  const signedIn: Layer.Layer<Caller> = Layer.mergeAll(
+    requestServices(caller),
+    QuietAccount,
+    ClientInteraction.firstParty
+  )
+  return Effect.map(Layer.build(signedIn), (context) =>
+    Callers.of({
+      bearer: Option.none(),
+      fromBearer: () => Effect.fail(new SignedOut({})),
+      fromCookie: Effect.succeed(context),
+      visitor: nobody
+    })
+  )
+}
+const nobody = Context.make(CurrentReader, { reader: null }).pipe(
+  Context.add(CurrentVisitor, { email: Effect.succeedNone })
+)
+
 export const Site = Layer.succeed(WebApp, { url: (path) => `https://tutor.test${path}` })
 
 /** One shared catalogue, with its search and digests. */
@@ -187,6 +257,46 @@ export const CatalogueMemory = CourseStore.inMemory.pipe(
   Layer.provideMerge(Digest.layerWebCrypto)
 )
 export const AppServices = Layer.mergeAll(Grader.reported, Site, CatalogueMemory)
+
+const notServed = () => Effect.die("only apps/api serves this")
+/** What a server has to bring of its own. */
+const ServerOnly = Layer.mergeAll(
+  attestAge.layer(notServed),
+  checkBeat.layer(notServed),
+  getPlan.layer(notServed),
+  getUsage.layer(notServed),
+  openBillingPortal.layer(notServed),
+  startCheckout.layer(notServed),
+  takeTurn.layer(notServed),
+  proposeMapChanges.layer(notServed),
+  describeText.layer(notServed)
+)
+
+/** The real handlers behind the real router, as one signed-in caller. */
+export const serverFor = (caller: Principal) => {
+  const PerRequest = HttpRouter.middleware<{ provides: Callers }>()(
+    Effect.map(callersOf(caller), (callers) => (answer) => Effect.provideService(answer, Callers, callers))
+  )
+  return TutorApiHandlers.pipe(
+    Layer.provide(Layer.mergeAll(HttpCapabilities, ServerOnly)),
+    Layer.provide(AppServices),
+    Layer.provideMerge(PerRequest.layer),
+    Layer.provideMerge(HttpServer.layerServices)
+  )
+}
+
+/** One raw request, for what the typed client can't send. */
+export const send = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) =>
+  Effect.gen(function* () {
+    const app = yield* HttpRouter.toHttpEffect(HttpApiBuilder.layer(TutorApi))
+    const request = HttpClientRequest.make(method)(`http://localhost${path}`)
+    const sent = body === undefined ? request : yield* HttpClientRequest.bodyJson(request, body)
+    const response = yield* app.pipe(
+      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(sent))
+    )
+    const text = response.body._tag === "Uint8Array" ? new TextDecoder().decode(response.body.body) : "null"
+    return { status: response.status, body: JSON.parse(text) }
+  }).pipe(Effect.scoped)
 
 const decodeElicited = Schema.decodeUnknownEffect(McpSchema.ElicitResult)
 

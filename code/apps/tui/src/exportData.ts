@@ -3,9 +3,9 @@
 import { Context, DateTime, Effect, FileSystem, Layer, Path, Ref, Schema } from "effect"
 import { Command } from "effect/ui"
 import { EventRecord } from "@tutor/domain"
-import { TutorTuiApi } from "./api.ts"
 import { NotKept } from "./config.ts"
-import { ApiFailed } from "./http.ts"
+import { allEvents } from "@tutor/client/reads"
+import { ApiClient, ApiFailed, asApiFailed } from "@tutor/core/client"
 
 /** Where exports go. It answers with the file's whole path, and never writes over a file that's there. */
 export class Exports extends Context.Service<
@@ -56,10 +56,10 @@ export class SaveExport extends Command.Service<SaveExport>()("tutor/tui/SaveExp
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const { events } = yield* TutorTuiApi
+      const client = yield* ApiClient
       const { save } = yield* Exports
       return Effect.fn("SaveExport")(function* () {
-        const all = yield* events
+        const all = yield* asApiFailed(allEvents(client))
         const now = yield* DateTime.now
         return { path: yield* save(fileName(now), exportText(all, now)) }
       })

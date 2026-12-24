@@ -1,7 +1,7 @@
-import type { Fact } from "@tutor/design-system/options"
+import type { MetaItem } from "../meta/meta.logic.ts"
 import { type Visibility, visibilityWords } from "../share-course/share-course.logic.ts"
 
-/** A course to open: one line of several, or a tile on a shelf of three at most. */
+/** A course to open, under its cover: a tile on a shelf, or one row of many. */
 export interface CourseCardOptions {
   readonly layout?: "row" | "tile"
   readonly title: string
@@ -17,12 +17,13 @@ export interface CourseCardOptions {
   readonly href: string
 }
 
-export const courseFacts = (o: CourseCardOptions): ReadonlyArray<Fact<string>> => [
-  ...(o.owner === undefined ? [] : [{ label: "By", value: o.owner }]),
-  { label: "Skills", value: String(o.skills) },
-  { label: "Sources", value: String(o.sources) },
-  { label: "Visibility", value: visibilityWords[o.visibility] }
+/** How big it is, whose, and who can see it. */
+export const courseMeta = (o: CourseCardOptions): ReadonlyArray<MetaItem> => [
+  ...(o.owner === undefined ? [] : [{ icon: "user" as const, label: "By", words: o.owner }]),
+  { icon: "map", words: o.skills === 1 ? "1 skill" : `${o.skills} skills` },
+  ...(o.sources === 0 ? [] : [{ icon: "note" as const, words: o.sources === 1 ? "1 source" : `${o.sources} sources` }]),
+  { icon: o.visibility === "private" ? "lock" : "share", label: "Visibility", words: visibilityWords[o.visibility] }
 ]
 
-/** Several cards have an "Open", so a screen reader hears which one it is. */
+/** The title is the link, and a screen reader hears what it does. */
 export const openName = ({ title }: Pick<CourseCardOptions, "title">): string => `Open ${title}`

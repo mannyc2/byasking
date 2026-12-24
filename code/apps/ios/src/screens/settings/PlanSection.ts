@@ -4,25 +4,15 @@
  */
 import { Native } from "@effect/ui-native"
 import { Linking } from "@effect/ui-native/kit"
+import type { MonthlyUsage, PlanSummary } from "@tutor/core/capabilities/billing"
 import { Facts, Meter, Notice, Pressable, Stack, Text } from "@tutor/design-system/native"
-import { type DateTime, Effect, Result, Schema } from "effect"
+import { type DateTime, Effect, Layer, Result, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { BillingLive, GetPlan, GetUsage, type MonthlyUsage, type PlanSummary } from "../../services/billing.ts"
+import { GetPlan, GetUsage } from "@tutor/client/reads"
 import { Loaded } from "./common.ts"
-import {
-  BILLING_ADDRESS,
-  budgetWarning,
-  NO_BILLING,
-  NOT_OPENED,
-  periodEnd,
-  planName,
-  runsOn,
-  spendOf,
-  spentOn,
-  standing,
-  startsOver
-} from "./planWords.ts"
+import { BILLING_ADDRESS, NOT_OPENED } from "./planWords.ts"
+import { budgetWarning, periodEnd, planName, runsOn, spendOf, spentOn, standing, startsOver } from "@tutor/client/plan"
 
 const PlanMessage = UiSchema.TaggedEnum({
   PressedManage: {},
@@ -93,18 +83,12 @@ export const PlanSection = Native.component({
       const retry = {
         what: "your plan",
         tab: "plan",
-        onRetry: PlanMessage.PressedRetry(),
-        missing: "Your plan"
+        onRetry: PlanMessage.PressedRetry()
       } as const
       const used = AsyncResult.isSuccess(usage) ? usage.value : null
       return Loaded(h, plan, retry, (read) =>
-        Stack(h, { gap: 6 }).children(
-          read === null
-            ? Text(h, { tone: "quiet" }).prop("role", "status").children(NO_BILLING)
-            : Plan(h, read, used, h.props.now),
-          Manage(h, model.failed)
-        )
+        Stack(h, { gap: 6 }).children(Plan(h, read, used, h.props.now), Manage(h, model.failed))
       )
     }
   })
-  .pipe(Component.provide(BillingLive))
+  .pipe(Component.provide(Layer.merge(GetPlan.layer, GetUsage.layer)))

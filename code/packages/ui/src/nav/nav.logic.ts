@@ -12,6 +12,8 @@ export type NavItem<M> = NavTarget<M> & {
   readonly key: string
   readonly label: string
   readonly icon?: IconName
+  /** For a course, its title, which picks the cover drawn in place of an icon. */
+  readonly emblem?: string
   /** The page the learner is on. */
   readonly current?: boolean
   /** How many things wait there, such as reviews due. It has its own place beside the label, never inside it. */
@@ -23,6 +25,10 @@ export type NavItem<M> = NavTarget<M> & {
 export interface NavOptions<M> {
   /** What it's the nav of, for screen readers: "Main". */
   readonly label: string
+  /** A heading over the items, where a nav has more than one group. */
+  readonly title?: string
+  /** Its counts are only worth knowing, so they don't take the action's colour. */
+  readonly quiet?: boolean
   readonly orientation?: NavOrientation
   readonly items: ReadonlyArray<NavItem<M>>
 }

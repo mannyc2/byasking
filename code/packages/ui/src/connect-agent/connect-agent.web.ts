@@ -1,9 +1,10 @@
-import { Announce, ChoiceGroup, Command, Dialog, Pressable, Stack, Text } from "@tutor/design-system/web"
+import { Pressable } from "@tutor/design-system/web"
 import { Effect } from "effect"
 import { Component, Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { LiveDot } from "../agent-activity/agent-activity.web.ts"
-import { connectAgent, type ConnectAgentOptions, waitingWords, wayChoices } from "./connect-agent.logic.ts"
+import { webKit } from "../kit/kit.web.ts"
+import type { ConnectAgentOptions } from "./connect-agent.logic.ts"
+import * as views from "./connect-agent.view.ts"
 
 /**
  * What to do next takes focus as it arrives, since what had focus left with
@@ -20,28 +21,5 @@ const TakeFocus = Mount.make("ConnectAgent.TakeFocus", {}, (node: HTMLElement) =
   })
 )
 
-export const ConnectAgent = <M>(h: Html.H<M>, o: ConnectAgentOptions<M>) => {
-  const { actions, arrived, command, dialog, how } = connectAgent(o)
-  return Dialog(
-    h,
-    dialog,
-    Stack(h, { gap: 4 }).children(
-      o.agent === undefined && [
-        ChoiceGroup(h, {
-          key: `${o.key}:way`,
-          label: "Which agent do you use?",
-          layout: "segmented",
-          value: o.way,
-          choices: wayChoices,
-          onPick: o.onPick
-        }),
-        Text(h).key("how").children(how),
-        Command(h, command).key("command"),
-        LiveDot(h, { words: waitingWords, connecting: true }).key("waiting")
-      ],
-      // There from the start, so the words are heard when an agent comes.
-      Announce(h, { text: arrived }).key("arrived")
-    ),
-    actions.map((action, i) => Pressable(h, action).key(`${i}:${action.label}`).onMount(TakeFocus()))
-  )
-}
+export const ConnectAgent = <M>(h: Html.H<M>, o: ConnectAgentOptions<M>) =>
+  views.ConnectAgent(webKit(h), o, (action, key) => Pressable(h, action).key(key).onMount(TakeFocus()))

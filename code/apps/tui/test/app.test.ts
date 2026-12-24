@@ -62,14 +62,14 @@ describe("Courses", () => {
       yield* play.type("q1 logic")
       yield* pass("1 second")
       expect(path(play)).toEqual(["Courses"])
-      expect(tutor.to("GET", "/api/catalogue").at(-1)?.search.get("q")).toBe("q1 logic")
+      expect(tutor.to("GET", "/api/catalogue").at(-1)?.search.get("query")).toBe("q1 logic")
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 
   it.effect("copies a shared course and opens it", () => {
     const { layer, tutor } = on("/courses?start=logic", {
       "GET /api/catalogue/logic": () => ({ course: wire.sharedCourse, sources: [], versions: [] }),
-      "POST /api/catalogue/logic/copy": () => ({ courseId: "meno" })
+      "POST /api/catalogue/logic/copy": () => ({ courseId: "meno", title: "Informal logic", skills: 1, version: 2 })
     })
     return Effect.gen(function* () {
       const play = yield* open
@@ -156,7 +156,7 @@ describe("Raising a level", () => {
 })
 
 describe("History", () => {
-  it.effect("lists two sessions of one course, each with its replay", () => {
+  it.effect("lists two sessions of one course, each with who taught it", () => {
     const again = wire.events.events.slice(1, 2).map((record) => ({
       ...record,
       seq: 9,
@@ -168,7 +168,7 @@ describe("History", () => {
     }).layer
     return Effect.gen(function* () {
       const play = yield* open
-      expect(play.root.all(Locator.attr("href", "/sessions/meno"))).toHaveLength(2)
+      expect(play.root.all(Locator.text("Claude Code taught", { exact: false }))).toHaveLength(2)
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 })
@@ -217,7 +217,7 @@ describe("The words on every screen", () => {
   const separator = /\S\s+[·•|/—–-]\s+\S/u
   const lesson = {
     "GET /api/courses/meno": () => wire.taught,
-    "GET /api/sessions/meno/stage": () => wire.session(wire.asksWords, wire.diagram, wire.guesses)
+    "GET /api/courses/meno/stage": () => wire.session(wire.asksWords, wire.diagram, wire.guesses)
   }
   const screens = [
     ["/"],
@@ -229,7 +229,7 @@ describe("The words on every screen", () => {
     ["/reader/meno/meno-text?ref=80d"],
     ["/sessions/meno"],
     ["/sessions/meno", lesson],
-    ...["profile", "agents", "tokens", "key", "plan", "nudges", "appearance", "export", "delete"].map((tab) => [
+    ...["profile", "agents", "tokens", "key", "plan", "notifications", "appearance", "export", "delete"].map((tab) => [
       `/settings?tab=${tab}`
     ])
   ] as ReadonlyArray<readonly [string, Record<string, Answer>?]>

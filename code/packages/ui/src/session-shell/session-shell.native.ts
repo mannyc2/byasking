@@ -1,16 +1,14 @@
 import type { Native } from "@effect/ui-native"
-import { Announce, Band, Row, Skeleton, stack, Stack } from "@tutor/design-system/native"
-import { keyed } from "../stage/keyed.native.ts"
-import { LiveDot } from "../agent-activity/agent-activity.native.ts"
+import { Announce, Band, Row, Skeleton, Span, stack, Stack } from "@tutor/design-system/native"
 import { AnswerBar } from "../answer-bar/answer-bar.native.ts"
 import { Caption } from "../caption/caption.native.ts"
+import { Citation } from "../citation/citation.view.ts"
 import { KeyHints } from "../key-hints/key-hints.native.ts"
-import { LeaseNotice } from "../lease-notice/lease-notice.native.ts"
-import { ReplayBanner } from "../replay-banner/replay-banner.native.ts"
+import { LeaseNotice } from "../lease-notice/lease-notice.view.ts"
+import { ReplayBanner } from "../replay-banner/replay-banner.view.ts"
 import { SessionBar } from "../session-bar/session-bar.native.ts"
 import { Stage } from "../stage/stage.native.ts"
-import { StepDots } from "../step-dots/step-dots.native.ts"
-import { TutorWaiting } from "../tutor-waiting/tutor-waiting.native.ts"
+import { TutorWaiting } from "../tutor-waiting/tutor-waiting.view.ts"
 import {
   type SessionShellOptions,
   type SessionSlots,
@@ -19,21 +17,23 @@ import {
   STAGE_HEIGHT,
   STARTING
 } from "./session-shell.logic.ts"
+import { nativeKit } from "../kit/kit.native.ts"
 
 const Foot = <M, R = never>(
   h: Native.Tags<M>,
-  { captions, dots, waiting }: SessionView<M>,
+  { captions, sources, waiting }: SessionView<M>,
   starting: boolean,
   change: Native.NoTextInput<M, R> | undefined
 ) =>
   Stack(h, { gap: 4 }).children(
     change,
     Stack(h, { gap: 2 }).children(
-      starting && Row(h, { justify: "center" }).children(LiveDot(h, { words: STARTING, connecting: true })),
+      starting && Span(h, { role: "small", tone: "quiet" }).children(STARTING),
       captions.map((caption, i) => Caption(h, caption).key(`caption-${i}`)),
-      TutorWaiting(h, waiting)
+      TutorWaiting(nativeKit(h), waiting)
     ),
-    dots !== undefined && StepDots(h, dots)
+    sources.length > 0 &&
+      Row(h, { gap: 2, wrap: true }).children(sources.map((source) => Citation(nativeKit(h), source)))
   )
 
 export const SessionShell = <M, R = never>(
@@ -47,10 +47,10 @@ export const SessionShell = <M, R = never>(
   return stack(h.view, { gap: 4 })
     .style({ flexGrow: 1 })
     .children(
-      SessionBar(h, view.bar),
+      SessionBar(h, { ...view.bar, steps: view.dots }),
       view.band !== undefined && Band(h, view.band),
-      view.replay !== undefined && ReplayBanner(h, view.replay),
-      state._tag === "LeasedElsewhere" && LeaseNotice(h, state),
+      view.replay !== undefined && ReplayBanner(nativeKit(h), view.replay),
+      state._tag === "LeasedElsewhere" && LeaseNotice(nativeKit(h), state),
       view.stage === undefined
         ? slots.summary
         : Stage(
@@ -59,9 +59,10 @@ export const SessionShell = <M, R = never>(
             starting ? Skeleton(h, { height: STAGE_HEIGHT }) : slots.scene,
             Foot(h, view, starting, slots.change)
           ).style({ flexGrow: 1 }),
+      slots.status,
       view.takesAnswers && slots.choices,
       view.answer !== undefined && AnswerBar(h, view.answer),
       view.keys.length > 0 && KeyHints(h, { form: "inline", keys: view.keys, mac: o.mac }),
-      keyed("session", Announce(h, { text: view.announcement }))
+      Announce(h, { key: "session", text: view.announcement })
     )
 }

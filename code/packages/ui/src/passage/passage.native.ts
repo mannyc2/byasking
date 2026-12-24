@@ -1,7 +1,7 @@
 import type { Native } from "@effect/ui-native"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
+import { press } from "@tutor/design-system/native/press"
 import { grow, Heading, Mark, Pressable, Row, Stack, Text } from "@tutor/design-system/native"
-import { color, pressedStyle } from "@tutor/design-system/native/theme"
+import { color } from "@tutor/design-system/native/theme"
 import { layout, radius, space } from "@tutor/design-system/tokens"
 import type { View } from "effect/ui"
 import { PassageNote } from "../passage-note/passage-note.native.ts"
@@ -49,12 +49,7 @@ const line = <M>(h: Native.Tags<M>, o: PassageLine<M>, picking: boolean) => {
     .children(unit.ref)
   const words = Text(h, { role: "reading" }).children(o.segments.map(({ signals, text }) => marked(h, text, signals)))
   const button = (onPressed: M, name: string) =>
-    KitPressable(h, { onPress: onPressed, props: { pressedStyle } }).props({
-      role: "button",
-      accessible: true,
-      accessibilityLabel: name,
-      accessibilityState: { selected: selected !== undefined }
-    })
+    press(h, { label: name, onPress: onPressed, state: { selected: selected !== undefined } })
   return [
     o.heading !== undefined &&
       Heading(h, 3)

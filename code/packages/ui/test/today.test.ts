@@ -1,43 +1,27 @@
-import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Level } from "@tutor/domain"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { Route, Router, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime } from "effect"
+import { HtmlLocator } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import {
+  byBegun,
   courseRow,
   dayInside,
-  deskLists,
   firstCourse,
-  firstUpWords,
-  type RosterCourse,
-  rosterOf,
-  rosterSummary,
+  goesOnWith,
+  listedReviews,
+  progressWords,
+  reviewWhen,
   reviewWords,
-  sessionVerb,
-  shownReviews,
-  skillsWords,
-  startLabel,
-  teachingKey,
-  type TodayCourse,
+  rosterOf,
+  sessionName,
   type TodayReview,
   type TodayReviews,
   type TodayScreenOptions
 } from "../src/logic.ts"
 import * as native from "../src/native.ts"
 import * as web from "../src/web.ts"
-
-/** An iPhone, with a router for the links to find. */
-const onPhone = Effect.provide(
-  Layer.mergeAll(
-    TestHost.layer(),
-    TestDevice.layer("ios"),
-    Router.memory({ routes: Route.union({ Any: Route.make("/*") }) })
-  )
-)
+import { type Sent, button, itOnPhone, itOnWeb, named, onPhone, onWeb, send } from "./support/hosts.ts"
 
 // Half past one on Saturday morning in Athens, which is still Friday in UTC.
 const now = DateTime.makeZonedUnsafe("2026-12-18T23:30:00Z", { timeZone: "Europe/Athens" })
@@ -48,7 +32,9 @@ const review = (key: string, hours: number): TodayReview => ({
   skill: `Skill ${key}`,
   course: "Plato's Meno",
   level: Level.make(2),
-  at: from({ hours })
+  at: from({ hours }),
+  // Only one that's due can be reviewed.
+  href: hours <= 0 ? `/s/meno?review=${key}` : undefined
 })
 const reviews = (o: Partial<TodayReviews>): TodayReviews => ({ due: 0, overdue: 0, oldest: [], next: null, ...o })
 const course = (key: string, nextSkill: string | null = "Recollection") => ({
@@ -57,17 +43,23 @@ const course = (key: string, nextSkill: string | null = "Recollection") => ({
   href: `/courses/${key}`,
   nextSkill
 })
+/** A course that says how far along it is, as the web app's do. */
+const rich = (key: string, started: boolean, nextSkill: string | null = "Recollection") => ({
+  ...course(key, nextSkill),
+  started,
+  skills: 9,
+  learned: nextSkill === null ? 9 : started ? 2 : 0,
+  sessionHref: `/s/${key}`
+})
 
-const Sent = UiSchema.TaggedEnum({ Started: {}, Connect: {}, Desk: { tab: Schema.String } })
-type Sent = typeof Sent.Type
 const today = (o: Partial<TodayScreenOptions<Sent>>): TodayScreenOptions<Sent> => ({
   now,
   teaching: [],
   reviews: reviews({}),
   courses: [],
   agent: "claude_code",
-  onStart: Sent.Started(),
-  onConnect: Sent.Connect(),
+  onShowAll: send("showed all"),
+  onConnect: send("connect"),
   ...o
 })
 
@@ -113,31 +105,11 @@ describe("what Today says first", () => {
     expect(reviewWords(reviews({ next: from({ minutes: -1 }) }), now).body).toBe("Your next review is now.")
   })
 
-  it("shows the oldest three", () => {
-    const oldest = ["a", "b", "c", "d"].map((key, i) => review(key, -i))
-    expect(shownReviews(reviews({ due: 4, oldest })).map(({ key }) => key)).toEqual(["a", "b", "c"])
-  })
-
-  it("names the main button for what it does", () => {
-    const label = (o: Partial<TodayScreenOptions<Sent>>) => startLabel(today(o))
-    expect(label({ reviews: reviews({ due: 2 }), courses: [course("a"), course("b")] })).toBe("Start review")
-    expect(label({ courses: [course("a")] })).toBe("Start learning")
-    expect(label({ reviews: reviews({ next: from({ days: 2 }) }), courses: [course("a")] })).toBe("Resume")
-    expect(label({ reviews: reviews({ next: from({ days: 2 }) }), courses: [course("a"), course("b")] })).toBe(
-      "Resume Course a"
-    )
-  })
-
   it("gives each course its next skill", () => {
     expect([courseRow(course("a")), courseRow(course("b", null))]).toEqual([
       { key: "a", title: "Course a", href: "/courses/a", detail: "Next: Recollection" },
       { key: "b", title: "Course b", href: "/courses/b", detail: "Every skill is taught" }
     ])
-  })
-
-  it("gives each agent teaching a key of its own", () => {
-    const teaching = { agent: "claude_code", course: "Meno", href: "/s/1" } as const
-    expect(new Set([teachingKey(teaching, 0), teachingKey(teaching, 1)]).size).toBe(2)
   })
 })
 
@@ -145,7 +117,7 @@ describe("the first course", () => {
   it("offers to connect an agent only once it's known there is none", () => {
     expect(firstCourse(today({ agent: null }))).toMatchObject({
       level: 2,
-      action: { label: "Connect an agent", emphasis: "primary", onPress: Sent.Connect() }
+      action: { label: "Connect an agent", emphasis: "primary", onPress: send("connect") }
     })
     expect(firstCourse(today({ agent: "claude_code" })).body).toBe(
       "Tell Claude Code what you want to learn. The course shows here once it's made."
@@ -161,170 +133,145 @@ describe("the first course", () => {
 })
 
 describe("TodayScreen on the web", () => {
-  const show = (o: Partial<TodayScreenOptions<Sent>>) =>
-    HtmlPlay.make(
-      Html.component({ name: "Page", model: Schema.Array(Sent), message: Sent }).make({
-        init: () => [],
-        update: ($, message) => [...$.model, message],
-        view: (h) => h.main.children(web.TodayScreen(h, today(o)))
-      }),
-      {}
-    )
+  const show = (o: Partial<TodayScreenOptions<Sent>>) => onWeb((h) => h.main.children(web.TodayScreen(h, today(o))))
 
-  it.effect("names the reviews' region, and draws no empty list when none is due", () =>
-    Effect.gen(function* () {
-      const play = yield* show({ courses: [course("a")], reviews: reviews({ next: from({ days: 2 }) }) })
-      yield* play.expect(HtmlLocator.role("region", { name: "Due reviews" })).toExist()
-      yield* play.expect(HtmlLocator.role("list", { name: "The oldest reviews due" })).toHaveCount(0)
-      yield* play.click(HtmlLocator.role("button", { name: "Resume" }))
-      expect(play.root.model()).toEqual([Sent.Started()])
-      // Due, but none of them sent along yet.
-      const unsent = yield* show({ courses: [course("a")], reviews: reviews({ due: 2, oldest: [] }) })
-      yield* unsent.expect(Locator.tag("ul")).toHaveCount(1)
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
-
-  it.effect("tabs between due now and later today, and lists rich courses as a roster with their ways in", () =>
-    Effect.gen(function* () {
+  itOnWeb(
+    "says what's due, and lists it by name with what comes later, each due one with its own way in",
+    function* () {
       const play = yield* show({
-        courses: [
-          {
-            ...course("a"),
-            skills: 9,
-            due: 2,
-            nextSkillLevel: Level.make(2),
-            sessionHref: "/s/a"
-          }
-        ],
-        reviews: reviews({ due: 1, oldest: [review("a", -1)], laterToday: [review("b", 3)] }),
-        desk: { key: "desk", tab: "later", onPick: (tab) => Sent.Desk({ tab }) }
-      })
-      yield* play.expect(HtmlLocator.role("tab", { name: "Later today" })).toHaveAttributes({ "aria-selected": "true" })
-      yield* play.expect(HtmlLocator.role("list", { name: "Reviews due later today" })).toExist()
-      yield* play.click(HtmlLocator.role("tab", { name: "Due now" }))
-      expect(play.root.model()).toEqual([Sent.Desk({ tab: "now" })])
-      const roster = HtmlLocator.role("list", { name: "Your courses" })
-      yield* play
-        .expect(Locator.inside(roster, HtmlLocator.role("link", { name: "Review Course a" })))
-        .toHaveAttributes({
-          href: "/s/a"
-        })
-      yield* play
-        .expect(Locator.inside(roster, HtmlLocator.role("link", { name: "Map of Course a" })))
-        .toHaveAttributes({
-          href: "/courses/a"
-        })
-      yield* play.expect(Locator.inside(roster, Locator.text("9 skills"))).toExist()
-      yield* play.expect(Locator.text("9 skills in one course.")).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
-
-  it.effect("draws twice on one page, as the gallery does, when each desk has its own key", () =>
-    Effect.gen(function* () {
-      const both = reviews({ due: 1, oldest: [review("a", -1)], laterToday: [review("b", 3)] })
-      const desk = (key: string) => ({ key, tab: "now" as const, onPick: (tab: string) => Sent.Desk({ tab }) })
-      const play = yield* HtmlPlay.make(
-        Html.component({ name: "Twice", model: Schema.Array(Sent), message: Sent }).make({
-          init: () => [],
-          update: ($, message) => [...$.model, message],
-          view: (h) =>
-            h.main.children(
-              h.div
-                .key("one")
-                .children(web.TodayScreen(h, today({ courses: [course("a")], reviews: both, desk: desk("desk:one") }))),
-              h.div
-                .key("two")
-                .children(web.TodayScreen(h, today({ courses: [course("a")], reviews: both, desk: desk("desk:two") })))
-            )
-        }),
-        {}
-      )
-      yield* play.expect(HtmlLocator.role("tab", { name: "Later today" })).toHaveCount(2)
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
-
-  it.effect("lists the oldest due, and heads the first course one level under the page", () =>
-    Effect.gen(function* () {
-      const due = yield* show({
         courses: [course("a")],
-        reviews: reviews({ due: 2, oldest: [review("a", -30), review("b", -1)] })
+        reviews: reviews({
+          due: 2,
+          overdue: 1,
+          oldest: [review("a", -30), review("b", -1)],
+          laterToday: [review("c", 3)]
+        })
       })
-      yield* due.expect(HtmlLocator.role("list", { name: "The oldest reviews due" })).toExist()
-      yield* due.expect(Locator.text("Overdue")).toExist()
-      const empty = yield* show({ agent: null })
-      yield* empty.expect(HtmlLocator.role("heading", { name: "Start your first course", level: 2 })).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+      const sheet = HtmlLocator.role("region", { name: "2 reviews are due, 1 of them overdue" })
+      const listed = Locator.inside(sheet, HtmlLocator.role("list", { name: "Reviews to do" }))
+      yield* play.expect(Locator.inside(listed, HtmlLocator.role("listitem"))).toHaveCount(3)
+      yield* play.expect(Locator.inside(listed, Locator.text("Skill c"))).toExist()
+      yield* play.expect(Locator.inside(listed, HtmlLocator.role("link"))).toHaveCount(2)
+      yield* play
+        .expect(Locator.inside(listed, HtmlLocator.role("link", { name: "Review Skill b" })))
+        .toHaveAttributes({ href: "/s/meno?review=b" })
+      // The rows are what there is to press.
+      yield* play.expect(HtmlLocator.role("button")).toHaveCount(0)
+    }
   )
+
+  itOnWeb("offers the reviews it leaves out, until they're all listed", function* () {
+    const oldest = Array.from({ length: 7 }, (_, i) => review(`${i}`, -i))
+    const many = { courses: [course("a")], reviews: reviews({ due: 7, oldest }) }
+    const play = yield* show(many)
+    yield* play.expect(HtmlLocator.role("link", { name: /^Review Skill/ })).toHaveCount(5)
+    yield* play.click(button("Show 2 more"))
+    expect(play.root.model()).toEqual(["showed all"])
+    const all = yield* show({ ...many, all: true })
+    yield* all.expect(HtmlLocator.role("link", { name: /^Review Skill/ })).toHaveCount(7)
+    yield* all.expect(HtmlLocator.role("button")).toHaveCount(0)
+  })
+
+  itOnWeb("draws no empty list when nothing is due, and leaves going on to the courses", function* () {
+    const play = yield* show({ courses: [rich("a", true)], reviews: reviews({ next: from({ days: 2 }) }) })
+    yield* play.expect(HtmlLocator.role("heading", { name: "Nothing is due", level: 2 })).toExist()
+    yield* play.expect(HtmlLocator.role("list", { name: "Reviews to do" })).toHaveCount(0)
+    yield* play.expect(HtmlLocator.role("link", { name: "Resume Course a: Recollection" })).toExist()
+  })
+
+  itOnWeb("keeps the courses begun apart from the rest, and gives each its map and its session", function* () {
+    const play = yield* show({ courses: [rich("a", true), rich("b", false), rich("c", true, null)] })
+    const begun = HtmlLocator.role("list", { name: "Keep going" })
+    const fresh = HtmlLocator.role("list", { name: "Not started yet" })
+    const link = (list: Locator.Locator, name: string) => Locator.inside(list, HtmlLocator.role("link", { name }))
+    yield* play.expect(link(begun, "Course a")).toHaveAttributes({ href: "/courses/a" })
+    yield* play.expect(link(begun, "Resume Course a: Recollection")).toHaveAttributes({ href: "/s/a" })
+    yield* play.expect(link(begun, "Resume Course c")).toHaveText("Go over it again")
+    yield* play.expect(link(fresh, "Start Course b: Recollection")).toHaveAttributes({ href: "/s/b" })
+    yield* play.expect(Locator.inside(begun, Locator.text("2 learned, 7 to go"))).toExist()
+    yield* play.expect(Locator.inside(begun, HtmlLocator.role("meter", { name: "Progress in Course a" }))).toExist()
+    expect(play.root.text()).not.toContain("Up next")
+    const allBegun = yield* show({ courses: [rich("a", true)] })
+    yield* allBegun.expect(HtmlLocator.role("heading", { name: "Not started yet" })).toBeAbsent()
+  })
+
+  itOnWeb("heads the first course one level under the page", function* () {
+    const empty = yield* show({ agent: null })
+    yield* empty.expect(HtmlLocator.role("heading", { name: "Start your first course", level: 2 })).toExist()
+  })
 })
 
-describe("the desk and the roster", () => {
-  const rich = (key: string, over: Partial<TodayCourse> = {}): TodayCourse => ({
-    ...course(key),
-    skills: 9,
-    due: 2,
-    nextSkillLevel: Level.make(2),
-    sessionHref: `/s/${key}`,
-    ...over
+describe("the reviews by name", () => {
+  it("lists the due ones, then later today's, and no more than five", () => {
+    const keys = (o: Partial<TodayReviews>) => listedReviews({ reviews: reviews(o) }).map(({ key }) => key)
+    const due = ["a", "b", "c", "d"].map((key) => review(key, -1))
+    const later = [review("e", 3), review("f", 4)]
+    expect(keys({ due: 2, oldest: due.slice(0, 2), laterToday: later })).toEqual(["a", "b", "e", "f"])
+    expect(keys({ due: 4, oldest: due, laterToday: later })).toEqual(["a", "b", "c", "d", "e"])
+    expect(keys({ laterToday: later })).toEqual(["e", "f"])
+    const every = listedReviews({ all: true, reviews: reviews({ due: 4, oldest: due, laterToday: later }) })
+    expect(every.map(({ key }) => key)).toEqual(["a", "b", "c", "d", "e", "f"])
+    // Counted, but none of them sent along yet.
+    expect(keys({ due: 2 })).toEqual([])
   })
 
-  it("puts on the desk only the lists that have something in them, and only what's due now without the page's say", () => {
-    const both = reviews({ due: 1, oldest: [review("a", -1)], laterToday: [review("b", 3)] })
-    const desk = { key: "desk", tab: "now" as const, onPick: (tab: string) => Sent.Desk({ tab }) }
-    expect(deskLists(today({ reviews: both, desk }))).toEqual(["now", "later"])
-    expect(deskLists(today({ reviews: both }))).toEqual(["now"])
-    expect(deskLists(today({ reviews: reviews({ laterToday: [review("b", 3)] }), desk }))).toEqual(["later"])
-    expect(deskLists(today({ reviews: reviews({ due: 2 }) }))).toEqual([])
-    expect(firstUpWords(both)).toBe("First up is Skill a, in Plato's Meno.")
-    expect(firstUpWords(reviews({}))).toBeUndefined()
+  it("says how long each has waited, by the learner's calendar, or when it comes", () => {
+    const when = (parts: Partial<DateTime.DateTime.PartsForMath>) =>
+      reviewWhen({ ...review("x", 0), at: from(parts) }, now)
+    expect([when({ hours: -1 }), when({ days: -1 }), when({ days: -4 }), when({ hours: 3 })]).toEqual([
+      "Now",
+      "Since yesterday",
+      "Since 15 December",
+      "At 04:30"
+    ])
+  })
+})
+
+describe("the course roster", () => {
+  it("says how far along a course is, whatever its size", () => {
+    const say = (started: boolean, learned: number, skills: number) => progressWords({ started, learned, skills })
+    expect([say(true, 2, 9), say(true, 0, 9), say(true, 9, 9), say(true, 1, 1), say(false, 0, 9)]).toEqual([
+      "2 learned, 7 to go",
+      "0 learned, 9 to go",
+      "All 9 learned",
+      "1 learned",
+      "Not started, 9 skills"
+    ])
   })
 
-  it("draws a roster only once every course has its counts, and names what each one's session does", () => {
-    expect(rosterOf([rich("a"), course("b")])).toBeUndefined()
-    expect(rosterOf([rich("a")])?.map(({ key }) => key)).toEqual(["a"])
-    const verb = (over: Partial<RosterCourse>) => sessionVerb({ ...rich("a"), ...over } as RosterCourse)
-    expect([
-      verb({ due: 1 }),
-      verb({ due: 0, nextSkillLevel: Level.make(2) }),
-      verb({ due: 0, nextSkill: null }),
-      verb({ due: 0, nextSkillLevel: Level.make(0) })
-    ]).toEqual(["Review", "Resume", "Resume", "Play"])
-    expect([skillsWords(1), skillsWords(9), rosterSummary([{ skills: 9 }, { skills: 2 }])]).toEqual([
-      "1 skill",
-      "9 skills",
-      "11 skills across 2 courses."
+  it("is drawn only once every course says how far along it is, and keeps their order", () => {
+    expect(rosterOf([rich("a", true), course("b")])).toBeUndefined()
+    const { begun, fresh } = byBegun(rosterOf([rich("a", true), rich("b", false), rich("c", true)]) ?? [])
+    expect([begun.map(({ key }) => key), fresh.map(({ key }) => key)]).toEqual([["a", "c"], ["b"]])
+  })
+
+  it("says what a session goes on with", () => {
+    expect([goesOnWith(rich("a", true)), goesOnWith(rich("a", true, null))]).toEqual([
+      "Recollection",
+      "Go over it again"
+    ])
+    expect([sessionName(rich("a", true)), sessionName(rich("a", false)), sessionName(rich("a", true, null))]).toEqual([
+      "Resume Course a: Recollection",
+      "Start Course a: Recollection",
+      "Resume Course a"
     ])
   })
 })
 
 describe("TodayScreen on iOS", () => {
-  const named = (name: string) =>
-    Locator.make(`view named ${name}`, (root) =>
-      Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-    )
-
-  it.effect("draws no empty list, and names the agents' Watch links by their course", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        Native.component({ name: "Page", model: Schema.Array(Sent), message: Sent }).make({
-          init: () => [],
-          update: ($, message) => [...$.model, message],
-          view: (h) =>
-            h.view.children(
-              native.TodayScreen(
-                h,
-                today({
-                  courses: [course("a")],
-                  reviews: reviews({ next: from({ days: 2 }) }),
-                  teaching: [{ agent: "claude_code", course: "Plato's Meno", href: "/s/1" }]
-                })
-              )
-            )
-        }),
-        {}
+  itOnPhone("names each row's one action by what it's for", function* () {
+    const play = yield* onPhone((h) =>
+      native.TodayScreen(
+        h,
+        today({
+          courses: [course("a")],
+          reviews: reviews({ due: 1, oldest: [review("a", -1)] }),
+          teaching: [{ agent: "claude_code", course: "Plato's Meno", href: "/s/1" }]
+        })
       )
-      yield* play.expect(named("Watch Plato's Meno")).toExist()
-      yield* play.expect(named("The oldest reviews due")).toHaveCount(0)
-      yield* play.expect(named("Due reviews")).toExist()
-    }).pipe(Effect.scoped, onPhone)
-  )
+    )
+    yield* play.expect(named("Watch Plato's Meno")).toExist()
+    yield* play.expect(named("Reviews to do")).toHaveCount(1)
+    yield* play.expect(named("Review Skill a")).toExist()
+  })
 })

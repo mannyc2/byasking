@@ -15,6 +15,7 @@
     "@tutor/agent": "workspace:*",
     "@tutor/billing": "workspace:*",
     "@tutor/capability": "workspace:*",
+    "@tutor/client": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/course": "workspace:*",
     "@tutor/diagram": "workspace:*",

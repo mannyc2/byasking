@@ -1,108 +1,5 @@
-import { DatabaseSync, type SQLInputValue } from "node:sqlite"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
-import type { SqlValue, SyncSql } from "@tutor/api/doSql"
-
-const asInput = (value: unknown): SQLInputValue =>
-  typeof value === "boolean"
-    ? Number(value)
-    : value === undefined
-      ? null
-      : typeof value === "string" ||
-          typeof value === "number" ||
-          typeof value === "bigint" ||
-          value === null ||
-          value instanceof Uint8Array
-        ? value
-        : JSON.stringify(value)
-
-/**
- * A D1 binding over node:sqlite: the calls `@effect/sql-d1`, the directory's D1 sessions and Better Auth's tables
- * make. A session's bookmark counts the queries run, so a later one always compares greater.
- */
-export const fakeD1 = (db: DatabaseSync = new DatabaseSync(":memory:")): D1Database => {
-  const counter = { queries: 0 }
-  const statement = (sql: string, params: ReadonlyArray<unknown> = []) => {
-    const args = params.map(asInput)
-    const rows = (asArrays: boolean) => {
-      counter.queries++
-      const prepared = db.prepare(sql)
-      if (prepared.columns().length === 0) {
-        return { rows: [], changes: Number(prepared.run(...args).changes) }
-      }
-      prepared.setReturnArrays(asArrays)
-      return { rows: prepared.all(...args), changes: 0 }
-    }
-    const result = () => {
-      const { changes, rows: results } = rows(false)
-      return { results, success: true, meta: { changes } }
-    }
-    return {
-      bind: (...next: ReadonlyArray<unknown>) => statement(sql, next),
-      all: () => Promise.resolve(result()),
-      run: () => Promise.resolve(result()),
-      raw: () => Promise.resolve(rows(true).rows),
-      first: () => Promise.resolve(rows(false).rows[0] ?? null)
-    }
-  }
-  const database = {
-    prepare: (sql: string) => statement(sql),
-    batch: (statements: ReadonlyArray<ReturnType<typeof statement>>) => Promise.all(statements.map((s) => s.all())),
-    exec: (sql: string) => {
-      db.exec(sql)
-      return Promise.resolve({ count: 0, duration: 0 })
-    },
-    dump: () => Promise.resolve(new ArrayBuffer(0)),
-    withSession: () => {
-      const before = counter.queries
-      return {
-        prepare: database.prepare,
-        batch: database.batch,
-        getBookmark: () =>
-          counter.queries === before
-            ? null
-            : `${counter.queries.toString(16).padStart(8, "0")}-00000000-00004f5e-0badc0de`
-      }
-    }
-  }
-  // SAFETY: the subset of D1Database the Worker's code calls, with D1's own answers; anything else is never called.
-  return database as unknown as D1Database
-}
-
-/** node:sqlite behind the synchronous port a Durable Object's storage gives. */
-export const nodeSql = (db: DatabaseSync = new DatabaseSync(":memory:")): SyncSql => {
-  const depth = { savepoints: 0 }
-  const rowsOf = (query: string, params: ReadonlyArray<SqlValue>): ReadonlyArray<Readonly<Record<string, SqlValue>>> =>
-    db
-      .prepare(query)
-      .all(...params.map(asInput))
-      .map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, asSqlValue(value)])))
-  return {
-    all: (query, ...params) => rowsOf(query, params),
-    run: (query, ...params) => void db.prepare(query).run(...params.map(asInput)),
-    script: (query) => db.exec(query),
-    transaction: (f) => {
-      const name = `sp${depth.savepoints++}`
-      db.exec(`SAVEPOINT ${name}`)
-      try {
-        const result = f()
-        db.exec(`RELEASE ${name}`)
-        return result
-      } catch (error) {
-        db.exec(`ROLLBACK TO ${name}`)
-        db.exec(`RELEASE ${name}`)
-        throw error
-      }
-    }
-  }
-}
-
-const asSqlValue = (value: unknown): SqlValue =>
-  typeof value === "string" || typeof value === "number" || value === null
-    ? value
-    : typeof value === "bigint"
-      ? Number(value)
-      : JSON.stringify(value)
 
 /** One content block of a scripted model reply. */
 export type ModelBlock =
@@ -177,6 +74,19 @@ const streamed = (blocks: ReadonlyArray<ModelBlock>, usage: ModelUsage) => {
   })
 }
 
+/** The same reply whole, for a call that didn't ask for a stream: the structured ones. */
+const whole = (blocks: ReadonlyArray<ModelBlock>, usage: ModelUsage) =>
+  Response.json({
+    id: "msg_e2e",
+    type: "message",
+    role: "assistant",
+    model: "claude-e2e",
+    content: blocks,
+    stop_reason: blocks.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: usage.input, output_tokens: usage.output }
+  })
+
 /** A page Stripe hands back for the learner to go to, checkout or portal. */
 export const STRIPE_PAGE = "https://checkout.stripe.com/c/pay/cs_e2e"
 
@@ -219,7 +129,8 @@ export const outsideWorld = (
         { status: 401 }
       )
     }
-    return streamed(script(call, calls.length), usage(call, calls.length))
+    const answer = body.includes('"stream":true') ? streamed : whole
+    return answer(script(call, calls.length), usage(call, calls.length))
   }
   return { layer, calls, stripe }
 }

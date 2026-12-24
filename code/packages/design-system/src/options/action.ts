@@ -1,26 +1,29 @@
-/**
- * What you press or type in, on every surface. Primary actions are ink,
- * never a hue: colour is kept for signals, so it never means "press me".
- */
+/** What you press or type in, on every surface. One ultramarine says "press me", and no signal uses it (decision 35). */
 import type { IconName } from "./icon.ts"
 
 /**
- * One `primary` per view. `plain` is outlined; `bare` is for toolbars.
- * `danger` replaces `primary` only on the confirm button of an action that
+ * One `primary` per view. `soft` is a tint of the same colour, for the action
+ * a row or a panel offers, so a list of them doesn't shout. `plain` is
+ * outlined; `bare` is for toolbars. `danger` replaces `primary` only on the confirm button of an action that
  * can't be undone; anything with Undo stays `primary` or `plain`.
  */
-export type Emphasis = "primary" | "plain" | "bare" | "danger"
+export type Emphasis = "primary" | "soft" | "plain" | "bare" | "danger"
+
+/** `large` is for the one button a screen is about; `small` is for rows and bars. */
+export type PressSize = "small" | "regular" | "large"
 
 export interface PressableOptions<M> {
   /** What it says, and its name for screen readers. */
   readonly label: string
   readonly onPress?: M
   readonly emphasis?: Emphasis
-  readonly size?: "regular" | "small"
+  readonly size?: PressSize
   readonly disabled?: boolean
   /** A toggle that is on, or the option picked in a set. */
   readonly pressed?: boolean
   readonly icon?: IconName
+  /** Puts the icon after the words: a way on, or something that opens. */
+  readonly iconAfter?: boolean
   /** Shows the icon alone. The label is still its name for screen readers. */
   readonly iconOnly?: boolean
 }
@@ -48,6 +51,8 @@ export interface TextFieldOptions<M> extends FieldOptions {
   readonly kind?: TextKind
   /** Grows with what's typed, for answers longer than a line. */
   readonly multiline?: boolean
+  /** Starts at one line and grows with what's typed. Return still sends; Shift and Return start a new line. */
+  readonly grows?: boolean
   readonly onUpdate: (value: string) => M
   /**
    * Return was pressed. `undefined` sends nothing, so leave it set while there's

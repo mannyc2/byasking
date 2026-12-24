@@ -23,6 +23,14 @@ export type ServedGroups<Groups extends HttpApiGroup.Constraint> = {
 
 type ContractsOf<G> = G[keyof G] extends ReadonlyArray<infer C extends ServedContract> ? C : never
 
+/** What a group's contracts read from each request, but for what the group's own middleware gives them. */
+type NeededBy<Groups extends HttpApiGroup.Constraint, G> = {
+  readonly [Group in Groups as HttpApiGroup.Identifier<Group>]: Exclude<
+    Dependencies<ContractsOf<Pick<G, HttpApiGroup.Identifier<Group> & keyof G>>>,
+    HttpApiEndpoint.MiddlewareProvides<HttpApiGroup.Endpoints<Group>>
+  >
+}[HttpApiGroup.Identifier<Groups>]
+
 /** What the contracts' answers are made from: their implementations, needed once, when the groups are built. */
 type Answering<C extends ServedContract> = Effect.Services<C["answer"]>
 
@@ -56,7 +64,7 @@ const serveGroup = (api: OpenApi, group: string, contracts: ReadonlyArray<OpenCo
 /**
  * The server side of `toHttpApi`: every endpoint answered by its capability. Give it the same groups. It needs each
  * capability implemented and the middleware on the endpoints, once; and on each request, what the handlers and that
- * middleware read from it, such as the caller, which router middleware provides.
+ * middleware read from it that no middleware of the group's gives them, which router middleware provides.
  */
 export function serveHttpApi<
   ApiId extends string,
@@ -70,10 +78,7 @@ export function serveHttpApi<
   never,
   | Answering<ContractsOf<G>>
   | HttpApiEndpoint.Middleware<HttpApiGroup.Endpoints<Groups>>
-  | Request.From<
-      "Requires",
-      Dependencies<ContractsOf<G>> | HttpApiEndpoint.MiddlewareServices<HttpApiGroup.Endpoints<Groups>>
-    >
+  | Request.From<"Requires", NeededBy<Groups, G> | HttpApiEndpoint.MiddlewareServices<HttpApiGroup.Endpoints<Groups>>>
 >
 // The signature ties each group's endpoints to the contracts named after them, and each endpoint was projected from
 // its contract's own schemas, so the answer stored under an endpoint's name takes and gives what the endpoint carries.

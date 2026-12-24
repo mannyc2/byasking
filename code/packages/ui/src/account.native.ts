@@ -1,17 +1,23 @@
 /** Signing in, connecting agents, the settings tabs and the mails, as native iOS views. Names match the other surface's. */
-export { AgeGate } from "./age-gate/age-gate.native.ts"
-export { Appearance } from "./appearance/appearance.native.ts"
-export { CheckEmail } from "./check-email/check-email.native.ts"
-export { ConnectedAgents } from "./connected-agents/connected-agents.native.ts"
-export { ConsentScreen } from "./consent-screen/consent-screen.native.ts"
-export { DataExport } from "./data-export/data-export.native.ts"
-export { DeleteAccount } from "./delete-account/delete-account.native.ts"
-export { DeviceCode } from "./device-code/device-code.native.ts"
-export { MagicLinkEmail, NudgeEmail } from "./emails/emails.native.ts"
-export { MagicLinkLanding } from "./magic-link-landing/magic-link-landing.native.ts"
-export { Nudges } from "./nudges/nudges.native.ts"
-export { Profile } from "./profile/profile.native.ts"
-export { SignInForm } from "./sign-in-form/sign-in-form.native.ts"
-export { StepUpPrompt } from "./step-up-prompt/step-up-prompt.native.ts"
+import { onNative } from "./kit/kit.native.ts"
+import * as views from "./views.ts"
+
+export { AuthCard } from "./auth-card/auth-card.native.ts"
 export { Tokens } from "./tokens/tokens.native.ts"
 export { TutorKey } from "./tutor-key/tutor-key.native.ts"
+
+export const AgeGate = onNative(views.AgeGate)
+export const Appearance = onNative(views.Appearance)
+export const CheckEmail = onNative(views.CheckEmail)
+export const ConnectedAgents = onNative(views.ConnectedAgents)
+export const ConsentScreen = onNative(views.ConsentScreen)
+export const DataExport = onNative(views.DataExport)
+export const DeleteAccount = onNative(views.DeleteAccount)
+export const DeviceCode = onNative(views.DeviceCode)
+export const MagicLinkEmail = onNative(views.MagicLinkEmail)
+export const MagicLinkLanding = onNative(views.MagicLinkLanding)
+export const NudgeEmail = onNative(views.NudgeEmail)
+export const Nudges = onNative(views.Nudges)
+export const Profile = onNative(views.Profile)
+export const SignInForm = onNative(views.SignInForm)
+export const StepUpPrompt = onNative(views.StepUpPrompt)

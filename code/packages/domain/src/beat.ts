@@ -3,7 +3,8 @@
  * plain data our own components draw, so no field takes markup (decision 32). Tags and field names are the ones
  * `@tutor/ui`'s scenes use.
  */
-import { ErrorReporter, Schema } from "effect"
+import { Schema } from "effect"
+import { Refusal } from "./refusal.ts"
 import { Confidence } from "./check.ts"
 import { CourseId, SessionHandle, SkillId } from "./ids.ts"
 import { PlainText } from "./text.ts"
@@ -257,51 +258,46 @@ export const StageSteer = Schema.Struct({
 })
 export type StageSteer = typeof StageSteer.Type
 
-export class BeatRejected extends Schema.TaggedError<BeatRejected, { readonly brand: unique symbol }>()(
+export class BeatRejected extends Refusal<BeatRejected, { readonly brand: unique symbol }>()(
   "BeatRejected",
-  { problems: Schema.NonEmptyArray(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The stage can't take that: ${this.problems.join("; ")}. Everything on it goes by an id that has to be in the scene. Fix: correct each of these and send the call again.`
-  }
-}
+  { problems: Schema.NonEmptyArray(Schema.String) },
+  ({ problems }) =>
+    `The stage can't take that: ${problems.join("; ")}. Everything on it goes by an id that has to be in the scene. Fix: correct each of these and send the call again.`
+) {}
 
-export class UnknownBeat extends Schema.TaggedError<UnknownBeat, { readonly brand: unique symbol }>()("UnknownBeat", {
-  beatId: BeatId
-}) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `No beat ${this.beatId} in this session. Beat ids come from show_beat. Fix: use the beatId show_beat returned.`
-  }
-}
+export class UnknownBeat extends Refusal<UnknownBeat, { readonly brand: unique symbol }>()(
+  "UnknownBeat",
+  {
+    beatId: BeatId
+  },
+  ({ beatId }) =>
+    `No beat ${beatId} in this session. Beat ids come from show_beat. Fix: use the beatId show_beat returned.`
+) {}
 
-export class UnknownNode extends Schema.TaggedError<UnknownNode, { readonly brand: unique symbol }>()("UnknownNode", {
-  nodeId: Schema.String
-}) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `Nothing called "${this.nodeId}" is on the stage. Ids come from the beat's own scene. Fix: use an id from that scene.`
-  }
-}
+export class UnknownNode extends Refusal<UnknownNode, { readonly brand: unique symbol }>()(
+  "UnknownNode",
+  {
+    nodeId: Schema.String
+  },
+  ({ nodeId }) =>
+    `Nothing called "${nodeId}" is on the stage. Ids come from the beat's own scene. Fix: use an id from that scene.`
+) {}
 
-export class BeatNotCurrent extends Schema.TaggedError<BeatNotCurrent, { readonly brand: unique symbol }>()(
+export class BeatNotCurrent extends Refusal<BeatNotCurrent, { readonly brand: unique symbol }>()(
   "BeatNotCurrent",
-  { beatId: BeatId, current: BeatId }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `Beat ${this.beatId} isn't on the stage any more. Only the latest beat can change, and that is ${this.current}. Fix: send the change for ${this.current}, or call show_beat.`
-  }
-}
+  { beatId: BeatId, current: BeatId },
+  ({ beatId, current }) =>
+    `Beat ${beatId} isn't on the stage any more. Only the latest beat can change, and that is ${current}. Fix: send the change for ${current}, or call show_beat.`
+) {}
 
-export class StageFull extends Schema.TaggedError<StageFull, { readonly brand: unique symbol }>()("StageFull", {
-  of: Schema.Literals(["beats", "answers", "own nodes"]),
-  limit: Count
-}) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    const fix = this.of === "own nodes" ? "ask the learner to remove some" : "end this session and start another"
-    return `The stage already holds ${this.limit} ${this.of}. That is as many as it keeps. Fix: ${fix}.`
+export class StageFull extends Refusal<StageFull, { readonly brand: unique symbol }>()(
+  "StageFull",
+  {
+    of: Schema.Literals(["beats", "answers", "own nodes"]),
+    limit: Count
+  },
+  (refused) => {
+    const fix = refused.of === "own nodes" ? "ask the learner to remove some" : "end this session and start another"
+    return `The stage already holds ${refused.limit} ${refused.of}. That is as many as it keeps. Fix: ${fix}.`
   }
-}
+) {}

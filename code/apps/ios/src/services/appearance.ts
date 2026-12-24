@@ -1,10 +1,8 @@
 /**
- * How the app looks on this phone: the theme, the tutor's reading pace, and
- * whether things move. The theme goes to iOS, which redraws every colour,
+ * How the app looks on this phone: the theme, and whether things move. The theme goes to iOS, which redraws every colour,
  * since each one is a light and dark pair; the rest is read by the screens.
  */
 import { Appearance } from "@effect/ui-native/kit"
-import { motion } from "@tutor/design-system/tokens"
 import { Effect, Layer, Schema } from "effect"
 import { Command } from "effect/ui"
 import { Preferences, readSaved, writeSaved } from "./storage.ts"
@@ -14,13 +12,12 @@ export type Theme = typeof Theme.Type
 
 export const Look = Schema.Struct({
   theme: Theme,
-  wpm: Schema.Finite,
   motion: Schema.Literals(["device", "reduce", "full"])
 })
 export type Look = typeof Look.Type
 
 /** Light, as decision 4 asks: dark only ever on request. */
-export const DEFAULT_LOOK: Look = { theme: "light", wpm: motion.readingWpm, motion: "device" }
+export const DEFAULT_LOOK: Look = { theme: "light", motion: "device" }
 
 /** Where the look is kept, so the next launch opens in it. */
 export const LOOK_KEY = "tutor:appearance"

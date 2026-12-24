@@ -6,37 +6,29 @@
  * tutor to ask when nobody else teaches the course. The live socket keeps it
  * current, and closes while the app is behind another.
  */
+import { SessionFeedLive, SessionLiveInFront } from "../services/live.ts"
 import type { Native } from "@effect/ui-native"
 import { KeyboardAvoidingView, SafeArea } from "@effect/ui-native/kit"
 import { Stack } from "@tutor/design-system/native"
 import { color, kitHelper } from "@tutor/design-system/native/theme"
-import { motion, space } from "@tutor/design-system/tokens"
-import { DateTime, Duration, Effect, Layer, Schedule, Stream } from "effect"
+import { space } from "@tutor/design-system/tokens"
+import { DateTime, Layer, Schedule, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component, Subscription } from "effect/ui"
 import { IosRoute } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
 import { hostedTurn } from "../services/hostedTutor.ts"
-import { type LiveCourse, SessionLive } from "../services/live.ts"
-import { RemoveOwnNode, SendAnswer, SendSteer, SessionFeed } from "../services/stage.ts"
+import { SendAnswer } from "../services/stage.ts"
 import { Failure, Loading } from "./parts.ts"
-import { turnMessageOf } from "./session/answer.ts"
+import { tookLong, wordClock } from "@tutor/client/sessionModel"
 import { freshModel, SessionDefinition, SessionMessage, type SessionModel } from "./session/model.ts"
 import { Ended, Overview } from "./session/overview.ts"
 import { hasEnded, showing } from "./session/showing.ts"
 import { update } from "./session/update.ts"
 import { LessonView, TopBar } from "./session/view.ts"
+import { type LiveCourse, RemoveOwnNode, SendSteer } from "@tutor/client/stage"
 
 type H = Native.H<SessionMessage>
-
-/** The text clock: a word at a time, at the pace people read. */
-const words = Stream.fromEffectSchedule(
-  Effect.succeed(SessionMessage.SaidWord()),
-  Schedule.spaced(Duration.millis(60_000 / motion.readingWpm))
-)
-
-/** After this long without a word from the tutor, the screen says it's taking a while. */
-const tookLong = Stream.fromEffect(Effect.as(Effect.sleep("20 seconds"), SessionMessage.TookLong()))
 
 const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule.spaced("1 minute")).pipe(
   Stream.map((now) => SessionMessage.Ticked({ now }))
@@ -81,7 +73,7 @@ const content = (h: H, model: SessionModel, live: AsyncResult.AsyncResult<LiveCo
   })
 
 export const SessionScreen = SessionDefinition.make({
-  init: () => freshModel,
+  init: ({ props: { review } }) => (review === undefined ? freshModel : { ...freshModel, opening: review }),
   update,
   subscriptions: ({ model, props, queries: { live } }) => {
     const shown = AsyncResult.isSuccess(live) ? showing(model, live.value) : undefined
@@ -90,7 +82,7 @@ export const SessionScreen = SessionDefinition.make({
     const sessionId = AsyncResult.isSuccess(live) ? live.value.stage.sessionId : null
     return [
       Subscription.make("now", eachMinute),
-      shown?.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", words),
+      shown?.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", wordClock),
       (shown?.standing === "AwaitingTutor" || thinking) && !model.slow && Subscription.make("slow", tookLong),
       thinking &&
         Subscription.make(
@@ -99,15 +91,15 @@ export const SessionScreen = SessionDefinition.make({
             courseId: props.courseId,
             ...(sessionId === null ? {} : { sessionId }),
             message: turn.asked
-          }).pipe(Stream.map(turnMessageOf(turn.id)))
+          }).pipe(Stream.map((event) => SessionMessage.TurnHeard({ turn: turn.id, event })))
         )
     ]
   },
   view: (h, model) => Frame(h, content(h, model, h.queries.live))
 }).pipe(
   Component.provide(
-    Layer.mergeAll(SessionLive.layer, SendAnswer.layer, SendSteer.layer, RemoveOwnNode.layer, PlayHaptic.layer).pipe(
-      Layer.provideMerge(SessionFeed.layer)
+    Layer.mergeAll(SessionLiveInFront, SendAnswer.layer, SendSteer.layer, RemoveOwnNode.layer, PlayHaptic.layer).pipe(
+      Layer.provideMerge(SessionFeedLive)
     )
   )
 )

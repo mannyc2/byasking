@@ -16,6 +16,8 @@ import {
 import { CurrentPrincipal, gateVisibility, SurfaceMiddleware } from "../src/index.ts"
 import { StageStore } from "../src/ports/StageStore.ts"
 import { principal, Site, uuid } from "./world.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
+import { twoPremises } from "../../domain/test/fixtures.ts"
 
 const session = SessionHandle.make("s_1")
 const ended = SessionHandle.make("s_0")
@@ -27,19 +29,7 @@ const beat = (n: number, over: Record<string, unknown> = {}) => ({
   eventId: uuid(n),
   sessionId: session,
   skillId: "proofs",
-  title: "Two premises",
-  scene: {
-    _tag: "ArgumentMap",
-    label: "Meno's argument",
-    layout: "converging",
-    premises: [
-      { id: "p1", text: "You know it", madeBy: "source" },
-      { id: "p2", text: "Or you don't", madeBy: "source" }
-    ],
-    conclusion: { id: "c", text: "You can't look for it", madeBy: "source" }
-  },
-  captions: [{ text: "Meno gives two cases." }],
-  ask: { _tag: "Stage", says: { text: "Which would you give up?" } },
+  ...twoPremises,
   ...over
 })
 const decodeBeat = Schema.decodeUnknownSync(ShowBeat)
@@ -71,6 +61,8 @@ const text = (result: McpSchema.CallToolResult) =>
   result.content.map((part) => (part.type === "text" ? part.text : part.type)).join("\n")
 const tagOf = (result: McpSchema.CallToolResult) => result._meta?.[McpSchema.TOOL_ERROR_META_KEY]
 
+const test = testOver(inMemory)
+
 describe("the stage's contracts", () => {
   it("are tools and endpoints with the scope each needs", () => {
     expect(stageToolContracts.map(({ contractName, spec }) => [contractName, spec.scope])).toEqual([
@@ -88,8 +80,12 @@ describe("the stage's contracts", () => {
     ).toEqual([
       ["read_answer", "tutor:read", "GET", "/api/sessions/:sessionId/answers/latest"],
       ["list_beats", "tutor:read", "GET", "/api/sessions/:sessionId/beats"],
+      ["get_stage", "tutor:read", "GET", "/api/courses/:courseId/stage"],
       ["show_beat", "tutor:write", "POST", "/api/sessions/:sessionId/beats"],
-      ["submit_answer", "tutor:write", "POST", "/api/sessions/:sessionId/answers"]
+      ["update_stage", "tutor:write", "PATCH", "/api/sessions/:sessionId/beats/:beatId"],
+      ["submit_answer", "tutor:write", "POST", "/api/sessions/:sessionId/answers"],
+      ["steer_session", "tutor:write", "POST", "/api/sessions/:sessionId/steer"],
+      ["remove_own_node", "tutor:write", "DELETE", "/api/sessions/:sessionId/own-nodes/:nodeId"]
     ])
   })
 
@@ -197,57 +193,51 @@ describe("a lesson over MCP", () => {
 })
 
 describe("the stage in memory", () => {
-  it.effect("holds a session's beats, and the course's own nodes", () =>
-    Effect.gen(function* () {
-      const stage = yield* StageStore
-      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-19T10:00:00Z")))
-      const first = yield* stage.showBeat(decodeBeat(beat(1)))
-      expect(yield* stage.showBeat(decodeBeat(beat(1)))).toEqual(first)
-      const second = yield* stage.showBeat(decodeBeat(beat(2, { title: "Next" })))
-      expect(first.citations).toEqual([])
-      expect(yield* stage.listBeats({ sessionId: session })).toEqual([first, second])
-      expect(yield* stage.listBeats({ sessionId: ended })).toEqual([])
+  test("holds a session's beats, and the course's own nodes", function* () {
+    const stage = yield* StageStore
+    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-19T10:00:00Z")))
+    const first = yield* stage.showBeat(decodeBeat(beat(1)))
+    expect(yield* stage.showBeat(decodeBeat(beat(1)))).toEqual(first)
+    const second = yield* stage.showBeat(decodeBeat(beat(2, { title: "Next" })))
+    expect(first.citations).toEqual([])
+    expect(yield* stage.listBeats({ sessionId: session })).toEqual([first, second])
+    expect(yield* stage.listBeats({ sessionId: ended })).toEqual([])
 
-      const answer = { eventId: uuid(3), sessionId: session, beatId: second.beatId, text: "Neither" }
-      const sent = yield* stage.submitAnswer(answer)
-      expect(yield* stage.submitAnswer(answer)).toEqual(sent)
-      const steer = yield* stage.steerSession({ sessionId: session, signal: "easier" })
-      expect(yield* stage.courseStage({ courseId: logic })).toEqual({
-        courseId: logic,
-        sessionId: session,
-        beats: [first, second],
-        ownNodes: [sent.ownNode],
-        pendingAnswer: sent.answer,
-        steer
-      })
+    const answer = { eventId: uuid(3), sessionId: session, beatId: second.beatId, text: "Neither" }
+    const sent = yield* stage.submitAnswer(answer)
+    expect(yield* stage.submitAnswer(answer)).toEqual(sent)
+    const steer = yield* stage.steerSession({ sessionId: session, signal: "easier" })
+    expect(yield* stage.courseStage({ courseId: logic })).toEqual({
+      courseId: logic,
+      sessionId: session,
+      beats: [first, second],
+      ownNodes: [sent.ownNode],
+      pendingAnswer: sent.answer,
+      steer
+    })
 
-      const own = sent.ownNode!
-      expect(yield* stage.removeOwnNode({ sessionId: session, nodeId: own.nodeId })).toEqual(own)
-      expect(yield* stage.listOwnNodes({ courseId: logic })).toEqual([])
-      const again = yield* Effect.flip(stage.removeOwnNode({ sessionId: session, nodeId: own.nodeId }))
-      expect(again._tag).toBe("UnknownNode")
-    }).pipe(Effect.provide(inMemory))
-  )
+    const own = sent.ownNode!
+    expect(yield* stage.removeOwnNode({ sessionId: session, nodeId: own.nodeId })).toEqual(own)
+    expect(yield* stage.listOwnNodes({ courseId: logic })).toEqual([])
+    const again = yield* Effect.flip(stage.removeOwnNode({ sessionId: session, nodeId: own.nodeId }))
+    expect(again._tag).toBe("UnknownNode")
+  })
 
-  it.effect("drops an answer and a steer from the last beat once the next one is up", () =>
-    Effect.gen(function* () {
-      const stage = yield* StageStore
-      const { beatId } = yield* stage.showBeat(decodeBeat(beat(1)))
-      yield* stage.submitAnswer({ eventId: uuid(2), sessionId: session, beatId, text: "Neither" })
-      yield* stage.steerSession({ sessionId: session, signal: "harder" })
-      yield* stage.showBeat(decodeBeat(beat(3)))
-      expect(yield* stage.courseStage({ courseId: logic })).toMatchObject({ pendingAnswer: null, steer: null })
-      const latest = yield* stage.readAnswer({ sessionId: session })
-      expect(latest).toMatchObject({ answered: false, steer: null, answer: { beatId } })
-    }).pipe(Effect.provide(inMemory))
-  )
+  test("drops an answer and a steer from the last beat once the next one is up", function* () {
+    const stage = yield* StageStore
+    const { beatId } = yield* stage.showBeat(decodeBeat(beat(1)))
+    yield* stage.submitAnswer({ eventId: uuid(2), sessionId: session, beatId, text: "Neither" })
+    yield* stage.steerSession({ sessionId: session, signal: "harder" })
+    yield* stage.showBeat(decodeBeat(beat(3)))
+    expect(yield* stage.courseStage({ courseId: logic })).toMatchObject({ pendingAnswer: null, steer: null })
+    const latest = yield* stage.readAnswer({ sessionId: session })
+    expect(latest).toMatchObject({ answered: false, steer: null, answer: { beatId } })
+  })
 
-  it.effect("is empty for a course with no session", () =>
-    Effect.gen(function* () {
-      const stage = yield* StageStore
-      const courseId = CourseId.make("other")
-      expect(yield* stage.courseStage({ courseId })).toMatchObject({ courseId, sessionId: null, beats: [] })
-      expect((yield* Effect.flip(stage.readAnswer({ sessionId: ended })))._tag).toBe("SessionClosed")
-    }).pipe(Effect.provide(inMemory))
-  )
+  test("is empty for a course with no session", function* () {
+    const stage = yield* StageStore
+    const courseId = CourseId.make("other")
+    expect(yield* stage.courseStage({ courseId })).toMatchObject({ courseId, sessionId: null, beats: [] })
+    expect((yield* Effect.flip(stage.readAnswer({ sessionId: ended })))._tag).toBe("SessionClosed")
+  })
 })

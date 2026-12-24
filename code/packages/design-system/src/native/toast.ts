@@ -1,13 +1,13 @@
 /** What just happened, with Undo. */
 import * as Native from "@effect/ui-native/Native"
 import * as AccessibilityInfo from "@effect/ui-native/kit/AccessibilityInfo"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { Effect, Schema, Stream } from "effect"
 import { Subscription, UiSchema } from "effect/ui"
 import { type ToastOptions, toastTime } from "../options/toast.ts"
 import { radius, space } from "../tokens.ts"
 import { Announce } from "./scroll.ts"
-import { color, kitHelper, pressedStyle, textStyle } from "./theme.ts"
+import { press } from "./press.ts"
+import { color, kitHelper, textStyle } from "./theme.ts"
 
 const Elapsed = UiSchema.TaggedEnum({ Elapsed: {} })
 
@@ -66,8 +66,7 @@ export const Toast = <M>(h: Native.Tags<M>, o: ToastOptions<M>) => {
         .style({ flexGrow: 1, flexShrink: 1, paddingVertical: space[1] })
         .children(line(toast.text, textStyle.label), toast.detail !== undefined && line(toast.detail, textStyle.small)),
       toast.onUndo !== undefined &&
-        KitPressable(h, { onPress: toast.onUndo, props: { pressedStyle, hitSlop: { top: 4, bottom: 4 } } })
-          .props({ role: "button", accessible: true, accessibilityLabel: "Undo" })
+        press(h, { label: "Undo", onPress: toast.onUndo, hitSlop: { top: 4, bottom: 4 } })
           .style({
             minHeight: 36,
             justifyContent: "center",

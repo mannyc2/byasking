@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { Clock, Effect } from "effect"
 import { KvTable, kvNamespace, tableBackend } from "../src/oauthStore.ts"
-import { nodeSql } from "./support/nodeSql.ts"
+import { nodeSql } from "../src/testing/sqlite.ts"
 
 const setup = () => {
   let now = 1_000_000

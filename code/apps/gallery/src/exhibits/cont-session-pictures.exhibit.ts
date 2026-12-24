@@ -9,8 +9,9 @@ import type {
 } from "@tutor/ui/session-stage/logic"
 import * as Ios from "@tutor/ui/session-stage/native"
 import { ArtifactScene, DiagramScene, type DiagramSceneWebOptions } from "@tutor/ui/session-stage/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
-import { menuOf, pickAxis, pickedIn, picking, SESSION_SURFACES } from "./cont-session-samples.exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
+import { menuOf, pickAxis, pickedIn, picking } from "./cont-session-samples.ts"
 
 const diagram: DiagramModel = {
   _tag: "Diagram",
@@ -42,67 +43,43 @@ const diagramState = (state: string): DiagramState =>
       ? { _tag: "CheckFailed", diagram }
       : { _tag: "Ready", diagram }
 
-const diagramSample = <M>(ctx: RenderContext<M>): DiagramSceneOptions<M> => ({
-  key: `diagram:${ctx.instance}`,
+const diagramSample = (ctx: Ctx): DiagramSceneOptions<Sync> => ({
+  key: ctx.key("diagram"),
   label: diagram.label,
   diagram: diagramState(ctx.state),
   state: ctx.state === "answering" ? "answering" : "focusing",
   selectedId: pickedIn(ctx),
   onPress: picking(ctx),
   menu: menuOf(ctx),
-  outlineOpen: variantValue(ctx.variants, "outline", "closed") === "open",
-  onToggleOutline: (open) => ctx.onSync({ variants: { ...ctx.variants, outline: open ? "open" : "closed" } })
+  outlineOpen: ctx.variants["outline"] === "open",
+  onToggleOutline: (open) => ctx.pick("outline", open ? "open" : "closed")
 })
 
 /** Both ways to draw it. A part with a menu needs our graph, so the menus go with it. */
-const diagramOnWeb = <M>(ctx: RenderContext<M>): DiagramSceneWebOptions<M> => {
+const diagramOnWeb = (ctx: Ctx): DiagramSceneWebOptions<Sync> => {
   const sample = diagramSample(ctx)
-  return variantValue(ctx.variants, "renderer", "effect-diagram") === "graph"
-    ? { ...sample, renderer: "graph" }
-    : { ...sample, menu: undefined }
+  return ctx.variants["renderer"] === "graph" ? { ...sample, renderer: "graph" } : { ...sample, menu: undefined }
 }
 
 export const diagramSceneExhibit = defineExhibit({
   id: "diagram-scene",
   title: "Diagram scene",
   group: "Session",
-  kind: "component",
   summary: "A diagram from a plain model, with the same thing in words. The words stand in when it can't be drawn.",
   code: [
     'DiagramScene(h, { key: "diagram", label, diagram: { _tag: "Ready", diagram }, outlineOpen, onToggleOutline })'
   ],
   variants: [
-    {
-      key: "renderer",
-      label: "Drawn by",
-      defaultValue: "effect-diagram",
-      options: [
-        { value: "effect-diagram", label: "Effect Diagram v3" },
-        { value: "graph", label: "Graph fallback" }
-      ]
-    },
-    {
-      key: "outline",
-      label: "In words",
-      defaultValue: "closed",
-      options: [
-        { value: "closed", label: "Closed" },
-        { value: "open", label: "Open" }
-      ]
-    },
+    axis("renderer", "Drawn by", { "effect-diagram": "Effect Diagram v3", graph: "Graph fallback" }),
+    axis("outline", "In words", { closed: "Closed", open: "Open" }),
     pickAxis("picked", "Pressed", [{ value: "why", label: "Working out why" }])
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "The tutor points at one step, so the rest steps back." },
-    {
-      id: "answering",
-      label: "Answering",
-      description: "Every box can be pressed as an answer, so it's our own graph."
-    },
-    { id: "loading", label: "Loading", description: "It holds the space." },
-    { id: "check-failed", label: "Check failed", description: "The words take the drawing's place." }
-  ],
-  surfaces: SESSION_SURFACES,
+  states: {
+    ready: ["Ready", "The tutor points at one step, so the rest steps back."],
+    answering: ["Answering", "Every box can be pressed as an answer, so it's our own graph."],
+    loading: ["Loading", "It holds the space."],
+    "check-failed": ["Check failed", "The words take the drawing's place."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => DiagramScene(h, diagramOnWeb(ctx)),
   renderNative: (h, ctx) => Ios.DiagramScene(h, diagramSample(ctx))
@@ -190,24 +167,17 @@ const artifact: ArtifactBlocks = {
   ]
 }
 
-const artifactState = <M>(ctx: RenderContext<M>): ArtifactState<M> => {
-  switch (ctx.state) {
-    case "loading":
-      return { _tag: "Loading" }
-    case "failed":
-      return { _tag: "Failed", onRetry: ctx.onSync({ state: "ready" }) }
-    case "answered":
-      return { _tag: "Answered", artifact }
-    default:
-      return { _tag: "Ready", artifact }
-  }
+const artifactState = (ctx: Ctx): ArtifactState<Sync> => {
+  if (ctx.state === "loading") return { _tag: "Loading" }
+  if (ctx.state === "failed") return { _tag: "Failed", onRetry: ctx.to("ready") }
+  return { _tag: ctx.state === "answered" ? "Answered" : "Ready", artifact }
 }
 
-const artifactSample = <M>(ctx: RenderContext<M>): ArtifactSceneOptions<M> => {
+const artifactSample = (ctx: Ctx): ArtifactSceneOptions<Sync> => {
   const answer = pickedIn(ctx, "answer") ?? (ctx.state === "answered" ? "ring" : undefined)
-  const small = ctx.surface === "mcp-inline" || variantValue(ctx.variants, "size", "full") === "inline"
+  const small = ctx.surface === "mcp-inline" || ctx.variants["size"] === "inline"
   return {
-    key: `artifact:${ctx.instance}`,
+    key: ctx.key("artifact"),
     label: artifact.label,
     size: small ? "inline" : "full",
     artifact: artifactState(ctx),
@@ -220,31 +190,20 @@ export const artifactSceneExhibit = defineExhibit({
   id: "artifact-scene",
   title: "Artifact scene",
   group: "Session",
-  kind: "component",
   summary: "A picture the tutor puts together from our own blocks. It can't hold HTML, so it's native everywhere.",
   code: [
     'ArtifactScene(h, { key: "artifact", label, size: "full", artifact: { _tag: "Ready", artifact }, answers, onAnswer })'
   ],
   variants: [
-    {
-      key: "size",
-      label: "Size",
-      defaultValue: "full",
-      options: [
-        { value: "full", label: "Full" },
-        { value: "inline", label: "Inline" }
-      ]
-    },
+    axis("size", "Size", { full: "Full", inline: "Inline" }),
     pickAxis("answer", "Answer", [{ value: "ring", label: "At the ring" }])
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "One of each block, with a question at the end." },
-    { id: "answered", label: "Answered", description: "The answer is the learner's own, and can't change." },
-    { id: "loading", label: "Loading", description: "It holds the space." },
-    { id: "failed", label: "Failed", description: "It says so, with a way to try again." }
-  ],
-  surfaces: SESSION_SURFACES,
+  states: {
+    ready: ["Ready", "One of each block, with a question at the end."],
+    answered: ["Answered", "The answer is the learner's own, and can't change."],
+    loading: ["Loading", "It holds the space."],
+    failed: ["Failed", "It says so, with a way to try again."]
+  },
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => ArtifactScene(h, artifactSample(ctx)),
-  renderNative: (h, ctx) => Ios.ArtifactScene(h, artifactSample(ctx))
+  ...drawn(ArtifactScene<Sync>, Ios.ArtifactScene, artifactSample)
 })

@@ -4,19 +4,19 @@ import { Router } from "effect/ui"
 import { Locator } from "effect/ui/testing"
 import { CourseId, SkillId } from "@tutor/domain"
 import { IosRoute } from "../src/routes.ts"
-import { button, goTo, openApp, role } from "./support/phone.ts"
+import { button, goTo, named, openApp, role } from "./support/phone.ts"
 import {
   adasPhone,
   atMorning,
   CHECK_RIGHT,
   CHECK_WRONG,
   felt,
+  gradeBook,
   notEarned,
   press,
   refreshControl,
   refused,
   separatorsIn,
-  startingWith,
   text,
   topOf,
   truthTablesHistory
@@ -25,6 +25,9 @@ import {
 const truthTables = IosRoute.Skill({
   params: { courseId: CourseId.make("logic"), skillId: SkillId.make("truth-tables") }
 })
+/** The grades, right to wrong, in the system's own segments. */
+const grades = named("What should the grade be?")
+
 describe("SkillScreen", () => {
   it.effect("shows the level, how well it's remembered, what tripped the learner up, and the checks", () => {
     const { layer } = adasPhone()
@@ -100,36 +103,47 @@ describe("SkillScreen", () => {
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
-  it.effect("says a grade can't be changed here yet while the server has no route for it", () => {
-    const { layer } = adasPhone()
+  it.effect("says a pasted token can't change a grade, and how to sign in with one that can", () => {
+    const missing = () => Response.json({ _tag: "ScopeMissing", needed: "tutor:manage" }, { status: 403 })
+    const { layer } = adasPhone({ [`/api/checks/${CHECK_RIGHT}/correct`]: missing })
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
       yield* goTo(truthTables)
       yield* press(button('Actions for the check "A review question at level 2"'))(play)
       yield* press(button("Change this grade"))(play)
-      yield* press(startingWith("radio", "Wrong"))(play)
+      yield* play.fire(grades, "change", { index: 2 })
       yield* press(button("Save the change"))(play)
-      yield* play.expect(text("Grades can't be changed here yet.")).toExist()
+      yield* play.expect(text("Grades can't be changed with this phone's token. Sign out in Settings")).toExist()
       expect(yield* felt).toContain("error")
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
   it.effect("changes a grade to the learner's, and puts the agent's back on Undo", () => {
-    const { api, layer } = adasPhone({ [`/api/checks/${CHECK_RIGHT}/correct`]: () => Response.json({}) })
+    const { answers, checks } = gradeBook()
+    const { layer } = adasPhone(answers)
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
       yield* goTo(truthTables)
       yield* press(button('Actions for the check "A review question at level 2"'))(play)
       yield* press(button("Change this grade"))(play)
-      yield* press(startingWith("radio", "Partly right"))(play)
+      yield* play.fire(grades, "change", { index: 1 })
       yield* press(button("Save the change"))(play)
       yield* play.expect(button("Undo")).toExist()
+      // One check, with both grades, though the server has it twice by now.
+      yield* play.expect(button('Actions for the check "A review question at level 2"')).toExist()
+      yield* play.expect(text("said correct")).toExist()
       yield* press(button("Undo"))(play)
-      const sent = api.sent(`/api/checks/${CHECK_RIGHT}/correct`).map(({ body }) => JSON.parse(body ?? "{}"))
-      expect(sent.map(({ outcome }) => outcome)).toEqual(["partial", "correct"])
-      expect(sent[1].reason).toBe("Undone by the learner")
+      yield* play.expect(text("said correct")).toBeAbsent()
+      yield* play.expect(button('Actions for the check "A review question at level 2"')).toExist()
+      yield* play.expect(text("Removed")).toBeAbsent()
+      const graded = checks.filter(({ kind }) => kind === "review").map(({ outcome, voided }) => [outcome, voided])
+      expect(graded).toEqual([
+        ["correct", false],
+        ["partial", true],
+        ["correct", true]
+      ])
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 

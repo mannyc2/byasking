@@ -1,7 +1,7 @@
 import * as Native from "@effect/ui-native/Native"
 import { onChange } from "@effect/ui-native/kit/AccessibilityInfo"
 import * as LayoutAnimation from "@effect/ui-native/kit/LayoutAnimation"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
+import { press } from "@tutor/design-system/native/press"
 import {
   Announce,
   Code,
@@ -16,9 +16,8 @@ import {
   TextField,
   Token
 } from "@tutor/design-system/native"
-import { color, kitHelper, pressedStyle } from "@tutor/design-system/native/theme"
+import { color, kitHelper } from "@tutor/design-system/native/theme"
 import { motion, radius, space } from "@tutor/design-system/tokens"
-import { keyed } from "../stage/keyed.native.ts"
 import { CodeMorphLogic, CodeMorphMessage as Message, type CodeMorphOptions } from "./code-morph.logic.ts"
 import { blanksOf, type MorphRow, morphRows, resultWords, type SlotView, stepLabel } from "./rows.logic.ts"
 
@@ -46,18 +45,9 @@ const Line = (h: H, row: MorphRow) => {
       return slot !== undefined || isNew ? run.style({ textDecorationLine: "underline" }) : run
     })
   )
-  return KitPressable(h, {
-    onPress: Message.PickedLine({ lineId: id }),
-    props: { pressedStyle, hitSlop: undefined }
-  })
+  const onPress = Message.PickedLine({ lineId: id })
+  return press(h, { label, hint: annotation, onPress, state: { selected }, hitSlop: undefined })
     .key(id)
-    .props({
-      role: "button",
-      accessible: true,
-      accessibilityLabel: label,
-      accessibilityHint: annotation,
-      accessibilityState: { selected }
-    })
     .style({ borderWidth: 2, borderColor: selected ? color.text : "transparent", borderRadius: radius[1] })
     .children(
       code.key("code"),
@@ -146,7 +136,7 @@ export const CodeMorphComponent = Native.component(CodeMorphLogic).make({
                 .children(`Step ${stepIndex + 1} of ${spec.steps.length}`),
               to("Next step", "forward", stepIndex === last, Message.NextStep())
             ),
-        keyed("said", Announce(h, { text: model.said }))
+        Announce(h, { key: "said", text: model.said })
       )
   }
 })

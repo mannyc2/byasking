@@ -3,7 +3,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { Locator } from "effect/ui/testing"
-import { waitAfter } from "../src/services/live.ts"
 import { HapticLog } from "../src/services/haptics.ts"
 import { Outbox } from "../src/services/outbox.ts"
 import {
@@ -13,6 +12,7 @@ import {
   moved,
   named,
   onPhone,
+  openReview,
   openSession,
   saying,
   sessionId,
@@ -21,6 +21,7 @@ import {
   stageStore,
   tutorApi
 } from "./support/session.ts"
+import { waitAfter } from "@tutor/client/stage"
 
 const press = (name: string) => ({ locator: named(name), event: "press", payload: { x: 0, y: 0 } }) as const
 const bar = named("Your answer")
@@ -37,14 +38,15 @@ const lesson = <A, E, R>(
       readonly tell: <B, F>(write: Effect.Effect<B, F>) => Effect.Effect<B, F>
     }
   ) => Effect.Effect<A, E, R>,
-  setup: (api: Setup) => Effect.Effect<void> = () => Effect.void
+  setup: (api: Setup) => Effect.Effect<void> = () => Effect.void,
+  opened = openSession
 ) =>
   Effect.gen(function* () {
     const api = yield* tutorApi
     yield* setup(api)
     const { layer, sockets } = onPhone(api.layer)
     return yield* Effect.gen(function* () {
-      const play = yield* openSession
+      const play = yield* opened
       yield* TestClock.adjust("1 millis")
       const tell = <B, F>(write: Effect.Effect<B, F>) =>
         Effect.tap(write, () =>
@@ -208,9 +210,7 @@ describe("the live socket on the phone", () => {
         yield* play.fire(named("Send"), "press", { x: 0, y: 0 })
         yield* play.expect(saying("Your answer will send when you're back")).toExist()
         const outbox = yield* Outbox
-        expect((yield* outbox.waiting).map(({ label, path }) => [label, path])).toEqual([
-          ["your answer", "/api/sessions/geometry/answers"]
-        ])
+        expect(yield* outbox.waiting).toMatchObject([{ sessionId, text: "It doubles twice" }])
         state.offline = false
         expect(yield* outbox.flush).toEqual({ sent: 1, refused: 0, waiting: 0 })
         expect((yield* store.readAnswer({ sessionId })).answer).toMatchObject({ text: "It doubles twice" })
@@ -240,6 +240,38 @@ describe("the hosted tutor on the phone", () => {
         Effect.sync(() => {
           state.course = geometry(null)
         })
+    )
+  )
+
+  it.effect("begins with the review the learner came for, once", () =>
+    lesson(
+      ({ play, state, tell }) =>
+        Effect.gen(function* () {
+          yield* play.expect(Locator.text("Good question.")).toExist()
+          yield* tell(Effect.void)
+          yield* settle(play)
+          expect(state.turns.map((turn) => JSON.parse(turn).message)).toEqual(['Review "Area" with me. It\'s due.'])
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(null, 3, "1969-12-31T00:00:00Z")
+        }),
+      openReview
+    )
+  )
+
+  it.effect("asks for no review while the learner's own agent is teaching", () =>
+    lesson(
+      ({ play, state }) =>
+        Effect.gen(function* () {
+          yield* settle(play)
+          expect(state.turns).toEqual([])
+        }),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry("cursor", 3, "1969-12-31T00:00:00Z")
+        }),
+      openReview
     )
   )
 

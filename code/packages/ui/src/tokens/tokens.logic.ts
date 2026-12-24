@@ -5,14 +5,30 @@
 import type {
   ChoiceGroupOptions,
   CommandOptions,
+  IconName,
   PressableOptions,
   TextFieldOptions
 } from "@tutor/design-system/options"
+import { timeWords } from "@tutor/design-system/options"
 import { type DateTime, Redacted } from "effect"
 import type { ConfirmDialogOptions } from "../confirm-dialog/confirm-dialog.logic.ts"
+import type { AccessScope } from "../consent-screen/consent-screen.logic.ts"
+import type { MetaItem } from "../meta/meta.logic.ts"
 import type { AccessState } from "../connected-agents/connected-agents.logic.ts"
 
+/** What a new token can be made to do. */
 export type TokenScope = "read" | "write"
+/** What one in the list does. A phone signed in with a code holds one that manages the account too. */
+export type TokenAccess = TokenScope | "manage"
+
+/** What to ask the server for. A token that can record can see too. */
+export const tokenScopes = {
+  read: ["tutor:read"],
+  write: ["tutor:read", "tutor:write"]
+} as const satisfies Record<TokenScope, ReadonlyArray<AccessScope>>
+
+export const tokenAccess = (scopes: ReadonlyArray<AccessScope>): TokenAccess =>
+  scopes.includes("tutor:manage") ? "manage" : scopes.includes("tutor:write") ? "write" : "read"
 
 export type TokensState =
   | { readonly _tag: "Idle" }
@@ -25,7 +41,7 @@ export interface TokenRow {
   readonly key: string
   readonly name: string
   readonly lastFour: string
-  readonly scope: TokenScope
+  readonly scope: TokenAccess
   readonly created: DateTime.DateTime
   /** `null` before its first use. */
   readonly lastUsed: DateTime.DateTime | null
@@ -46,7 +62,7 @@ export interface TokensOptions<M> {
   readonly tokens: ReadonlyArray<TokenRow>
   /** The token whose Revoke was pressed, while the learner confirms. */
   readonly confirming: string | null
-  /** Why the last revoke didn't happen. */
+  /** Why the last thing asked for didn't happen. It shows in the dialog that asked. */
   readonly error?: string | undefined
   readonly onName: (name: string) => M
   readonly onScope: (scope: TokenScope) => M
@@ -58,14 +74,52 @@ export interface TokensOptions<M> {
   readonly onCancel: M
 }
 
-export const tokenScopeWords: Record<TokenScope, string> = { read: "See only", write: "See and record" }
+/** On the web the form is a dialog, so the page holds the list and a button. A phone and the terminal keep it in place. */
+export interface TokensDialogOptions<M> extends TokensOptions<M> {
+  readonly making: boolean
+  /** Opens the dialog. */
+  readonly onMake: M
+  readonly onClose: M
+}
+
+export const tokenScopeWords: Record<TokenAccess, string> = {
+  read: "See only",
+  write: "See and record",
+  manage: "Manage your account"
+}
+
+const tokenScopeIcons = { read: "eye", write: "note", manage: "settings" } as const satisfies Record<
+  TokenAccess,
+  IconName
+>
 
 export const tokenScopeChoices = [
-  { value: "read", label: tokenScopeWords.read, detail: "See your courses and levels" },
-  { value: "write", label: tokenScopeWords.write, detail: "Also record checks and sessions" }
+  { value: "read", icon: "eye", label: tokenScopeWords.read, detail: "See your courses and levels" },
+  { value: "write", icon: "note", label: tokenScopeWords.write, detail: "Also record checks and sessions" }
 ] as const
 
+const tokensFor = "For scripts, and agents that can't sign in through a browser."
+export const tokensHead = { title: "Access tokens", detail: tokensFor } as const
+export const makeTokenHead = { title: "New access token", detail: tokensFor } as const
+
+/** What someone holding this may do, in two or three words. */
+export const accessMeta = (access: TokenAccess): MetaItem => ({
+  icon: tokenScopeIcons[access],
+  label: "It can",
+  words: tokenScopeWords[access]
+})
+
+/** What a token is and may do, under its name. */
+export const tokenMeta = ({ created, lastFour, scope }: TokenRow, now: DateTime.Zoned): ReadonlyArray<MetaItem> => [
+  { icon: "key", label: "Token", words: `Ends in ${lastFour}` },
+  accessMeta(scope),
+  { icon: "clock", words: `Made ${timeWords({ at: created, now, form: "date" })}` }
+]
+
 export const onceWords = "You won't see this token again."
+
+/** The panel while the secret is out, tinted because it asks for a look now. */
+export const onceHead = { title: "Copy your token now", detail: onceWords, tone: "tint" } as const
 
 export const tokensForm = <M>(
   o: TokensOptions<M>
@@ -90,6 +144,7 @@ export const tokensForm = <M>(
       key: `${o.key}:scope`,
       label: "What it can do",
       value: o.scope,
+      layout: "grid",
       choices: tokenScopeChoices,
       disabled: creating,
       onPick: o.onScope

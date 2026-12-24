@@ -1,16 +1,12 @@
-import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { light } from "@tutor/design-system/tokens"
-import { DateTime, Effect, Layer, Redacted, Schema } from "effect"
-import { UiSchema, type View } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime, Redacted } from "effect"
+import { Locator } from "effect/ui/testing"
 import * as logic from "../src/account.logic.ts"
 import * as accountNative from "../src/account.native.ts"
 import * as accountWeb from "../src/account.web.ts"
 import { confirmDialog } from "../src/logic.ts"
+import { type Sent, button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
 
 /** Decision 14: two values joined by a separator, as `pnpm lint` finds it in source. */
 const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
@@ -22,7 +18,7 @@ const later = (parts: Partial<DateTime.DateTime.PartsForMath>) => DateTime.add(n
 describe("the account components", () => {
   it("have the same names on the web and on iOS", () => {
     expect(Object.keys(accountNative).sort()).toEqual(Object.keys(accountWeb).sort())
-    expect(Object.keys(accountWeb)).toHaveLength(17)
+    expect(Object.keys(accountWeb)).toHaveLength(18)
   })
 })
 
@@ -170,7 +166,7 @@ describe("ConsentScreen", () => {
       "primary"
     ])
     expect(logic.consentTitle("stepUp", "claude.ai")).toBe("Give claude.ai more access?")
-    expect(logic.accessWords(["tutor:manage"])).toEqual(["Delete courses and export data"])
+    expect(logic.accessWords(["tutor:manage"])).toEqual(["Manage your account, delete courses and export data"])
   })
 })
 
@@ -232,6 +228,26 @@ describe("signing in", () => {
       logic.enterParts({ side: "enter", key: "k", state, typed, onType: (v) => v, onSubmit: "go" })
     expect([enter("WDJB").submit.disabled, enter("WDJB-MJHT").submit.disabled]).toEqual([true, false])
     expect(enter("WDJBMJHT", { _tag: "Expired" }).field.error).toContain("expired")
+  })
+
+  it("says what a device asks to do before it's let in", () => {
+    const asks = { scopes: ["tutor:manage", "tutor:read"], approving: false, onApprove: "yes", onDeny: "no" } as const
+    const words = logic.deviceCodeWords({
+      side: "enter",
+      key: "k",
+      state: { _tag: "Waiting" },
+      typed: "WDJBMJHT",
+      asks,
+      onType: (v) => v,
+      onSubmit: "go"
+    })
+    expect(words.title).toBe("Let this device in?")
+    expect(logic.askParts(asks).items).toEqual([
+      "See your courses and levels",
+      "Manage your account, delete courses and export data"
+    ])
+    // A second press while the first is on its way does nothing.
+    expect(logic.askParts({ ...asks, approving: true }).approve.disabled).toBe(true)
   })
 })
 
@@ -323,14 +339,16 @@ describe("the settings tabs", () => {
     expect(logic.deleteStatus(deletion({ _tag: "Undone" }))).toBe(logic.undoneWords)
   })
 
-  it("prepares an export once an hour, and links to it until it expires", () => {
-    const action = (state: logic.DataExportState) => logic.exportAction({ now, state, onStart: "start" })
-    expect(action({ _tag: "Ready", url: "https://x.example/e.zip", expiresAt: later({ days: 1 }) })._tag).toBe(
-      "Download"
-    )
-    const limited = (minutes: number) => action({ _tag: "Limited", until: later({ minutes }) })
-    expect([limited(40), limited(-1)].map((a) => (a._tag === "Start" ? a.press.disabled : null))).toEqual([true, false])
-    expect(logic.exportStatus({ _tag: "Expired" })).toBe("The download link has expired")
+  it("exports on one press, and says where the file went", () => {
+    const shown = (state: logic.DataExportState) => [
+      logic.exportButton({ state, onStart: "start" }).label,
+      logic.exportButton({ state, onStart: "start" }).disabled,
+      logic.exportWords(state)
+    ]
+    expect(shown({ _tag: "Idle" })).toEqual(["Export", false, undefined])
+    expect(shown({ _tag: "Preparing" }).slice(0, 2)).toEqual(["Exporting", true])
+    expect(shown({ _tag: "Saved", file: "export.json" })).toEqual(["Export", false, "Saved as export.json."])
+    expect(shown({ _tag: "Failed", message: "Try again." })).toEqual(["Export", false, "Try again."])
   })
 
   it("reads a time of day however it's typed", () => {
@@ -346,40 +364,40 @@ describe("the settings tabs", () => {
     expect([logic.clockProblem("08:30"), logic.clockProblem("")]).toEqual([undefined, "Type a time, such as 08:30."])
   })
 
-  it("keeps the pace on a step inside its range, and starts light", () => {
-    expect([100, 160, 250, 262, 263, 999].map(logic.clampPace)).toEqual([150, 150, 250, 250, 275, 400])
-    expect([logic.nearestPreset(225), logic.nearestPreset(260), logic.nearestPreset(390)]).toEqual([200, 250, 400])
-    expect(logic.wordDelayMs(250)).toBe(240)
-    const theme = logic.themeGroup({
-      key: "a",
-      wpm: 250,
-      motion: "device",
-      onTheme: (t) => t,
-      onPace: String,
-      onMotion: (m) => m
-    })
-    expect(theme.value).toBe("light")
+  it("starts light, and offers motion as a choice of three", () => {
+    const look = { key: "a", motion: "reduce", onTheme: (t: string) => t, onMotion: (m: string) => m } as const
+    expect(logic.themeGroup(look).value).toBe("light")
+    expect(logic.motionGroup(look)).toMatchObject({ layout: "segmented", value: "reduce" })
+    expect(logic.motionGroup(look).choices.map(({ label }) => label)).toEqual(["Full", "Reduced", "Auto"])
   })
 
-  it("says a time zone as people do, and never offers one twice", () => {
-    expect(["Europe/Athens", "America/Argentina/Buenos_Aires", "UTC"].map(logic.zoneWords)).toEqual([
-      "Athens time",
-      "Buenos Aires time",
+  it("lists each time zone once by its place, and names the device's when another is picked", () => {
+    expect(["Europe/Athens", "America/Argentina/Buenos_Aires", "UTC"].map(logic.zoneName)).toEqual([
+      "Athens",
+      "Buenos Aires",
       "UTC"
     ])
-    const zone = logic.profileZone({
-      key: "p",
-      state: { _tag: "Idle" },
-      name: "Ada",
-      email: "ada@example.com",
-      timeZone: "Europe/Athens",
-      zones: ["Europe/Athens", "Europe/London"],
-      onName: (n) => n,
-      onSave: "save",
-      onTimeZone: (z) => z
-    })
-    expect(zone.readings.map(({ value }) => value)).toEqual(["Europe/Athens", "Europe/London"])
-    expect(zone.lead).toBe("Your days follow")
+    const field = (timeZone: string) =>
+      logic.profileZone({
+        key: "p",
+        state: { _tag: "Idle" },
+        name: "Ada",
+        email: "ada@example.com",
+        timeZone,
+        zones: ["Europe/London", "Europe/Athens"],
+        deviceZone: "Europe/Athens",
+        onName: (n) => n,
+        onSave: "save",
+        onTimeZone: (z) => z
+      })
+    expect(field("Europe/Athens").choices).toEqual([
+      { value: "Europe/Athens", label: "Athens" },
+      { value: "Europe/London", label: "London" }
+    ])
+    expect(field("Europe/Athens").hint).toBeUndefined()
+    // A saved zone the device doesn't know is still there to keep.
+    expect(field("Asia/Tokyo").choices.map(({ label }) => label)).toEqual(["Athens", "London", "Tokyo"])
+    expect(field("Asia/Tokyo").hint).toBe("This device is on Athens time.")
   })
 
   it("never puts a saved key back in the field: only its last four", () => {
@@ -461,196 +479,136 @@ describe("the mails", () => {
   })
 })
 
-const Sent = UiSchema.TaggedEnum({ Pressed: { what: Schema.String } })
-type Sent = typeof Sent.Type
-const said = (what: string): Sent => Sent.Pressed({ what })
-const page = { name: "AccountPage", model: Schema.Struct({ last: Schema.String }), message: Sent }
-
-/** A page around one component, which says what was pressed last. */
-const onWeb = (draw: (h: Html.H<Sent>) => View.Content<Sent, never>) =>
-  Html.component(page).make({
-    init: () => ({ last: "nothing yet" }),
-    update: (_, { what }) => ({ last: what }),
-    view: (h, { last }) => h.div.children(draw(h), h.output.children(`Last pressed ${last}`))
-  })
-
 const consentOptions: logic.ConsentScreenOptions<Sent> = {
   request: "connect",
   state: { _tag: "Idle" },
   clientId: "https://claude.ai/oauth/metadata.json",
   redirectUri: "http://localhost:33418/callback",
   scopes: ["tutor:read"],
-  onApprove: said("approve"),
-  onDeny: said("deny")
+  onApprove: send("approve"),
+  onDeny: send("deny")
 }
 
 describe("on the web", () => {
-  const inBrowser = Effect.provide(TestHost.layer())
-
-  it.effect("the consent page names the checked host, warns, and approves", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(
-        onWeb((h) => accountWeb.ConsentScreen(h, consentOptions)),
-        {}
-      )
-      const text = play.root.text()
-      expect(text).toContain("Connect claude.ai to your tutor?")
-      expect(text).toContain(logic.warningWords.loopback)
-      expect(text).not.toMatch(SEPARATOR)
-      yield* play.click(HtmlLocator.role("button", { name: "Approve" }))
-      yield* play.expect(Locator.text("Last pressed approve")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
-
-  it.effect("a token's secret is drawn once, and the list shows only its last four", () =>
-    Effect.gen(function* () {
-      const tokens = (state: logic.TokensState): logic.TokensOptions<Sent> => ({
-        key: "tokens",
-        now,
-        state,
-        name: "laptop",
-        scope: "write",
-        copied: false,
-        tokens: [
-          {
-            key: "t1",
-            name: "laptop",
-            lastFour: "9c1e",
-            scope: "write",
-            created: later({ days: -40 }),
-            lastUsed: null,
-            state: "Active"
-          }
-        ],
-        confirming: null,
-        onName: said,
-        onScope: said,
-        onCreate: said("create"),
-        onCopy: said("copy"),
-        onDismiss: said("dismiss"),
-        onRevoke: said,
-        onConfirm: said("confirm"),
-        onCancel: said("cancel")
-      })
-      const secret = "tt_live_0123456789abcdef9c1e"
-      const shown = yield* HtmlPlay.make(
-        onWeb((h) => accountWeb.Tokens(h, tokens({ _tag: "ShownOnce", secret: Redacted.make(secret) }))),
-        {}
-      )
-      expect(shown.root.text()).toContain(secret)
-      expect(shown.root.text()).toContain(logic.onceWords)
-      yield* shown.click("Done")
-      yield* shown.expect(Locator.text("Last pressed dismiss")).toExist()
-      const hidden = yield* HtmlPlay.make(
-        onWeb((h) => accountWeb.Tokens(h, tokens({ _tag: "Dismissed" }))),
-        {}
-      )
-      expect(hidden.root.text()).not.toContain(secret)
-      expect(hidden.root.text()).toContain("9c1e")
-      yield* hidden.click("Revoke")
-      yield* hidden.expect(Locator.text("Last pressed t1")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
-
-  it.effect("the age gate starts empty, and every view draws with no separator", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(
-        onWeb((h) =>
-          accountWeb.AgeGate(h, {
-            key: "age",
-            state: { _tag: "Asking" },
-            value: "",
-            minAge: 13,
-            onType: said,
-            onContinue: said("continue")
-          })
-        ),
-        {}
-      )
-      // Empty, with the browser told not to fill it either.
-      const input = play.root.get(Locator.tag("input"))
-      expect(input).toMatchObject({ attrs: { autocomplete: "off" } })
-      expect(input).not.toMatchObject({ props: { value: expect.stringMatching(/\d/) } })
-      yield* play.expect(HtmlLocator.role("button", { name: "Continue" })).toHaveAttributes({ "aria-disabled": "true" })
-      const mail = yield* HtmlPlay.make(
-        onWeb((h) => accountWeb.MagicLinkEmail(h, { link: "https://tutor.example/auth?token=abc" })),
-        {}
-      )
-      expect(mail.root.text()).toContain("The link works once, for 10 minutes.")
-      expect(mail.root.text()).not.toMatch(SEPARATOR)
-    }).pipe(Effect.scoped, inBrowser)
-  )
-})
-
-const onPhone = (draw: (h: Native.Tags<Sent>) => Native.NoTextInput<Sent, never>) =>
-  Native.component(page).make({
-    init: () => ({ last: "nothing yet" }),
-    update: (_, { what }) => ({ last: what }),
-    view: (h, { last }) => h.view.children(draw(h), h.text.children(`Last pressed ${last}`))
+  itOnWeb("the consent page names the checked host, warns, and approves", function* () {
+    const play = yield* onWeb((h) => accountWeb.ConsentScreen(h, consentOptions))
+    const text = play.root.text()
+    expect(text).toContain("Connect claude.ai to your tutor?")
+    expect(text).toContain(logic.warningWords.loopback)
+    expect(text).not.toMatch(SEPARATOR)
+    yield* play.click(button("Approve"))
+    expect(play.root.model()?.at(-1)).toBe("approve")
   })
 
-describe("on iOS", () => {
-  const phone = Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
-  const named = (name: string) =>
-    Locator.make(`view named ${name}`, (root) =>
-      Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
+  itOnWeb("a token's secret is drawn once, and the list shows only its last four", function* () {
+    const tokens = (state: logic.TokensState, making = false): logic.TokensDialogOptions<Sent> => ({
+      making,
+      onMake: send("make"),
+      onClose: send("close"),
+      key: "tokens",
+      now,
+      state,
+      name: "laptop",
+      scope: "write",
+      copied: false,
+      tokens: [
+        {
+          key: "t1",
+          name: "laptop",
+          lastFour: "9c1e",
+          scope: "write",
+          created: later({ days: -40 }),
+          lastUsed: null,
+          state: "Active"
+        }
+      ],
+      confirming: null,
+      onName: send,
+      onScope: send,
+      onCreate: send("create"),
+      onCopy: send("copy"),
+      onDismiss: send("dismiss"),
+      onRevoke: send,
+      onConfirm: send("confirm"),
+      onCancel: send("cancel")
+    })
+    const secret = "tt_live_0123456789abcdef9c1e"
+    const shown = yield* onWeb((h) =>
+      accountWeb.Tokens(h, tokens({ _tag: "ShownOnce", secret: Redacted.make(secret) }))
     )
-  const press = { x: 0, y: 0 }
+    expect(shown.root.text()).toContain(secret)
+    expect(shown.root.text()).toContain(logic.onceWords)
+    yield* shown.click("Done")
+    expect(shown.root.model()?.at(-1)).toBe("dismiss")
+    const hidden = yield* onWeb((h) => accountWeb.Tokens(h, tokens({ _tag: "Dismissed" })))
+    expect(hidden.root.text()).not.toContain(secret)
+    expect(hidden.root.text()).toContain("9c1e")
+    yield* hidden.click("Revoke")
+    expect(hidden.root.model()?.at(-1)).toBe("t1")
+  })
 
-  it.effect("the consent page approves with a press, as on the web", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        onPhone((h) => accountNative.ConsentScreen(h, consentOptions)),
-        {}
-      )
-      expect(play.root.text()).toContain("Connect claude.ai to your tutor?")
-      yield* play.fire(named("Deny"), "press", press)
-      yield* play.expect(Locator.text("Last pressed deny")).toExist()
-    }).pipe(Effect.scoped, phone)
-  )
+  itOnWeb("the age gate starts empty, and every view draws with no separator", function* () {
+    const play = yield* onWeb((h) =>
+      accountWeb.AgeGate(h, {
+        key: "age",
+        state: { _tag: "Asking" },
+        value: "",
+        minAge: 13,
+        onType: send,
+        onContinue: send("continue")
+      })
+    )
+    // Empty, with the browser told not to fill it either.
+    const input = play.root.get(Locator.tag("input"))
+    expect(input).toMatchObject({ attrs: { autocomplete: "off" } })
+    expect(input).not.toMatchObject({ props: { value: expect.stringMatching(/\d/) } })
+    yield* play.expect(button("Continue")).toHaveAttributes({ "aria-disabled": "true" })
+    const mail = yield* onWeb((h) => accountWeb.MagicLinkEmail(h, { link: "https://tutor.example/auth?token=abc" }))
+    expect(mail.root.text()).toContain("The link works once, for 10 minutes.")
+    expect(mail.root.text()).not.toMatch(SEPARATOR)
+  })
+})
 
-  it.effect("the age gate is a typed date, checked as the web's is", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        onPhone((h) =>
-          accountNative.AgeGate(h, {
-            key: "age",
-            state: { _tag: "Asking", problem: "That isn't a date." },
-            value: "2013-02-30",
-            minAge: 13,
-            onType: said,
-            onContinue: said("continue")
-          })
-        ),
-        {}
-      )
-      expect(play.root.text()).toContain("That isn't a date.")
-      yield* play.fire(named("Continue"), "press", press)
-      yield* play.expect(Locator.text("Last pressed continue")).toExist()
-    }).pipe(Effect.scoped, phone)
-  )
+describe("on iOS", () => {
+  itOnPhone("the consent page approves with a press, as on the web", function* () {
+    const play = yield* onPhone((h) => accountNative.ConsentScreen(h, consentOptions))
+    expect(play.root.text()).toContain("Connect claude.ai to your tutor?")
+    yield* play.fire(named("Deny"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("deny")
+  })
 
-  it.effect("deleting asks for a fresh sign-in in its own dialog", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        onPhone((h) =>
-          accountNative.DeleteAccount(h, {
-            key: "delete",
-            now,
-            state: { _tag: "StepUpRequired", stepUp: { _tag: "Idle" } },
-            email: "ada@example.com",
-            onDelete: said("delete"),
-            onConfirm: said("confirm"),
-            onCancel: said("cancel"),
-            onUndo: said("undo"),
-            onSendLink: said("send")
-          })
-        ),
-        {}
-      )
-      expect(play.root.text()).toContain("Deleting your account needs a sign-in from the last few minutes")
-      yield* play.fire(named("Send link"), "press", press)
-      yield* play.expect(Locator.text("Last pressed send")).toExist()
-    }).pipe(Effect.scoped, phone)
-  )
+  itOnPhone("the age gate is a typed date, checked as the web's is", function* () {
+    const play = yield* onPhone((h) =>
+      accountNative.AgeGate(h, {
+        key: "age",
+        state: { _tag: "Asking", problem: "That isn't a date." },
+        value: "2013-02-30",
+        minAge: 13,
+        onType: send,
+        onContinue: send("continue")
+      })
+    )
+    expect(play.root.text()).toContain("That isn't a date.")
+    yield* play.fire(named("Continue"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("continue")
+  })
+
+  itOnPhone("deleting asks for a fresh sign-in in its own dialog", function* () {
+    const play = yield* onPhone((h) =>
+      accountNative.DeleteAccount(h, {
+        key: "delete",
+        now,
+        state: { _tag: "StepUpRequired", stepUp: { _tag: "Idle" } },
+        email: "ada@example.com",
+        onDelete: send("delete"),
+        onConfirm: send("confirm"),
+        onCancel: send("cancel"),
+        onUndo: send("undo"),
+        onSendLink: send("send")
+      })
+    )
+    expect(play.root.text()).toContain("Deleting your account needs a sign-in from the last few minutes")
+    yield* play.fire(named("Send link"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("send")
+  })
 })

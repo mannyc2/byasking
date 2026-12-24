@@ -1,16 +1,17 @@
 import { OpenTui } from "@effect/ui-opentui"
-import { Facts, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
-import { profileFacts, zoneWords } from "@tutor/ui/account/logic"
-import { Section, StatedGuess } from "@tutor/ui/tui"
+import { ChoiceGroup, Facts, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
+import { profileFacts, zoneName } from "@tutor/ui/account/logic"
+import { Section } from "@tutor/ui/tui"
 import { DateTime, Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Router, UiSchema } from "effect/ui"
-import { GetMe } from "../../queries.ts"
 import { TuiRoute } from "../../routes.ts"
-import { GetSettings, GetSite, SaveSettings } from "../../settings.ts"
 import { GetSignIn, SignOut } from "../../signIn.ts"
 import { Problem } from "../parts.ts"
-import { failedWords, Loaded } from "./common.ts"
+import { settingsProps } from "@tutor/client/settingsHost"
+import { host, Loaded } from "./common.ts"
+import { GetMe, GetSettings } from "@tutor/client/reads"
+import { SaveSettings } from "@tutor/client/settings"
 
 const Message = UiSchema.TaggedEnum({
   PickedZone: { zone: Schema.String },
@@ -25,10 +26,10 @@ const ReadAgain = Command.make("ReadProfileAgain", {}, () =>
   Effect.as(Effect.all([GetMe.invalidate(), GetSettings.invalidate()]), Component.noop)
 )
 
-/** Who's signed in, and the time zone their days follow. The server keeps no name, so none is asked for. */
+/** Who's signed in, and the time zone their days follow. What the tutor calls them is on the website. */
 export const ProfileTab = OpenTui.component({
   name: "ProfileTab",
-  props: Schema.Struct({ now: Schema.DateTimeZoned }),
+  props: settingsProps,
   model: Schema.Struct({
     /** What was picked, until it's saved. `null` shows what the server has. */
     zone: Schema.NullOr(Schema.String),
@@ -39,20 +40,19 @@ export const ProfileTab = OpenTui.component({
   queries: {
     me: { query: GetMe, args: () => ({}) },
     settings: { query: GetSettings, args: () => ({}) },
-    site: { query: GetSite, args: () => ({}) },
     signIn: { query: GetSignIn, args: () => ({}) }
   }
 }).make({
   init: () => ({ zone: null, saved: false, error: null }),
   update: {
     PickedZone: ($, { zone }) => {
-      const { site } = $.queries
+      const { site } = $.props
       return $.evolve({ zone, saved: false, error: null }).run(
         SaveSettings.make({ timeZone: zone }).pipe(
           Command.match({
             onSuccess: () => Message.Saved(),
             onFailure: (error) =>
-              Message.Failed({ error: failedWords(error, { what: "Your time zone", tab: "profile", site }) })
+              Message.Failed({ error: host.failed(error, { what: "Your time zone", tab: "profile", site }) })
           })
         )
       )
@@ -81,15 +81,15 @@ export const ProfileTab = OpenTui.component({
           Loaded(h, h.queries.settings, { what: "your time zone", onRetry: Message.PressedRetry() }, ({ timeZone }) => {
             const value = model.zone ?? timeZone
             return Stack(h, { gap: 3 }).children(
-              StatedGuess(h, {
+              ChoiceGroup(h, {
                 key: "zone",
-                lead: "Your days follow",
+                label: "Time zone",
                 value,
-                readings: [...new Set([value, timeZone, here, "UTC"])].map((zone) => ({
+                choices: [...new Set([value, timeZone, here, "UTC"])].map((zone) => ({
                   value: zone,
-                  words: zoneWords(zone)
+                  label: zoneName(zone)
                 })),
-                onChange: (zone) => Message.PickedZone({ zone })
+                onPick: (zone) => Message.PickedZone({ zone })
               }),
               model.saved && Text(h).attr("role", "status").children("✓ Saved")
             )

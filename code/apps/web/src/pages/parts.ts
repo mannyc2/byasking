@@ -1,12 +1,12 @@
-import type { CourseView } from "@tutor/core/views"
-import { Heading, NavLink, Row, Skeleton, Span, Stack, stack, Text } from "@tutor/design-system/web"
+import { Heading, NavLink, Skeleton, Stack, stack, Text } from "@tutor/design-system/web"
 import type { LoadFailure, PageHeaderOptions } from "@tutor/ui/logic"
 import { ErrorState, PageHeader } from "@tutor/ui/web"
-import { Cause } from "effect"
+import { statusOf } from "@tutor/client/failures"
+import type { Cause } from "effect"
+import type { HttpClient } from "effect/http"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { AppRoute, signInHref } from "../routes.ts"
-import { ApiFailed } from "../services/apiClient.ts"
 
 /** A page: its header, then what it shows. `actions` holds the page's one primary button, when it has one. */
 export const Screen =
@@ -24,11 +24,17 @@ export const Screen =
 export const SignInLink = <M>(h: Html.H<M>, returnTo: string) =>
   NavLink(h, { label: "Sign in", href: signInHref(returnTo) }).attr("rel", "external")
 
-/** The status of the call that failed, or 0 when no answer came back. */
-export const statusOf = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause)
-  return error instanceof ApiFailed ? error.status : 0
-}
+/**
+ * SAFETY: a part with reads and writes of its own does them through the app's HttpClient, which main.ts provides at the
+ * root for every page. The design system's Tabs takes a panel that needs nothing, so the requirement is dropped here and
+ * met by the root.
+ */
+export const rootServed = <M>(content: View.Content<M, HttpClient.HttpClient>) =>
+  content as unknown as View.Content<M, never>
+
+/** Starting a course of one's own, at the head of the pages it's started from. */
+export const NewCourseLink = <M>(h: Html.H<M>, emphasis: "primary" | "soft" = "primary") =>
+  NavLink(h, { label: "New course", href: AppRoute.NewCourse.href(), emphasis, icon: "plus" })
 
 interface FailureOptions<M> {
   readonly cause: Cause.Cause<unknown>
@@ -65,31 +71,8 @@ export const Loading = <M>(h: Html.H<M>, what: string, lines = 3) =>
     .attr("role", "status")
     .children(Text(h, { tone: "muted" }).children(what), Skeleton(h, { lines }))
 
-// The two below are the session page's until it moves onto the stage (Wave 3's stage lane owns Session.ts).
-
 /** A page's column: its heading, then what it shows. */
 export const Page =
   <M>(h: Html.H<M>, title: string) =>
   (...children: View.Children<M, never>) =>
     stack(h.section, { gap: 6 }).children(Heading(h, 1).children(title), ...children)
-
-/** A misconception's code as people read it: `confuses_area_with_side` becomes "Confuses area with side". */
-export const inWords = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ")
-
-/** A course's skills in prerequisite order, each with how far the learner has got. */
-export const SkillList = <M>(h: Html.H<M>, skills: CourseView["skills"]) =>
-  stack(h.ul.class("t-list").attr("aria-label", "Skills"), { gap: 3 }).children(
-    skills.map((skill) =>
-      h.li.key(skill.skillId).children(
-        Row(h, { gap: 3, justify: "between" }).children(
-          Stack(h, { gap: 0 }).children(
-            Text(h).children(skill.name),
-            skill.misconceptions.map((code) =>
-              Text(h, { role: "small", tone: "quiet" }).key(code).children(inWords(code))
-            )
-          ),
-          Span(h, { role: "small", tone: "muted", nowrap: true, numeric: true }).children(`Level ${skill.level} of 5`)
-        )
-      )
-    )
-  )

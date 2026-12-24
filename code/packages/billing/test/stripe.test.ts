@@ -19,9 +19,12 @@ import {
   Webhook,
   WEBHOOK_SECRET
 } from "./support/world.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 const atNoon = TestClock.setTime(NOON * 1000)
+
+const test = testOver(Webhook)
 
 describe("verifySignature", () => {
   const body = bytes('{"id":"evt_1"}')
@@ -155,84 +158,72 @@ const held = (learnerId = ada) =>
   )
 
 describe("StripeWebhook", () => {
-  it.effect("starts the plan on checkout, and fills it in from the subscription's own event", () =>
-    Effect.gen(function* () {
-      expect(yield* deliver(checkout())).toBe("applied")
-      expect(yield* held()).toMatchObject({ status: "active", customerId: "cus_ada", currentPeriodEnd: null })
-      expect(yield* deliver(subscriptionEvent("updated"))).toBe("applied")
-      const { currentPeriodEnd } = (yield* held())!
-      expect(currentPeriodEnd && DateTime.toEpochMillis(currentPeriodEnd)).toBe((NOON + 86_400) * 1000)
-      expect(yield* held(bob)).toBeUndefined()
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("starts the plan on checkout, and fills it in from the subscription's own event", function* () {
+    expect(yield* deliver(checkout())).toBe("applied")
+    expect(yield* held()).toMatchObject({ status: "active", customerId: "cus_ada", currentPeriodEnd: null })
+    expect(yield* deliver(subscriptionEvent("updated"))).toBe("applied")
+    const { currentPeriodEnd } = (yield* held())!
+    expect(currentPeriodEnd && DateTime.toEpochMillis(currentPeriodEnd)).toBe((NOON + 86_400) * 1000)
+    expect(yield* held(bob)).toBeUndefined()
+  })
 
-  it.effect("changes nothing the second time an event comes, even one after another took its place", () =>
-    Effect.gen(function* () {
-      expect(yield* deliver(checkout())).toBe("applied")
-      expect(yield* deliver(checkout())).toBe("duplicate")
-      const canceled = subscriptionEvent("deleted", { created: NOON + 1 })
-      expect(yield* deliver(canceled)).toBe("applied")
-      expect(yield* deliver(checkout())).toBe("duplicate")
-      expect(yield* held()).toMatchObject({ status: "canceled" })
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("changes nothing the second time an event comes, even one after another took its place", function* () {
+    expect(yield* deliver(checkout())).toBe("applied")
+    expect(yield* deliver(checkout())).toBe("duplicate")
+    const canceled = subscriptionEvent("deleted", { created: NOON + 1 })
+    expect(yield* deliver(canceled)).toBe("applied")
+    expect(yield* deliver(checkout())).toBe("duplicate")
+    expect(yield* held()).toMatchObject({ status: "canceled" })
+  })
 
-  it.effect("applies an event delivered many times at once only once", () =>
-    Effect.gen(function* () {
-      const results = yield* Effect.all(
-        Array.from({ length: 8 }, () => deliver(checkout())),
-        { concurrency: "unbounded" }
-      )
-      expect(results.filter((result) => result === "applied")).toHaveLength(1)
-      expect(results.filter((result) => result === "duplicate")).toHaveLength(7)
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("applies an event delivered many times at once only once", function* () {
+    const results = yield* Effect.all(
+      Array.from({ length: 8 }, () => deliver(checkout())),
+      { concurrency: "unbounded" }
+    )
+    expect(results.filter((result) => result === "applied")).toHaveLength(1)
+    expect(results.filter((result) => result === "duplicate")).toHaveLength(7)
+  })
 
-  it.effect("drops an event older than what it knows, and never revives a subscription that ended", () =>
-    Effect.gen(function* () {
-      yield* deliver(checkout())
-      yield* deliver(subscriptionEvent("deleted", { created: NOON + 10 }))
-      expect(yield* deliver(subscriptionEvent("updated", { id: "evt_late", created: NOON + 5 }))).toBe("ignored")
-      expect(yield* deliver(subscriptionEvent("updated", { id: "evt_same", created: NOON + 10 }))).toBe("ignored")
-      expect(yield* held()).toMatchObject({ status: "canceled" })
-      // Subscribing again is another subscription, so it counts.
-      const again = checkout({ id: "evt_again", created: NOON + 20, object: { subscription: "sub_2" } })
-      expect(yield* deliver(again)).toBe("applied")
-      expect(yield* held()).toMatchObject({ status: "active", subscriptionId: "sub_2" })
-      // And the old one's last words don't end the new one.
-      expect(yield* deliver(subscriptionEvent("deleted", { id: "evt_old", created: NOON + 30 }))).toBe("ignored")
-      expect(yield* held()).toMatchObject({ status: "active", subscriptionId: "sub_2" })
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("drops an event older than what it knows, and never revives a subscription that ended", function* () {
+    yield* deliver(checkout())
+    yield* deliver(subscriptionEvent("deleted", { created: NOON + 10 }))
+    expect(yield* deliver(subscriptionEvent("updated", { id: "evt_late", created: NOON + 5 }))).toBe("ignored")
+    expect(yield* deliver(subscriptionEvent("updated", { id: "evt_same", created: NOON + 10 }))).toBe("ignored")
+    expect(yield* held()).toMatchObject({ status: "canceled" })
+    // Subscribing again is another subscription, so it counts.
+    const again = checkout({ id: "evt_again", created: NOON + 20, object: { subscription: "sub_2" } })
+    expect(yield* deliver(again)).toBe("applied")
+    expect(yield* held()).toMatchObject({ status: "active", subscriptionId: "sub_2" })
+    // And the old one's last words don't end the new one.
+    expect(yield* deliver(subscriptionEvent("deleted", { id: "evt_old", created: NOON + 30 }))).toBe("ignored")
+    expect(yield* held()).toMatchObject({ status: "active", subscriptionId: "sub_2" })
+  })
 
-  it.effect("pauses the plan on a failed payment and resumes it once paid", () =>
-    Effect.gen(function* () {
-      expect(yield* deliver(paymentFailed({ id: "evt_early" }))).toBe("ignored")
-      yield* deliver(checkout())
-      expect(yield* deliver(paymentFailed({ created: NOON + 1 }))).toBe("applied")
-      expect(yield* held()).toMatchObject({ status: "past_due" })
-      yield* deliver(subscriptionEvent("updated", { created: NOON + 2 }))
-      expect(yield* held()).toMatchObject({ status: "active" })
-      const other = { parent: { subscription_details: { subscription: "sub_other" } } }
-      expect(yield* deliver(paymentFailed({ id: "evt_other", created: NOON + 3, object: other }))).toBe("ignored")
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("pauses the plan on a failed payment and resumes it once paid", function* () {
+    expect(yield* deliver(paymentFailed({ id: "evt_early" }))).toBe("ignored")
+    yield* deliver(checkout())
+    expect(yield* deliver(paymentFailed({ created: NOON + 1 }))).toBe("applied")
+    expect(yield* held()).toMatchObject({ status: "past_due" })
+    yield* deliver(subscriptionEvent("updated", { created: NOON + 2 }))
+    expect(yield* held()).toMatchObject({ status: "active" })
+    const other = { parent: { subscription_details: { subscription: "sub_other" } } }
+    expect(yield* deliver(paymentFailed({ id: "evt_other", created: NOON + 3, object: other }))).toBe("ignored")
+  })
 
-  it.effect("finds the learner by customer when an event doesn't name them, and ignores strangers", () =>
-    Effect.gen(function* () {
-      yield* deliver(checkout())
-      const unnamed = subscriptionEvent("updated", {
-        created: NOON + 1,
-        object: { metadata: {}, cancel_at_period_end: true }
-      })
-      expect(yield* deliver(unnamed)).toBe("applied")
-      expect(yield* held()).toMatchObject({ cancelAtPeriodEnd: true })
-      const stranger = subscriptionEvent("updated", { id: "evt_s", object: { customer: "cus_x", metadata: {} } })
-      expect(yield* deliver(stranger)).toBe("ignored")
-      expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("ignored")
-      expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("duplicate")
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("finds the learner by customer when an event doesn't name them, and ignores strangers", function* () {
+    yield* deliver(checkout())
+    const unnamed = subscriptionEvent("updated", {
+      created: NOON + 1,
+      object: { metadata: {}, cancel_at_period_end: true }
+    })
+    expect(yield* deliver(unnamed)).toBe("applied")
+    expect(yield* held()).toMatchObject({ cancelAtPeriodEnd: true })
+    const stranger = subscriptionEvent("updated", { id: "evt_s", object: { customer: "cus_x", metadata: {} } })
+    expect(yield* deliver(stranger)).toBe("ignored")
+    expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("ignored")
+    expect(yield* deliver({ id: "evt_ping", type: "customer.created", created: NOON, data: {} })).toBe("duplicate")
+  })
 
   it.effect("writes nothing down again for a learner whose account is gone", () =>
     Effect.gen(function* () {
@@ -242,21 +233,19 @@ describe("StripeWebhook", () => {
     }).pipe(Effect.provide(Webhook.pipe(Layer.provide(Layer.succeed(KnownLearner, () => Effect.succeed(false))))))
   )
 
-  it.effect("reads nothing of a body it can't verify, and refuses a signed one that isn't an event", () =>
-    Effect.gen(function* () {
-      yield* atNoon
-      const body = bytes(JSON.stringify(checkout()))
-      const receive = (signature: string, sent: Uint8Array) =>
-        StripeWebhook.use((webhook) => Effect.flip(webhook.receive(Option.some(signature), sent)))
-      expect(yield* receive(`t=${NOON},v1=${"00".repeat(32)}`, body)).toMatchObject({ problem: "forged" })
-      expect(yield* held()).toBeUndefined()
-      expect(yield* BillingRepo.use((repo) => repo.hasEvent("evt_checkout"))).toBe(false)
-      for (const text of ["not json", "{}", JSON.stringify({ ...checkout(), data: { object: 1 } })]) {
-        const signed = yield* signPayload(WEBHOOK_SECRET, NOON, bytes(text))
-        expect(yield* receive(signed, bytes(text)), text).toMatchObject({ problem: "unreadable" })
-      }
-    }).pipe(Effect.provide(Webhook))
-  )
+  test("reads nothing of a body it can't verify, and refuses a signed one that isn't an event", function* () {
+    yield* atNoon
+    const body = bytes(JSON.stringify(checkout()))
+    const receive = (signature: string, sent: Uint8Array) =>
+      StripeWebhook.use((webhook) => Effect.flip(webhook.receive(Option.some(signature), sent)))
+    expect(yield* receive(`t=${NOON},v1=${"00".repeat(32)}`, body)).toMatchObject({ problem: "forged" })
+    expect(yield* held()).toBeUndefined()
+    expect(yield* BillingRepo.use((repo) => repo.hasEvent("evt_checkout"))).toBe(false)
+    for (const text of ["not json", "{}", JSON.stringify({ ...checkout(), data: { object: 1 } })]) {
+      const signed = yield* signPayload(WEBHOOK_SECRET, NOON, bytes(text))
+      expect(yield* receive(signed, bytes(text)), text).toMatchObject({ problem: "unreadable" })
+    }
+  })
 
   it.effect("takes nothing on a stage without Stripe", () =>
     Effect.gen(function* () {
@@ -297,7 +286,7 @@ describe("Stripe", () => {
       expect(sent?.url).toBe("https://api.stripe.com/v1/checkout/sessions")
       expect(sent?.headers.get("authorization")).toBe(`Bearer ${API_KEY}`)
       expect(sent?.headers.get("stripe-version")).toBe(STRIPE_VERSION)
-      expect(Object.fromEntries(sent!.form)).toEqual({
+      expect(Object.fromEntries(new URLSearchParams(sent!.body))).toEqual({
         mode: "subscription",
         "line_items[0][price]": "price_pro",
         "line_items[0][quantity]": "1",
@@ -319,9 +308,9 @@ describe("Stripe", () => {
           s.createPortalSession({ customerId: "cus_ada", returnUrl: "https://tutor.test/settings" })
         )
       ).pipe(Effect.provide(stripe.layer))
-      expect(stripe.asked[0]?.form.get("customer")).toBe("cus_ada")
+      expect(new URLSearchParams(stripe.asked[0]?.body).get("customer")).toBe("cus_ada")
       expect(stripe.asked[1]?.url).toBe("https://api.stripe.com/v1/billing_portal/sessions")
-      expect(Object.fromEntries(stripe.asked[1]!.form)).toEqual({
+      expect(Object.fromEntries(new URLSearchParams(stripe.asked[1]!.body))).toEqual({
         customer: "cus_ada",
         return_url: "https://tutor.test/settings"
       })

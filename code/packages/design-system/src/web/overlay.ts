@@ -15,8 +15,8 @@ import { text } from "./text.ts"
 export const Dialog = <M>(
   h: Html.H<M>,
   o: DialogOptions<M>,
-  content: View.Content<M, never>,
-  actions: ReadonlyArray<View.Content<M, never>>
+  content: View.Input<M>,
+  actions: ReadonlyArray<View.Input<M>>
 ) => {
   const locked = o.locked === true
   return KitDialog(h, {
@@ -46,7 +46,7 @@ export const Dialog = <M>(
                     .class("p-dialog-actions")
                     .children(
                       o.cancel !== undefined && dialog.initialFocus(Pressable(h, o.cancel).key("cancel")),
-                      actions
+                      ...actions
                     )
                 )
             )
@@ -81,12 +81,12 @@ const Room = Html.component({ name: "SheetRoom", model: Schema.Boolean, message:
  * `beside` sheet in a narrow window comes from the foot too, over a scrim
  * that keeps focus in it, since there's no page left beside it to use.
  */
-export const Sheet = <M>(h: Html.H<M>, o: SheetOptions<M>, content: View.Content<M, never>) =>
+export const Sheet = <M>(h: Html.H<M>, o: SheetOptions<M>, content: View.Input<M>) =>
   o.beside === true
     ? Room(h, { key: o.key, view: (room) => Drawn(h, "sheet", o, room.wide, content) })
     : Drawn(h, o.key, o, false, content)
 
-const Drawn = <M>(h: Html.H<M>, key: string, o: SheetOptions<M>, beside: boolean, content: View.Content<M, never>) => {
+const Drawn = <M>(h: Html.H<M>, key: string, o: SheetOptions<M>, beside: boolean, content: View.Input<M>) => {
   const sizes = beside ? undefined : o.sizes
   return Drawer(h, {
     key,
@@ -130,7 +130,7 @@ const Drawn = <M>(h: Html.H<M>, key: string, o: SheetOptions<M>, beside: boolean
 }
 
 /** A closer look, next to the words that open it. */
-export const Peek = <M>(h: Html.H<M>, o: PeekOptions<M>, content: View.Content<M, never>) =>
+export const Peek = <M>(h: Html.H<M>, o: PeekOptions<M>, content: View.Input<M>) =>
   Popover(h, {
     key: o.key,
     props: { open: o.open, sideOffset: 6, collisionPadding: 12 },

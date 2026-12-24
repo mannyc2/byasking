@@ -2,7 +2,7 @@
  * The stage's rules a schema can't say: ids that are unique and that resolve, a reason on everything the tutor puts
  * up, each link hue on one thing only, every linked phrase matched on the stage, and cues that land inside the words.
  */
-import type { Cue, HostedBeat, Phrase, Scene, Signal } from "./beat.ts"
+import type { Cue, HostedBeat, Phrase, Scene, Signal } from "@tutor/core/hosted/beat"
 
 interface Thing {
   readonly id: string

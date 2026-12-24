@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { DateTime, Effect, Layer, PubSub, Schema, Stream } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { TestClock } from "effect/testing"
+import { Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { ShowBeat, UpdateStage } from "@tutor/core/capabilities/stage"
@@ -10,11 +11,11 @@ import { CourseView } from "@tutor/core/views"
 import { CourseId, SessionHandle, SkillId } from "@tutor/domain"
 import { sessionLayer, SessionPageNoDeps } from "../src/pages/Session.ts"
 import { AppRoute } from "../src/routes.ts"
-import { ApiFailed } from "../src/services/apiClient.ts"
+import { ApiFailed } from "@tutor/core/client"
 import { HostedTurns } from "../src/session/agentStream.ts"
-import { SessionFeed } from "../src/session/SessionFeed.ts"
 import { courses, dueReviews, geometry } from "./support/api.ts"
 import { button, goTo, heading, morning, open, openApp } from "./support/app.ts"
+import { SessionFeed } from "@tutor/client/stage"
 
 const moved = { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }
 
@@ -27,7 +28,7 @@ describe("a session on the page", () => {
       sockets[0]?.drops()
       yield* play.expect(Locator.text("Connecting")).toExist()
       yield* play.expect(Locator.text("Live")).toBeAbsent()
-      yield* play.expect(Locator.text("Level 3 of 5")).toExist()
+      yield* play.expect(HtmlLocator.role("img", { name: /level 3 of 5/ })).toExist()
       yield* TestClock.adjust("1 second")
       yield* play.expect(Locator.text("Live")).toExist()
       expect(sockets.length).toBe(2)
@@ -42,7 +43,7 @@ describe("a session on the page", () => {
       const play = yield* openApp
       yield* play.expect(heading("2 reviews are due")).toExist()
       yield* goTo(AppRoute.Session({ params: { courseId: CourseId.make("geometry") } }))
-      yield* play.expect(Locator.text("Level 3 of 5")).toExist()
+      yield* play.expect(HtmlLocator.role("img", { name: /level 3 of 5/ })).toExist()
 
       const skills = geometry.skills.map((skill) => ({ ...skill, level: 4 }))
       answers["/api/courses/geometry"] = () => Response.json({ ...geometry, skills })
@@ -51,7 +52,7 @@ describe("a session on the page", () => {
       answers["/api/reviews/due"] = () => Response.json({ ...dueReviews, dueNow: dueReviews.dueNow.slice(1) })
       sockets[0]?.says(moved)
       yield* TestClock.adjust("1 millis")
-      yield* play.expect(Locator.text("Level 4 of 5")).toExist()
+      yield* play.expect(HtmlLocator.role("img", { name: /level 4 of 5/ })).toExist()
       // Well inside the ten seconds the pages trust what they read.
       yield* goTo(AppRoute.Today())
       yield* play.expect(heading("1 review is due")).toExist()
@@ -102,9 +103,9 @@ const lesson = Effect.gen(function* () {
     course: () => Effect.succeed(course),
     stage: (id) => store.courseStage({ courseId: id }),
     changes: () => Stream.concat(Stream.succeed(undefined), Stream.fromPubSub(moves)),
-    answer: (_, answer) => tell(store.submitAnswer(answer)),
-    steer: (_, steer) => tell(store.steerSession(steer)),
-    removeOwnNode: (_, nodeId) => tell(store.removeOwnNode({ sessionId, nodeId }))
+    answer: (answer) => tell(store.submitAnswer(answer)),
+    steer: (steer) => tell(store.steerSession(steer)),
+    removeOwnNode: (node) => tell(store.removeOwnNode(node))
   })
   yield* store.showBeat(shows(1, "The square"))
   // Built in the test's own scope, so the page stays live after it opens.
@@ -117,6 +118,7 @@ const lesson = Effect.gen(function* () {
   Effect.provide(
     StageStore.inMemory([{ sessionId, courseId, skills: [SkillId.make("area")] }]).pipe(
       Layer.merge(TestHost.layer()),
+      Layer.merge(Router.memory({ routes: AppRoute })),
       Layer.merge(DateTime.layerCurrentZoneNamed("Europe/Athens"))
     )
   )
@@ -148,7 +150,7 @@ describe("a lesson from its first beat to the next", () => {
       yield* play.expect(heading("The diagonal")).toExist()
       yield* play.expect(Locator.text("Cursor is thinking")).toBeAbsent()
       yield* play.expect(bar).toHaveValue("")
-      yield* play.click(button("Step 1 of 2"))
+      yield* play.click(button("Step 1 of 2: The square"))
       yield* play.expect(heading("The square")).toExist()
       yield* play.press("Escape")
       yield* play.expect(heading("The diagonal")).toExist()
@@ -179,7 +181,7 @@ describe("a lesson from its first beat to the next", () => {
       yield* TestClock.adjust("1 millis")
       yield* play.click(button("Panel"))
       yield* play.expect(button("Panel")).toHaveAttribute("aria-pressed", "true")
-      yield* play.expect(inPanel(HtmlLocator.role("tab", { name: "Beats" }))).toHaveAttribute("aria-selected", "true")
+      yield* play.expect(inPanel(HtmlLocator.role("tab", { name: "Beats 2" }))).toHaveAttribute("aria-selected", "true")
       const first = inPanel(HtmlLocator.role("button", { name: /^The square/ }))
       const latest = inPanel(HtmlLocator.role("button", { name: /^The diagonal/ }))
       yield* play.expect(latest).toHaveAttribute("aria-current", "step")
@@ -187,7 +189,7 @@ describe("a lesson from its first beat to the next", () => {
       yield* play.expect(heading("The square")).toExist()
       yield* play.expect(first).toHaveAttribute("aria-current", "step")
 
-      yield* play.click(inPanel(HtmlLocator.role("tab", { name: "Source" })))
+      yield* play.click(inPanel(HtmlLocator.role("tab", { name: "Source 1" })))
       yield* play.expect(inPanel(Locator.text("Meno 82e"))).toExist()
       yield* play.expect(inPanel(Locator.text("“And how much is four times four?”"))).toExist()
       yield* play.click(button("Panel"))

@@ -1,18 +1,22 @@
 import type { Native } from "@effect/ui-native"
-import { Pressable, SecretField, Stack, Text } from "@tutor/design-system/native"
+import { Announce, Pressable, SecretField, Stack } from "@tutor/design-system/native"
+import { Panel } from "../panel/panel.native.ts"
+
+import { Tile } from "../tile/tile.native.ts"
 import {
   tutorKeyAction,
   tutorKeyField,
   tutorKeyIntro,
   type TutorKeyOptions,
-  tutorKeyStatus
+  tutorKeyStatus,
+  tutorKeyTitle
 } from "./tutor-key.logic.ts"
-import { Status } from "../sign-in-form/status.native.ts"
 
 export const TutorKey = <M>(h: Native.Tags<M>, o: TutorKeyOptions<M>) =>
-  Stack(h, { gap: 4 }).children(
-    Text(h, { tone: "quiet" }).children(tutorKeyIntro),
-    SecretField(h, tutorKeyField(o)),
-    Pressable(h, tutorKeyAction(o)),
-    Status(h, `${o.key}:status`, { text: tutorKeyStatus(o) })
+  Stack(h).children(
+    Panel(h, { title: tutorKeyTitle, detail: tutorKeyIntro }, SecretField(h, tutorKeyField(o)), {
+      lead: Tile(h, { icon: "key" }),
+      foot: Pressable(h, tutorKeyAction(o))
+    }),
+    Announce(h, { key: `${o.key}:status`, text: tutorKeyStatus(o) })
   )

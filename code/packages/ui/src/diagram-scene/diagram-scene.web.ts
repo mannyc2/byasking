@@ -1,20 +1,12 @@
+import type { Piece } from "../kit/kit.ts"
 import type * as Board from "@effect-diagram/board/Board"
 import type { BoardPlugin } from "@effect-diagram/board/BoardView"
-import { Disclosure, ScreenReaderOnly, Skeleton, Stack, Text } from "@tutor/design-system/web"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { DiagramModel } from "../session-shell/beat.logic.ts"
-import {
-  DIAGRAM_FAILED,
-  DIAGRAM_HEIGHT,
-  diagramFailureSummary,
-  diagramGraph,
-  diagramOutline,
-  type DiagramSceneOptions,
-  outlineDisclosure,
-  problemLines,
-  takesPresses
-} from "./diagram-scene.logic.ts"
+import { webKit } from "../kit/kit.web.ts"
+import { diagramGraph, type DiagramSceneOptions, takesPresses } from "./diagram-scene.logic.ts"
+import * as views from "./diagram-scene.view.ts"
 import { LiveBoard, Picture } from "./diagram-scene.v3.web.ts"
 import { GraphOrWords, Outline } from "./diagram-scene.words.web.ts"
 
@@ -34,11 +26,7 @@ export type DiagramSceneWebOptions<M, Model = unknown> = DiagramSceneOptions<M> 
 }
 
 /** The diagram itself, by the first way that applies. */
-const Drawn = <M, Model>(
-  h: Html.H<M>,
-  diagram: DiagramModel,
-  o: DiagramSceneWebOptions<M, Model>
-): View.Content<M, never> => {
+const Drawn = <M, Model>(h: Html.H<M>, diagram: DiagramModel, o: DiagramSceneWebOptions<M, Model>): Piece<M> => {
   const { board, key, label, plugins } = o
   if (o.renderBoard !== undefined) return h.div.class("c-diag-board").children(o.renderBoard(diagram))
   if (board !== undefined) return LiveBoard(h, { key: `${key}:board`, label, board, plugins })
@@ -47,33 +35,8 @@ const Drawn = <M, Model>(
     : Picture(h, { key: `${key}:picture`, diagram, label, state: o.state, selectedId: o.selectedId })
 }
 
-export const DiagramScene = <M, Model = unknown>(h: Html.H<M>, o: DiagramSceneWebOptions<M, Model>) => {
-  const { diagram: state } = o
-  const root = Stack(h, { gap: 4 }).key(o.key)
-  switch (state._tag) {
-    case "Loading":
-      return root
-        .attr("role", "status")
-        .children(ScreenReaderOnly(h).children(`Loading ${o.label}`), Skeleton(h, { height: DIAGRAM_HEIGHT }))
-    case "CheckFailed": {
-      const problems = problemLines(state.diagram)
-      return root
-        .attrs({ role: "group", "aria-label": o.label, "aria-description": diagramFailureSummary(state) })
-        .children(
-          Text(h, { tone: "quiet" }).children(DIAGRAM_FAILED),
-          problems.length > 0 &&
-            Stack(h, { gap: 1 }).children(
-              problems.map((problem, i) =>
-                Text(h, { role: "small", tone: "muted" }).key(`problem-${i}`).children(problem)
-              )
-            ),
-          Outline(h, diagramOutline(state.diagram))
-        )
-    }
-    case "Ready":
-      return root.children(
-        Drawn(h, state.diagram, o),
-        Disclosure(h, outlineDisclosure(o), Outline(h, diagramOutline(state.diagram)))
-      )
-  }
-}
+export const DiagramScene = <M, Model = unknown>(h: Html.H<M>, o: DiagramSceneWebOptions<M, Model>) =>
+  views.DiagramScene(webKit(h), o, {
+    drawn: (diagram) => Drawn(h, diagram, o),
+    outline: (lines) => Outline(h, lines)
+  })

@@ -1,22 +1,21 @@
-import { Native } from "@effect/ui-native"
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
-import { Level } from "@tutor/domain"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { Route, Router, UiSchema, type View } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { Level, type Outcome } from "@tutor/domain"
+import { DateTime } from "effect"
+import { HtmlLocator } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import * as logic from "../src/dashboard.logic.ts"
 import * as dashboardNative from "../src/dashboard.native.ts"
+import { mapDrawing } from "../src/skill-map/skill-map.layout.web.ts"
 import * as dashboardWeb from "../src/dashboard.web.ts"
 import * as sharedLogic from "../src/logic.ts"
 import * as sharedNative from "../src/native.ts"
 import * as sharedWeb from "../src/web.ts"
+import { type Sent, button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
+import { now } from "./support/lesson.ts"
+import { mapOptions, skill } from "./support/skills.ts"
 
-const now = DateTime.makeZonedUnsafe("2026-12-19T10:20:00Z", { timeZone: "Europe/Athens" })
 const at = (hours: number) => DateTime.add(now, { hours })
-const send = (what: string) => what
 
 describe("the dashboard's components", () => {
   it("have the same names on the web and on iOS", () => {
@@ -72,7 +71,7 @@ describe("AccountMenu", () => {
       email: "ada@example.com",
       open: false,
       onToggle: String,
-      onPick: send
+      onPick: String
     })
     expect(menu.items.map(({ label }) => label)).toEqual(["Settings", "Sign out"])
     expect(menu.onPick("sign-out")).toBe("sign-out")
@@ -102,11 +101,10 @@ const filter = (key: string, value: string, count: number): logic.Filter<string>
 })
 
 describe("FilterBar", () => {
-  it("sets a few choices side by side and puts more in a menu", () => {
-    expect([logic.filterControl(filter("a", "all", 4)), logic.filterControl(filter("a", "all", 5))]).toEqual([
-      "choice",
-      "select"
-    ])
+  it("sets a few short choices side by side, and lists more of them or longer ones", () => {
+    const long = { value: "meno", label: "Plato's Meno: Virtue, Enquiry and Recollection" }
+    const controls = [filter("a", "all", 4), filter("a", "all", 5), { choices: [long] }].map(logic.filterControl)
+    expect(controls).toEqual(["choice", "list", "list"])
   })
 
   it("offers Clear only while a filter is on, and counts them", () => {
@@ -123,31 +121,15 @@ describe("FilterBar", () => {
 })
 
 describe("CourseHeader", () => {
-  const header = (viewer: logic.CourseViewer) =>
-    ({ title: "Meno", viewer, owner: "Ada", visibility: "link", version: 3, onStart: "start", onEdit: "edit" }) as const
+  const header = (viewer: logic.CourseViewer) => ({ title: "Meno", viewer, onStart: "start", onEdit: "edit" }) as const
 
   it("has one primary at most, and only the owner can edit", () => {
     const primaries = (viewer: logic.CourseViewer) =>
       logic.courseActions(header(viewer)).filter(({ emphasis }) => emphasis === "primary").length
     expect(["owner", "learner", "visitor"].map((viewer) => primaries(viewer as logic.CourseViewer))).toEqual([1, 1, 1])
-    expect(logic.courseActions(header("owner")).map(({ label }) => label)).toEqual(["Edit the map", "Start a session"])
+    expect(logic.courseActions(header("owner")).map(({ label }) => label)).toEqual(["Edit", "Start a session"])
     expect(logic.courseActions(header("visitor")).map(({ label }) => label)).toEqual(["Start this course"])
   })
-
-  it("tells the owner they made it", () => {
-    expect(logic.courseFacts(header("owner")).map(({ value }) => value)).toEqual(["You", "Anyone with the link", "3"])
-    expect(logic.courseFacts(header("learner"))[0]?.value).toBe("Ada")
-  })
-})
-
-const skill = (key: string, state: logic.SkillState, own = false): logic.MapSkill => ({
-  key,
-  name: key,
-  href: `/skills/${key}`,
-  state,
-  level: Level.make(2),
-  due: null,
-  own
 })
 
 describe("SkillMap", () => {
@@ -201,7 +183,7 @@ describe("SkillMap, tracing a chain", () => {
     now,
     skills,
     edges,
-    trace: { skill: key, onTrace: (picked) => said(`trace ${picked}`) },
+    trace: { skill: key, onTrace: (picked) => send(`trace ${picked}`) },
     ...over
   })
 
@@ -228,7 +210,7 @@ describe("SkillMap, tracing a chain", () => {
   })
 
   it("says the chain in a sentence, naming a few and counting more", () => {
-    expect(logic.traceWords(traced(null))).toBe(logic.TRACE_HINT)
+    expect(logic.traceWords(traced(null))).toBe("")
     expect(logic.traceWords(traced("b"))).toBe("B builds on A. It opens C and D.")
     expect(logic.traceWords(traced("y"))).toBe("Y stands on its own.")
     expect(logic.traceWords(traced("a"))).toBe("A opens B, C and D.")
@@ -236,20 +218,18 @@ describe("SkillMap, tracing a chain", () => {
     expect(logic.traceWords(traced("d", { edges: fan }))).toBe("D builds on 5 skills.")
   })
 
-  it.effect("on the web, steps back what's apart from the traced skill and says its chain", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, traced("b")))
-      const roleOf = (role: string) =>
-        Locator.make(`a ${role} skill`, (root) =>
-          Locator.elements(root).filter((node) => node.attrs?.["data-trace"] === role)
-        )
-      yield* play.expect(roleOf("active")).toHaveCount(1)
-      yield* play.expect(roleOf("upstream")).toHaveCount(1)
-      yield* play.expect(roleOf("downstream")).toHaveCount(2)
-      yield* play.expect(roleOf("apart")).toHaveCount(2)
-      yield* play.expect(Locator.text("B builds on A. It opens C and D.")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("on the web, steps back what's apart from the traced skill and says its chain", function* () {
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, traced("b")))
+    const roleOf = (role: string) =>
+      Locator.make(`a ${role} skill`, (root) =>
+        Locator.elements(root).filter((node) => node.attrs?.["data-trace"] === role)
+      )
+    yield* play.expect(roleOf("active")).toHaveCount(1)
+    yield* play.expect(roleOf("upstream")).toHaveCount(1)
+    yield* play.expect(roleOf("downstream")).toHaveCount(2)
+    yield* play.expect(roleOf("apart")).toHaveCount(2)
+    yield* play.expect(Locator.text("B builds on A. It opens C and D.")).toExist()
+  })
 })
 
 describe("LevelLadder", () => {
@@ -355,6 +335,47 @@ const controls = {
   onDetails: (key: string, open: boolean) => `details ${key} ${open}`
 }
 
+describe("a check whose grade the learner changed", () => {
+  const check = (key: string, outcome: logic.EvidenceCheck["outcome"], voided = false): logic.EvidenceCheck => ({
+    key,
+    question: "A review question",
+    outcome,
+    by: "other",
+    at: at(-2),
+    status: voided ? { _tag: "Voided", reason: "Removed" } : { _tag: "Recorded" }
+  })
+  const own = { to: "wrong", at: DateTime.toUtc(at(0)) } as const
+  const shown = (checks: ReadonlyArray<logic.EvidenceCheck>, regraded: logic.Regraded) =>
+    logic.withRegraded(checks, regraded).map(({ key, outcome, status }) => [key, outcome, status._tag])
+
+  it("keeps its one row, with the agent's grade beside the learner's, though the server records it again", () => {
+    const changed = logic.regrade({}, "first", "second", own)
+    expect(logic.currentId(changed, "first")).toBe("second")
+    expect(logic.currentId(changed, "other")).toBe("other")
+    // Before the record is read again, and after.
+    expect(shown([check("first", "correct")], changed)).toEqual([["first", "correct", "Corrected"]])
+    const after = [check("second", "wrong"), check("first", "correct", true), check("other", "partial")]
+    expect(shown(after, changed)).toEqual([
+      ["first", "correct", "Corrected"],
+      ["other", "partial", "Recorded"]
+    ])
+  })
+
+  it("goes back to the agent's grade on Undo, and shows as removed once the newest record is", () => {
+    const undone = logic.regrade(logic.regrade({}, "first", "second", own), "first", "third", null)
+    expect(logic.currentId(undone, "first")).toBe("third")
+    const record = [check("second", "wrong", true), check("first", "correct", true)]
+    expect(shown([check("third", "correct"), ...record], undone)).toEqual([["first", "correct", "Recorded"]])
+    expect(shown([check("third", "correct", true), ...record], undone)).toEqual([["first", "correct", "Voided"]])
+  })
+
+  it("keeps its id when the learner's grade is the one it had", () => {
+    const same = logic.regrade({}, "first", "first", { ...own, to: "correct" })
+    expect(logic.currentId(same, "first")).toBe("first")
+    expect(shown([check("first", "correct")], same)).toEqual([["first", "correct", "Corrected"]])
+  })
+})
+
 describe("EvidenceList", () => {
   it("draws the grade that counts in its signal's form, the learner's own dashed beside the agent's", () => {
     expect(logic.checkLook(check("a", { _tag: "Recorded" }, "correct")).grade.signal).toEqual({ state: "agree" })
@@ -431,27 +452,34 @@ describe("CorrectGrade", () => {
 })
 
 describe("HistoryList", () => {
-  const session = (key: string, hours: number): logic.HistoryEntry => ({
-    _tag: "Session",
-    session: { key, course: "Meno", agent: "cursor", at: at(hours), minutes: 25, skills: 1, replay: `/s/${key}` }
+  const session = (key: string, hours: number): logic.HistorySession => ({
+    key,
+    course: "Meno",
+    agent: "cursor",
+    at: at(hours),
+    minutes: 25,
+    skills: []
   })
 
   it("groups by the learner's day, newest first", () => {
-    const entries = [
-      session("old", -30),
-      session("new", -1),
-      { _tag: "Check", check: check("c", { _tag: "Recorded" }) } as const
-    ]
-    const days = logic.historyDays(entries, now)
-    expect(days.map(({ days }) => days)).toEqual([0, -1])
-    expect(days[0]?.entries.map((entry) => (entry._tag === "Check" ? entry.check.key : entry.session.key))).toEqual([
-      "new",
-      "c"
+    const days = logic.historyDays([session("old", -30), session("first", -3), session("new", -1)], now)
+    expect(days.map(({ days, sessions }) => [days, sessions.map(({ key }) => key)])).toEqual([
+      [0, ["new", "first"]],
+      [-1, ["old"]]
     ])
   })
 
+  it("says how a skill went, with a count only when there's more than one answer", () => {
+    const words = (outcomes: ReadonlyArray<Outcome>, removed = 0) =>
+      logic.skillGrades({ outcomes, removed }).map((grade) => grade.words)
+    expect(words(["partial"])).toEqual(["Partly right"])
+    expect(words(["wrong", "correct", "correct"])).toEqual(["2 correct", "1 wrong"])
+    expect(words(["correct"], 1)).toEqual(["1 correct", "1 removed"])
+    expect(words([], 1)).toEqual(["Removed"])
+  })
+
   it("says a session in a line, and offers to clear filters that hide everything", () => {
-    expect(logic.sessionWords({ agent: "cursor", minutes: 25, skills: 1 })).toBe("Cursor taught 1 skill in 25 minutes")
+    expect(logic.sessionWords({ agent: "cursor", minutes: 25 })).toBe("Cursor taught for 25 minutes")
     expect(logic.historyEmpty({ state: { _tag: "Empty", filtered: true }, onClearFilters: "clear" })).toMatchObject({
       action: { label: "Clear filters", onPress: "clear" }
     })
@@ -461,46 +489,10 @@ describe("HistoryList", () => {
 
 // ---- drawn: on a simulated page and a simulated iPhone, keeping what each sends ----
 
-const Sent = UiSchema.TaggedEnum({ Sent: { what: Schema.String } })
-type Sent = typeof Sent.Type
-const said = (what: string): Sent => Sent.Sent({ what })
-const shown = { name: "Shown", model: Schema.Array(Schema.String), message: Sent } as const
-
-const onWeb = (view: (h: Html.H<Sent>) => View.Content<Sent, never>) =>
-  HtmlPlay.make(
-    Html.component(shown).make({
-      init: () => [],
-      update: ($, message) => [...$.model, message.what],
-      view: (h) => h.div.children(view(h))
-    }),
-    {}
-  )
-
-const onIos = (view: (h: Native.H<Sent>) => Native.NoTextInput<Sent, Router.Router>) =>
-  Play.make(
-    Native.component(shown).make({
-      init: () => [],
-      update: ($, message) => [...$.model, message.what],
-      view: (h) => h.view.children(view(h))
-    }),
-    {}
-  )
-
-const inBrowser = Effect.provide(TestHost.layer())
-const Anywhere = Route.union({ Any: Route.make("/*") })
-const onPhone = Effect.provide(
-  Router.memory({ routes: Anywhere, url: "/" }).pipe(
-    Layer.provideMerge(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
-  )
+/** The system's own segments, which are one control. */
+const segments = Locator.make("segments", (root) =>
+  Locator.elements(root).filter((node) => node.props?.["segments"] !== undefined)
 )
-
-const button = (name: string | RegExp) => HtmlLocator.role("button", { name })
-/** The iOS view VoiceOver calls `name`. */
-const named = (name: string) =>
-  Locator.make(`view named ${JSON.stringify(name)}`, (root) =>
-    Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-  )
-const press = { x: 0, y: 0 }
 /** What screen readers hear as it changes. */
 const live = Locator.make("live region", (root) =>
   Locator.elements(root).filter((node) => node.attrs?.["aria-live"] !== undefined)
@@ -508,88 +500,143 @@ const live = Locator.make("live region", (root) =>
 /** Disabled buttons stay focusable, so they say so rather than drop out. */
 const disabled = { "aria-disabled": "true" }
 
-const map = (mode: logic.SkillMapMode): logic.SkillMapOptions<Sent> => ({
-  key: "map",
-  label: "The skills of Meno",
-  layout: "outline",
-  mode,
-  now,
-  skills: [skill("Recollection", "due", true), skill("Virtue", "mastered"), skill("Knowledge", "locked")],
-  edges: [{ from: "Virtue", to: "Knowledge" }],
-  menu: {
-    open: null,
-    onToggle: (key, open) => said(`menu ${key} ${open}`),
-    onPick: (key, action) => said(`${action} ${key}`)
-  }
-})
-
 describe("SkillMap, drawn", () => {
-  it.effect("links each skill but a locked one, and marks the learner's own", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, { ...map("view"), layout: "graph" }))
-      yield* play.expect(HtmlLocator.role("link", { name: "Virtue" })).toHaveAttributes({ href: "/skills/Virtue" })
-      yield* play.expect(HtmlLocator.role("link", { name: "Knowledge" })).toBeAbsent()
-      const own = Locator.make("the learner's own skill", (root) =>
-        Locator.elements(root).filter((node) => node.attrs?.["data-state"] === "own")
-      )
-      yield* play.expect(own).toExist()
-      yield* play.expect(Locator.text("Needs Virtue")).toBeAbsent()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("links each skill but a locked one, and marks the learner's own", function* () {
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, { ...map("view"), layout: "graph" }))
+    yield* play.expect(HtmlLocator.role("link", { name: "Virtue" })).toHaveAttributes({ href: "/skills/Virtue" })
+    yield* play.expect(HtmlLocator.role("link", { name: "Knowledge" })).toBeAbsent()
+    const own = Locator.make("the learner's own skill", (root) =>
+      Locator.elements(root).filter((node) => node.attrs?.["data-state"] === "own")
+    )
+    yield* play.expect(own).toExist()
+    // The lines show it, so only screen readers hear it.
+    yield* play.expect(Locator.text("Needs Virtue")).toExist()
+  })
 
-  it.effect("says what each needs in rows, and opens a skill's menu while editing", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, map("editing")))
-      yield* play.expect(Locator.text("Needs Virtue")).toExist()
-      yield* play.expect(HtmlLocator.role("link", { name: "Virtue" })).toBeAbsent()
-      yield* play.click(button("Actions for Virtue"))
-      expect(play.root.model()).toEqual(["menu Virtue true"])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  it("gives every skill a card of its own size, and a line for every edge", () => {
+    const skills = ["Recollection", "Virtue", "Take up a question before its terms are defined, as Socrates does next"]
+    const cards = skills.map((name) => ({ key: name, name, badge: false }))
+    const [first = "", second = "", last = ""] = skills
+    const drawing = mapDrawing(cards, [
+      { from: first, to: last },
+      { from: second, to: last }
+    ])
+    expect(cards.map(({ key }) => drawing?.places.get(key)?.height)).toEqual([64, 64, 83])
+    expect(drawing?.places.get(last)?.y).toBeGreaterThan(64 + (drawing?.places.get(first)?.y ?? 0))
+    expect(drawing?.lines).toHaveLength(2)
+    expect(drawing?.lines[0]?.line).toMatch(/^M[\d. ]+C[\d. ]+/)
+  })
 
-  it.effect("on iOS, reads the state and the learner's own in one go, and opens a menu", () =>
-    Effect.gen(function* () {
-      const play = yield* onIos((h) => dashboardNative.SkillMap(h, map("editing")))
-      yield* play.expect(named("Due for review, Added or changed by you")).toExist()
-      yield* play.fire(named("Actions for Recollection"), "press", press)
-      expect(play.root.model()).toEqual(["menu Recollection true"])
-    }).pipe(Effect.scoped, onPhone)
-  )
+  it("draws a map that spreads out with narrower, taller cards, so more of it is in view", () => {
+    const names = ["Read the definitions and common notions", "Construct a triangle", "Prove two sides equal", "Bisect"]
+    const cards = names.map((name) => ({ key: name, name, badge: false }))
+    const [root = "", ...rest] = names
+    const wide = mapDrawing(
+      cards,
+      rest.map((to) => ({ from: root, to }))
+    )
+    expect(wide?.places.get(root)).toMatchObject({ width: 208, height: 83 })
+    expect(wide?.width).toBeLessThan(3 * 208 + 120)
+    const chain = mapDrawing(
+      cards,
+      rest.map((to, i) => ({ from: names[i] ?? "", to }))
+    )
+    expect(chain?.places.get(root)?.width).toBe(288)
+  })
+
+  itOnWeb("picks out one state's skills from the key, and all of them again", function* () {
+    const focus = (on: logic.SkillGroup | null) => ({
+      on,
+      onFocus: (next: logic.SkillGroup | null) => send(`${next}`)
+    })
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, { ...map("view"), focus: focus(null) }))
+    yield* play.click(button("1 learned"))
+    expect(play.root.model()).toEqual(["learned"])
+    const picked = yield* onWeb((h) => dashboardWeb.SkillMap(h, { ...map("view"), focus: focus("learned") }))
+    yield* picked.expect(HtmlLocator.role("link", { name: "Virtue" })).toExist()
+    yield* picked.expect(HtmlLocator.role("link", { name: "Recollection" })).toBeAbsent()
+    yield* picked.click(button("1 learned"))
+    expect(picked.root.model()).toEqual(["null"])
+  })
+
+  itOnWeb("opens a skill's editor from its card", function* () {
+    const editor = { ...map("editing"), layout: "graph", onEdit: (key: string) => send(`edit ${key}`) } as const
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, editor))
+    // Whoever makes a course sees its order, not how far they've come in it.
+    yield* play.expect(HtmlLocator.role("img", { name: /^Virtue/ })).toBeAbsent()
+    yield* play.expect(Locator.text("2", { exact: true })).toExist()
+    yield* play.click(button("Edit Virtue"))
+    expect(play.root.model()).toEqual(["edit Virtue"])
+    const rows = yield* onWeb((h) => dashboardWeb.SkillMap(h, { ...editor, layout: "outline" }))
+    yield* rows.click(button("Edit Knowledge"))
+    expect(rows.root.model()).toEqual(["edit Knowledge"])
+  })
+
+  itOnWeb("says what a proposal's dashes mean, and lets nothing be pressed until it's decided", function* () {
+    const { menu: _, ...plain } = map("editing")
+    const proposal = { ...plain, layout: "graph", proposed: true } as const
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, proposal))
+    yield* play.expect(Locator.text("Dashed skills are new or changed.", { exact: false })).toExist()
+    yield* play.expect(Locator.text("Proposed, not saved yet", { exact: false })).toExist()
+    yield* play.expect(button(/./)).toBeAbsent()
+  })
+
+  itOnWeb("says what each needs in rows, and opens a skill's menu while editing", function* () {
+    const play = yield* onWeb((h) => dashboardWeb.SkillMap(h, map("editing")))
+    yield* play.expect(Locator.text("Needs Virtue")).toExist()
+    yield* play.expect(HtmlLocator.role("link", { name: "Virtue" })).toBeAbsent()
+    yield* play.click(button("Actions for Virtue"))
+    expect(play.root.model()).toEqual(["menu Virtue true"])
+  })
+
+  itOnPhone("on iOS, reads the state and the learner's own in one go, and opens a menu", function* () {
+    const play = yield* onPhone((h) => dashboardNative.SkillMap(h, map("editing")))
+    yield* play.expect(named("Due for review, Added or changed by you")).toExist()
+    yield* play.fire(named("Actions for Recollection"), "press", touch)
+    expect(play.root.model()).toEqual(["menu Recollection true"])
+  })
 })
+
+const map = (mode: logic.SkillMapMode) =>
+  mapOptions({
+    layout: "outline",
+    mode,
+    menu: {
+      open: null,
+      onToggle: (key, open) => send(`menu ${key} ${open}`),
+      onPick: (key, action) => send(`${action} ${key}`)
+    }
+  })
 
 const raise = (state: logic.RaiseLevelState): logic.RaiseLevelOptions<Sent> => ({
   skill: "Recollection",
   level: Level.make(2),
   state,
-  onRequest: said("raise"),
-  onReload: said("reload")
+  onRequest: send("raise"),
+  onReload: send("reload")
 })
 const missing = { to: Level.make(3), requirements: [{ words: "A check on a later day", met: false }] }
 
 describe("RaiseLevel, drawn", () => {
-  it.effect("asks, and shows what's missing when the tutor says no", () =>
-    Effect.gen(function* () {
-      const idle = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Idle" })))
-      yield* idle.click(button(logic.RAISE_LABEL))
-      expect(idle.root.model()).toEqual(["raise"])
-      const refused = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Refused", missing })))
-      yield* refused.expect(Locator.text("A check on a later day")).toExist()
-      yield* refused.expect(live).toHaveText("Not raised. One thing is missing for level 3.")
-      const asking = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Requesting" })))
-      yield* asking.expect(button("Asking the tutor")).toHaveAttributes(disabled)
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("asks, and shows what's missing when the tutor says no", function* () {
+    const idle = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Idle" })))
+    yield* idle.click(button(logic.RAISE_LABEL))
+    expect(idle.root.model()).toEqual(["raise"])
+    const refused = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Refused", missing })))
+    yield* refused.expect(Locator.text("A check on a later day")).toExist()
+    yield* refused.expect(live).toHaveText("Not raised. One thing is missing for level 3.")
+    const asking = yield* onWeb((h) => dashboardWeb.RaiseLevel(h, raise({ _tag: "Requesting" })))
+    yield* asking.expect(button("Asking the tutor")).toHaveAttributes(disabled)
+  })
 
-  it.effect("on iOS, asks and has VoiceOver say the answer", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const idle = yield* onIos((h) => dashboardNative.RaiseLevel(h, raise({ _tag: "Idle" })))
-      yield* idle.fire(named(logic.RAISE_LABEL), "press", press)
-      expect(idle.root.model()).toEqual(["raise"])
-      yield* onIos((h) => dashboardNative.RaiseLevel(h, raise({ _tag: "Raised", to: Level.make(3) })))
-      expect(device.log()).toContainEqual({ _tag: "Announce", announcement: "Raised to level 3, uses it unaided." })
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("on iOS, asks and has VoiceOver say the answer", function* () {
+    const device = yield* TestDevice.TestDevice
+    const idle = yield* onPhone((h) => dashboardNative.RaiseLevel(h, raise({ _tag: "Idle" })))
+    yield* idle.fire(named(logic.RAISE_LABEL), "press", touch)
+    expect(idle.root.model()).toEqual(["raise"])
+    yield* onPhone((h) => dashboardNative.RaiseLevel(h, raise({ _tag: "Raised", to: Level.make(3) })))
+    expect(device.log()).toContainEqual({ _tag: "Announce", announcement: "Raised to level 3, uses it unaided." })
+  })
 })
 
 const grade = (state: logic.CorrectGradeState): logic.CorrectGradeOptions<Sent> => ({
@@ -597,12 +644,12 @@ const grade = (state: logic.CorrectGradeState): logic.CorrectGradeOptions<Sent> 
   now,
   original: { outcome: "wrong", by: "claude_code", at: at(-2) },
   state,
-  onEdit: said("edit"),
-  onPick: (outcome) => said(`pick ${outcome}`),
-  onReason: (reason) => said(`reason ${reason}`),
-  onSave: said("save"),
-  onCancel: said("cancel"),
-  onUndo: said("undo")
+  onEdit: send("edit"),
+  onPick: (outcome) => send(`pick ${outcome}`),
+  onReason: (reason) => send(`reason ${reason}`),
+  onSave: send("save"),
+  onCancel: send("cancel"),
+  onUndo: send("undo")
 })
 const editing = (outcome: "correct" | null): logic.CorrectGradeState => ({
   _tag: "Editing",
@@ -610,47 +657,35 @@ const editing = (outcome: "correct" | null): logic.CorrectGradeState => ({
 })
 
 describe("CorrectGrade, drawn", () => {
-  it.effect("opens, picks a grade and saves only a new one", () =>
-    Effect.gen(function* () {
-      const idle = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade({ _tag: "Idle" })))
-      yield* idle.expect(Locator.text("Claude Code graded this wrong.")).toExist()
-      yield* idle.click(button("Change this grade"))
-      const blank = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade(editing(null))))
-      yield* blank.expect(button("Save the change")).toHaveAttributes(disabled)
-      yield* blank.click(HtmlLocator.role("radio", { name: /^Correct/ }))
-      const picked = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade(editing("correct"))))
-      yield* picked.click(button("Save the change"))
-      expect([idle.root.model(), blank.root.model(), picked.root.model()]).toEqual([
-        ["edit"],
-        ["pick correct"],
-        ["save"]
-      ])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("opens, picks a grade and saves only a new one", function* () {
+    const idle = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade({ _tag: "Idle" })))
+    yield* idle.expect(Locator.text("Claude Code graded this wrong.")).toExist()
+    yield* idle.click(button("Change this grade"))
+    const blank = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade(editing(null))))
+    yield* blank.expect(button("Save the change")).toHaveAttributes(disabled)
+    yield* blank.click(HtmlLocator.role("radio", { name: /^Correct/ }))
+    const picked = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade(editing("correct"))))
+    yield* picked.click(button("Save the change"))
+    expect([idle.root.model(), blank.root.model(), picked.root.model()]).toEqual([["edit"], ["pick correct"], ["save"]])
+  })
 
-  it.effect("shows the learner's grade beside the agent's, with Undo", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) =>
-        dashboardWeb.CorrectGrade(h, grade({ _tag: "Corrected", to: "correct", at: now }))
-      )
-      yield* play.expect(Locator.text("Claude Code said wrong")).toExist()
-      yield* play.expect(live).toHaveText("Changed to correct. Your level is worked out again.")
-      yield* play.click(button("Undo"))
-      expect(play.root.model()).toEqual(["undo"])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("shows the learner's grade beside the agent's, with Undo", function* () {
+    const play = yield* onWeb((h) => dashboardWeb.CorrectGrade(h, grade({ _tag: "Corrected", to: "correct", at: now })))
+    yield* play.expect(Locator.text("Claude Code said wrong")).toExist()
+    yield* play.expect(live).toHaveText("Changed to correct. Your level is worked out again.")
+    yield* play.click(button("Undo"))
+    expect(play.root.model()).toEqual(["undo"])
+  })
 
-  it.effect("on iOS, picks a grade and undoes the change", () =>
-    Effect.gen(function* () {
-      const blank = yield* onIos((h) => dashboardNative.CorrectGrade(h, grade(editing(null))))
-      yield* blank.fire(named("Correct"), "press", press)
-      const done = yield* onIos((h) =>
-        dashboardNative.CorrectGrade(h, grade({ _tag: "Corrected", to: "correct", at: now }))
-      )
-      yield* done.fire(named("Undo"), "press", press)
-      expect([blank.root.model(), done.root.model()]).toEqual([["pick correct"], ["undo"]])
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("on iOS, picks a grade and undoes the change", function* () {
+    const blank = yield* onPhone((h) => dashboardNative.CorrectGrade(h, grade(editing(null))))
+    yield* blank.fire(segments, "change", { index: 0 })
+    const done = yield* onPhone((h) =>
+      dashboardNative.CorrectGrade(h, grade({ _tag: "Corrected", to: "correct", at: now }))
+    )
+    yield* done.fire(named("Undo"), "press", touch)
+    expect([blank.root.model(), done.root.model()]).toEqual([["pick correct"], ["undo"]])
+  })
 })
 
 const bar = (course: string, layout: "row" | "sheet" = "row"): logic.FilterBarOptions<Sent> => ({
@@ -658,43 +693,37 @@ const bar = (course: string, layout: "row" | "sheet" = "row"): logic.FilterBarOp
   label: "Filter your history",
   layout,
   filters: [
-    { ...filter("course", course, 3), onPick: (value) => said(`course ${value}`) },
-    { ...filter("agent", "all", 6), onPick: (value) => said(`agent ${value}`) }
+    { ...filter("course", course, 3), onPick: (value) => send(`course ${value}`) },
+    { ...filter("agent", "all", 6), onPick: (value) => send(`agent ${value}`) }
   ],
-  onClear: said("clear"),
-  sheet: { open: false, onToggle: (open) => said(`sheet ${open}`) }
+  onClear: send("clear"),
+  sheet: { open: false, onToggle: (open) => send(`sheet ${open}`) }
 })
 
 describe("FilterBar, drawn", () => {
-  it.effect("offers Clear only while a filter is on, and picks from either field", () =>
-    Effect.gen(function* () {
-      const none = yield* onWeb((h) => dashboardWeb.FilterBar(h, bar("all")))
-      yield* none.expect(button("Clear filters")).toBeAbsent()
-      yield* none.expect(HtmlLocator.role("group", { name: "Filter your history" })).toExist()
-      yield* none.click(HtmlLocator.role("radio", { name: "Choice 1" }))
-      const one = yield* onWeb((h) => dashboardWeb.FilterBar(h, bar("course1")))
-      yield* one.click(button("Clear filters"))
-      expect([none.root.model(), one.root.model()]).toEqual([["course course1"], ["clear"]])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("offers Clear only while a filter is on, and picks from either field", function* () {
+    const none = yield* onWeb((h) => dashboardWeb.FilterBar(h, bar("all")))
+    yield* none.expect(button("Clear filters")).toBeAbsent()
+    yield* none.expect(HtmlLocator.role("group", { name: "Filter your history" })).toExist()
+    yield* none.fire(HtmlLocator.role("combobox", { name: "course" }), "change", { value: "course1" })
+    const one = yield* onWeb((h) => dashboardWeb.FilterBar(h, bar("course1")))
+    yield* one.click(button("Clear filters"))
+    expect([none.root.model(), one.root.model()]).toEqual([["course course1"], ["clear"]])
+  })
 
-  it.effect("puts them behind one button on a phone, with how many are on beside it", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => dashboardWeb.FilterBar(h, bar("course1", "sheet")))
-      yield* play.expect(Locator.text("1 on")).toExist()
-      yield* play.click(button("Filters"))
-      expect(play.root.model()).toEqual(["sheet true"])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnPhone("on iOS, puts them behind one button on a phone, with how many are on beside it", function* () {
+    const play = yield* onPhone((h) => dashboardNative.FilterBar(h, bar("course1", "sheet")))
+    yield* play.expect(Locator.text("1 on")).toExist()
+    yield* play.fire(named("Filters"), "press", touch)
+    expect(play.root.model()).toEqual(["sheet true"])
+  })
 
-  it.effect("on iOS, lists a long filter's choices and clears", () =>
-    Effect.gen(function* () {
-      const play = yield* onIos((h) => dashboardNative.FilterBar(h, bar("course1")))
-      yield* play.fire(named("Choice 4"), "press", press)
-      yield* play.fire(named("Clear filters"), "press", press)
-      expect(play.root.model()).toEqual(["agent agent4", "clear"])
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("on iOS, lists a long filter's choices and clears", function* () {
+    const play = yield* onPhone((h) => dashboardNative.FilterBar(h, bar("course1")))
+    yield* play.fire(named("Choice 4"), "press", touch)
+    yield* play.fire(named("Clear filters"), "press", touch)
+    expect(play.root.model()).toEqual(["agent agent4", "clear"])
+  })
 })
 
 const shell = (layout: logic.ShellLayout, state: logic.ShellState): logic.AppShellOptions<Sent> => ({
@@ -703,51 +732,45 @@ const shell = (layout: logic.ShellLayout, state: logic.ShellState): logic.AppShe
   nav: {
     label: "Main",
     items: [
-      { key: "today", label: "Today", icon: "check", current: true, count: 4, counted: "due", onPress: said("today") },
-      { key: "history", label: "History", icon: "replay", onPress: said("history") }
+      { key: "today", label: "Today", icon: "check", current: true, count: 4, counted: "due", onPress: send("today") },
+      { key: "history", label: "History", icon: "replay", onPress: send("history") }
     ]
   }
 })
 describe("AppShell, drawn", () => {
-  it.effect("on the web, skips to the page, and marks where the learner is", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) =>
-        dashboardWeb.AppShell(h, shell("web", { _tag: "SignedIn" }), { main: h.p.children("The page") })
-      )
-      yield* play.expect(HtmlLocator.role("link", { name: "Skip to the page" })).toHaveAttributes({ href: "#main" })
-      yield* play.expect(HtmlLocator.role("main")).toHaveAttributes({ id: "main" })
-      yield* play.expect(HtmlLocator.role("navigation", { name: "Main" })).toExist()
-      yield* play.expect(button(/^Today/)).toHaveAttributes({ "aria-current": "page" })
-      yield* play.click(button(/^History/))
-      expect(play.root.model()).toEqual(["history"])
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("on the web, skips to the page, and marks where the learner is", function* () {
+    const play = yield* onWeb((h) =>
+      dashboardWeb.AppShell(h, shell("web", { _tag: "SignedIn" }), { main: h.p.children("The page") })
+    )
+    yield* play.expect(HtmlLocator.role("link", { name: "Skip to the page" })).toHaveAttributes({ href: "#main" })
+    yield* play.expect(HtmlLocator.role("main")).toHaveAttributes({ id: "main" })
+    yield* play.expect(HtmlLocator.role("navigation", { name: "Main" })).toExist()
+    yield* play.expect(button(/^Today/)).toHaveAttributes({ "aria-current": "page" })
+    yield* play.click(button(/^History/))
+    expect(play.root.model()).toEqual(["history"])
+  })
 
-  it.effect("has no nav for someone signed out, and says when the page is offline", () =>
-    Effect.gen(function* () {
-      const out = yield* onWeb((h) =>
-        dashboardWeb.AppShell(h, shell("web", { _tag: "SignedOut", signIn: { label: "Sign in", href: "/sign-in" } }), {
-          main: h.p.children("The page")
-        })
-      )
-      yield* out.expect(HtmlLocator.role("navigation")).toBeAbsent()
-      yield* out.expect(HtmlLocator.role("link", { name: "Sign in" })).toHaveAttributes({ href: "/sign-in" })
-      const offline = yield* onWeb((h) =>
-        dashboardWeb.AppShell(h, shell("phone", { _tag: "Offline" }), { main: h.p.children("The page") })
-      )
-      yield* offline.expect(Locator.text("You're offline.")).toExist()
-      yield* offline.expect(HtmlLocator.role("link", { name: "Skip to the page" })).toBeAbsent()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("has no nav for someone signed out, and says when the page is offline", function* () {
+    const out = yield* onWeb((h) =>
+      dashboardWeb.AppShell(h, shell("web", { _tag: "SignedOut", signIn: { label: "Sign in", href: "/sign-in" } }), {
+        main: h.p.children("The page")
+      })
+    )
+    yield* out.expect(HtmlLocator.role("navigation")).toBeAbsent()
+    yield* out.expect(HtmlLocator.role("link", { name: "Sign in" })).toHaveAttributes({ href: "/sign-in" })
+    const offline = yield* onWeb((h) =>
+      dashboardWeb.AppShell(h, shell("phone", { _tag: "Offline" }), { main: h.p.children("The page") })
+    )
+    yield* offline.expect(Locator.text("You're offline.")).toExist()
+    yield* offline.expect(HtmlLocator.role("link", { name: "Skip to the page" })).toBeAbsent()
+  })
 
-  it.effect("on iOS, has a tab bar that says each count", () =>
-    Effect.gen(function* () {
-      const play = yield* onIos((h) =>
-        dashboardNative.AppShell(h, shell("phone", { _tag: "Offline" }), { main: h.text.children("The page") })
-      )
-      yield* play.expect(Locator.text("You're offline.")).toExist()
-      yield* play.fire(named("Today, 4 due"), "press", press)
-      expect(play.root.model()).toEqual(["today"])
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("on iOS, has a tab bar that says each count", function* () {
+    const play = yield* onPhone((h) =>
+      dashboardNative.AppShell(h, shell("phone", { _tag: "Offline" }), { main: h.text.children("The page") })
+    )
+    yield* play.expect(Locator.text("You're offline.")).toExist()
+    yield* play.fire(named("Today, 4 due"), "press", touch)
+    expect(play.root.model()).toEqual(["today"])
+  })
 })

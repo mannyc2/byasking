@@ -1,21 +1,11 @@
-import {
-  Facts,
-  Heading,
-  NavLink,
-  Pressable,
-  Row,
-  Scene,
-  ScreenReaderOnly,
-  Skeleton,
-  Stack
-} from "@tutor/design-system/web"
+import { Heading, Menu, NavLink, Pressable, ScreenReaderOnly, Skeleton, Stack } from "@tutor/design-system/web"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { ItemMenu } from "../item-menu/item-menu.web.ts"
+import { Meta } from "../meta/meta.web.ts"
 import { EmptyState } from "../page/page.web.ts"
 import {
-  beatFacts,
   beatMenu,
+  beatMeta,
   inOrder,
   noBeats,
   pinButton,
@@ -23,27 +13,25 @@ import {
   type SavedBeatsOptions
 } from "./saved-beats.logic.ts"
 
+/** The title links to the beat, and all of the card can be pressed. What's done to it sits beside the title, on top. */
 const Beat = <M>(
   h: Html.H<M>,
   beat: SavedBeat<M, View.Content<M, never>>,
   { key, now }: Pick<SavedBeatsOptions<M, unknown>, "key" | "now">
 ) =>
-  ItemMenu(
-    h,
-    beatMenu(key, beat),
-    h.article.class("c-saved-beat").children(
-      Scene(h, { label: `The scene of ${beat.title}`, size: "compact" })
-        .class("c-saved-beat-scene")
-        .children(beat.preview),
-      Stack(h, { gap: 3, align: "start" })
-        .class("c-saved-beat-words")
+  h.article.class("c-beat").children(
+    // The scene again, drawn small. The title says what it is.
+    h.div.class("c-beat-scene").attrs({ "aria-hidden": "true", inert: "" }).children(beat.preview),
+    h.div.class("c-beat-foot").children(
+      Stack(h, { gap: 1, align: "start" })
+        .class("c-beat-words")
         .children(
-          Heading(h, 3)
-            .class("c-saved-beat-title")
-            .children(NavLink(h, { label: beat.title, href: beat.href })),
-          Facts(h, { layout: "columns" }, beatFacts(beat, now)),
-          Row(h).children(Pressable(h, pinButton(beat)))
-        )
+          Heading(h, 3, { role: "label" }).children(
+            NavLink(h, { label: beat.title, href: beat.href }).class("c-beat-link")
+          ),
+          Meta(h, beatMeta(beat, now))
+        ),
+      h.div.class("c-beat-acts").children(Pressable(h, pinButton(beat)), Menu(h, beatMenu(key, beat)))
     )
   )
 
@@ -52,15 +40,22 @@ export const SavedBeats = <M>(h: Html.H<M>, o: SavedBeatsOptions<M, View.Content
     return h.div.attr("role", "status").children(
       ScreenReaderOnly(h).children("Loading"),
       h.div
-        .class("c-saved-beats")
+        .class("c-beats")
         .attrs({ "data-layout": o.layout, "aria-hidden": "true" })
-        .children(["first", "second", "third"].map((key) => h.div.key(key).children(Skeleton(h, { height: 220 }))))
+        .children(["first", "second", "third"].map((key) => h.div.key(key).children(Skeleton(h, { height: 240 }))))
     )
   }
   return o.beats.length === 0
     ? EmptyState(h, noBeats)
     : h.ul
-        .class("c-saved-beats")
+        .class("c-beats")
         .attrs({ "aria-label": "Saved beats", "data-layout": o.layout })
-        .children(inOrder(o.beats).map((beat) => h.li.key(beat.key).children(Beat(h, beat, o))))
+        .children(
+          inOrder(o.beats).map((beat) =>
+            h.li
+              .class("c-panel")
+              .key(beat.key)
+              .children(Beat(h, beat, o))
+          )
+        )
 }

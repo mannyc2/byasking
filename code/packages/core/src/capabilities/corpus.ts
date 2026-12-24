@@ -1,6 +1,6 @@
 import { Effect, Layer, Option, Schema } from "effect"
 import { defineContract } from "@tutor/capability"
-import { CourseId, CourseVersion, type LearnerId, Name, PlainText, SkillId } from "@tutor/domain"
+import { CourseId, CourseVersion, Name, PlainText, SkillId } from "@tutor/domain"
 import { Declared } from "../declared.ts"
 import * as Corpus from "../ports/CorpusSearch.ts"
 import { CourseStore } from "../ports/CourseStore.ts"
@@ -11,7 +11,6 @@ import {
   browseCourses,
   Catalogue,
   copyCourse,
-  findCourse,
   getCourseCounts,
   ownedCourse,
   publishCourse,
@@ -19,6 +18,8 @@ import {
   reportCourse,
   withCatalogue
 } from "./catalogue.ts"
+import { CoursePages, getSharedCourse, listSources, readSource } from "./coursePages.ts"
+import { CurrentReader, openFor, type Reader } from "./courseReader.ts"
 
 /** Room for the longest single works, such as the Republic. */
 const SourceText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1_000_000))
@@ -41,10 +42,11 @@ export const addSource = defineContract("add_source", {
     text: SourceText,
     originalText: Schema.optional(SourceText)
   }),
-  output: Schema.Struct({ source: Corpus.SourceView, reused: Schema.Boolean }),
+  output: Corpus.SourceAdded,
   errors: [Declared.UnknownCourse, Declared.InvalidSkillMap, Refused.NotCourseOwner, Refused.SourceUnreadable],
   annotations: { title: "Add a source", readOnly: false, destructive: false, idempotent: true },
   dependencies: [CurrentPrincipal, LearnerStore],
+  http: { method: "POST", path: "/api/courses/:courseId/sources" },
   mcp: { exposed: true }
 })
 
@@ -64,7 +66,8 @@ export const searchCorpus = defineContract("search_corpus", {
   output: FoundPassages,
   errors: [Declared.UnknownCourse],
   annotations: { title: "Search a course's texts", readOnly: true, idempotent: true },
-  dependencies: [CurrentPrincipal, LearnerStore],
+  dependencies: [CurrentReader],
+  http: { method: "GET", path: "/api/courses/:courseId/corpus/search" },
   mcp: { exposed: true }
 })
 
@@ -88,7 +91,8 @@ export const getPassage = defineContract("get_passage", {
   output: PassageView,
   errors: [Declared.UnknownCourse, Refused.UnknownSource, Refused.UnknownPassage],
   annotations: { title: "Read a passage", readOnly: true, idempotent: true },
-  dependencies: [CurrentPrincipal, LearnerStore],
+  dependencies: [CurrentReader],
+  http: { method: "GET", path: "/api/courses/:courseId/sources/:sourceId/passage" },
   mcp: { exposed: true }
 })
 
@@ -119,30 +123,27 @@ export const findBeats = defineContract("find_beats", {
   output: Schema.Struct({ beats: Schema.Array(SavedBeat) }),
   errors: [Declared.UnknownCourse],
   annotations: { title: "Find saved beats", readOnly: true, idempotent: true },
-  dependencies: [CurrentPrincipal, LearnerStore],
+  dependencies: [CurrentReader],
+  http: { method: "GET", path: "/api/courses/:courseId/beats" },
   mcp: { exposed: true }
 })
 
-/** Whoever reads a course's texts: a learner and their own courses, or null for a visitor who isn't signed in. */
-export type Reader = { readonly learnerId: LearnerId; readonly courses: LearnerStore["Service"] } | null
-
-const currentReader = Effect.gen(function* () {
-  return { learnerId: (yield* CurrentPrincipal).learnerId, courses: yield* LearnerStore }
-})
-
-/** The course to read, or none for a learner's own course that has nothing in the catalogue yet. */
-const openFor = Effect.fnUntraced(function* (reader: Reader, courseId: CourseId) {
-  const viewer = reader?.learnerId ?? null
-  const found = Effect.map(findCourse(viewer, courseId), (course) => ({ courseId: course.courseId, viewer }))
-  return yield* Effect.catchTag(Effect.asSome(found), "UnknownCourse", (unknown) =>
-    reader === null ? Effect.fail(unknown) : Effect.as(reader.courses.getCourse({ courseId }), Option.none())
-  )
-})
-
-/** The texts of a course this reader may see. */
-export const listSources = Effect.fn("listSources")(function* (reader: Reader, courseId: CourseId) {
-  const course = yield* openFor(reader, courseId)
-  return Option.isNone(course) ? [] : yield* CourseStore.use((store) => store.listSources(course.value))
+/** For the studio's page. apps/api implements it, over the check that also guards what is saved. */
+export const checkBeat = defineContract("check_beat", {
+  description:
+    "Check what a beat cites, as [[Meno 80d]], against the course's own texts. Gives back the passages it cites, or " +
+    "what is wrong with each citation and quotation.",
+  scope: "tutor:read",
+  input: Schema.Struct({
+    courseId: CourseId,
+    /** Far more than a beat ever says. */
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(20_000))
+  }),
+  output: Schema.Struct({ refs: Schema.Array(Schema.String) }),
+  errors: [Declared.UnknownCourse, Declared.InvalidSkillMap, Refused.NotCourseOwner, Refused.CitationRejected],
+  annotations: { title: "Check a beat's citations", readOnly: true, idempotent: true },
+  dependencies: [CurrentPrincipal, LearnerStore],
+  http: { method: "POST", path: "/api/courses/:courseId/beats/check" }
 })
 
 /** Searches only the texts this reader may see. */
@@ -188,12 +189,12 @@ const CorpusTools = Layer.mergeAll(
       })
     )
   ),
-  searchCorpus.layer(withCatalogue((input) => Effect.flatMap(currentReader, (reader) => searchFor(reader, input)))),
-  getPassage.layer(withCatalogue((input) => Effect.flatMap(currentReader, (reader) => passageFor(reader, input)))),
+  searchCorpus.layer(withCatalogue((input) => CurrentReader.use(({ reader }) => searchFor(reader, input)))),
+  getPassage.layer(withCatalogue((input) => CurrentReader.use(({ reader }) => passageFor(reader, input)))),
   findBeats.layer(
     withCatalogue(
       Effect.fnUntraced(function* ({ courseId, ref, skillId }) {
-        const course = yield* openFor(yield* currentReader, courseId)
+        const course = yield* openFor((yield* CurrentReader).reader, courseId)
         if (Option.isNone(course)) return { beats: [] }
         return { beats: yield* CourseStore.use((store) => store.findBeats({ ...course.value, ref, skillId })) }
       })
@@ -214,19 +215,15 @@ export const corpusToolContracts = [
   reportCourse
 ] as const
 
-/**
- * The contracts `CourseRoutes` in apps/api answers. Their addresses put the course in the path and the rest in a query
- * or a body, which a contract's `http` can't say, so none has an endpoint and they stay out of `apiContracts`.
- */
-export const corpusHttpContracts = [
+/** What anyone with the link may read, signed in or not. */
+export const openCorpusContracts = [
   browseCourses,
-  copyCourse,
-  publishCourse,
-  getCourseCounts,
-  reportCourse,
-  searchCorpus,
-  getPassage
+  getSharedCourse,
+  listSources,
+  readSource,
+  getPassage,
+  searchCorpus
 ] as const
 
 /** Every capability here, over `CourseStore`, `CorpusSearch` and a `Digest`. */
-export const CorpusCapabilities = Layer.mergeAll(Catalogue, CorpusTools)
+export const CorpusCapabilities = Layer.mergeAll(Catalogue, CorpusTools, CoursePages)

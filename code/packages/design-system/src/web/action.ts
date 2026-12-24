@@ -12,10 +12,14 @@ export const Pressable = <M>(h: Html.H<M>, o: PressableOptions<M> & { readonly t
   })
     .class("p-press")
     .attr("data-emphasis", o.emphasis ?? "plain")
-    .attr("data-size", o.size === "small" ? "small" : undefined)
+    .attr("data-size", o.size === "regular" ? undefined : o.size)
     .attr("data-icon-only", o.iconOnly === true ? "" : undefined)
     .attr("data-pressed", o.pressed === true ? "" : undefined)
     .attr("aria-pressed", o.pressed === undefined ? undefined : o.pressed ? "true" : "false")
     .attr("aria-label", o.iconOnly === true ? o.label : undefined)
     .attr("title", o.iconOnly === true ? o.label : undefined)
-    .children(o.icon !== undefined && glyph(h, o.icon), o.iconOnly !== true && o.label)
+    .children(
+      o.icon !== undefined && o.iconAfter !== true && glyph(h, o.icon),
+      o.iconOnly !== true && o.label,
+      o.icon !== undefined && o.iconAfter === true && glyph(h, o.icon)
+    )

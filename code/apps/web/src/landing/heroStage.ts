@@ -2,8 +2,7 @@
  * The stage on the landing page's first screen: a card in the session's own look, with three things to press before
  * scrolling. It keeps its own state, so the page around it draws as before whatever is pressed here.
  */
-import { Tabs } from "@tutor/design-system/web"
-import { LiveDot } from "@tutor/ui/web"
+import { Span, Tabs } from "@tutor/design-system/web"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -65,7 +64,7 @@ export const HeroStage = Html.component({ name: "HeroStage", model: Model, messa
           .children(
             h.span.class("l-dots").attr("aria-hidden", "true").children(h.span, h.span, h.span),
             h.span.class("l-stage-title").children("Meno, 82b"),
-            LiveDot(h, { words: "Live" })
+            Span(h, { role: "small", tone: "quiet" }).children("Live")
           ),
         h.div.class("l-stage-body").children(
           Tabs(

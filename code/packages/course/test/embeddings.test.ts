@@ -21,6 +21,7 @@ import { cosine } from "../src/vectorIndex.ts"
 import { EUCLID_BOOK_I } from "../src/seeds/texts/euclidText.ts"
 import { toStoredText } from "../src/ingest/splitters.ts"
 import { ada, catalogue, courseId, newCourse, newSource } from "./support.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 const [plato, euclid] = [CourseId.make("plato"), CourseId.make("euclid")]
 const record = (id: string, text: string, courseId = plato): VectorRecord => ({
@@ -219,17 +220,15 @@ describe("hybrid search", () => {
       return hits.map(({ ref }) => ref)
     }).pipe(Effect.provide(catalogue(vectors)))
 
-  it.effect("finds a passage by meaning when no word of the question is spelled as the text spells it", () =>
-    Effect.gen(function* () {
-      // Def. I.20 names the isosceles triangle. Full-text search alone finds nothing for these spellings.
-      expect(yield* searchEuclid(TextVectors.none, "isoceles triangels")).toEqual([])
-      expect(yield* searchEuclid(localTextVectors, "isoceles triangels")).toContain("sec-1.20")
-      expect((yield* searchEuclid(localTextVectors, "paralel strait lines"))[0]).toBe("sec-4.27")
-      // Words spelled right still find their passage, ranked by both.
-      expect(yield* searchEuclid(localTextVectors, "isosceles triangles base angles")).toContain("sec-4.5")
-      expect(ada).toBeDefined()
-    })
-  )
+  test("finds a passage by meaning when no word of the question is spelled as the text spells it", function* () {
+    // Def. I.20 names the isosceles triangle. Full-text search alone finds nothing for these spellings.
+    expect(yield* searchEuclid(TextVectors.none, "isoceles triangels")).toEqual([])
+    expect(yield* searchEuclid(localTextVectors, "isoceles triangels")).toContain("sec-1.20")
+    expect((yield* searchEuclid(localTextVectors, "paralel strait lines"))[0]).toBe("sec-4.27")
+    // Words spelled right still find their passage, ranked by both.
+    expect(yield* searchEuclid(localTextVectors, "isosceles triangles base angles")).toContain("sec-4.5")
+    expect(ada).toBeDefined()
+  })
 
   it.effect("embeds a text once however many courses share it", () =>
     Effect.gen(function* () {

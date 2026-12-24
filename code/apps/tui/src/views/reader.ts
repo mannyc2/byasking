@@ -36,10 +36,3 @@ export const readsBack = (view: typeof PassageView.Type): string | undefined => 
   const first = pageOf(view.units[0]?.ref ?? "")
   return first === undefined || first.number <= 1 ? undefined : `${first.prefix}${first.number - 1}`
 }
-
-/** A text's facts, leaving out the ones it doesn't have. */
-export const detailsOf = ({ edition, licence, translator }: SourceView) => ({
-  edition,
-  ...(translator === "" ? {} : { translator }),
-  ...(licence === "" ? {} : { licence })
-})

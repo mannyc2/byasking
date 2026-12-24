@@ -1,5 +1,6 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { grow, Mark, Pressable, Row, Stack, Text, TextField } from "@tutor/design-system/tui"
+import { Struct } from "effect"
 import { answerBar, type AnswerBarOptions } from "./answer-bar.logic.ts"
 
 /** What the learner picked, then the field and Send on one line. */
@@ -16,7 +17,9 @@ export const AnswerBar = <M>(h: OpenTui.Tags<M>, o: AnswerBarOptions<M>) => {
         ),
       Row(h, { gap: 2, align: "center" }).children(
         grow(h.box).children(TextField(h, field)),
-        Pressable(h, { ...send, shortcut: "Enter" }).style({ alignSelf: "center" })
+        Pressable(h, { ...Struct.omit(send, ["icon"]), shortcut: "Enter" }).style({
+          alignSelf: "center"
+        })
       )
     )
 }

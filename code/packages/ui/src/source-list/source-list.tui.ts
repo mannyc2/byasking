@@ -1,9 +1,8 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Facts, Icon, Meter, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
 import { DataList } from "../data-list/data-list.tui.ts"
-import { listRow } from "../evidence-list/evidence-list.tui.ts"
+import { EmptyState, listRow } from "../page/page.tui.ts"
 import { ItemMenu } from "../item-menu/item-menu.tui.ts"
-import { EmptyState } from "../page/page.tui.ts"
 import {
   noSources,
   sourceDetail,

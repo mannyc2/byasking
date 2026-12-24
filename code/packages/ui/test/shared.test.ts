@@ -1,12 +1,8 @@
-import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Level } from "@tutor/domain"
-import { DateTime, Effect, Layer, Schema } from "effect"
-import { UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime } from "effect"
+import { HtmlLocator } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import {
   confirmDialog,
   type ConfirmDialogOptions,
@@ -18,6 +14,7 @@ import {
 } from "../src/logic.ts"
 import * as native from "../src/native.ts"
 import * as web from "../src/web.ts"
+import { type Sent, button, itOnPhone, itOnWeb, onPhone, onWeb, send } from "./support/hosts.ts"
 
 describe("Due", () => {
   // Half past one in the morning in Athens, which is still the day before in UTC.
@@ -99,9 +96,6 @@ describe("when something goes wrong", () => {
   })
 })
 
-const Sent = UiSchema.TaggedEnum({ Opened: {}, Closed: {}, Confirmed: {} })
-type Sent = typeof Sent.Type
-const page = { name: "Page", model: Schema.Array(Sent), message: Sent }
 const working = (o: { readonly working?: string }): ConfirmDialogOptions<Sent> => ({
   key: "delete",
   open: true,
@@ -110,78 +104,52 @@ const working = (o: { readonly working?: string }): ConfirmDialogOptions<Sent> =
   recovery: "You can't undo this.",
   confirm: "Delete this course",
   ...o,
-  onConfirm: Sent.Confirmed(),
-  onClose: Sent.Closed()
+  onConfirm: send("confirmed"),
+  onClose: send("closed")
 })
 
 describe("ConfirmDialog on the web", () => {
-  const show = (o: { readonly working?: string }) =>
-    HtmlPlay.make(
-      Html.component(page).make({
-        init: () => [],
-        update: ($, message) => [...$.model, message],
-        view: (h) => h.div.children(web.ConfirmDialog(h, working(o)))
-      }),
-      {}
-    )
-  const button = (name: string) => HtmlLocator.role("button", { name })
+  const show = (o: { readonly working?: string }) => onWeb((h) => web.ConfirmDialog(h, working(o)))
 
-  it.effect("starts on Cancel, and says whether it can come back", () =>
-    Effect.gen(function* () {
-      const play = yield* show({})
-      // The test host runs no mounts, so it moves no focus: the kit's mark for where it goes is what can be checked.
-      yield* play.expect(button("Cancel")).toHaveAttributes({ autofocus: "" })
-      yield* play.expect(button("Delete this course")).toHaveAttributes({ autofocus: false })
-      const describedBy = play.root.get(HtmlLocator.role("dialog")).attrs?.["aria-describedby"] ?? ""
-      yield* play.expect(Locator.text("You can't undo this.")).toHaveAttributes({ id: describedBy })
-      expect(describedBy).not.toBe("")
-      yield* play.click(button("Delete this course"))
-      expect(play.root.model()).toEqual([Sent.Confirmed()])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("starts on Cancel, and says whether it can come back", function* () {
+    const play = yield* show({})
+    // The test host runs no mounts, so it moves no focus: the kit's mark for where it goes is what can be checked.
+    yield* play.expect(button("Cancel")).toHaveAttributes({ autofocus: "" })
+    yield* play.expect(button("Delete this course")).toHaveAttributes({ autofocus: false })
+    const describedBy = play.root.get(HtmlLocator.role("dialog")).attrs?.["aria-describedby"] ?? ""
+    yield* play.expect(Locator.text("You can't undo this.")).toHaveAttributes({ id: describedBy })
+    expect(describedBy).not.toBe("")
+    yield* play.click(button("Delete this course"))
+    expect(play.root.model()).toEqual(["confirmed"])
+  })
 
   // The test host hears no Escape, which goes the same way as a press outside: a close request the dialog drops.
-  it.effect("can't be closed or pressed again while it's working", () =>
-    Effect.gen(function* () {
-      const play = yield* show({ working: "Deleting" })
-      yield* play.click(Locator.className("p-scrim"))
-      yield* play.expect(button("Cancel")).toHaveAttributes({ "aria-disabled": "true" })
-      yield* play.expect(button("Deleting")).toHaveAttributes({ "aria-disabled": "true" })
-      expect(play.root.model()).toEqual([])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("can't be closed or pressed again while it's working", function* () {
+    const play = yield* show({ working: "Deleting" })
+    yield* play.click(Locator.className("p-scrim"))
+    yield* play.expect(button("Cancel")).toHaveAttributes({ "aria-disabled": "true" })
+    yield* play.expect(button("Deleting")).toHaveAttributes({ "aria-disabled": "true" })
+    expect(play.root.model()).toEqual([])
+  })
 
-  it.effect("closes from the page behind when it isn't working", () =>
-    Effect.gen(function* () {
-      const play = yield* show({})
-      yield* play.click(Locator.className("p-scrim"))
-      expect(play.root.model()).toEqual([Sent.Closed()])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("closes from the page behind when it isn't working", function* () {
+    const play = yield* show({})
+    yield* play.click(Locator.className("p-scrim"))
+    expect(play.root.model()).toEqual(["closed"])
+  })
 })
 
 describe("ConfirmDialog on iOS", () => {
-  const onPhone = Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
-  const show = (o: { readonly working?: string }) =>
-    Play.make(
-      Native.component(page).make({
-        init: () => [],
-        update: ($, message) => [...$.model, message],
-        view: (h) => h.view.children(native.ConfirmDialog(h, working(o)))
-      }),
-      {}
-    )
+  const show = (o: { readonly working?: string }) => onPhone((h) => native.ConfirmDialog(h, working(o)))
   const modal = Locator.make("the modal", (root) => Locator.elements(root).filter((node) => node.tag === "modal"))
 
-  it.effect("keeps the window open when the system asks to close it while working", () =>
-    Effect.gen(function* () {
-      const busy = yield* show({ working: "Deleting" })
-      yield* busy.fire(modal, "requestClose", {})
-      yield* busy.expectIgnored()
-      expect(busy.root.model()).toEqual([])
-      const idle = yield* show({})
-      yield* idle.fire(modal, "requestClose", {})
-      expect(idle.root.model()).toEqual([Sent.Closed()])
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("keeps the window open when the system asks to close it while working", function* () {
+    const busy = yield* show({ working: "Deleting" })
+    yield* busy.fire(modal, "requestClose", {})
+    yield* busy.expectIgnored()
+    expect(busy.root.model()).toEqual([])
+    const idle = yield* show({})
+    yield* idle.fire(modal, "requestClose", {})
+    expect(idle.root.model()).toEqual(["closed"])
+  })
 })

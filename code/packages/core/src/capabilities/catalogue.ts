@@ -53,7 +53,7 @@ export type CataloguePage = typeof CataloguePage.Type
 /** What a learner who starts a shared course gets: one version, which no later publish changes. */
 export type CourseCopy = Pick<SharedCourse, "courseId" | "version" | "title" | "skills">
 
-/** All an owner ever learns about the people on their course. */
+/** All an owner learns about the people on their course, but for those who ask to be shown on it. */
 export const OwnerCounts = Schema.Struct({ enrolled: Schema.Int, activeThisWeek: Schema.Int, finished: Schema.Int })
 export type OwnerCounts = typeof OwnerCounts.Type
 
@@ -76,7 +76,8 @@ export const Refused = {
   UnknownPassage: Corpus.UnknownPassage.pipe(HttpApiSchema.status(404)),
   NotCourseOwner: Corpus.NotCourseOwner.pipe(HttpApiSchema.status(403)),
   RightsNotConfirmed: Corpus.RightsNotConfirmed.pipe(HttpApiSchema.status(422)),
-  SourceUnreadable: Corpus.SourceUnreadable.pipe(HttpApiSchema.status(422))
+  SourceUnreadable: Corpus.SourceUnreadable.pipe(HttpApiSchema.status(422)),
+  CitationRejected: Corpus.CitationRejected.pipe(HttpApiSchema.status(422))
 } as const
 
 export const browseCourses = defineContract("browse_courses", {
@@ -93,13 +94,14 @@ export const browseCourses = defineContract("browse_courses", {
   errors: [],
   annotations: { title: "Browse courses", readOnly: true, idempotent: true },
   dependencies: [],
+  http: { method: "GET", path: "/api/catalogue" },
   mcp: { exposed: true }
 })
 
 export const copyCourse = defineContract("copy_course", {
   description:
     "Start a shared course: the learner gets its skill map as it is now, and the owner's later changes don't touch " +
-    `it. The owner sees one more learner, and never who. Send a new eventId; reuse it only when retrying. ${DATA_NOTE}`,
+    `it. The owner sees one more learner, and not who. Send a new eventId; reuse it only when retrying. ${DATA_NOTE}`,
   scope: "tutor:write",
   input: Schema.Struct({ eventId: EventId, courseId: CourseId }),
   output: Schema.Struct({
@@ -113,6 +115,7 @@ export const copyCourse = defineContract("copy_course", {
   errors: [Declared.UnknownCourse, Declared.InvalidSkillMap, Declared.CoursePinned, ...writeRefusals],
   annotations: { title: "Start a shared course", readOnly: false, destructive: false, idempotent: true },
   dependencies: [CurrentPrincipal, LearnerStore],
+  http: { method: "POST", path: "/api/catalogue/:courseId/copy" },
   mcp: { exposed: true }
 })
 
@@ -135,19 +138,21 @@ export const publishCourse = defineContract("publish_course", {
   errors: [Declared.UnknownCourse, Declared.InvalidSkillMap, Refused.NotCourseOwner, Refused.RightsNotConfirmed],
   annotations: { title: "Share a course", readOnly: false, destructive: false, idempotent: true },
   dependencies: [CurrentPrincipal, LearnerStore],
+  http: { method: "POST", path: "/api/catalogue/:courseId/publish" },
   mcp: { exposed: true }
 })
 
 export const getCourseCounts = defineContract("get_course_counts", {
   description:
     "How many people are on one of the learner's own shared courses: enrolled, active this week and finished. " +
-    "Totals are all there is. Nobody can see who they are, or how they're doing.",
+    "Totals only: who they are is each learner's own to show, on the course's page.",
   scope: "tutor:read",
   input: Schema.Struct({ courseId: CourseId }),
   output: OwnerCounts,
   errors: [Declared.UnknownCourse, Refused.NotCourseOwner],
   annotations: { title: "Count a course's learners", readOnly: true, idempotent: true },
   dependencies: [CurrentPrincipal],
+  http: { method: "GET", path: "/api/catalogue/:courseId/counts" },
   mcp: { exposed: true }
 })
 
@@ -162,6 +167,7 @@ export const reportCourse = defineContract("report_course", {
   errors: [Declared.UnknownCourse],
   annotations: { title: "Report a course", readOnly: false, destructive: false, idempotent: false },
   dependencies: [CurrentPrincipal],
+  http: { method: "POST", path: "/api/catalogue/:courseId/report" },
   mcp: { exposed: true }
 })
 
@@ -185,8 +191,8 @@ export const catalogueId = Effect.fnUntraced(function* (owner: LearnerId, own: C
   return CourseId.make(`${own.slice(0, 51)}-${hash.slice(0, 12)}`)
 })
 
-/** The owner's own id for a course of theirs, undoing {@link catalogueId}. */
-const ownId = (courseId: CourseId) => CourseId.make(courseId.replace(/-[0-9a-f]{12}$/, ""))
+/** The owner's own id for a course of theirs, undoing {@link catalogueId}. A long one comes back cut to 51. */
+export const ownId = (courseId: CourseId) => CourseId.make(courseId.replace(/-[0-9a-f]{12}$/, ""))
 
 /** Finds a course by the catalogue's id, or by the reader's own id for a course of theirs, which comes first. */
 export const findCourse = Effect.fn("findCourse")(function* (viewer: Viewer, courseId: CourseId) {

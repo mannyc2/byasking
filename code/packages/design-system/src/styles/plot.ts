@@ -4,7 +4,7 @@ export const plotCss = `/* ---- charts and graphs ------------------------------
 .p-plot[data-now] { padding-top: 24px; }
 .p-plot-area { position: relative; grid-column: 1; border-bottom: 1px solid var(--ink-grid); }
 .p-plot-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.p-plot-line > path { fill: none; stroke: var(--n-action); stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.p-plot-line > path { fill: none; stroke: var(--n-action); stroke-width: 3px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .p-plot-area { background-image: linear-gradient(var(--ink-grid) 1px, transparent 1px); background-size: 100% 25%; }
 .p-plot-target { position: absolute; left: 0; right: 0; border-top: 1px solid var(--n-line-strong); }
 .p-plot-side > span { position: relative; display: block; white-space: nowrap; transform: translateY(-50%); }
@@ -25,9 +25,9 @@ export const plotCss = `/* ---- charts and graphs ------------------------------
 .p-bar { display: block; width: 100%; padding: 0; font: var(--t-small); color: var(--n-text-muted); background: none; border: 0; }
 button.p-bar { cursor: pointer; }
 .p-bar-area { display: flex; align-items: flex-end; height: var(--height); padding: 0 2px; border-bottom: 1px solid var(--ink-grid); }
-.p-bar-fill { flex: 1; border-radius: var(--r-1) var(--r-1) 0 0; background: color-mix(in srgb, var(--n-action) 26%, transparent); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--n-action) 45%, transparent); transition: background-color var(--d-quick) var(--ease); }
-.p-bar[data-current] .p-bar-fill { background: var(--n-action); box-shadow: var(--sh-shine); }
-.p-bar[data-current] .p-bar-tick { color: var(--n-text); font-weight: 500; }
+.p-bar-fill { flex: 1; border-radius: var(--r-1) var(--r-1) 0 0; background: color-mix(in srgb, var(--n-action) 28%, transparent); transition: background-color var(--d-quick) var(--ease); }
+.p-bar[data-current] .p-bar-fill { background: var(--n-action); box-shadow: none; }
+.p-bar[data-current] .p-bar-tick { color: var(--n-text); font-weight: 600; }
 .p-bar-area { border-radius: var(--r-1) var(--r-1) 0 0; transition: background-color var(--d-quick) var(--ease); }
 button.p-bar:hover .p-bar-area { background: var(--wash-strong); }
 .p-bar[aria-pressed="true"] .p-bar-area { border-bottom: 2px solid var(--n-text); background: var(--wash-strong); }

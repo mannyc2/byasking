@@ -23,18 +23,16 @@ interface BeatLine {
 const firstWords = (text: string) => text.trim().split(/(?<=[.?!])\s/u)[0] ?? ""
 
 /** Each beat so far, by its title. Our own tutor's turns have none unless they showed a stored beat, so they go by what was asked. */
-const beatLines = (model: SessionModel, { live }: Showing): ReadonlyArray<BeatLine> =>
+export const beatLines = (model: SessionModel, { live }: Showing): ReadonlyArray<BeatLine> =>
   model.teacher === "here"
     ? model.hosted.turns.map(({ picture, typed, words }, i) => ({
         title: picture?._tag === "Stored" ? picture.title : typed.trim() === "" ? `Turn ${i + 1}` : typed.trim(),
         detail: firstWords(words)
       }))
-    : live.stage.beats.map(({ captions, title }) => ({ title, detail: firstWords(captions[0]?.text ?? "") }))
-
-const INSPECTOR_TABS: ReadonlyArray<{ readonly value: InspectorTab; readonly label: string }> = [
-  { value: "beats", label: "Beats" },
-  { value: "source", label: "Source" }
-]
+    : live.stage.beats.map(({ captions, title }) => ({
+        title,
+        detail: firstWords(captions[0]?.text ?? "")
+      }))
 
 /** The beats in order. The one on the stage is marked; pressing any other puts it back there. */
 const Beats = (h: H, model: SessionModel, shown: Showing): Content =>
@@ -46,7 +44,10 @@ const Beats = (h: H, model: SessionModel, shown: Showing): Content =>
         h.li.key(`beat-${i}`).children(
           h.button
             .class("w-insp-beat")
-            .attrs({ type: "button", "aria-current": i === shown.index ? "step" : undefined })
+            .attrs({
+              type: "button",
+              "aria-current": i === shown.index ? "step" : undefined
+            })
             .on("click", Message.WentTo({ index: i }))
             .children(
               h.span
@@ -93,13 +94,21 @@ const Sources = (h: H, { on }: Showing): Content => {
 
 /** The panel's tabs over the one picked. */
 export const Inspector = (h: H, model: SessionModel, shown: Showing): Content =>
-  Tabs(
+  Tabs<M, InspectorTab>(
     h,
     {
       key: "inspector",
       label: "Panel",
       value: model.inspectorTab,
-      tabs: INSPECTOR_TABS,
+      tabs: [
+        { value: "beats", label: "Beats", icon: "list", count: shown.count },
+        {
+          value: "source",
+          label: "Source",
+          icon: "quote",
+          count: shown.on.source?.citations.length ?? 0
+        }
+      ],
       onPick: (tab) => Message.PickedInspectorTab({ tab })
     },
     model.inspectorTab === "beats" ? Beats(h, model, shown) : Sources(h, shown)

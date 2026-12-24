@@ -2,7 +2,8 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import type { CourseId } from "@tutor/domain"
 import { SourcesPanel } from "../screens/SourcesPanel.ts"
-import { Panel, SessionMessage as Message, type SessionModel } from "./definition.ts"
+import { Panel } from "@tutor/client/sessionModel"
+import { SessionMessage as Message, type SessionModel } from "./definition.ts"
 
 export const SOURCES_KEY = { key: "s", label: "Sources" } as const
 

@@ -17,7 +17,7 @@ import * as IosUi from "@tutor/ui/media/native"
 import { CodeMorphComponent, NarratedMorphComponent, NarrationBar } from "@tutor/ui/media/web"
 import { Effect, Schema, Stream } from "effect"
 import { Subscription } from "effect/ui"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 import { startedFrom } from "../frame/startedFrom.ts"
 
 const lessons: Readonly<Record<string, { readonly spec: CodeMorphSpec; readonly blank: number }>> = {
@@ -25,19 +25,10 @@ const lessons: Readonly<Record<string, { readonly spec: CodeMorphSpec; readonly 
   python: { spec: morphExamples.python, blank: 2 },
   sql: { spec: morphExamples.sql, blank: 2 }
 }
-const lessonOf = <M>({ variants }: RenderContext<M>) =>
-  lessons[variantValue(variants, "lesson", "python")] ?? { spec: morphExamples.python, blank: 2 }
+const lessonOf = ({ variants }: Ctx) =>
+  lessons[variants["lesson"] ?? "python"] ?? { spec: morphExamples.python, blank: 2 }
 
-const lessonAxis = {
-  key: "lesson",
-  label: "Lesson",
-  defaultValue: "python",
-  options: [
-    { value: "python", label: "Python" },
-    { value: "typescript", label: "TypeScript" },
-    { value: "sql", label: "SQL" }
-  ]
-}
+const lessonAxis = axis("lesson", "Lesson", { python: "Python", typescript: "TypeScript", sql: "SQL" })
 
 const WebMorph = startedFrom(CodeMorphComponent)
 const IosMorph = startedFrom(IosUi.CodeMorphComponent)
@@ -53,7 +44,7 @@ const answered = ({ blank, spec }: (typeof lessons)[string], isRight: boolean): 
   return { ...model, slotValues: { [slot.id]: value }, slotResults: { [slot.id]: told } }
 }
 
-const morphOf = <M>(ctx: RenderContext<M>) => {
+const morphOf = (ctx: Ctx) => {
   const lesson = lessonOf(ctx)
   const { spec } = lesson
   const first = openAt(spec, 0)
@@ -65,7 +56,7 @@ const morphOf = <M>(ctx: RenderContext<M>) => {
     right: answered(lesson, true),
     still: steppedTo(openAt(spec, 0, true), spec, 1)
   }
-  const shown = { ...(from[ctx.state] ?? first), showDiffGutter: variantValue(ctx.variants, "marks", "on") === "on" }
+  const shown = { ...(from[ctx.state] ?? first), showDiffGutter: ctx.variants["marks"] === "on" }
   return {
     key: `morph:${ctx.instance}:${ctx.state}:${JSON.stringify(ctx.variants)}`,
     props: { from: shown, props: { spec, ...(ctx.state === "still" ? { reducedMotion: true } : {}) } }
@@ -76,30 +67,18 @@ export const codeMorphExhibit = defineExhibit({
   id: "code-morph",
   title: "CodeMorph",
   group: "Session",
-  kind: "component",
   summary: "Code that changes a step at a time. Lines slide to their new places, and the learner can fill in a blank.",
   code: ["CodeMorph(h, { key, spec, at, onStep, onPick, onAnswer })"],
-  variants: [
-    lessonAxis,
-    {
-      key: "marks",
-      label: "Changes",
-      defaultValue: "on",
-      options: [
-        { value: "on", label: "Marked" },
-        { value: "off", label: "Not marked" }
-      ]
-    }
-  ],
-  states: [
-    { id: "open", label: "First step", description: "The lines the step is about stand out. The others step back." },
-    { id: "changed", label: "Next step", description: "What's new, changed or moved has a mark beside its number." },
-    { id: "picked", label: "Line picked", description: "One line has the learner's ring. Up and down move it." },
-    { id: "wrong", label: "Not quite", description: "A hint in words. Nothing the learner wrote is struck out." },
-    { id: "right", label: "That's right", description: "The blank has a ring, and the check is said in words too." },
-    { id: "still", label: "Less motion", description: "The next step is there at once, with the same marks." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  variants: [lessonAxis, axis("marks", "Changes", { on: "Marked", off: "Not marked" })],
+  states: {
+    open: ["First step", "The lines the step is about stand out. The others step back."],
+    changed: ["Next step", "What's new, changed or moved has a mark beside its number."],
+    picked: ["Line picked", "One line has the learner's ring. Up and down move it."],
+    wrong: ["Not quite", "A hint in words. Nothing the learner wrote is struck out."],
+    right: ["That's right", "The blank has a ring, and the check is said in words too."],
+    still: ["Less motion", "The next step is there at once, with the same marks."]
+  },
+  mcp: false,
   defaultViewport: "tablet",
   renderWeb: (h, ctx) => WebMorph(h, morphOf(ctx)),
   renderNative: (h, ctx) => IosMorph(kitHelper(h), morphOf(ctx))
@@ -112,21 +91,19 @@ const placeOf = ({ durationMs, words }: ReturnType<typeof morphTimeline>, state:
   return state === "playing" || state === "paused" ? (words[second + 2]?.startMs ?? 0) : undefined
 }
 
-const narrationOf = <M>(ctx: RenderContext<M>) => {
+const narrationOf = (ctx: Ctx) => {
   const { spec } = lessonOf(ctx)
   const timeline = morphTimeline({ spec })
   const ms = placeOf(timeline, ctx.state)
   const shared = {
-    ...(variantValue(ctx.variants, "voice", "text") === "voice"
-      ? { track: metronomeTrack(timeline, `gallery/${spec.label}`) }
-      : {}),
+    ...(ctx.variants["voice"] === "voice" ? { track: metronomeTrack(timeline, `gallery/${spec.label}`) } : {}),
     ...(ctx.state === "playing" ? { autoPlay: true } : {}),
     ...(ctx.state === "still" ? { reducedMotion: true } : {})
   }
   const goTo = ms === undefined ? {} : { goTo: { ms, turn: 0 } }
   return {
     key: `narration:${ctx.instance}:${ctx.state}:${JSON.stringify(ctx.variants)}`,
-    withCode: variantValue(ctx.variants, "stage", "code") === "code",
+    withCode: ctx.variants["stage"] === "code",
     spec,
     step: timeline.cues.reduce((step, cue) => (cue._tag === "Morph" && cue.atMs <= (ms ?? 0) ? cue.step : step), 0),
     shared,
@@ -183,38 +160,21 @@ export const narrationBarExhibit = defineExhibit({
   id: "narration-bar",
   title: "NarrationBar",
   group: "Session",
-  kind: "component",
   summary: "The tutor's words as they're said, on the clock that moves the stage. With no voice they come as text.",
   code: ["NarrationBar(h, { key, timeline, track, onMove })", "NarratedMorph(h, { key, spec, track })"],
   variants: [
-    {
-      key: "stage",
-      label: "Stage",
-      defaultValue: "code",
-      options: [
-        { value: "code", label: "With code" },
-        { value: "alone", label: "By itself" }
-      ]
-    },
-    {
-      key: "voice",
-      label: "Voice",
-      defaultValue: "text",
-      options: [
-        { value: "text", label: "Text only" },
-        { value: "voice", label: "With sound" }
-      ]
-    },
+    axis("stage", "Stage", { code: "With code", alone: "By itself" }),
+    axis("voice", "Voice", { text: "Text only", voice: "With sound" }),
     lessonAxis
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "The first caption is there to read before anything plays." },
-    { id: "playing", label: "Playing", description: "The word being said has ink behind it. The rest are faint." },
-    { id: "paused", label: "Paused", description: "The words and the code stay where they were." },
-    { id: "ended", label: "Ended", description: "The last caption stays, and play starts it again." },
-    { id: "still", label: "Less motion", description: "Each caption is there whole, with its step of the code." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  states: {
+    ready: ["Ready", "The first caption is there to read before anything plays."],
+    playing: ["Playing", "The word being said has ink behind it. The rest are faint."],
+    paused: ["Paused", "The words and the code stay where they were."],
+    ended: ["Ended", "The last caption stays, and play starts it again."],
+    still: ["Less motion", "Each caption is there whole, with its step of the code."]
+  },
+  mcp: false,
   defaultViewport: "tablet",
   renderWeb: (h, ctx) => {
     const { bar, goTo, key, shared, spec, step, withCode } = narrationOf(ctx)

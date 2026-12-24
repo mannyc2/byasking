@@ -6,8 +6,8 @@ import { color, ink } from "./theme.ts"
 
 /** Height, gap and width of each size. A `full` meter has no width of its own: it fills its parent. */
 const sizes = {
-  inline: { height: 4, gap: 3, step: 14, bar: 72 },
-  full: { height: 6, gap: 3, step: undefined, bar: undefined },
+  inline: { height: 6, gap: 3, step: 14, bar: 72 },
+  full: { height: 8, gap: 4, step: undefined, bar: undefined },
   glyph: { height: 8, gap: 1, step: undefined, bar: 16 }
 } as const
 
@@ -27,8 +27,21 @@ const Track = <M>(h: Native.Tags<M>, o: MeterOptions) => {
   const width = o.size === "glyph" ? 16 : undefined
   if (o.steps !== true) {
     return h.view
-      .style({ width: size.bar, height: size.height, borderRadius: 1, backgroundColor: ink.empty, overflow: "hidden" })
-      .children(h.view.style({ width: `${meterPercent(o)}%`, height: "100%", backgroundColor: color.text }))
+      .style({
+        width: size.bar,
+        height: size.height,
+        borderRadius: size.height / 2,
+        backgroundColor: ink.empty,
+        overflow: "hidden"
+      })
+      .children(
+        h.view.style({
+          width: `${meterPercent(o)}%`,
+          height: "100%",
+          borderRadius: size.height / 2,
+          backgroundColor: color.action
+        })
+      )
   }
   return h.view.style({ flexDirection: "row", gap: size.gap, width }).children(
     meterSteps(o).map((step, i) =>
@@ -36,8 +49,8 @@ const Track = <M>(h: Native.Tags<M>, o: MeterOptions) => {
         .key(`step-${i}`)
         .style({
           height: size.height,
-          borderRadius: 1,
-          backgroundColor: step.filled ? color.text : ink.empty,
+          borderRadius: o.size === "glyph" ? 1 : size.height / 2,
+          backgroundColor: step.filled ? color.action : ink.empty,
           ...(size.step === undefined ? { flexGrow: 1, flexShrink: 1, flexBasis: 0 } : { width: size.step })
         })
         .children(step.target && notch(h))

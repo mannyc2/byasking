@@ -6,7 +6,7 @@ import { Config, Effect, identity, Layer, Logger } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { AnalyticsSinkError } from "@tutor/core"
-import { accountClientFromStub, boardClientFromStub, learnerClientFromStub } from "@tutor/learner-store"
+import { learnerClient } from "@tutor/learner-store"
 import LearnerLive, { Learner } from "@tutor/learner-store/Learner.do"
 import { AppRoutes } from "./app.ts"
 import { makeWebAccounts } from "./auth/betterAuth.ts"
@@ -14,10 +14,9 @@ import { inWorker } from "./bindings.ts"
 import { CsrfService } from "./auth/csrf.ts"
 import { GlobalDatabase } from "./auth/d1Session.ts"
 import { OAuthPlatform, OAuthServer } from "./auth/oauthServer.ts"
-import { StepUpGuard, WebSessions } from "./auth/stepUp.ts"
+import { WebSessions } from "./auth/stepUp.ts"
 import { TokenVerifierLive } from "./auth/tokenKeys.ts"
 import { TurnstileVerifier } from "./auth/turnstile.ts"
-import { LearnerAccounts } from "./background/deleteAccount.ts"
 import { deployedSettings, WorkerConfig } from "./config.ts"
 import { learnerContactsOver } from "./contacts.ts"
 import { inspectLocally } from "./dev.ts"
@@ -54,7 +53,6 @@ import {
   directoryOver,
   EdgeLimiter,
   type LearnerAddress,
-  LearnerBoards,
   Learners,
   WebAccounts
 } from "./services.ts"
@@ -159,11 +157,9 @@ export default Api.make(
       Layer.succeed(Mailer, mailer),
       Layer.succeed(WebAccounts, accounts),
       Layer.succeed(Learners, {
-        object: (learner) => learnerClientFromStub(stubOf(learner)),
+        object: (learner) => learnerClient((method, wire) => stubOf(learner).call(method, wire)),
         live: (learner, request) => Effect.orDie(stubOf(learner).fetch(request))
       }),
-      Layer.succeed(LearnerBoards, { object: (learner) => boardClientFromStub(stubOf(learner)) }),
-      Layer.succeed(LearnerAccounts, { object: (learner) => accountClientFromStub(stubOf(learner)) }),
       Layer.unwrap(
         Effect.map(database.raw, (db) =>
           Layer.mergeAll(directoryOver(db), signInRecordsOver(db), Layer.succeed(WebSessions, webSessionsOver(db)))
@@ -202,8 +198,7 @@ export default Api.make(
       notificationRouter.pipe(Layer.provide(McpEventWebhook.layer)),
       AccountAccessLive,
       AgentLive,
-      AgentSettingsLive,
-      StepUpGuard.layer
+      AgentSettingsLive
     ).pipe(
       Layer.provideMerge(BillingLive),
       Layer.provideMerge(BindingsLive),

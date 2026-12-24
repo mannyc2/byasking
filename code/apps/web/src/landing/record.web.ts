@@ -1,7 +1,7 @@
 /** The lesson's record beside the stage: the level it moves, and once it's done, what the tutor would keep. */
 import { levelMeanings } from "@tutor/domain"
-import { Facts, Heading, NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/web"
-import { LevelMeter, LiveDot } from "@tutor/ui/web"
+import { Facts, Heading, NavLink, Pressable, Row, Span, Stack, Text } from "@tutor/design-system/web"
+import { LevelMeter } from "@tutor/ui/web"
 import type { Html } from "effect/ui/html"
 import { LEVEL_AFTER, LEVEL_BEFORE, type Outcome, reviewWords, SKILL } from "./sandbox.logic.ts"
 
@@ -76,12 +76,11 @@ export const LessonRecord = <M>(h: Html.H<M>, o: RecordOptions<M>) =>
         .class("l-record-head")
         .children(
           Text(h, { role: "label" }).children("Live mastery record"),
-          LiveDot(h, { words: o.outcome === undefined ? "Listening" : "Updated" })
+          Span(h, { role: "small", tone: "quiet" }).children(o.outcome === undefined ? "Listening" : "Updated")
         ),
       LevelMeter(h, {
         skill: SKILL,
         level: o.outcome === undefined ? LEVEL_BEFORE : LEVEL_AFTER,
-        target: LEVEL_AFTER,
         size: "full"
       }),
       o.outcome === undefined

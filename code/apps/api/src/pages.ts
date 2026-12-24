@@ -66,15 +66,19 @@ export const pageResponse = (html: string, options: PageOptions = {}) =>
 export const signInPage = (options: {
   readonly returnTo: string
   readonly siteKey: Option.Option<string>
+  /** The learner asked for their data to be kept in the EU. */
+  readonly inEu?: boolean
   readonly error?: string | undefined
 }) =>
   page(
     "Sign in to Socratic tutor",
     `<h1>Sign in</h1>
 <p>We'll email you a link. No password needed.</p>
+${options.inEu === true ? "<p>If you're new here, your data will be kept in the EU. An account you already have stays where it is.</p>" : ""}
 ${options.error ? `<p class="warn">${escape(options.error)}</p>` : ""}
 <form method="post" action="/sign-in">
 <input type="hidden" name="return_to" value="${escape(options.returnTo)}">
+${options.inEu === true ? '<input type="hidden" name="jurisdiction" value="e">' : ""}
 <p><label>Email<br><input type="email" name="email" required autocomplete="email"></label></p>
 ${
   Option.isSome(options.siteKey)
@@ -89,6 +93,14 @@ export const checkEmailPage = () =>
   page(
     "Check your email",
     `<h1>Check your email</h1><p>If that address can sign in, a link is on its way. It works once, for 10 minutes.</p>`
+  )
+
+/** Where a link an app asked for ends: signed in here, and one press from the app, which `href` hands its code. */
+export const openAppPage = (href: string) =>
+  page(
+    "Open the app",
+    `<h1>You're signed in</h1><p>Open the app to finish. Do it on the phone you asked from.</p>
+<p><a href="${escape(href)}">Open Socratic tutor</a></p>`
   )
 
 export interface ConsentFacts {

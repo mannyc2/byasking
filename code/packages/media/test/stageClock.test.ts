@@ -20,6 +20,7 @@ import {
   StageTimeline,
   wordsIn
 } from "../src/index.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 /** Six words, 600 ms apart, so a moment can be read off a test. */
 const words = ["one", "two", "three.", "four", "five", "six."].map((word, wordIndex) => ({
@@ -255,45 +256,41 @@ const silent = (options: Partial<StageClockOptions> = {}) =>
   makeStageClock({ timeline, ...options }).pipe(Effect.provide(SilentAudioPlayer.layer))
 
 describe("StageClock", () => {
-  it.effect("says each word at its moment, and no sooner", () =>
-    Effect.gen(function* () {
-      const clock = yield* silent()
-      yield* clock.play
-      yield* TestClock.adjust(599)
-      expect((yield* clock.state).currentWordIndex).toBe(0)
-      yield* TestClock.adjust(1)
-      expect((yield* clock.state).currentWordIndex).toBe(1)
-      yield* TestClock.adjust(1200)
-      expect(yield* clock.state).toMatchObject({ currentWordIndex: 3, currentMorphStep: 1, currentDiagramStep: 1 })
-      yield* TestClock.adjust(1700)
-      expect(yield* clock.state).toMatchObject({ status: "ended", positionMs: 3500, currentWordIndex: 5 })
-      yield* TestClock.adjust("1 hour")
-      expect((yield* clock.state).positionMs).toBe(3500)
-    })
-  )
+  test("says each word at its moment, and no sooner", function* () {
+    const clock = yield* silent()
+    yield* clock.play
+    yield* TestClock.adjust(599)
+    expect((yield* clock.state).currentWordIndex).toBe(0)
+    yield* TestClock.adjust(1)
+    expect((yield* clock.state).currentWordIndex).toBe(1)
+    yield* TestClock.adjust(1200)
+    expect(yield* clock.state).toMatchObject({ currentWordIndex: 3, currentMorphStep: 1, currentDiagramStep: 1 })
+    yield* TestClock.adjust(1700)
+    expect(yield* clock.state).toMatchObject({ status: "ended", positionMs: 3500, currentWordIndex: 5 })
+    yield* TestClock.adjust("1 hour")
+    expect((yield* clock.state).positionMs).toBe(3500)
+  })
 
-  it.effect("sends every step of the stage once, in order", () =>
-    Effect.gen(function* () {
-      const clock = yield* silent()
-      const steps = yield* clock.stateStream.pipe(
-        Stream.map(({ currentDiagramStep, currentMorphStep, currentWordIndex }) => ({
-          currentWordIndex,
-          currentMorphStep,
-          currentDiagramStep
-        })),
-        Stream.changes,
-        Stream.take(7),
-        Stream.runCollect,
-        Effect.forkChild({ startImmediately: true })
-      )
-      yield* clock.play
-      yield* TestClock.adjust(3500)
-      const seen = yield* Fiber.join(steps)
-      expect(seen.map(({ currentWordIndex }) => currentWordIndex)).toEqual([-1, 0, 1, 2, 3, 4, 5])
-      expect(seen.map(({ currentMorphStep }) => currentMorphStep)).toEqual([0, 0, 0, 0, 1, 1, 1])
-      expect(seen.map(({ currentDiagramStep }) => currentDiagramStep)).toEqual([0, 0, 0, 1, 1, 1, 2])
-    })
-  )
+  test("sends every step of the stage once, in order", function* () {
+    const clock = yield* silent()
+    const steps = yield* clock.stateStream.pipe(
+      Stream.map(({ currentDiagramStep, currentMorphStep, currentWordIndex }) => ({
+        currentWordIndex,
+        currentMorphStep,
+        currentDiagramStep
+      })),
+      Stream.changes,
+      Stream.take(7),
+      Stream.runCollect,
+      Effect.forkChild({ startImmediately: true })
+    )
+    yield* clock.play
+    yield* TestClock.adjust(3500)
+    const seen = yield* Fiber.join(steps)
+    expect(seen.map(({ currentWordIndex }) => currentWordIndex)).toEqual([-1, 0, 1, 2, 3, 4, 5])
+    expect(seen.map(({ currentMorphStep }) => currentMorphStep)).toEqual([0, 0, 0, 0, 1, 1, 1])
+    expect(seen.map(({ currentDiagramStep }) => currentDiagramStep)).toEqual([0, 0, 0, 1, 1, 1, 2])
+  })
 
   it.effect.each([0.75, 1, 1.25, 1.5, 2] as const)("takes its length over its pace at %sx", (pace) =>
     Effect.gen(function* () {
@@ -306,61 +303,53 @@ describe("StageClock", () => {
     })
   )
 
-  it.effect("keeps its place through a pause and a change of pace", () =>
-    Effect.gen(function* () {
-      const clock = yield* silent()
-      yield* clock.play
-      yield* TestClock.adjust(1010)
-      yield* clock.pause
-      expect(yield* clock.state).toMatchObject({ status: "paused", positionMs: 1010 })
-      yield* TestClock.adjust("1 minute")
-      expect((yield* clock.state).positionMs).toBe(1010)
-      yield* clock.setPace(2)
-      yield* clock.play
-      yield* TestClock.adjust(500)
-      yield* clock.setPace(1)
-      expect((yield* clock.state).positionMs).toBe(2010)
-      yield* TestClock.adjust(100)
-      yield* clock.pause
-      expect((yield* clock.state).positionMs).toBe(2110)
-    })
-  )
+  test("keeps its place through a pause and a change of pace", function* () {
+    const clock = yield* silent()
+    yield* clock.play
+    yield* TestClock.adjust(1010)
+    yield* clock.pause
+    expect(yield* clock.state).toMatchObject({ status: "paused", positionMs: 1010 })
+    yield* TestClock.adjust("1 minute")
+    expect((yield* clock.state).positionMs).toBe(1010)
+    yield* clock.setPace(2)
+    yield* clock.play
+    yield* TestClock.adjust(500)
+    yield* clock.setPace(1)
+    expect((yield* clock.state).positionMs).toBe(2010)
+    yield* TestClock.adjust(100)
+    yield* clock.pause
+    expect((yield* clock.state).positionMs).toBe(2110)
+  })
 
-  it.effect("goes on from wherever it's sent", () =>
-    Effect.gen(function* () {
-      const clock = yield* silent()
-      yield* clock.play
-      yield* TestClock.adjust(100)
-      yield* clock.seekToWord(4)
-      expect(yield* clock.state).toMatchObject({ status: "playing", positionMs: 2400, currentWordIndex: 4 })
-      yield* TestClock.adjust(600)
-      expect((yield* clock.state).currentWordIndex).toBe(5)
-      yield* clock.seek(0)
-      yield* TestClock.adjust(50)
-      expect(yield* clock.state).toMatchObject({ positionMs: 50, currentWordIndex: 0, currentMorphStep: 0 })
-      yield* clock.stepForward
-      yield* clock.stepForward
-      expect(yield* clock.state).toMatchObject({ status: "playing", positionMs: 1200 })
-      yield* clock.stepBackward
-      expect((yield* clock.state).positionMs).toBe(600)
-    })
-  )
+  test("goes on from wherever it's sent", function* () {
+    const clock = yield* silent()
+    yield* clock.play
+    yield* TestClock.adjust(100)
+    yield* clock.seekToWord(4)
+    expect(yield* clock.state).toMatchObject({ status: "playing", positionMs: 2400, currentWordIndex: 4 })
+    yield* TestClock.adjust(600)
+    expect((yield* clock.state).currentWordIndex).toBe(5)
+    yield* clock.seek(0)
+    yield* TestClock.adjust(50)
+    expect(yield* clock.state).toMatchObject({ positionMs: 50, currentWordIndex: 0, currentMorphStep: 0 })
+    yield* clock.stepForward
+    yield* clock.stepForward
+    expect(yield* clock.state).toMatchObject({ status: "playing", positionMs: 1200 })
+    yield* clock.stepBackward
+    expect((yield* clock.state).positionMs).toBe(600)
+  })
 
-  it.effect("is at the end as soon as it's played, with less motion", () =>
-    Effect.gen(function* () {
-      const clock = yield* silent({ reducedMotion: true })
-      yield* clock.play
-      expect(yield* clock.state).toMatchObject({ status: "ended", currentWordIndex: 5, currentMorphStep: 1 })
-    })
-  )
+  test("is at the end as soon as it's played, with less motion", function* () {
+    const clock = yield* silent({ reducedMotion: true })
+    yield* clock.play
+    expect(yield* clock.state).toMatchObject({ status: "ended", currentWordIndex: 5, currentMorphStep: 1 })
+  })
 
-  it.effect("stops with its scope", () =>
-    Effect.gen(function* () {
-      const clock = yield* Effect.scoped(Effect.tap(silent(), ({ play }) => play))
-      yield* TestClock.adjust(2000)
-      expect((yield* clock.state).positionMs).toBe(0)
-    })
-  )
+  test("stops with its scope", function* () {
+    const clock = yield* Effect.scoped(Effect.tap(silent(), ({ play }) => play))
+    yield* TestClock.adjust(2000)
+    expect((yield* clock.state).positionMs).toBe(0)
+  })
 
   /** A voice whose place in the recording a test moves by hand. */
   const voice = (fails = false) => {
@@ -378,26 +367,24 @@ describe("StageClock", () => {
     return { heard, layer }
   }
 
-  it.effect("goes by the voice, so a voice that stalls holds the words back", () =>
-    Effect.gen(function* () {
-      const { heard, layer } = voice()
-      const clock = yield* makeStageClock({ timeline, track }).pipe(Effect.provide(layer))
-      yield* clock.play
-      yield* TestClock.adjust("10 seconds")
-      expect(yield* clock.state).toMatchObject({ status: "playing", currentWordIndex: 0 })
-      heard.ms = 1850
-      yield* TestClock.adjust(50)
-      expect(yield* clock.state).toMatchObject({ positionMs: 1850, currentWordIndex: 3, currentMorphStep: 1 })
-      yield* clock.setPace(1.5)
-      yield* clock.setMuted(true)
-      yield* clock.seek(600)
-      expect(heard.did.slice(-3)).toEqual(["rate 1.5", "muted true", "seek 600"])
-      heard.ms = 3500
-      yield* TestClock.adjust(50)
-      expect((yield* clock.state).status).toBe("ended")
-      expect(heard.did.at(-1)).toBe("pause")
-    })
-  )
+  test("goes by the voice, so a voice that stalls holds the words back", function* () {
+    const { heard, layer } = voice()
+    const clock = yield* makeStageClock({ timeline, track }).pipe(Effect.provide(layer))
+    yield* clock.play
+    yield* TestClock.adjust("10 seconds")
+    expect(yield* clock.state).toMatchObject({ status: "playing", currentWordIndex: 0 })
+    heard.ms = 1850
+    yield* TestClock.adjust(50)
+    expect(yield* clock.state).toMatchObject({ positionMs: 1850, currentWordIndex: 3, currentMorphStep: 1 })
+    yield* clock.setPace(1.5)
+    yield* clock.setMuted(true)
+    yield* clock.seek(600)
+    expect(heard.did.slice(-3)).toEqual(["rate 1.5", "muted true", "seek 600"])
+    heard.ms = 3500
+    yield* TestClock.adjust(50)
+    expect((yield* clock.state).status).toBe("ended")
+    expect(heard.did.at(-1)).toBe("pause")
+  })
 
   it("can have a tick for a voice, at each word's own time", () => {
     const { audioBase64 = "", durationMs } = metronomeTrack(timeline, "k")
@@ -408,12 +395,10 @@ describe("StageClock", () => {
     expect(words.some(({ startMs }) => loud(startMs + 300))).toBe(false)
   })
 
-  it.effect("goes on in silence when the device won't play the voice", () =>
-    Effect.gen(function* () {
-      const clock = yield* makeStageClock({ timeline, track }).pipe(Effect.provide(voice(true).layer))
-      yield* clock.play
-      yield* TestClock.adjust(1800)
-      expect(yield* clock.state).toMatchObject({ status: "playing", currentWordIndex: 3 })
-    })
-  )
+  test("goes on in silence when the device won't play the voice", function* () {
+    const clock = yield* makeStageClock({ timeline, track }).pipe(Effect.provide(voice(true).layer))
+    yield* clock.play
+    yield* TestClock.adjust(1800)
+    expect(yield* clock.state).toMatchObject({ status: "playing", currentWordIndex: 3 })
+  })
 })

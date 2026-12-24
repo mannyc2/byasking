@@ -12,6 +12,8 @@ export const learner = sqliteTable(
   {
     id: integer("id").primaryKey(),
     learnerId: text("learner_id").notNull(),
+    /** What the tutor calls them. Null until they say. */
+    name: text("name"),
     timeZone: text("time_zone").notNull().default("UTC"),
     projectionVersion: integer("projection_version").notNull().default(0),
     /** Off until the learner asks for them. */

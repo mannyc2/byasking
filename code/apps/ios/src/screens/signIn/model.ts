@@ -6,7 +6,7 @@
 import { minimumAges } from "@tutor/ui/account/logic"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import { DeviceGrant, DevicePoll, LinkOutcome, TokenProblem } from "../../services/signIn.ts"
+import { LinkOutcome, TokenProblem } from "../../services/signIn.ts"
 
 export const Step = Schema.Literals(["age", "email", "check", "device", "token"])
 export type Step = typeof Step.Type
@@ -33,14 +33,6 @@ export const Age = Schema.Union([
   Schema.TaggedStruct("Blocked", {})
 ])
 
-/** The code shown for another device to approve. */
-export const Device = Schema.Struct({
-  grant: Schema.NullOr(DeviceGrant),
-  state: Schema.Literals(["Starting", "Waiting", "Approved", "Expired", "Failed"]),
-  copied: Schema.Boolean
-})
-export type Device = typeof Device.Type
-
 export const SignInModel = Schema.Struct({
   step: Step,
   birth: Schema.String,
@@ -50,7 +42,6 @@ export const SignInModel = Schema.Struct({
   email: Schema.String,
   link: Link,
   waiting: Waiting,
-  device: Device,
   token: Schema.Redacted(Schema.String),
   /** Why the pasted token wasn't taken, or `null`. */
   tokenProblem: Schema.NullOr(TokenProblem),
@@ -69,11 +60,6 @@ export const SignInMessage = UiSchema.TaggedEnum({
   PressedResend: {},
   PressedChangeEmail: {},
   PressedDevice: {},
-  DeviceStarted: { grant: DeviceGrant },
-  DeviceRefused: {},
-  Polled: { poll: DevicePoll },
-  PressedShare: {},
-  PressedRestart: {},
   PressedToken: {},
   TypedToken: { token: Schema.Redacted(Schema.String) },
   PressedUseToken: {},
@@ -93,6 +79,3 @@ export const tokenWords: Record<TokenProblem, string> = {
   refused: "The tutor didn't accept that token. It may have been revoked.",
   offline: "The tutor can't be reached. Check your connection and try again."
 }
-
-/** "tutor.byasking.com/device", from where the server says to go. */
-export const shortAddress = (uri: string) => uri.replace(/^https?:\/\//, "").replace(/\/$/, "")

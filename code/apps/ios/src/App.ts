@@ -17,10 +17,10 @@ import { AppearanceLive, RestoreLook } from "./services/appearance.ts"
 import { Auth, AuthState, Network, networkChanges } from "./services/auth.ts"
 import { PlayHaptic } from "./services/haptics.ts"
 import { FlushOutbox, Outbox } from "./services/outbox.ts"
-import { GetDueReviews, ReadsLive } from "./services/queries.ts"
 import { OfflineBanner } from "./shell/Banner.ts"
 import { drawScreen } from "./shell/screens.ts"
 import { TabBar } from "./shell/TabBar.ts"
+import { GetDueReviews, ReadsLive } from "@tutor/client/reads"
 
 export const AppMessage = UiSchema.TaggedEnum({
   Navigated: { navigation: RouterStack.Navigation(IosRoute) },

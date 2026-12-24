@@ -1,5 +1,5 @@
 import { Row, ScreenReaderOnly, Span, Stack, Text } from "@tutor/design-system/web"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit } from "../core/define.ts"
 
 const rows = [
   { course: "Plato's Meno", due: 2 },
@@ -10,15 +10,12 @@ export const screenReaderOnlyExhibit = defineExhibit({
   id: "screen-reader-only",
   title: "ScreenReaderOnly",
   group: "Primitives",
-  kind: "primitive",
   summary: "Words a screen reader needs where the layout alone tells everyone else. On iOS a label does this.",
   code: ['Span(h).children("2", ScreenReaderOnly(h).children(" reviews due in"))'],
-  variants: [],
-  states: [
-    { id: "seen", label: "As seen", description: "A number beside a course. Its column says the rest." },
-    { id: "heard", label: "As heard", description: "The same row with the hidden words drawn in." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone"],
+  states: {
+    seen: ["As seen", "A number beside a course. Its column says the rest."],
+    heard: ["As heard", "The same row with the hidden words drawn in."]
+  },
   defaultViewport: "phone",
   renderWeb: (h, ctx) =>
     Stack(h, { gap: 2 }).children(

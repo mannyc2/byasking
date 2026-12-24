@@ -11,7 +11,7 @@ import {
   TextField,
   Time
 } from "@tutor/design-system/tui"
-import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.tui.ts"
+import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.view.ts"
 import { revokeButton, revokedWords } from "../connected-agents/connected-agents.logic.ts"
 import { DataList } from "../data-list/data-list.tui.ts"
 import { Section } from "../page/page.tui.ts"
@@ -24,6 +24,7 @@ import {
   tokensForm,
   type TokensOptions
 } from "./tokens.logic.ts"
+import { tuiKit } from "../kit/kit.tui.ts"
 
 const Make = <M>(h: OpenTui.Tags<M>, o: TokensOptions<M>) => {
   const once = shownOnce(o)
@@ -71,5 +72,5 @@ export const Tokens = <M>(h: OpenTui.Tags<M>, o: TokensOptions<M>) =>
           o.tokens.map((token) => tokenRow(h, o, token))
         )
       ),
-    ConfirmDialog(h, revokeToken(o))
+    ConfirmDialog(tuiKit(h), revokeToken(o))
   )

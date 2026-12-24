@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "prepare": "effect-tsgo patch --no-typescript --oxlint",
+    "dev": "pnpm --parallel --filter @tutor/e2e --filter @tutor/web dev",
     "typecheck": "turbo run typecheck && tsc -p scripts",
     "test": "turbo run test && vitest run scripts/",
     "lint": "pnpm run lint:arch && pnpm run lint:oxlint",

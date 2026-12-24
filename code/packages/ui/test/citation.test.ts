@@ -1,23 +1,14 @@
 import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
-import { Route, Router, UiSchema } from "effect/ui"
+import { Schema } from "effect"
+import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { Locator, Play } from "effect/ui/testing"
 import { citation, type CitationOptions, NOT_SHARED } from "../src/logic.ts"
 import * as native from "../src/native.ts"
 import * as web from "../src/web.ts"
-
-/** An iPhone, with a router for the links to find. */
-const onPhone = Effect.provide(
-  Layer.mergeAll(
-    TestHost.layer(),
-    TestDevice.layer("ios"),
-    Router.memory({ routes: Route.union({ Any: Route.make("/*") }) })
-  )
-)
+import { button, itOnPhone, itOnWeb, named } from "./support/hosts.ts"
 
 const Toggled = UiSchema.TaggedEnum({ Toggled: { open: Schema.Boolean } })
 type Toggled = typeof Toggled.Type
@@ -61,47 +52,36 @@ describe("Citation on the web", () => {
     view: (h, open) => h.p.children("Recollection ", web.Citation(h, options(open, h.props.shared)))
   })
 
-  it.effect("opens on a press with the passage, a way to read on, and Close", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebPage, { shared: true })
-      yield* play.click(HtmlLocator.role("button", { name: "86b" }))
-      yield* play.expect(Locator.text(passage)).toExist()
-      yield* play.expect(HtmlLocator.role("link", { name: "Read on from 86b" })).toExist()
-      // Opened by a press, so it waits to be closed: a finger has no mouse to move away.
-      yield* play.click(HtmlLocator.role("button", { name: "Close" }))
-      expect(play.root.model()).toBe(false)
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("opens on a press with the passage, a way to read on, and Close", function* () {
+    const play = yield* HtmlPlay.make(WebPage, { shared: true })
+    yield* play.click(button("86b"))
+    yield* play.expect(Locator.text(passage)).toExist()
+    yield* play.expect(HtmlLocator.role("link", { name: "Read on from 86b" })).toExist()
+    // Opened by a press, so it waits to be closed: a finger has no mouse to move away.
+    yield* play.click(button("Close"))
+    expect(play.root.model()).toBe(false)
+  })
 
-  it.effect("says why there's no text when the source isn't shared", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebPage, { shared: false })
-      yield* play.click(HtmlLocator.role("button", { name: "86b" }))
-      yield* play.expect(Locator.text(NOT_SHARED)).toExist()
-      yield* play.expect(Locator.text(passage)).toHaveCount(0)
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("says why there's no text when the source isn't shared", function* () {
+    const play = yield* HtmlPlay.make(WebPage, { shared: false })
+    yield* play.click(button("86b"))
+    yield* play.expect(Locator.text(NOT_SHARED)).toExist()
+    yield* play.expect(Locator.text(passage)).toHaveCount(0)
+  })
 })
 
 describe("Citation on iOS", () => {
-  const named = (name: string) =>
-    Locator.make(`view named ${name}`, (root) =>
-      Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
+  itOnPhone("opens as a sheet with the passage", function* () {
+    const play = yield* Play.make(
+      Native.component(page).make({
+        init: () => false,
+        update: (_, { open }) => open,
+        view: (h, open) => h.view.children(native.Citation(h, options(open, h.props.shared)))
+      }),
+      { shared: true }
     )
-
-  it.effect("opens as a sheet with the passage", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(
-        Native.component(page).make({
-          init: () => false,
-          update: (_, { open }) => open,
-          view: (h, open) => h.view.children(native.Citation(h, options(open, h.props.shared)))
-        }),
-        { shared: true }
-      )
-      yield* play.fire(named("86b"), "press", { x: 0, y: 0 })
-      yield* play.expect(Locator.text("Meno 86b")).toExist()
-      yield* play.expect(Locator.text(passage)).toExist()
-    }).pipe(Effect.scoped, onPhone)
-  )
+    yield* play.fire(named("86b"), "press", { x: 0, y: 0 })
+    yield* play.expect(Locator.text("Meno 86b")).toExist()
+    yield* play.expect(Locator.text(passage)).toExist()
+  })
 })

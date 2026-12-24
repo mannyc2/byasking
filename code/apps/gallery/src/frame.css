@@ -11,9 +11,6 @@
   --d-reveal: 0ms;
   --d-scene: 0ms;
 }
-.g-frame[data-motion="reduce"] .c-live-dot {
-  animation: none;
-}
 .g-frame[data-parts] [data-part] {
   outline: 1px dashed var(--n-focus);
   outline-offset: 2px;

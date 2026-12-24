@@ -3,6 +3,7 @@ export {
   Box,
   box,
   type Decorator,
+  decorator,
   Divider,
   type El,
   type ElWithChildren,

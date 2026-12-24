@@ -29,7 +29,7 @@ const Link = OpenTui.component({
   props: Schema.Struct({
     label: Schema.String,
     href: Schema.String,
-    look: Schema.Literals(["text", "primary", "plain", "bare"]),
+    look: Schema.Literals(["text", "primary", "soft", "plain", "bare"]),
     current: Schema.Boolean,
     glyph: Schema.String,
     shortcut: Schema.String,
@@ -39,7 +39,9 @@ const Link = OpenTui.component({
   message: Followed
 }).make({
   init: () => null,
-  update: { Followed: ($) => $.run(FollowLink.make({ href: $.props.href }).pipe(Command.asNoop)) },
+  update: {
+    Followed: ($) => $.run(FollowLink.make({ href: $.props.href }).pipe(Command.asNoop))
+  },
   view: (h) => {
     const { current, focused, glyph, href, label, look, shortcut } = h.props
     const button = look === "text" ? undefined : emphasisLook[look]
@@ -102,19 +104,30 @@ export const NavLink = <M>(h: OpenTui.Tags<M>, o: TerminalNavLinkOptions) =>
 
 const Boxed = OpenTui.component({
   name: "LinkBox",
-  props: Schema.Struct({ label: Schema.String, href: Schema.String, focused: Schema.Boolean }),
+  props: Schema.Struct({
+    label: Schema.String,
+    href: Schema.String,
+    focused: Schema.Boolean
+  }),
   model: Schema.Null,
   message: Followed,
   slots: ["content"]
 }).make({
   init: () => null,
-  update: { Followed: ($) => $.run(FollowLink.make({ href: $.props.href }).pipe(Command.asNoop)) },
+  update: {
+    Followed: ($) => $.run(FollowLink.make({ href: $.props.href }).pipe(Command.asNoop))
+  },
   view: (h) =>
     pressable(h, Followed.Followed(), ink.key)
       .attr("href", h.props.href)
       .attr("aria-label", h.props.label)
       .focused(h.props.focused)
-      .style({ ...focusEdges("transparent"), flexDirection: "column", flexShrink: 1, flexGrow: 1 })
+      .style({
+        ...focusEdges("transparent"),
+        flexDirection: "column",
+        flexShrink: 1,
+        flexGrow: 1
+      })
       .children(h.slots.content)
 })
 

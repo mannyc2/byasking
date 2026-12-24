@@ -12,6 +12,8 @@ export const steerWords: Record<Steer, string> = {
   tell: "Just tell me"
 }
 
+const icons = { harder: "rise", easier: "down", tell: "note" } as const
+
 export const SteerEvent = UiSchema.TaggedEnum({
   ToggledSteer: { open: Schema.Boolean },
   /** The menu is done once something is picked, so close it too. The tutor's next caption answers it. */
@@ -30,7 +32,12 @@ export const steerMenu = <M>({ key, onEmit, open }: SteerMenuOptions<M>): MenuOp
   key,
   label: "Steer the tutor",
   open,
-  items: Steer.literals.map((value) => ({ value, label: steerWords[value] })),
+  trigger: { icon: "steer", emphasis: "bare" },
+  items: Steer.literals.map((value) => ({
+    value,
+    label: steerWords[value],
+    icon: icons[value]
+  })),
   onToggle: (next) => onEmit(SteerEvent.ToggledSteer({ open: next })),
   onPick: (steer) => onEmit(SteerEvent.PickedSteer({ steer }))
 })

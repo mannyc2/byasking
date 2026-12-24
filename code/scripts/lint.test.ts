@@ -134,6 +134,23 @@ describe("repo lint", () => {
     expect(rules("apps/web/src/a.ts", "@tutor/web", "h.p(`${done}/${total}`)")).toEqual(["separator"])
   })
 
+  it("fails a small line over a heading, however it's drawn, and leaves the ones under it alone", () => {
+    const found = (children: string) => rules("packages/ui/src/a.web.ts", "@tutor/ui", `Stack(h).children(${children})`)
+    const small = `Text(h, { role: "small" }).children(course)`
+    const heading = `Heading(h, 2).class("x").children(title)`
+    expect(found(`${small}, ${heading}`)).toEqual(["no-eyebrow"])
+    expect(found(`Span(h, { tone: "muted" }).class("y").children(course), ${heading}`)).toEqual(["no-eyebrow"])
+    expect(found(`course !== title && ${small}, ${heading}`)).toEqual(["no-eyebrow"])
+    expect(found(`[${small}, open ? ${heading} : undefined]`)).toEqual(["no-eyebrow"])
+    expect(found(`Heading(h, 3, { role: "small" }).children(course), ${heading}`)).toEqual(["no-eyebrow"])
+    expect(found(`${heading}, ${small}`)).toEqual([])
+    expect(found(`Text(h).children(paragraph), ${heading}`)).toEqual([])
+    expect(found(`NavLink(h, { label: "Courses", size: "small" }), ${heading}`)).toEqual([])
+    expect(found(`${small}, // lint-allow no-eyebrow: a reason\n${heading}`)).toEqual([])
+    expect(rules("packages/ui/src/a.logic.ts", "@tutor/ui", "const o = { eyebrow: course }")).toEqual(["no-eyebrow"])
+    expect(rules("packages/ui/src/a.web.ts", "@tutor/ui", `h.p.class("c-hero-kicker")`)).toEqual(["no-eyebrow"])
+  })
+
   it("passes on the repo as it stands", () => {
     expect(lintRepo(new URL("..", import.meta.url).pathname)).toEqual([])
   })

@@ -13,6 +13,7 @@ export interface TerminalPressableOptions<M> extends PressableOptions<M> {
 export const emphasisLook = {
   primary: { bg: color.action, fg: color.onAction, key: color.onAction, fill: undefined },
   danger: { bg: color.danger, fg: color.onDanger, key: color.onDanger, fill: undefined },
+  soft: { bg: ink.key, fg: color.action, key: color.textMuted, fill: ink.bar },
   plain: { bg: ink.key, fg: color.text, key: color.textMuted, fill: ink.bar },
   bare: { bg: "transparent", fg: color.textQuiet, key: color.textMuted, fill: ink.key }
 } as const satisfies Record<

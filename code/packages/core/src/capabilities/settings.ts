@@ -1,6 +1,6 @@
 import { Context, type Effect, Layer, Schema } from "effect"
 import { defineContract, modelText, NoInput } from "@tutor/capability"
-import type { TextRejected } from "@tutor/domain"
+import { Name, type TextRejected } from "@tutor/domain"
 import { Declared } from "../declared.ts"
 
 export const ThemeChoice = Schema.Literals(["light", "dark", "system"])
@@ -25,6 +25,8 @@ export const DEFAULT_NUDGE_TIME = "08:30"
 
 /** Everything the learner set about themselves, kept in their own store. */
 export const LearnerPreferences = Schema.Struct({
+  /** What the tutor calls them. Null until they say. */
+  name: Schema.NullOr(Name),
   /** An IANA time zone. It decides what "today" is for reviews and levels. */
   timeZone: Schema.String,
   /** Review reminders by email, on days reviews are due. Off until the learner turns them on. */
@@ -37,6 +39,8 @@ export type LearnerPreferences = typeof LearnerPreferences.Type
 
 /** Only what the learner changed. */
 export const UpdateSettings = Schema.Struct({
+  /** Null takes the name away. Left out, it stays: an `undefined` would go over the wire as null, so none is taken. */
+  name: Schema.optionalKey(Schema.NullOr(Name)),
   timeZone: Schema.optional(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
   nudgesEnabled: Schema.optional(Schema.Boolean),
   nudgeTime: Schema.optional(NudgeTime),
@@ -62,19 +66,29 @@ export class SettingsStore extends Context.Service<
   }
 >()("@tutor/core/capabilities/settings/SettingsStore") {}
 
-/** The patch's appearance laid over the current one. */
-export const mergeAppearance = (current: Appearance, patch: UpdateSettings["appearance"]): Appearance => ({
-  theme: patch?.theme ?? current.theme,
-  motion: patch?.motion ?? current.motion,
-  pace: patch?.pace === undefined ? current.pace : patch.pace
-})
+/** What the learner changed, laid over what they had. */
+export const patchPreferences = (current: LearnerPreferences, patch: UpdateSettings): LearnerPreferences => {
+  const { motion, pace, theme } = patch.appearance ?? {}
+  return {
+    name: patch.name === undefined ? current.name : patch.name,
+    timeZone: patch.timeZone ?? current.timeZone,
+    nudgesEnabled: patch.nudgesEnabled ?? current.nudgesEnabled,
+    nudgeTime: patch.nudgeTime ?? current.nudgeTime,
+    appearance: {
+      theme: theme ?? current.appearance.theme,
+      motion: motion ?? current.appearance.motion,
+      pace: pace === undefined ? current.appearance.pace : pace
+    }
+  }
+}
 
-const describe = ({ nudgeTime, nudgesEnabled, timeZone }: LearnerPreferences) =>
-  `Time zone ${timeZone}. Review reminders ${nudgesEnabled ? `on, at ${nudgeTime}` : "off"}.`
+const describe = ({ name, nudgeTime, nudgesEnabled, timeZone }: LearnerPreferences) =>
+  `${name === null ? "" : `They go by ${name}. `}Time zone ${timeZone}. ` +
+  `Review reminders ${nudgesEnabled ? `on, at ${nudgeTime}` : "off"}.`
 
 export const getSettings = defineContract("get_settings", {
   description:
-    "The learner's settings: their time zone, which decides what today is for reviews and levels, whether review " +
+    "The learner's settings: what to call them, their time zone, which decides what today is for reviews and levels, whether review " +
     "reminders go out and when, and how the tutor's pages look.",
   scope: "tutor:read",
   input: NoInput,
@@ -82,11 +96,11 @@ export const getSettings = defineContract("get_settings", {
   errors: [],
   annotations: { title: "Get settings", readOnly: true, idempotent: true },
   dependencies: [SettingsStore],
+  http: { method: "GET", path: "/api/settings" },
   mcp: { exposed: true, toModelOutput: (settings) => modelText(describe(settings)) }
 })
 
-// The web app sends PATCH /api/settings, which the API Worker's settings routes answer with this contract. A contract's
-// own route can only be a GET or a POST, so it has none, and only the learner's own pages reach it.
+/** For the learner's own pages, so it is no MCP tool. */
 export const updateSettings = defineContract("update_settings", {
   description:
     "Change the learner's settings. Send only what changes. A time zone is an IANA name such as Europe/Paris.",
@@ -95,7 +109,8 @@ export const updateSettings = defineContract("update_settings", {
   output: LearnerPreferences,
   errors: [Declared.TextRejected],
   annotations: { title: "Change settings", readOnly: false, destructive: false, idempotent: true },
-  dependencies: [SettingsStore]
+  dependencies: [SettingsStore],
+  http: { method: "PATCH", path: "/api/settings" }
 })
 
 export const Settings = Layer.mergeAll(

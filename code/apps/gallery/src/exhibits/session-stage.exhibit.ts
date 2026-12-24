@@ -16,7 +16,7 @@ import {
 import { type AnswerBarOptions, asLabel, type StatedGuessOptions, type StepDotsOptions } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { AnswerBar, Caption, StatedGuess, StepDots } from "@tutor/ui/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import {
   beatByState,
   beatIndexOf,
@@ -31,37 +31,37 @@ import {
 import { SessionTerminal } from "./session-stage.terminal.ts"
 
 /** The scene at one beat: everything a surface needs to draw it. */
-const sceneAt = <M>(ctx: RenderContext<M>) => {
+const sceneAt = (ctx: Ctx) => {
   const step = beatIndexOf(ctx.state)
   const beat = beatByState(ctx.state)
-  const reading = toReading(variantValue(ctx.variants, "reading", "half"))
-  const picked = PREMISES.find(({ id }) => id === variantValue(ctx.variants, "picked", "none"))
+  const reading = toReading(ctx.variants["reading"] ?? "half")
+  const picked = PREMISES.find(({ id }) => id === (ctx.variants["picked"] ?? "none"))
   const answering = step === SESSION_BEATS.length - 1
   const focusing = step > 0 && !answering
   const conclusion = reading === "half" ? beat.conclusion : undefined
-  const pick = (id: string) => ctx.onSync({ variants: { ...ctx.variants, picked: id } })
-  const guess: StatedGuessOptions<M> = {
+  const pick = (id: string) => ctx.pick("picked", id)
+  const guess: StatedGuessOptions<Sync> = {
     // With the state in it, so another step starts with a fresh guess and not the last one's Undo.
     key: `guess:${ctx.instance}:${ctx.state}`,
     lead: "I read your example as",
     value: reading,
     readings: READINGS,
-    onChange: (value) => ctx.onSync({ variants: { ...ctx.variants, reading: value } })
+    onChange: (value) => ctx.pick("reading", value)
   }
-  const dots: StepDotsOptions<M> = {
+  const dots: StepDotsOptions<Sync> = {
     label: "Steps of this scene",
     count: SESSION_BEATS.length,
     current: step,
-    onStep: (index) => ctx.onSync({ state: SESSION_BEATS[index]?.id ?? "beat-1" })
+    onStep: (index) => ctx.to(SESSION_BEATS[index]?.id ?? "beat-1")
   }
-  const answer: AnswerBarOptions<M> = {
-    key: `answer:${ctx.instance}`,
+  const answer: AnswerBarOptions<Sync> = {
+    key: ctx.key("answer"),
     label: "Your answer",
     placeholder: answering ? "Press a premise, or type your answer" : "Ask the tutor",
     value: "",
     selection: picked === undefined ? undefined : { text: picked.label, onClear: pick("none") },
-    onUpdate: () => ctx.onSync({}),
-    onSubmit: ctx.onSync({})
+    onUpdate: () => ctx.stay,
+    onSubmit: ctx.stay
   }
   return {
     beat,
@@ -104,20 +104,9 @@ export const sessionStageExhibit = defineExhibit({
       defaultValue: "half",
       options: READINGS.map(({ value, words }) => ({ value, label: asLabel(words) }))
     },
-    {
-      key: "picked",
-      label: "Picked premise",
-      defaultValue: "none",
-      options: [
-        { value: "none", label: "None" },
-        { value: "p1", label: "Premise 1" },
-        { value: "p2", label: "Premise 2" },
-        { value: "p3", label: "Premise 3" }
-      ]
-    }
+    axis("picked", "Picked premise", { none: "None", p1: "Premise 1", p2: "Premise 2", p3: "Premise 3" })
   ],
   states: SESSION_BEATS.map((beat) => ({ id: beat.id, label: beat.label, description: beat.summary })),
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const { answer, beat, conclusion, dots, example, guess, place, premises } = sceneAt(ctx)

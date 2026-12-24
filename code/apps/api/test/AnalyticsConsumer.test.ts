@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { AnalyticsSinkError } from "@tutor/core"
 import { analyticsSinkR2, AnalyticsConsumer, FactFiles } from "../src/queues/analytics.ts"
-import { CryptoTest } from "./support/harness.ts"
+import { CryptoLive } from "../src/testing/bindings.ts"
 import { batchOf } from "./support/queue.ts"
 
 const fact = (n: number, day = "2026-12-18", fields: Record<string, unknown> = {}) => ({
@@ -17,7 +17,7 @@ const fact = (n: number, day = "2026-12-18", fields: Record<string, unknown> = {
 const setup = (fail = false) => {
   const files = new Map<string, string>()
   const layer = analyticsSinkR2.pipe(
-    Layer.provide(CryptoTest),
+    Layer.provide(CryptoLive),
     Layer.provide(
       Layer.succeed(FactFiles, {
         put: (path, contents) =>

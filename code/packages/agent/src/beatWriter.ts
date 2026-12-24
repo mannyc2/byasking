@@ -5,7 +5,7 @@
  */
 import { Cause, Context, Duration, Effect, Layer, Option } from "effect"
 import { type AiError, LanguageModel } from "effect/ai"
-import { HostedBeat } from "./beat.ts"
+import { HostedBeat } from "@tutor/core/hosted/beat"
 import { beatProblems } from "./beatRules.ts"
 import { BeatRejected } from "./errors.ts"
 import { metered, UsageMeter } from "./usage.ts"

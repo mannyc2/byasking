@@ -4,6 +4,7 @@ import type {
   Choice,
   CommandOptions,
   DialogOptions,
+  IconName,
   PressableOptions
 } from "@tutor/design-system/options"
 import { Schema } from "effect"
@@ -59,13 +60,14 @@ export interface ShareCourseOptions<M> {
 }
 
 export const visibilityChoices: ReadonlyArray<Choice<Visibility>> = [
-  { value: "private", label: visibilityWords.private, detail: "Only you" },
+  { value: "private", label: visibilityWords.private, detail: "Only you", icon: "lock" },
   {
     value: "link",
     label: visibilityWords.link,
-    detail: "Anyone with the link can learn from it. It isn't listed."
+    detail: "Anyone with the link can learn from it. It isn't listed.",
+    icon: "link"
   },
-  { value: "public", label: visibilityWords.public, detail: "Listed in Browse after a check" }
+  { value: "public", label: visibilityWords.public, detail: "Listed in Browse after a check", icon: "globe" }
 ]
 
 /** What's picked. Everything on the way to public counts as public. */
@@ -83,6 +85,10 @@ export const shareWords = (state: ShareCourseState): string | undefined =>
     Checking: () => "It's being checked. Until it's listed, only people with the link can open it.",
     Rejected: ({ reason }) => `It wasn't listed. ${reason}`
   })
+
+/** What leads those words. */
+export const shareIcon = (state: ShareCourseState): IconName =>
+  ShareCourseState.is("Rejected")(state) ? "notice" : ShareCourseState.is("Public")(state) ? "check" : "clock"
 
 const named = (titles: ReadonlyArray<string>): string =>
   titles.length < 2 ? titles.join("") : `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`

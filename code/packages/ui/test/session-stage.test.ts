@@ -1,45 +1,15 @@
-import { Native } from "@effect/ui-native"
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Level } from "@tutor/domain"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
-import { Route, Router, UiSchema, type View } from "effect/ui"
-import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { DateTime, Effect, Option, Schema } from "effect"
+import { HtmlLocator } from "effect/ui/html/testing"
+import { Locator } from "effect/ui/testing"
 import * as logic from "../src/session-stage.logic.ts"
 import * as native from "../src/session-stage.native.ts"
 import * as web from "../src/session-stage.web.ts"
-
-const now = DateTime.makeZonedUnsafe("2026-12-19T10:20:00Z", { timeZone: "Europe/Athens" })
+import { type Sent, button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
+import { argument, beat, choiceOptions, code, everyState, now, shellOptions } from "./support/lesson.ts"
 
 /* ---- a lesson ---- */
-
-const argument: logic.ArgumentMapScene = {
-  _tag: "ArgumentMap",
-  label: "Meno's argument",
-  layout: "converging",
-  premises: [
-    { id: "p1", text: "You either know it or you do not.", madeBy: "source" },
-    { id: "p2", text: "If you know it, you need not inquire.", madeBy: "source", signal: { link: "link1" } },
-    { id: "p3", text: "He leaves out half knowing.", madeBy: "tutor", name: "this reading" }
-  ],
-  conclusion: { id: "end", text: "So inquiry is impossible.", madeBy: "source" },
-  additions: [
-    {
-      under: "p1",
-      part: { id: "mine", text: "The word on the tip of my tongue.", madeBy: "learner", signal: { link: "link2" } }
-    }
-  ]
-}
-
-const code: logic.CodeWalkScene = {
-  _tag: "CodeWalk",
-  label: "When a review comes next",
-  firstLine: 12,
-  lines: ["const next = () => {", "  return strength * 2", "}"].map((text) => ({ tokens: [{ kind: "plain", text }] })),
-  note: { line: 13, part: { id: "note", text: "This doubles the wait.", madeBy: "tutor" } }
-}
 
 const artifact: logic.ArtifactBlocks = {
   _tag: "ArtifactBlocks",
@@ -83,120 +53,19 @@ const artifact: logic.ArtifactBlocks = {
   ]
 }
 
-const beat: logic.Beat = {
-  id: "beat-1",
-  says: ["One two ", { text: "three", signal: { link: "link1" } }, " four."],
-  scene: argument,
-  cues: [
-    { _tag: "Mark", word: 4, part: "p2", signal: null },
-    { _tag: "Mark", word: 3, part: "p1", signal: { link: "link1" } },
-    { _tag: "Show", word: 2, part: "mine" }
-  ],
-  ask: { _tag: "Words", says: ["Which one?"] }
-}
-
-/* ---- a page that says what it was last told ---- */
-
-const Said = UiSchema.TaggedEnum({ Said: { what: Schema.String } })
-type Said = typeof Said.Type
-const say = (what: string): Said => Said.Said({ what })
-
-const page = { name: "Page", model: Schema.String, message: Said }
-
-const onWeb = (draw: (h: Html.H<Said>) => View.Content<Said, never>) =>
-  HtmlPlay.make(
-    Html.component(page).make({
-      init: () => "nothing yet",
-      update: (_, { what }) => what,
-      view: (h, said) => h.div.children(draw(h), h.p.children(`Said: ${said}`))
-    }),
-    {}
-  )
-
-const onPhone = (draw: (h: Native.Tags<Said>) => Native.NoTextInput<Said, Router.Router>) =>
-  Play.make(
-    Native.component(page).make({
-      init: () => "nothing yet",
-      update: (_, { what }) => what,
-      view: (h, said) => h.view.children(draw(h), h.text.children(`Said: ${said}`))
-    }),
-    {}
-  )
-
-const said = (what: string) => Locator.text(`Said: ${what}`)
-const button = (name: string) => HtmlLocator.role("button", { name })
-/** On iOS a name is a prop, which no locator for attributes sees. */
-const iosNamed = (name: string) =>
-  Locator.make(`view named ${name}`, (root) =>
-    Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-  )
-const touch = { x: 0, y: 0 }
-
-const inBrowser = Effect.provide(TestHost.layer())
-const PageRoute = Route.union({ Home: Route.make("/"), NotFound: Route.make("/*") })
-const onDevice = Effect.provide(
-  Layer.merge(Router.memory({ routes: PageRoute, url: "/" }), TestDevice.layer("ios")).pipe(
-    Layer.provideMerge(TestHost.layer())
-  )
-)
-
-const mapOptions = (o: Partial<logic.ArgumentMapOptions<Said>> = {}): logic.ArgumentMapOptions<Said> => ({
+const mapOptions = (o: Partial<logic.ArgumentMapOptions<Sent>> = {}): logic.ArgumentMapOptions<Sent> => ({
   key: "map",
   scene: argument,
   state: "answering",
-  onPress: (part) => say(`pressed ${part}`),
-  menu: { open: null, onToggle: (part) => say(`menu ${part}`), onPick: (part, action) => say(`${action} ${part}`) },
+  onPress: (part) => send(`pressed ${part}`),
+  menu: { open: null, onToggle: (part) => send(`menu ${part}`), onPick: (part, action) => send(`${action} ${part}`) },
   ...o
 })
-
-const shellOptions = (
-  state: logic.SessionState<Said>,
-  o: Partial<logic.SessionShellOptions<Said>> = {}
-): logic.SessionShellOptions<Said> => ({
-  layout: "desktop",
-  state,
-  agent: "claude_code",
-  bar: {
-    title: "Meno's paradox",
-    steer: { key: "steer", open: false, onEmit: ({ _tag }) => say(_tag) },
-    onEnd: say("ended")
-  },
-  label: argument.label,
-  beat,
-  steps: { count: 5, current: 1, onStep: (index) => say(`step ${index}`) },
-  answer: {
-    key: "answer",
-    label: "Your answer",
-    placeholder: "Type your answer",
-    value: "The first",
-    onUpdate: say,
-    onSubmit: say("sent")
-  },
-  keys: [{ key: " ", label: "Pause" }],
-  ...o
-})
-
-const everyState: ReadonlyArray<logic.SessionState<Said>> = [
-  { _tag: "Starting" },
-  { _tag: "Playing" },
-  { _tag: "AwaitingAnswer" },
-  { _tag: "AwaitingTutor", wait: "lost", action: { does: "retry", onPress: say("retried") } },
-  { _tag: "Replaying", onReturn: say("returned") },
-  { _tag: "Paused", onResume: say("resumed") },
-  { _tag: "Ended" },
-  {
-    _tag: "LeasedElsewhere",
-    holder: { agent: "cursor", where: "other-agent" },
-    onWatch: say("watched"),
-    onTakeOver: say("took over")
-  },
-  { _tag: "Offline" }
-]
 
 describe("the session's components", () => {
   it("have the same names on the web and on iOS", () => {
     expect(Object.keys(native).sort()).toEqual(Object.keys(web).sort())
-    expect(Object.keys(web)).toHaveLength(18)
+    expect(Object.keys(web)).toHaveLength(19)
   })
 })
 
@@ -308,8 +177,8 @@ describe("the stage", () => {
   it("can be pressed only while it waits for an answer, and a second press takes it back", () => {
     const press = (state: logic.StageState, selectedId?: string) =>
       view(state, selectedId).premises[0]?.part.node.onPress
-    expect(press("answering")).toEqual(say("pressed p1"))
-    expect(press("answering", "p1")).toEqual(say("pressed null"))
+    expect(press("answering")).toEqual(send("pressed p1"))
+    expect(press("answering", "p1")).toEqual(send("pressed null"))
     for (const state of ["resting", "focusing", "replaying", "held"] as const) expect(press(state)).toBeUndefined()
   })
 
@@ -345,26 +214,22 @@ describe("ArgumentMap", () => {
     )
   })
 
-  it.effect("takes a premise as an answer on the web", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => web.ArgumentMap(h, mapOptions({ selectedId: "p2" })))
-      yield* play.expect(button("If you know it, you need not inquire.")).toHaveAttributes({ "aria-pressed": "true" })
-      yield* play.click(button("You either know it or you do not."))
-      yield* play.expect(said("pressed p1")).toExist()
-      yield* play.expect(button("Actions for this reading")).toExist()
-      yield* play.expect(button("Actions for So inquiry is impossible.")).toBeAbsent()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("takes a premise as an answer on the web", function* () {
+    const play = yield* onWeb((h) => web.ArgumentMap(h, mapOptions({ selectedId: "p2" })))
+    yield* play.expect(button("If you know it, you need not inquire.")).toHaveAttributes({ "aria-pressed": "true" })
+    yield* play.click(button("You either know it or you do not."))
+    expect(play.root.model()?.at(-1)).toBe("pressed p1")
+    yield* play.expect(button("Actions for this reading")).toExist()
+    yield* play.expect(button("Actions for So inquiry is impossible.")).toBeAbsent()
+  })
 
-  it.effect("takes a premise as an answer on iOS", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => native.ArgumentMap(h, mapOptions()))
-      yield* play.fire(iosNamed("You either know it or you do not."), "press", touch)
-      yield* play.expect(said("pressed p1")).toExist()
-      yield* play.expect(iosNamed("Actions for this reading")).toExist()
-      yield* play.expect(iosNamed("Actions for So inquiry is impossible.")).toBeAbsent()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("takes a premise as an answer on iOS", function* () {
+    const play = yield* onPhone((h) => native.ArgumentMap(h, mapOptions()))
+    yield* play.fire(named("You either know it or you do not."), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("pressed p1")
+    yield* play.expect(named("Actions for this reading")).toExist()
+    yield* play.expect(named("Actions for So inquiry is impossible.")).toBeAbsent()
+  })
 })
 
 describe("Timeline", () => {
@@ -392,14 +257,14 @@ describe("Timeline", () => {
 
 describe("CodeWalk", () => {
   const text = logic.codeText(code)
-  const edit = (value: string): Extract<logic.CodeWalkOptions<Said>, { mode: "edit" }> => ({
+  const edit = (value: string): Extract<logic.CodeWalkOptions<Sent>, { mode: "edit" }> => ({
     key: "code",
     mode: "edit",
     scene: code,
     value,
-    onUpdate: say,
-    onReset: say("reset"),
-    onSubmit: say("submitted")
+    onUpdate: send,
+    onReset: send("reset"),
+    onSubmit: send("submitted")
   })
 
   it("has nothing to send or undo until the code changed", () => {
@@ -429,50 +294,46 @@ describe("CodeWalk", () => {
     expect(logic.codeText(logic.withEdits(code, "x\ny"))).toBe("x\ny")
   })
 
-  it.effect("takes a line as an answer, and edits on the web", () =>
-    Effect.gen(function* () {
-      const read = yield* onWeb((h) =>
-        web.CodeWalk(h, {
-          key: "code",
-          mode: "read",
-          scene: code,
-          state: "answering",
-          onPress: (l) => say(`line ${l}`)
-        })
-      )
-      yield* read.click(button("Line 13, return strength * 2"))
-      yield* read.expect(said("line 13")).toExist()
-      yield* read.expect(Locator.text("This doubles the wait.")).toExist()
+  itOnWeb("takes a line as an answer, and edits on the web", function* () {
+    const read = yield* onWeb((h) =>
+      web.CodeWalk(h, {
+        key: "code",
+        mode: "read",
+        scene: code,
+        state: "answering",
+        onPress: (l) => send(`line ${l}`)
+      })
+    )
+    yield* read.click(button("Line 13, return strength * 2"))
+    expect(read.root.model()?.at(-1)).toBe("line 13")
+    yield* read.expect(Locator.text("This doubles the wait.")).toExist()
 
-      const editor = yield* onWeb((h) => web.CodeWalk(h, edit("changed")))
-      yield* editor.click(button("Start over"))
-      yield* editor.expect(said("reset")).toExist()
-      yield* editor.type(HtmlLocator.label("Your code"), "typed")
-      yield* editor.expect(said("typed")).toExist()
-      yield* editor.click(button("Send"))
-      yield* editor.expect(said("submitted")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+    const editor = yield* onWeb((h) => web.CodeWalk(h, edit("changed")))
+    yield* editor.click(button("Start over"))
+    expect(editor.root.model()?.at(-1)).toBe("reset")
+    yield* editor.type(HtmlLocator.label("Your code"), "typed")
+    expect(editor.root.model()?.at(-1)).toBe("typed")
+    yield* editor.click(button("Send"))
+    expect(editor.root.model()?.at(-1)).toBe("submitted")
+  })
 
-  it.effect("takes a line as an answer, and edits on iOS", () =>
-    Effect.gen(function* () {
-      const read = yield* onPhone((h) =>
-        native.CodeWalk(h, {
-          key: "code",
-          mode: "read",
-          scene: code,
-          state: "answering",
-          onPress: (l) => say(`line ${l}`)
-        })
-      )
-      yield* read.fire(iosNamed("Line 13, return strength * 2"), "press", touch)
-      yield* read.expect(said("line 13")).toExist()
+  itOnPhone("takes a line as an answer, and edits on iOS", function* () {
+    const read = yield* onPhone((h) =>
+      native.CodeWalk(h, {
+        key: "code",
+        mode: "read",
+        scene: code,
+        state: "answering",
+        onPress: (l) => send(`line ${l}`)
+      })
+    )
+    yield* read.fire(named("Line 13, return strength * 2"), "press", touch)
+    expect(read.root.model()?.at(-1)).toBe("line 13")
 
-      const editor = yield* onPhone((h) => native.CodeWalk(h, edit("changed")))
-      yield* editor.fire(iosNamed("Send"), "press", touch)
-      yield* editor.expect(said("submitted")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+    const editor = yield* onPhone((h) => native.CodeWalk(h, edit("changed")))
+    yield* editor.fire(named("Send"), "press", touch)
+    expect(editor.root.model()?.at(-1)).toBe("submitted")
+  })
 })
 
 describe("DiagramScene", () => {
@@ -488,12 +349,12 @@ describe("DiagramScene", () => {
     ],
     signals: {}
   }
-  const options = (state: logic.DiagramState): logic.DiagramSceneOptions<Said> => ({
+  const options = (state: logic.DiagramState): logic.DiagramSceneOptions<Sent> => ({
     key: "diagram",
     label: diagram.label,
     diagram: state,
     outlineOpen: false,
-    onToggleOutline: (open) => say(`outline ${open}`)
+    onToggleOutline: (open) => send(`outline ${open}`)
   })
 
   it("puts the outline's lines under each other, and writes one when there is none", () => {
@@ -507,150 +368,121 @@ describe("DiagramScene", () => {
     ])
   })
 
-  it.effect("says it in words when the drawing fails, and lets the web bring its own board", () =>
-    Effect.gen(function* () {
-      const failed = yield* onWeb((h) => web.DiagramScene(h, options({ _tag: "CheckFailed", diagram })))
-      yield* failed.expect(Locator.text(logic.DIAGRAM_FAILED)).toExist()
-      yield* failed.expect(Locator.text("Under one")).toExist()
+  itOnWeb("says it in words when the drawing fails, and lets the web bring its own board", function* () {
+    const failed = yield* onWeb((h) => web.DiagramScene(h, options({ _tag: "CheckFailed", diagram })))
+    yield* failed.expect(Locator.text(logic.DIAGRAM_FAILED)).toExist()
+    yield* failed.expect(Locator.text("Under one")).toExist()
 
-      const board = yield* onWeb((h) =>
-        web.DiagramScene(h, {
-          ...options({ _tag: "Ready", diagram }),
-          renderBoard: ({ label }) => h.p.children(`Board of ${label}`)
-        })
-      )
-      yield* board.expect(Locator.text("Board of Opinion and knowledge")).toExist()
-      yield* board.expect(Locator.className("p-node")).toBeAbsent()
-      yield* board.click(button("In words"))
-      yield* board.expect(said("outline true")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+    const board = yield* onWeb((h) =>
+      web.DiagramScene(h, {
+        ...options({ _tag: "Ready", diagram }),
+        renderBoard: ({ label }) => h.p.children(`Board of ${label}`)
+      })
+    )
+    yield* board.expect(Locator.text("Board of Opinion and knowledge")).toExist()
+    yield* board.expect(Locator.className("p-node")).toBeAbsent()
+    yield* board.click(button("In words"))
+    expect(board.root.model()?.at(-1)).toBe("outline true")
+  })
 })
 
 describe("ArtifactScene", () => {
-  const options = (state: logic.ArtifactState<Said>, answers = {}): logic.ArtifactSceneOptions<Said> => ({
+  const options = (state: logic.ArtifactState<Sent>, answers = {}): logic.ArtifactSceneOptions<Sent> => ({
     key: "artifact",
     label: artifact.label,
     size: "full",
     artifact: state,
     answers,
-    onAnswer: (block, value) => say(`${block} ${value}`)
+    onAnswer: (block, value) => send(`${block} ${value}`)
   })
   const words = ["day by day", "They run away", "strength * 2", "A longer wait", "Day 3", "When should it come back?"]
 
-  it.effect("draws every block with our own parts on the web, and takes an answer", () =>
-    Effect.gen(function* () {
-      const play = yield* onWeb((h) => web.ArtifactScene(h, options({ _tag: "Ready", artifact })))
-      for (const part of words) expect(play.root.text()).toContain(part)
-      for (const part of ["p-mark", "p-code", "p-plot", "p-bars", "p-node", "p-facts"]) {
-        yield* play.expect(Locator.className(part)).toExist()
-      }
-      yield* play.expect(Locator.tag("iframe")).toBeAbsent()
-      yield* play.click(HtmlLocator.role("radio", { name: "At the ring" }))
-      yield* play.expect(said("when soon")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("draws every block with our own parts on the web, and takes an answer", function* () {
+    const play = yield* onWeb((h) => web.ArtifactScene(h, options({ _tag: "Ready", artifact })))
+    for (const part of words) expect(play.root.text()).toContain(part)
+    for (const part of ["p-mark", "p-code", "p-plot", "p-bars", "p-node", "p-facts"]) {
+      yield* play.expect(Locator.className(part)).toExist()
+    }
+    yield* play.expect(Locator.tag("iframe")).toBeAbsent()
+    yield* play.click(HtmlLocator.role("radio", { name: "At the ring" }))
+    expect(play.root.model()?.at(-1)).toBe("when soon")
+  })
 
-  it.effect("keeps an answer that was sent, and offers another try when it failed", () =>
-    Effect.gen(function* () {
-      const answered = yield* onWeb((h) =>
-        web.ArtifactScene(h, options({ _tag: "Answered", artifact }, { when: "soon" }))
-      )
-      yield* answered.expect(HtmlLocator.role("radio", { name: "At the ring" })).toBeAbsent()
-      yield* answered.expect(Locator.text("Your answer: At the ring")).toExist()
-      const failed = yield* onWeb((h) => web.ArtifactScene(h, options({ _tag: "Failed", onRetry: say("again") })))
-      yield* failed.click(button("Try again"))
-      yield* failed.expect(said("again")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("keeps an answer that was sent, and offers another try when it failed", function* () {
+    const answered = yield* onWeb((h) =>
+      web.ArtifactScene(h, options({ _tag: "Answered", artifact }, { when: "soon" }))
+    )
+    yield* answered.expect(HtmlLocator.role("radio", { name: "At the ring" })).toBeAbsent()
+    yield* answered.expect(Locator.text("Your answer: At the ring")).toExist()
+    const failed = yield* onWeb((h) => web.ArtifactScene(h, options({ _tag: "Failed", onRetry: send("again") })))
+    yield* failed.click(button("Try again"))
+    expect(failed.root.model()?.at(-1)).toBe("again")
+  })
 
-  it.effect("draws two charts and two graphs in one artifact on iOS", () =>
-    Effect.gen(function* () {
-      const twice = artifact.blocks.flatMap((block) =>
-        block._tag === "LinePlot" || block._tag === "Graph" ? [block, { ...block, id: `${block.id}-2` }] : []
-      )
-      const ready = options({ _tag: "Ready", artifact: { ...artifact, blocks: twice } })
-      const play = yield* onPhone((h) => native.ArtifactScene(h, ready))
-      expect(play.root.text().split("A longer wait")).toHaveLength(3)
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("draws two charts and two graphs in one artifact on iOS", function* () {
+    const twice = artifact.blocks.flatMap((block) =>
+      block._tag === "LinePlot" || block._tag === "Graph" ? [block, { ...block, id: `${block.id}-2` }] : []
+    )
+    const ready = options({ _tag: "Ready", artifact: { ...artifact, blocks: twice } })
+    const play = yield* onPhone((h) => native.ArtifactScene(h, ready))
+    expect(play.root.text().split("A longer wait")).toHaveLength(3)
+  })
 
-  it.effect("draws every block on iOS, and takes an answer", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => native.ArtifactScene(h, options({ _tag: "Ready", artifact })))
-      for (const part of words) expect(play.root.text()).toContain(part)
-      yield* play.fire(iosNamed("At the ring"), "press", touch)
-      yield* play.expect(said("when soon")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("draws every block on iOS, and takes an answer", function* () {
+    const play = yield* onPhone((h) => native.ArtifactScene(h, options({ _tag: "Ready", artifact })))
+    for (const part of words) expect(play.root.text()).toContain(part)
+    yield* play.fire(named("At the ring"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("when soon")
+  })
 })
 
 describe("ChoiceAnswer", () => {
-  const options = (
-    state: logic.ChoiceAnswerState,
-    form: "onStage" | "list" = "onStage"
-  ): logic.ChoiceAnswerOptions<Said> => ({
-    key: "choice",
-    label: "How did he know?",
-    form,
-    state,
-    choices: [
-      { value: "taught", label: "He was taught" },
-      { value: "recalled", label: "He recalled it" }
-    ],
-    onPick: (value) => say(`picked ${value}`),
-    onSubmit: say("sent")
-  })
   const picked = { _tag: "Picked", value: "recalled" } as const
   const submitted = { _tag: "Submitted", value: "recalled" } as const
 
   it("rings the pick, then draws it as the learner's own once it's sent", () => {
-    expect(logic.choiceNodes(options(picked)).map(({ selected, signal }) => [selected, signal])).toEqual([
+    expect(logic.choiceNodes(choiceOptions(picked)).map(({ selected, signal }) => [selected, signal])).toEqual([
       [false, undefined],
       [true, undefined]
     ])
-    expect(logic.choiceNodes(options(submitted))).toEqual([
+    expect(logic.choiceNodes(choiceOptions(submitted))).toEqual([
       { value: "taught", label: "He was taught", dimmed: true },
       { value: "recalled", label: "He recalled it", signal: { state: "own" } }
     ])
-    expect([{ _tag: "Idle" } as const, picked, submitted].map((s) => logic.choiceButton(options(s))?.emphasis)).toEqual(
-      [undefined, "primary", undefined]
-    )
+    expect(
+      [{ _tag: "Idle" } as const, picked, submitted].map((s) => logic.choiceButton(choiceOptions(s))?.emphasis)
+    ).toEqual([undefined, "primary", undefined])
   })
 
-  it.effect("picks and sends on the web, in either form", () =>
-    Effect.gen(function* () {
-      const nodes = yield* onWeb((h) => web.ChoiceAnswer(h, options(picked)))
-      yield* nodes.expect(button("He recalled it")).toHaveAttributes({ "aria-pressed": "true" })
-      yield* nodes.click(button("He was taught"))
-      yield* nodes.expect(said("picked taught")).toExist()
-      const list = yield* onWeb((h) => web.ChoiceAnswer(h, options(picked, "list")))
-      yield* list
-        .expect(HtmlLocator.role("radio", { name: "He recalled it" }))
-        .toHaveAttributes({ "aria-checked": "true" })
-      yield* list.click(button("Send"))
-      yield* list.expect(said("sent")).toExist()
-      const sent = yield* onWeb((h) => web.ChoiceAnswer(h, options(submitted, "list")))
-      yield* sent.expect(button("Send")).toBeAbsent()
-      yield* sent.expect(Locator.text("Your answer: He recalled it")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("picks and sends on the web, in either form", function* () {
+    const nodes = yield* onWeb((h) => web.ChoiceAnswer(h, choiceOptions(picked)))
+    yield* nodes.expect(button("He recalled it")).toHaveAttributes({ "aria-pressed": "true" })
+    yield* nodes.click(button("He was taught"))
+    expect(nodes.root.model()?.at(-1)).toBe("picked taught")
+    const list = yield* onWeb((h) => web.ChoiceAnswer(h, choiceOptions(picked, "list")))
+    yield* list
+      .expect(HtmlLocator.role("radio", { name: "He recalled it" }))
+      .toHaveAttributes({ "aria-checked": "true" })
+    yield* list.click(button("Send"))
+    expect(list.root.model()?.at(-1)).toBe("sent")
+    const sent = yield* onWeb((h) => web.ChoiceAnswer(h, choiceOptions(submitted, "list")))
+    yield* sent.expect(button("Send")).toBeAbsent()
+    yield* sent.expect(Locator.text("Your answer: He recalled it")).toExist()
+  })
 
-  it.effect("picks and sends on iOS", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => native.ChoiceAnswer(h, options(picked)))
-      yield* play.fire(iosNamed("He was taught"), "press", touch)
-      yield* play.expect(said("picked taught")).toExist()
-      yield* play.fire(iosNamed("Send"), "press", touch)
-      yield* play.expect(said("sent")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("picks and sends on iOS", function* () {
+    const play = yield* onPhone((h) => native.ChoiceAnswer(h, choiceOptions(picked)))
+    yield* play.fire(named("He was taught"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("picked taught")
+    yield* play.fire(named("Send"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("sent")
+  })
 })
 
 describe("ConfidencePicker", () => {
   it("can be skipped only until it's answered", () => {
     const skip = (state: logic.ConfidenceState) =>
-      logic.skipButton({ key: "sure", state, onPick: say, onSkip: say("skipped") })?.label
+      logic.skipButton({ key: "sure", state, onPick: send, onSkip: send("skipped") })?.label
     expect(skip({ _tag: "Asking" })).toBe("Skip")
     expect(skip({ _tag: "Picked", confidence: "high" })).toBeUndefined()
   })
@@ -664,11 +496,11 @@ describe("LevelChange", () => {
     missing: { to: Level.make(3), requirements: [{ words: "A correct answer on another day", met: false }] }
   }
   const raised: logic.LevelNews = { skill: "Recollection", change: "raised", from: Level.make(2), to: Level.make(3) }
-  const options = (news: logic.LevelNews | null): logic.LevelChangeOptions<Said> => ({
+  const options = (news: logic.LevelNews | null): logic.LevelChangeOptions<Sent> => ({
     key: "level",
     news,
     state: "shown",
-    menu: { open: false, onToggle: (open) => say(`menu ${open}`), onPick: say }
+    menu: { open: false, onToggle: (open) => send(`menu ${open}`), onPick: send }
   })
 
   it("marks only a raise, and shows the level that stays when it's refused", () => {
@@ -683,25 +515,21 @@ describe("LevelChange", () => {
     )
   })
 
-  it.effect("has its region before the news, then says it on the web", () =>
-    Effect.gen(function* () {
-      const quiet = yield* onWeb((h) => web.LevelChange(h, options(null)))
-      yield* quiet.expect(Locator.attr("aria-live", "polite")).toExist()
-      const play = yield* onWeb((h) => web.LevelChange(h, options(refused)))
-      yield* play.expect(Locator.text("A correct answer on another day")).toExist()
-      yield* play.click(button("Actions for the level of Recollection"))
-      yield* play.expect(said("menu true")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("has its region before the news, then says it on the web", function* () {
+    const quiet = yield* onWeb((h) => web.LevelChange(h, options(null)))
+    yield* quiet.expect(Locator.attr("aria-live", "polite")).toExist()
+    const play = yield* onWeb((h) => web.LevelChange(h, options(refused)))
+    yield* play.expect(Locator.text("A correct answer on another day")).toExist()
+    yield* play.click(button("Actions for the level of Recollection"))
+    expect(play.root.model()?.at(-1)).toBe("menu true")
+  })
 
-  it.effect("says it on iOS", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) => native.LevelChange(h, options(raised)))
-      expect(play.root.text()).toContain("Recollection went up to level 3.")
-      yield* play.fire(iosNamed("Actions for the level of Recollection"), "press", touch)
-      yield* play.expect(said("menu true")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("says it on iOS", function* () {
+    const play = yield* onPhone((h) => native.LevelChange(h, options(raised)))
+    expect(play.root.text()).toContain("Recollection went up to level 3.")
+    yield* play.fire(named("Actions for the level of Recollection"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("menu true")
+  })
 })
 
 describe("SessionSummary", () => {
@@ -734,40 +562,34 @@ describe("SessionSummary", () => {
     expect(logic.summaryFacts(summary)).toContainEqual({ label: "Time", value: "1 minute" })
   })
 
-  it.effect("ends the session with Done on the web, and a row has none", () =>
-    Effect.gen(function* () {
-      const full = yield* onWeb((h) => web.SessionSummary(h, { ...shared, size: "full", summary, onDone: say("done") }))
-      for (const title of Object.values(logic.summaryTitles)) yield* full.expect(Locator.text(title)).toExist()
-      yield* full.click(button("Done"))
-      yield* full.expect(said("done")).toExist()
-      const early = yield* onWeb((h) =>
-        web.SessionSummary(h, { ...shared, size: "full", summary: empty, onDone: say("done") })
-      )
-      for (const title of Object.values(logic.summaryTitles)) yield* early.expect(Locator.text(title)).toBeAbsent()
-      const short = yield* onWeb((h) =>
-        web.SessionSummary(h, { ...shared, size: "short", summary, href: "/sessions/1" })
-      )
-      yield* short.expect(button("Done")).toBeAbsent()
-      yield* short.expect(HtmlLocator.role("link", { name: "See summary" })).toHaveAttributes({ href: "/sessions/1" })
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("ends the session with Done on the web, and a row has none", function* () {
+    const full = yield* onWeb((h) => web.SessionSummary(h, { ...shared, size: "full", summary, onDone: send("done") }))
+    for (const title of Object.values(logic.summaryTitles)) yield* full.expect(Locator.text(title)).toExist()
+    yield* full.click(button("Done"))
+    expect(full.root.model()?.at(-1)).toBe("done")
+    const early = yield* onWeb((h) =>
+      web.SessionSummary(h, { ...shared, size: "full", summary: empty, onDone: send("done") })
+    )
+    for (const title of Object.values(logic.summaryTitles)) yield* early.expect(Locator.text(title)).toBeAbsent()
+    const short = yield* onWeb((h) => web.SessionSummary(h, { ...shared, size: "short", summary, href: "/sessions/1" }))
+    yield* short.expect(button("Done")).toBeAbsent()
+    yield* short.expect(HtmlLocator.role("link", { name: "See summary" })).toHaveAttributes({ href: "/sessions/1" })
+  })
 
-  it.effect("ends the session with Done on iOS", () =>
-    Effect.gen(function* () {
-      const play = yield* onPhone((h) =>
-        native.SessionSummary(h, { ...shared, size: "full", summary, onDone: say("done") })
-      )
-      expect(play.root.text()).toContain("You start with the boy and the square.")
-      yield* play.fire(iosNamed("Done"), "press", touch)
-      yield* play.expect(said("done")).toExist()
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("ends the session with Done on iOS", function* () {
+    const play = yield* onPhone((h) =>
+      native.SessionSummary(h, { ...shared, size: "full", summary, onDone: send("done") })
+    )
+    expect(play.root.text()).toContain("You start with the boy and the square.")
+    yield* play.fire(named("Done"), "press", touch)
+    expect(play.root.model()?.at(-1)).toBe("done")
+  })
 })
 
 describe("FinalCheck", () => {
   it("offers the check, and marks the word once the course is mastered", () => {
     const course = "Plato's Meno"
-    expect(logic.startButton({ course, stage: "offered", questions: 8, onStart: say("start") })?.emphasis).toBe(
+    expect(logic.startButton({ course, stage: "offered", questions: 8, onStart: send("start") })?.emphasis).toBe(
       "primary"
     )
     expect(logic.startButton({ course, stage: "mastered" })).toBeUndefined()
@@ -787,19 +609,19 @@ describe("the session's controls", () => {
   })
 
   it("ends and links with the same words everywhere", () => {
-    expect(logic.endButton(say("end"))).toMatchObject({ label: "End session", emphasis: "bare" })
+    expect(logic.endButton(send("end"))).toMatchObject({ label: "End session", emphasis: "plain" })
     expect(logic.fullscreenLink("/s/1")).toEqual({ label: "Open fullscreen", href: "/s/1" })
   })
 
   it("counts beats as people do", () => {
-    expect(logic.replayBanner({ current: 1, count: 5, onReturn: say("now") })).toMatchObject({
+    expect(logic.replayBanner({ current: 1, count: 5, onReturn: send("now") })).toMatchObject({
       text: "Viewing beat 2 of 5",
       action: { label: "Return to now", emphasis: "bare" }
     })
   })
 
   it("names who is thinking, and offers a way on only once it's lost", () => {
-    const action = { does: "reopen", onPress: say("open") } as const
+    const action = { does: "reopen", onPress: send("open") } as const
     const words = (wait: logic.TutorWait | null) => logic.waitingWords({ agent: "other", wait })
     expect(words(null)).toBe("")
     expect(words("waiting")).toBe("Your agent is thinking")
@@ -810,7 +632,8 @@ describe("the session's controls", () => {
 
   it("says who has the session, and what taking it does", () => {
     const button = (where: logic.LeaseHolder["where"]) =>
-      logic.leaseButtons({ holder: { agent: "cursor", where }, onWatch: say("w"), onTakeOver: say("t") }).takeOver.label
+      logic.leaseButtons({ holder: { agent: "cursor", where }, onWatch: send("w"), onTakeOver: send("t") }).takeOver
+        .label
     expect([button("other-agent"), button("other-device")]).toEqual(["Take over", "Continue here"])
     expect(logic.leaseWords({ agent: "cursor", where: "other-agent" }).title).toBe("Cursor is teaching this session")
   })
@@ -823,7 +646,7 @@ describe("the session's controls", () => {
 })
 
 describe("SessionShell", () => {
-  const parts = (state: logic.SessionState<Said>, o?: Partial<logic.SessionShellOptions<Said>>) => {
+  const parts = (state: logic.SessionState<Sent>, o?: Partial<logic.SessionShellOptions<Sent>>) => {
     const {
       announcement: _,
       answer,
@@ -877,14 +700,14 @@ describe("SessionShell", () => {
     const { bar, stage } = logic.sessionView(
       shellOptions(
         { _tag: "Playing" },
-        { layout: "inline", bar: { title: "Meno", onEnd: say("end"), fullscreenHref: "/s/1" } }
+        { layout: "inline", bar: { title: "Meno", onEnd: send("end"), fullscreenHref: "/s/1" } }
       )
     )
     expect([bar.fullscreenHref, bar.onEnd, stage?.size]).toEqual(["/s/1", undefined, "compact"])
   })
 
   it("reads a beat out once, whole, while its words come out", () => {
-    const spoken = (state: logic.SessionState<Said>, revealed?: number) =>
+    const spoken = (state: logic.SessionState<Sent>, revealed?: number) =>
       logic.sessionView(shellOptions(state, { revealed })).announcement
     const whole = "One two three four. Which one?"
     expect([
@@ -898,62 +721,51 @@ describe("SessionShell", () => {
   const scene = "The scene"
   const summary = "The summary"
 
-  it.effect("draws every state on the web, with one region that's always there", () =>
-    Effect.forEach(
-      everyState,
-      (state) =>
-        Effect.gen(function* () {
-          const play = yield* onWeb((h) =>
-            web.SessionShell(h, shellOptions(state), { scene: h.p.children(scene), summary: h.p.children(summary) })
-          )
-          const text = play.root.text()
-          expect([text.includes(scene), text.includes(summary)]).toEqual([
-            state._tag !== "Starting" && state._tag !== "Ended",
-            state._tag === "Ended"
-          ])
-          yield* play.expect(Locator.attr("aria-live", "polite")).toExist()
-        }).pipe(Effect.scoped, inBrowser),
-      { discard: true }
-    )
-  )
+  itOnWeb("draws every state on the web, with one region that's always there", function* () {
+    for (const state of everyState) {
+      const play = yield* onWeb((h) =>
+        web.SessionShell(h, shellOptions(state), { scene: h.p.children(scene), summary: h.p.children(summary) })
+      )
+      const text = play.root.text()
+      expect([text.includes(scene), text.includes(summary)]).toEqual([
+        state._tag !== "Starting" && state._tag !== "Ended",
+        state._tag === "Ended"
+      ])
+      yield* play.expect(Locator.attr("aria-live", "polite")).toExist()
+    }
+  })
 
-  it.effect("goes on from each state that stops it, on the web", () =>
-    Effect.forEach(
-      [
-        ["Replaying", "Return to now", "returned"],
-        ["Paused", "Resume", "resumed"],
-        ["LeasedElsewhere", "Take over", "took over"],
-        ["LeasedElsewhere", "Watch", "watched"],
-        ["AwaitingTutor", "Try again", "retried"],
-        ["AwaitingAnswer", "Send", "sent"],
-        ["AwaitingAnswer", "End session", "ended"],
-        ["AwaitingAnswer", "Step 1 of 5", "step 0"]
-      ] as const,
-      ([tag, label, what]) =>
-        Effect.gen(function* () {
-          const state = everyState.find(({ _tag }) => _tag === tag) ?? { _tag: "Starting" }
-          const play = yield* onWeb((h) => web.SessionShell(h, shellOptions(state), { scene: h.p.children(scene) }))
-          yield* play.click(button(label))
-          yield* play.expect(said(what)).toExist()
-        }).pipe(Effect.scoped, inBrowser),
-      { discard: true }
-    )
-  )
+  itOnWeb("goes on from each state that stops it, on the web", function* () {
+    const ways = [
+      ["Replaying", "Return to now", "returned"],
+      ["Paused", "Resume", "resumed"],
+      ["LeasedElsewhere", "Take over", "took over"],
+      ["LeasedElsewhere", "Watch", "watched"],
+      ["AwaitingTutor", "Try again", "retried"],
+      ["AwaitingAnswer", "Send", "sent"],
+      ["AwaitingAnswer", "End session", "ended"],
+      ["AwaitingAnswer", "Step 1 of 5", "step 0"]
+    ] as const
+    for (const [tag, label, what] of ways) {
+      const state = everyState.find(({ _tag }) => _tag === tag) ?? { _tag: "Starting" }
+      const play = yield* onWeb((h) => web.SessionShell(h, shellOptions(state), { scene: h.p.children(scene) }))
+      yield* play.click(button(label))
+      expect(play.root.model()?.at(-1)).toBe(what)
+    }
+  })
 
-  it.effect("draws every state on iOS, and sends an answer", () =>
-    Effect.gen(function* () {
-      for (const state of everyState) {
-        const play = yield* onPhone((h) =>
-          native.SessionShell(h, shellOptions(state, { layout: "phone" }), {
-            scene: h.text.children(scene),
-            summary: h.text.children(summary)
-          })
-        )
-        expect(play.root.text().includes(summary)).toBe(state._tag === "Ended")
-        if (state._tag !== "AwaitingAnswer") continue
-        yield* play.fire(iosNamed("Send"), "press", touch)
-        yield* play.expect(said("sent")).toExist()
-      }
-    }).pipe(Effect.scoped, onDevice)
-  )
+  itOnPhone("draws every state on iOS, and sends an answer", function* () {
+    for (const state of everyState) {
+      const play = yield* onPhone((h) =>
+        native.SessionShell(h, shellOptions(state, { layout: "phone" }), {
+          scene: h.text.children(scene),
+          summary: h.text.children(summary)
+        })
+      )
+      expect(play.root.text().includes(summary)).toBe(state._tag === "Ended")
+      if (state._tag !== "AwaitingAnswer") continue
+      yield* play.fire(named("Send"), "press", touch)
+      expect(play.root.model()?.at(-1)).toBe("sent")
+    }
+  })
 })

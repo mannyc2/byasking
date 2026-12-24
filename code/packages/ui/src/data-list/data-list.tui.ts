@@ -1,6 +1,6 @@
 import type { OpenTui } from "@effect/ui-opentui"
-import { color, grow, LinkBox, Pressable, Skeleton, Stack, Text } from "@tutor/design-system/tui"
-import { type DataListOptions, type DataListRow, loadingRows, moreButton } from "./data-list.logic.ts"
+import { color, grow, LinkBox, NavLink, Pressable, Skeleton, Stack, Text } from "@tutor/design-system/tui"
+import { type DataListOptions, type DataListRow, goLink, loadingRows, moreButton } from "./data-list.logic.ts"
 
 /** A hairline over each row, so rows of any height stay apart. `compact` rows are one line each and need none. */
 const ruled = <M>(h: OpenTui.Tags<M>, compact: boolean) =>
@@ -25,7 +25,7 @@ export const DataList = <M, R = never>(
   }
   return Stack(h, { gap: 4 }).children(
     list.children(
-      rows.map(({ detail, ends, href, key, title }) => {
+      rows.map(({ act, detail, ends, go, href, key, title }) => {
         const words = [
           Text(h, { role: "label" }).key("title").children(title),
           detail !== undefined && Text(h, { tone: "muted" }).key("detail").children(detail)
@@ -41,7 +41,13 @@ export const DataList = <M, R = never>(
                 h.box
                   .key("ends")
                   .style({ flexDirection: "column", alignItems: "flex-end", flexShrink: 0 })
-                  .children(ends.map((cell, i) => h.box.key(`end-${i}`).children(cell)))
+                  .children(ends.map((cell, i) => h.box.key(`end-${i}`).children(cell))),
+              go !== undefined &&
+                h.box
+                  .key("go")
+                  .style({ flexShrink: 0 })
+                  .children(NavLink(h, { ...goLink(go), key: `${o.label}:${key}:go`, focused: go.focused === true })),
+              act !== undefined && h.box.key("act").style({ flexShrink: 0 }).children(act)
             )
           )
       })

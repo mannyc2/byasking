@@ -1,4 +1,7 @@
-/** Settings: a reminder on days when reviews are due, at a time and by a way the learner picks. */
+/**
+ * Settings, under Notifications: a reminder on days when reviews are due, at a time the learner picks. The code and the
+ * server call it a nudge. A learner never sees that word.
+ */
 import type {
   ChoiceGroupOptions,
   SwitchOptions,
@@ -14,10 +17,10 @@ export interface NudgesOptions<M> {
   readonly enabled: boolean
   /** The time of day as "08:30", or what's typed so far on a surface with no time field. */
   readonly at: string
-  readonly channel: NudgeChannel
+  /** How it's sent, where there's more than one way. Left out, it's an email and there's nothing to pick. */
+  readonly channel?: { readonly value: NudgeChannel; readonly onPick: (channel: NudgeChannel) => M } | undefined
   readonly onToggle: (enabled: boolean) => M
   readonly onTime: (at: string) => M
-  readonly onChannel: (channel: NudgeChannel) => M
 }
 
 /** "8:30", "08:30" and "0830" are all half past eight. Anything else isn't a time. */
@@ -38,31 +41,38 @@ export const clockProblem = (typed: string): string | undefined => {
 }
 
 export const nudgeSwitch = <M>(o: NudgesOptions<M>): SwitchOptions<M> => ({
-  label: "Remind me about reviews",
-  detail: "One message on a day when reviews are due, and none on other days.",
+  label: `${o.channel === undefined ? "Email" : "Remind"} me when reviews are due`,
+  detail: "At most one a day.",
   checked: o.enabled,
   onToggle: o.onToggle
 })
 
-export const nudgeChannels = <M>(o: NudgesOptions<M>): ChoiceGroupOptions<M, NudgeChannel> => ({
-  key: `${o.key}:channel`,
-  label: "How",
-  value: o.channel,
-  choices: [
-    { value: "email", label: "Email" },
-    { value: "push", label: "Notification", detail: "On your iPhone, from the app" }
-  ],
-  onPick: o.onChannel
-})
+/** The ways to be reminded, while reminders are on and there's more than one. */
+export const nudgeChannels = <M>({
+  channel,
+  enabled,
+  key
+}: NudgesOptions<M>): ChoiceGroupOptions<M, NudgeChannel> | undefined =>
+  enabled && channel !== undefined
+    ? {
+        key: `${key}:channel`,
+        label: "How",
+        layout: "grid",
+        value: channel.value,
+        choices: [
+          { value: "email", icon: "mail", label: "Email", detail: "To the address you sign in with" },
+          { value: "push", icon: "bell", label: "Notification", detail: "On your iPhone, from the app" }
+        ],
+        onPick: channel.onPick
+      }
+    : undefined
 
-const timeLabel = "When"
-const timeHint = "In your own time zone."
+const timeLabel = "Time"
 
 /** The web's own time field, which only ever holds a whole time or nothing. */
 export const nudgeTime = <M>(o: NudgesOptions<M>): TimeFieldOptions<M> => ({
   key: `${o.key}:time`,
   label: timeLabel,
-  hint: timeHint,
   value: normalizeClock(o.at) ?? null,
   onCommit: (at) => o.onTime(at ?? "")
 })
@@ -71,7 +81,7 @@ export const nudgeTime = <M>(o: NudgesOptions<M>): TimeFieldOptions<M> => ({
 export const nudgeTypedTime = <M>(o: NudgesOptions<M>): TextFieldOptions<M> => ({
   key: `${o.key}:time`,
   label: timeLabel,
-  hint: `${timeHint} Hours and minutes, as ${clockExample}.`,
+  hint: `Hours and minutes, as ${clockExample}.`,
   value: o.at,
   error: clockProblem(o.at),
   onUpdate: o.onTime

@@ -2,17 +2,30 @@
 import type { Agent } from "@tutor/domain"
 import type { Confidence } from "@tutor/domain"
 import type { SteerSignal } from "@tutor/domain/beat"
-import type { DiagramBody } from "@tutor/diagram/types"
+import { MAX_MESSAGE } from "@tutor/core/capabilities/hosted"
+import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import type { Beat } from "@tutor/ui/session-stage/logic"
-import type { LiveCourse } from "../live.ts"
-import { MOST_WORDS, type TurnEvent } from "../turn.ts"
-import { fromTurn, nameOf, type OnStage, onStage } from "./beats.ts"
-import { type Draft, emptyDraft, type SessionModel, type Turn } from "./definition.ts"
+import { pointedAt } from "@tutor/client/session"
+import { type Draft, emptyDraft } from "@tutor/client/sessionModel"
+import { diagramScene, type OnStage, onStage } from "@tutor/client/sessionStage"
+import type { SessionModel, Turn } from "./definition.ts"
+import { type LiveCourse } from "@tutor/client/stage"
 
 /** The tutor here teaches when nobody else does, so the learner can talk to it. */
 export const isHere = (agent: Agent | null) => agent === null || agent === "web" || agent === "hosted"
 
 export const isGoing = ({ talk }: SessionModel) => talk.at(-1)?.state === "going"
+
+/** A beat the tutor here sent with its turn. It isn't kept, so its answer goes into the next turn. */
+const fromTurn = (beat: Beat, reply: string): OnStage => ({
+  source: undefined,
+  beat: beat.says.length > 0 || reply === "" ? beat : { ...beat, says: [reply] },
+  title: beat.scene.label,
+  // Its words came as they were said, so the text clock has none to let out.
+  words: 0,
+  ownNodes: [],
+  at: null
+})
 
 interface Lesson {
   readonly ids: ReadonlyArray<string>
@@ -56,25 +69,8 @@ export const turnNow = ({ talk }: SessionModel, latest: string | null): Turn | u
 
 const beatId = ({ id }: Turn) => `turn-${id}`
 
-/** A diagram of any type. Only its words come with it, so it has no nodes to press. */
-const pictured = (turn: Turn, { model, outline, signals = {}, title, type }: DiagramBody): Beat => ({
-  id: beatId(turn),
-  says: [],
-  cues: [],
-  scene: {
-    _tag: "Diagram",
-    label: title.trim() === "" ? "The tutor's diagram" : title,
-    nodes: [],
-    edges: [],
-    outline,
-    signals,
-    diagramType: type,
-    spec: { _tag: "Model", type, model }
-  }
-})
-
 /** The exchange after one more thing the tutor said or did. */
-export const told = (turn: Turn, event: TurnEvent): Turn => {
+export const told = (turn: Turn, event: AgentStreamEvent): Turn => {
   switch (event._tag) {
     case "TextDelta":
       return { ...turn, reply: turn.reply + event.text, tool: null }
@@ -87,7 +83,10 @@ export const told = (turn: Turn, event: TurnEvent): Turn => {
       // A model names its beats, so two turns may use the same name.
       return { ...turn, beat: { ...event.beat, id: beatId(turn) } }
     case "DiagramReady":
-      return { ...turn, beat: pictured(turn, event.diagram) }
+      return { ...turn, beat: { id: beatId(turn), says: [], cues: [], scene: diagramScene(event.diagram) } }
+    case "SpendNotice":
+      // The Plan tab shows how the month's budget stands, and `Failed` says so when it runs out.
+      return turn
     case "Done":
       return { ...turn, tool: null, state: "done" }
     case "Failed":
@@ -95,13 +94,13 @@ export const told = (turn: Turn, event: TurnEvent): Turn => {
   }
 }
 
-const TOO_LONG = `That's more than ${MOST_WORDS} characters. Shorten it, then send it again.`
+const TOO_LONG = `That's more than ${MAX_MESSAGE} characters. Shorten it, then send it again.`
 
 /** Says something to the tutor here. It starts a session if there's none. */
 export const saying = (model: SessionModel, live: LiveCourse, words: string): Partial<SessionModel> => {
   const said = words.trim()
   if (said === "" || isGoing(model)) return {}
-  if (said.length > MOST_WORDS) return { error: TOO_LONG }
+  if (said.length > MAX_MESSAGE) return { error: TOO_LONG }
   const id = (model.talk.at(-1)?.id ?? 0) + 1
   const after = lessonOf(model, live).ids.at(-1) ?? null
   const { sessionId } = live.stage
@@ -125,22 +124,16 @@ export const sayingAgain = (model: SessionModel, live: LiveCourse): Partial<Sess
 }
 
 /** The choice as the learner read it. */
-export const chosen = ({ choice, picked }: Draft, { beat, guess }: OnStage): string | undefined => {
+export const chosen = ({ choice, picked }: Draft, { beat, source }: OnStage): string | undefined => {
   if (choice === null) return undefined
   const blocks = beat.scene._tag === "ArtifactBlocks" ? beat.scene.blocks : []
   const block = blocks.find(({ id }) => id === picked)
   const offered = [
     ...(beat.ask?._tag === "Choice" ? beat.ask.choices : []),
     ...(block?._tag === "Choice" ? block.choices : []),
-    ...(guess?.readings ?? []).map(({ value, words }) => ({ value, label: words }))
+    ...(source?.guess?.readings ?? []).map(({ value, words }) => ({ value, label: words }))
   ]
   return offered.find(({ value }) => value === choice)?.label ?? choice
-}
-
-/** The passages or the part the learner pressed, by name. */
-export const pointedAt = ({ picked, span }: Draft, on: OnStage): string | undefined => {
-  if (span !== null) return span.startRef === span.endRef ? span.startRef : `${span.startRef} to ${span.endRef}`
-  return picked === null ? undefined : nameOf(on, picked)
 }
 
 const sureWords: Record<Confidence, string> = {
@@ -168,26 +161,3 @@ export const steerWords: Record<SteerSignal, string> = {
 }
 
 export const BEGIN = "Start a session with me on this course."
-
-/** What the tutor is doing, for the tools that take a while. The rest go by without a word. */
-export const toolWords = (name: string | null): string | undefined => {
-  switch (name) {
-    case "search_corpus":
-    case "get_passage":
-      return "Reading the course's texts"
-    case "guide_diagram":
-    case "check_diagram":
-    case "show_diagram":
-    case "patch_diagram":
-      return "Drawing"
-    case "show_beat":
-    case "update_stage":
-      return "Setting the stage"
-    case "record_answer":
-      return "Looking at your answer"
-    case "start_session":
-      return "Starting the session"
-    default:
-      return undefined
-  }
-}

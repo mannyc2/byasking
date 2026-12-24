@@ -5,8 +5,9 @@
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
+import { BillingUnavailable, StripePage } from "@tutor/core/capabilities/billing"
 import type { LearnerId } from "@tutor/domain"
-import { BillingUnavailable, StripeFailed } from "./errors.ts"
+import { StripeFailed } from "./errors.ts"
 import { StripeConfig, type StripeSettings } from "./stripeConfig.ts"
 import { LEARNER_KEY } from "./stripeEvents.ts"
 
@@ -26,12 +27,6 @@ export interface PortalRequest {
   readonly customerId: string
   readonly returnUrl: string
 }
-
-/** A page on Stripe's site to send the learner to. Anywhere else isn't Stripe's answer. */
-export const StripePage = Schema.Struct({
-  url: Schema.String.check(Schema.isPattern(/^https:\/\/(?:[a-z0-9-]+\.)*stripe\.com\//u))
-})
-export type StripePage = typeof StripePage.Type
 
 const decodePage = Schema.decodeUnknownEffect(StripePage)
 

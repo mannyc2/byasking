@@ -72,7 +72,7 @@ const converters = new Map<string, Convert>([
   ),
   ...each(
     word,
-    "flexDirection flexGrow flexShrink flexWrap justifyContent alignItems alignSelf position overflow zIndex opacity borderStyle fontWeight fontStyle textAlign textDecorationLine textDecorationStyle"
+    "flexDirection flexGrow flexShrink flexWrap justifyContent alignItems alignSelf position overflow zIndex opacity borderStyle fontWeight fontStyle textAlign textDecorationLine textDecorationStyle pointerEvents"
   ),
   ...each(
     colorFromNative,

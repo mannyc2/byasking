@@ -7,17 +7,19 @@ import { Native } from "@effect/ui-native"
 import { Pressable, Stack } from "@tutor/design-system/native"
 import { CourseId } from "@tutor/domain"
 import type { CourseResult } from "@tutor/ui/corpus/logic"
-import { CourseBrowser, CourseCard } from "@tutor/ui/corpus/native"
+import { CourseBrowser, CourseCard, CourseSearch } from "@tutor/ui/corpus/native"
 import { Section } from "@tutor/ui/native"
 import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { BrowseCatalogue, CatalogueLive } from "../services/catalogue.ts"
+import { CatalogueLive } from "@tutor/client/courses"
+import { courseLinks } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
-import { ListCourses, ReadsLive } from "../services/queries.ts"
 import { StartForm } from "./courses/StartForm.ts"
-import { browserState, ownCards, results } from "./courses/view.ts"
+import { browserState, ownCards, results } from "@tutor/client/courseCards"
 import { Failure, Loading, Screen } from "./parts.ts"
+import { ListCourses, ReadsLive } from "@tutor/client/reads"
+import { BrowseCatalogue } from "@tutor/client/courses"
 
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
@@ -62,8 +64,13 @@ export const CoursesScreen = Native.component({
       }
       if (!AsyncResult.isSuccess(mine)) return frame(Loading(h, "Loading your courses.", 6))
       const own = mine.value.courses
-      const found: ReadonlyArray<CourseResult> = results(catalogue, own, model.query)
-      const cards = ownCards(own).map(({ key, ...card }) =>
+      const found: ReadonlyArray<CourseResult> = results(courseLinks, catalogue, own)
+      const search = {
+        key: "browser",
+        query: model.query,
+        onQuery: (query: string) => CoursesMessage.TypedQuery({ query })
+      }
+      const cards = ownCards(courseLinks, own).map(({ key, ...card }) =>
         h.view.key(key).children(CourseCard(h, { ...card, layout: "row" }))
       )
       return frame(
@@ -73,15 +80,16 @@ export const CoursesScreen = Native.component({
         Section(
           h,
           { title: "Courses to start" },
-          CourseBrowser(h, {
-            key: "browser",
-            state: browserState(catalogue, found),
-            query: model.query,
-            count: found.length,
-            courses: found,
-            onQuery: (query) => CoursesMessage.TypedQuery({ query }),
-            start: { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() }
-          })
+          Stack(h, { gap: 5 }).children(
+            CourseSearch(h, search),
+            CourseBrowser(h, {
+              ...search,
+              state: browserState(catalogue, found),
+              count: found.length,
+              courses: found,
+              start: { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() }
+            })
+          )
         ),
         // Someone with no course yet sees the form at once; anyone else opens it.
         Section(

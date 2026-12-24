@@ -1,11 +1,11 @@
 import { Native } from "@effect/ui-native"
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { Locator, Play } from "effect/ui/testing"
 import * as native from "../src/native/index.ts"
 import { color } from "../src/native/theme.ts"
 import {
@@ -21,6 +21,7 @@ import {
   selectStop
 } from "../src/options/index.ts"
 import * as web from "../src/web/index.ts"
+import { itOnPhone, itOnWeb } from "./support/hosts.ts"
 
 const refs = ["80d", "80e", "81a", "81b"]
 const span = (startRef: string, endRef = startRef): SelectedSpan => ({ startRef, endRef })
@@ -119,111 +120,96 @@ describe("Selectable on the web", () => {
       {}
     )
   const unit = (ref: string) => HtmlLocator.role("option", { name: `Words of ${ref}` })
-  const inBrowser = Effect.provide(TestHost.layer())
 
-  it.effect("picks with a press, and up to another with a second", () =>
-    Effect.gen(function* () {
-      const play = yield* reader()
-      yield* play.expect(HtmlLocator.role("listbox", { name: "Passage from Meno" })).toExist()
-      yield* play.click(unit("80e"))
-      expect(play.root.model()).toEqual({ span: span("80e") })
-      yield* play.click(unit("81b"))
-      expect(play.root.model()).toEqual({ span: span("80e", "81b") })
-      yield* play
-        .expect(unit("80e"))
-        .toHaveAttributes({ "aria-selected": "true", "data-first": "", "data-last": false })
-      yield* play.expect(unit("81a")).toHaveAttributes({ "aria-selected": "true", "data-first": false })
-      yield* play.expect(unit("80d")).toHaveAttributes({ "aria-selected": "false" })
-      yield* play.expect(Locator.text("Selected 80e to 81b")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("picks with a press, and up to another with a second", function* () {
+    const play = yield* reader()
+    yield* play.expect(HtmlLocator.role("listbox", { name: "Passage from Meno" })).toExist()
+    yield* play.click(unit("80e"))
+    expect(play.root.model()).toEqual({ span: span("80e") })
+    yield* play.click(unit("81b"))
+    expect(play.root.model()).toEqual({ span: span("80e", "81b") })
+    yield* play.expect(unit("80e")).toHaveAttributes({ "aria-selected": "true", "data-first": "", "data-last": false })
+    yield* play.expect(unit("81a")).toHaveAttributes({ "aria-selected": "true", "data-first": false })
+    yield* play.expect(unit("80d")).toHaveAttributes({ "aria-selected": "false" })
+    yield* play.expect(Locator.text("Selected 80e to 81b")).toExist()
+  })
 
-  it.effect("picks with the keyboard, from one stop in the page's order", () =>
-    Effect.gen(function* () {
-      const play = yield* reader()
-      yield* play.expect(unit("80d")).toHaveAttributes({ tabindex: "0" })
-      yield* play.expect(unit("80e")).toHaveAttributes({ tabindex: "-1" })
-      yield* play.focus(unit("80d"))
-      yield* play.keydown(unit("80d"), "ArrowDown")
-      yield* play.expect(unit("80e")).toBeFocused()
-      yield* play.expect(unit("80e")).toHaveAttributes({ tabindex: "0" })
-      expect(play.root.model()).toEqual({ span: null })
-      yield* play.keydown(unit("80e"), " ")
-      yield* play.keydown(unit("80e"), "ArrowDown", { shift: true })
-      yield* play.expect(unit("81a")).toBeFocused()
-      expect(play.root.model()).toEqual({ span: span("80e", "81a") })
-      yield* play.keydown(unit("81a"), "Escape")
-      expect(play.root.model()).toEqual({ span: null })
-      yield* play.expect(unit("81a")).toBeFocused()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("picks with the keyboard, from one stop in the page's order", function* () {
+    const play = yield* reader()
+    yield* play.expect(unit("80d")).toHaveAttributes({ tabindex: "0" })
+    yield* play.expect(unit("80e")).toHaveAttributes({ tabindex: "-1" })
+    yield* play.focus(unit("80d"))
+    yield* play.keydown(unit("80d"), "ArrowDown")
+    yield* play.expect(unit("80e")).toBeFocused()
+    yield* play.expect(unit("80e")).toHaveAttributes({ tabindex: "0" })
+    expect(play.root.model()).toEqual({ span: null })
+    yield* play.keydown(unit("80e"), " ")
+    yield* play.keydown(unit("80e"), "ArrowDown", { shift: true })
+    yield* play.expect(unit("81a")).toBeFocused()
+    expect(play.root.model()).toEqual({ span: span("80e", "81a") })
+    yield* play.keydown(unit("81a"), "Escape")
+    expect(play.root.model()).toEqual({ span: null })
+    yield* play.expect(unit("81a")).toBeFocused()
+  })
 
-  it.effect("runs to a unit pressed with Shift", () =>
-    Effect.gen(function* () {
-      const play = yield* reader()
-      yield* play.click(unit("81a"))
-      yield* play.fire(unit("80d"), "click", { shift: true })
-      expect(play.root.model()).toEqual({ span: span("80d", "81a") })
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("runs to a unit pressed with Shift", function* () {
+    const play = yield* reader()
+    yield* play.click(unit("81a"))
+    yield* play.fire(unit("80d"), "click", { shift: true })
+    expect(play.root.model()).toEqual({ span: span("80d", "81a") })
+  })
 
-  it.effect("is only to read while it's disabled", () =>
-    Effect.gen(function* () {
-      const play = yield* reader(true)
-      yield* play.expect(HtmlLocator.role("listbox")).toHaveAttributes({ "aria-disabled": "true" })
-      yield* play.expect(unit("80d")).toHaveAttributes({ tabindex: false })
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("is only to read while it's disabled", function* () {
+    const play = yield* reader(true)
+    yield* play.expect(HtmlLocator.role("listbox")).toHaveAttributes({ "aria-disabled": "true" })
+    yield* play.expect(unit("80d")).toHaveAttributes({ tabindex: false })
+  })
 })
 
 describe("Selectable on iOS", () => {
-  const onPhone = Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
-
-  it.effect("picks a press at a time, and says what the next would pick", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const play = yield* Play.make(
-        Native.component({ name: "Reader", model: Model, message: Picked }).make({
-          init: () => ({ span: null }),
-          update: { Picked: (_, { span }) => ({ span }) },
-          view: (h, model) =>
-            native.Selectable(
-              h,
-              {
-                key: "meno",
-                label: "Passage from Meno",
-                refs,
-                selected: model.span,
-                onSelect: (span) => Picked.Picked({ span })
-              },
-              (ref) => h.text.children(`Words of ${ref}`)
-            )
-        }),
-        {}
-      )
-      const unit = (ref: string) =>
-        Locator.make(ref, (root) =>
-          Locator.elements(root).filter(
-            (node) => node.props?.["role"] === "button" && Locator.textOf(node) === `Words of ${ref}`
+  itOnPhone("picks a press at a time, and says what the next would pick", function* () {
+    const device = yield* TestDevice.TestDevice
+    const play = yield* Play.make(
+      Native.component({ name: "Reader", model: Model, message: Picked }).make({
+        init: () => ({ span: null }),
+        update: { Picked: (_, { span }) => ({ span }) },
+        view: (h, model) =>
+          native.Selectable(
+            h,
+            {
+              key: "meno",
+              label: "Passage from Meno",
+              refs,
+              selected: model.span,
+              onSelect: (span) => Picked.Picked({ span })
+            },
+            (ref) => h.text.children(`Words of ${ref}`)
           )
+      }),
+      {}
+    )
+    const unit = (ref: string) =>
+      Locator.make(ref, (root) =>
+        Locator.elements(root).filter(
+          (node) => node.props?.["role"] === "button" && Locator.textOf(node) === `Words of ${ref}`
         )
-      const propsOf = (ref: string) => {
-        const node = play.root.get(unit(ref))
-        return node._tag === "Text" ? {} : node.props
-      }
-      yield* play.fire(unit("80e"), "press", { x: 0, y: 0 })
-      expect(propsOf("81a")).toMatchObject({ accessibilityHint: "Selects 80e to 81a" })
-      yield* play.fire(unit("81a"), "press", { x: 0, y: 0 })
-      expect(play.root.model()).toEqual({ span: span("80e", "81a") })
-      const picked = { accessibilityState: { selected: true }, borderLeftWidth: 2, borderColor: color.text }
-      expect(propsOf("80e")).toMatchObject({ ...picked, borderTopWidth: 2, borderBottomWidth: 0 })
-      expect(propsOf("81a")).toMatchObject({ ...picked, borderTopWidth: 0, borderBottomWidth: 2 })
-      // A ring, and never a fill.
-      expect(propsOf("80e")["backgroundColor"]).toBeUndefined()
-      expect(propsOf("80d")).toMatchObject({ accessibilityState: { selected: false }, borderColor: "transparent" })
-      expect(device.log().map((entry) => (entry._tag === "Announce" ? entry.announcement : ""))).toContain(
-        "Selected 80e to 81a"
       )
-    }).pipe(Effect.scoped, onPhone)
-  )
+    const propsOf = (ref: string) => {
+      const node = play.root.get(unit(ref))
+      return node._tag === "Text" ? {} : node.props
+    }
+    yield* play.fire(unit("80e"), "press", { x: 0, y: 0 })
+    expect(propsOf("81a")).toMatchObject({ accessibilityHint: "Selects 80e to 81a" })
+    yield* play.fire(unit("81a"), "press", { x: 0, y: 0 })
+    expect(play.root.model()).toEqual({ span: span("80e", "81a") })
+    const picked = { accessibilityState: { selected: true }, borderLeftWidth: 2, borderColor: color.text }
+    expect(propsOf("80e")).toMatchObject({ ...picked, borderTopWidth: 2, borderBottomWidth: 0 })
+    expect(propsOf("81a")).toMatchObject({ ...picked, borderTopWidth: 0, borderBottomWidth: 2 })
+    // A ring, and never a fill.
+    expect(propsOf("80e")["backgroundColor"]).toBeUndefined()
+    expect(propsOf("80d")).toMatchObject({ accessibilityState: { selected: false }, borderColor: "transparent" })
+    expect(device.log().map((entry) => (entry._tag === "Announce" ? entry.announcement : ""))).toContain(
+      "Selected 80e to 81a"
+    )
+  })
 })

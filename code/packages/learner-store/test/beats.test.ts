@@ -21,6 +21,7 @@ import {
   Recorded,
   TestLearner
 } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 /** The stage over a learner's real object and database, so its sessions are the ones their commands open. */
 const TestStage = StageStoreSqlite.pipe(
@@ -122,23 +123,18 @@ const countsOf = (courseId: CourseId) =>
     )
   )
 
+const test = testOver(TestStage)
+
 describe("the stage's tables", () => {
-  it.effect("are made once, beside the migrated ones", () =>
-    Effect.gen(function* () {
-      const repo = yield* BeatsRepo
-      yield* repo.ensureTables
-      yield* repo.ensureTables
-      const tables = yield* query<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'stage_%' ORDER BY name"
-      )
-      expect(tables.map(({ name }) => name)).toEqual([
-        "stage_answers",
-        "stage_beats",
-        "stage_own_nodes",
-        "stage_steers"
-      ])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("are made once, beside the migrated ones", function* () {
+    const repo = yield* BeatsRepo
+    yield* repo.ensureTables
+    yield* repo.ensureTables
+    const tables = yield* query<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'stage_%' ORDER BY name"
+    )
+    expect(tables.map(({ name }) => name)).toEqual(["stage_answers", "stage_beats", "stage_own_nodes", "stage_steers"])
+  })
 })
 
 describe("beats", () => {
@@ -151,69 +147,61 @@ describe("beats", () => {
     }).pipe(Effect.provide(TestStage))
   )
 
-  it.effect("come back in the order they were shown, each once", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      for (const n of [12, 10, 11]) yield* stage.showBeat(beat(session, n))
-      yield* stage.showBeat(beat(session, 10))
-      const beats = yield* stage.listBeats({ sessionId: session })
-      expect(beats.map(({ seq, title }) => [seq, title])).toEqual([
-        [1, "Beat 12"],
-        [2, "Beat 10"],
-        [3, "Beat 11"]
-      ])
-      const reused = yield* Effect.flip(stage.showBeat(beat(session, 10, { title: "Another" })))
-      expect(reused).toMatchObject({ _tag: "IdempotencyConflict", key: key(10) })
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("come back in the order they were shown, each once", function* () {
+    const { session, stage } = yield* tutoring
+    for (const n of [12, 10, 11]) yield* stage.showBeat(beat(session, n))
+    yield* stage.showBeat(beat(session, 10))
+    const beats = yield* stage.listBeats({ sessionId: session })
+    expect(beats.map(({ seq, title }) => [seq, title])).toEqual([
+      [1, "Beat 12"],
+      [2, "Beat 10"],
+      [3, "Beat 11"]
+    ])
+    const reused = yield* Effect.flip(stage.showBeat(beat(session, 10, { title: "Another" })))
+    expect(reused).toMatchObject({ _tag: "IdempotencyConflict", key: key(10) })
+  })
 
-  it.effect("keep the tutor's marks, and the revision each one made", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      const { beatId } = yield* stage.showBeat(beat(session, 10))
-      const change = {
-        eventId: key(11),
-        sessionId: session,
-        beatId,
-        signals: [{ part: "p1", signal: { state: "agree" as const } }],
-        focus: "c"
-      }
-      const { beat: marked } = yield* stage.updateStage(change)
-      expect(marked).toMatchObject({ revision: 2, focus: "c", marks: change.signals })
-      expect(yield* stage.updateStage(change)).toEqual({ beat: marked, added: [] })
-      expect(yield* stage.listBeats({ sessionId: session })).toEqual([marked])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("keep the tutor's marks, and the revision each one made", function* () {
+    const { session, stage } = yield* tutoring
+    const { beatId } = yield* stage.showBeat(beat(session, 10))
+    const change = {
+      eventId: key(11),
+      sessionId: session,
+      beatId,
+      signals: [{ part: "p1", signal: { state: "agree" as const } }],
+      focus: "c"
+    }
+    const { beat: marked } = yield* stage.updateStage(change)
+    expect(marked).toMatchObject({ revision: 2, focus: "c", marks: change.signals })
+    expect(yield* stage.updateStage(change)).toEqual({ beat: marked, added: [] })
+    expect(yield* stage.listBeats({ sessionId: session })).toEqual([marked])
+  })
 
-  it.effect("need a session the learner has open, and a skill of its course", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      const nowhere = SessionHandle.make("s_none")
-      expect((yield* Effect.flip(stage.showBeat(beat(nowhere, 10))))._tag).toBe("SessionClosed")
-      expect((yield* Effect.flip(stage.showBeat(beat(session, 10, { skillId: "sk_z" }))))._tag).toBe("UnknownSkill")
-      yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
-      expect((yield* Effect.flip(stage.showBeat(beat(session, 10))))._tag).toBe("SessionClosed")
-      expect((yield* Effect.flip(stage.readAnswer({ sessionId: session })))._tag).toBe("SessionClosed")
-      expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("need a session the learner has open, and a skill of its course", function* () {
+    const { session, stage } = yield* tutoring
+    const nowhere = SessionHandle.make("s_none")
+    expect((yield* Effect.flip(stage.showBeat(beat(nowhere, 10))))._tag).toBe("SessionClosed")
+    expect((yield* Effect.flip(stage.showBeat(beat(session, 10, { skillId: "sk_z" }))))._tag).toBe("UnknownSkill")
+    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    expect((yield* Effect.flip(stage.showBeat(beat(session, 10))))._tag).toBe("SessionClosed")
+    expect((yield* Effect.flip(stage.readAnswer({ sessionId: session })))._tag).toBe("SessionClosed")
+    expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
+  })
 
-  it.effect("keep their session alive, and stop when it has been idle too long", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      const most = Duration.minutes(Duration.toMinutes(SESSION_STALE_AFTER) - 1)
-      yield* TestClock.adjust(most)
-      yield* stage.showBeat(beat(session, 10))
-      yield* TestClock.adjust(most)
-      yield* stage.steerSession({ sessionId: session, signal: "harder" })
-      expect((yield* stage.courseStage({ courseId: ALGEBRA })).sessionId).toBe(session)
-      yield* TestClock.adjust(SESSION_STALE_AFTER)
-      yield* TestClock.adjust("1 second")
-      expect((yield* Effect.flip(stage.showBeat(beat(session, 11))))._tag).toBe("SessionClosed")
-      expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, beats: [] })
-      expect((yield* stage.listBeats({ sessionId: session })).length).toBe(1)
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("keep their session alive, and stop when it has been idle too long", function* () {
+    const { session, stage } = yield* tutoring
+    const most = Duration.minutes(Duration.toMinutes(SESSION_STALE_AFTER) - 1)
+    yield* TestClock.adjust(most)
+    yield* stage.showBeat(beat(session, 10))
+    yield* TestClock.adjust(most)
+    yield* stage.steerSession({ sessionId: session, signal: "harder" })
+    expect((yield* stage.courseStage({ courseId: ALGEBRA })).sessionId).toBe(session)
+    yield* TestClock.adjust(SESSION_STALE_AFTER)
+    yield* TestClock.adjust("1 second")
+    expect((yield* Effect.flip(stage.showBeat(beat(session, 11))))._tag).toBe("SessionClosed")
+    expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, beats: [] })
+    expect((yield* stage.listBeats({ sessionId: session })).length).toBe(1)
+  })
 })
 
 describe("answers", () => {
@@ -226,118 +214,104 @@ describe("answers", () => {
     ...over
   })
 
-  it.effect("are kept once, with the learner's words on the map", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      yield* stage.showBeat(beat(session, 10))
-      const sent = yield* stage.submitAnswer(answer(session, key(20)))
-      yield* TestClock.adjust("1 minute")
-      expect(yield* stage.submitAnswer(answer(session, key(20)))).toEqual(sent)
-      expect(sent.ownNode).toMatchObject({ under: "c", text: "The second one", skillId: "vars" })
-      const other = yield* Effect.flip(stage.submitAnswer(answer(session, key(20), { text: "The first" })))
-      expect(other._tag).toBe("IdempotencyConflict")
-      expect(yield* countsOf(ALGEBRA)).toEqual([1, 1, 1, 0])
+  test("are kept once, with the learner's words on the map", function* () {
+    const { session, stage } = yield* tutoring
+    yield* stage.showBeat(beat(session, 10))
+    const sent = yield* stage.submitAnswer(answer(session, key(20)))
+    yield* TestClock.adjust("1 minute")
+    expect(yield* stage.submitAnswer(answer(session, key(20)))).toEqual(sent)
+    expect(sent.ownNode).toMatchObject({ under: "c", text: "The second one", skillId: "vars" })
+    const other = yield* Effect.flip(stage.submitAnswer(answer(session, key(20), { text: "The first" })))
+    expect(other._tag).toBe("IdempotencyConflict")
+    expect(yield* countsOf(ALGEBRA)).toEqual([1, 1, 1, 0])
 
-      const second = yield* stage.submitAnswer(answer(session, key(21), { text: "No, the first" }))
-      expect(yield* stage.readAnswer({ sessionId: session })).toEqual({
-        beatId: second.answer.beatId,
-        answer: second.answer,
-        answered: true,
-        steer: null
-      })
-    }).pipe(Effect.provide(TestStage))
-  )
+    const second = yield* stage.submitAnswer(answer(session, key(21), { text: "No, the first" }))
+    expect(yield* stage.readAnswer({ sessionId: session })).toEqual({
+      beatId: second.answer.beatId,
+      answer: second.answer,
+      answered: true,
+      steer: null
+    })
+  })
 
-  it.effect("leave nothing behind when they're refused", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      yield* stage.showBeat(beat(session, 10))
-      const refused = yield* Effect.flip(
-        stage.submitAnswer({ ...answer(session, key(20)), beatId: BeatId.make("beat_x") })
-      )
-      expect(refused._tag).toBe("UnknownBeat")
-      expect(yield* countsOf(ALGEBRA)).toEqual([1, 0, 0, 0])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("leave nothing behind when they're refused", function* () {
+    const { session, stage } = yield* tutoring
+    yield* stage.showBeat(beat(session, 10))
+    const refused = yield* Effect.flip(
+      stage.submitAnswer({ ...answer(session, key(20)), beatId: BeatId.make("beat_x") })
+    )
+    expect(refused._tag).toBe("UnknownBeat")
+    expect(yield* countsOf(ALGEBRA)).toEqual([1, 0, 0, 0])
+  })
 
-  it.effect("come with the last steer, while the same beat is up", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      yield* stage.showBeat(beat(session, 10))
-      yield* stage.steerSession({ sessionId: session, signal: "harder" })
-      const steer = yield* stage.steerSession({ sessionId: session, signal: "just_tell_me" })
-      expect((yield* stage.readAnswer({ sessionId: session })).steer).toEqual(steer)
-      yield* stage.showBeat(beat(session, 11))
-      expect((yield* stage.readAnswer({ sessionId: session })).steer).toBeNull()
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("come with the last steer, while the same beat is up", function* () {
+    const { session, stage } = yield* tutoring
+    yield* stage.showBeat(beat(session, 10))
+    yield* stage.steerSession({ sessionId: session, signal: "harder" })
+    const steer = yield* stage.steerSession({ sessionId: session, signal: "just_tell_me" })
+    expect((yield* stage.readAnswer({ sessionId: session })).steer).toEqual(steer)
+    yield* stage.showBeat(beat(session, 11))
+    expect((yield* stage.readAnswer({ sessionId: session })).steer).toBeNull()
+  })
 })
 
 describe("the learner's own nodes", () => {
-  it.effect("outlast the session, until they're taken back", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      const { beatId } = yield* stage.showBeat(beat(session, 10))
-      const { ownNode } = yield* stage.submitAnswer({ eventId: key(20), sessionId: session, beatId, text: "Mine" })
-      yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
-      expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([ownNode])
-      expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, ownNodes: [ownNode] })
+  test("outlast the session, until they're taken back", function* () {
+    const { session, stage } = yield* tutoring
+    const { beatId } = yield* stage.showBeat(beat(session, 10))
+    const { ownNode } = yield* stage.submitAnswer({ eventId: key(20), sessionId: session, beatId, text: "Mine" })
+    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([ownNode])
+    expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, ownNodes: [ownNode] })
 
-      const next = yield* openSession(4)
-      yield* stage.removeOwnNode({ sessionId: next, nodeId: ownNode!.nodeId })
-      expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([])
-    }).pipe(Effect.provide(TestStage))
-  )
+    const next = yield* openSession(4)
+    yield* stage.removeOwnNode({ sessionId: next, nodeId: ownNode!.nodeId })
+    expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([])
+  })
 
-  it.effect("go with the course, and leave other courses' alone", () =>
-    Effect.gen(function* () {
-      const { repo, session, stage } = yield* tutoring
-      const geometry = CourseId.make("geometry")
-      yield* execute(5, enroll(geometry))
-      const other = yield* openSession(6, geometry)
-      for (const [sessionId, n] of [
-        [session, 10],
-        [other, 30]
-      ] as const) {
-        const { beatId } = yield* stage.showBeat(beat(sessionId, n))
-        yield* stage.submitAnswer({ eventId: key(n + 1), sessionId, beatId, text: "Mine" })
-        yield* stage.steerSession({ sessionId, signal: "easier" })
-      }
-      yield* repo.forgetCourse(ALGEBRA)
-      expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
-      expect(yield* countsOf(geometry)).toEqual([1, 1, 1, 1])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("go with the course, and leave other courses' alone", function* () {
+    const { repo, session, stage } = yield* tutoring
+    const geometry = CourseId.make("geometry")
+    yield* execute(5, enroll(geometry))
+    const other = yield* openSession(6, geometry)
+    for (const [sessionId, n] of [
+      [session, 10],
+      [other, 30]
+    ] as const) {
+      const { beatId } = yield* stage.showBeat(beat(sessionId, n))
+      yield* stage.submitAnswer({ eventId: key(n + 1), sessionId, beatId, text: "Mine" })
+      yield* stage.steerSession({ sessionId, signal: "easier" })
+    }
+    yield* repo.forgetCourse(ALGEBRA)
+    expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
+    expect(yield* countsOf(geometry)).toEqual([1, 1, 1, 1])
+  })
 })
 
 describe("open pages", () => {
-  it.effect("hear which beat is up after each write that went through", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      const { sockets } = yield* Recorded
-      const here = fakeSocket({ learnerId: LEARNER, tokenId: principal.tokenId, courseId: ALGEBRA })
-      yield* Ref.set(sockets, [here])
-      const { beatId } = yield* stage.showBeat(beat(session, 10))
-      yield* stage.updateStage({ eventId: key(11), sessionId: session, beatId, focus: "c" })
-      yield* stage.submitAnswer({ eventId: key(12), sessionId: session, beatId, text: "Mine" })
-      yield* Effect.flip(stage.updateStage({ eventId: key(13), sessionId: session, beatId, focus: "z" }))
-      const change = { _tag: "DiagramChanged", diagramId: beatId, courseId: "algebra" }
-      expect(receivedBy(here)).toEqual([
-        { ...change, revision: 1 },
-        { ...change, revision: 2 },
-        { ...change, revision: 2 }
-      ])
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("hear which beat is up after each write that went through", function* () {
+    const { session, stage } = yield* tutoring
+    const { sockets } = yield* Recorded
+    const here = fakeSocket({ learnerId: LEARNER, tokenId: principal.tokenId, courseId: ALGEBRA })
+    yield* Ref.set(sockets, [here])
+    const { beatId } = yield* stage.showBeat(beat(session, 10))
+    yield* stage.updateStage({ eventId: key(11), sessionId: session, beatId, focus: "c" })
+    yield* stage.submitAnswer({ eventId: key(12), sessionId: session, beatId, text: "Mine" })
+    yield* Effect.flip(stage.updateStage({ eventId: key(13), sessionId: session, beatId, focus: "z" }))
+    const change = { _tag: "DiagramChanged", diagramId: beatId, courseId: "algebra" }
+    expect(receivedBy(here)).toEqual([
+      { ...change, revision: 1 },
+      { ...change, revision: 2 },
+      { ...change, revision: 2 }
+    ])
+  })
 
-  it.effect("read when a beat was shown as the moment it was", () =>
-    Effect.gen(function* () {
-      const { session, stage } = yield* tutoring
-      yield* TestClock.adjust("90 seconds")
-      const now = yield* DateTime.now
-      yield* stage.showBeat(beat(session, 10))
-      const { beats } = yield* stage.courseStage({ courseId: ALGEBRA })
-      expect(Option.map(Option.fromNullishOr(beats[0]), ({ createdAt }) => createdAt)).toEqual(Option.some(now))
-    }).pipe(Effect.provide(TestStage))
-  )
+  test("read when a beat was shown as the moment it was", function* () {
+    const { session, stage } = yield* tutoring
+    yield* TestClock.adjust("90 seconds")
+    const now = yield* DateTime.now
+    yield* stage.showBeat(beat(session, 10))
+    const { beats } = yield* stage.courseStage({ courseId: ALGEBRA })
+    expect(Option.map(Option.fromNullishOr(beats[0]), ({ createdAt }) => createdAt)).toEqual(Option.some(now))
+  })
 })

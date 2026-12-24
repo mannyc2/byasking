@@ -3,23 +3,14 @@
  * someone is signed in (`POST /api/account/age-gate`). Only the month of birth is kept, never the day, and only
  * with the country it was given in. Each account that signs in here keeps its own.
  */
+import { AgeQuestion } from "@tutor/core/capabilities/billing"
+import { ApiClient } from "@tutor/core/client"
 import { Context, Effect, Layer, Schema } from "effect"
-import { HttpClient } from "effect/http"
 import { Command, Query } from "effect/ui"
-import { get, jsonCall, send, voidCall } from "./api.ts"
-import { Me } from "./queries.ts"
 import { Preferences, readSaved, writeSaved } from "./storage.ts"
 
-export const AgeAnswer = Schema.Struct({
-  birthYear: Schema.Int,
-  birthMonth: Schema.Int,
-  /** Where the phone is set to, as two letters: the law that applies there sets the age. */
-  countryCode: Schema.String
-})
-export type AgeAnswer = typeof AgeAnswer.Type
-
 /** The last answer given on this device, and each account's own once it signed in. */
-const Kept = Schema.Struct({ last: Schema.NullOr(AgeAnswer), accounts: Schema.Record(Schema.String, AgeAnswer) })
+const Kept = Schema.Struct({ last: Schema.NullOr(AgeQuestion), accounts: Schema.Record(Schema.String, AgeQuestion) })
 type Kept = typeof Kept.Type
 
 export const AGE_GATE_KEY = "age-gate"
@@ -36,8 +27,8 @@ export const regionOf = (locale: string): string | undefined => {
   return region?.toUpperCase()
 }
 
-/** "2009-04-17" as the month it's in. */
-export const answerOf = (birth: string, countryCode: string | undefined): AgeAnswer | undefined => {
+/** "2009-04-17" as the month it's in, for the country the phone is set to: the law that applies there sets the age. */
+export const answerOf = (birth: string, countryCode: string | undefined): AgeQuestion | undefined => {
   const parts = /^\s*(\d{4})\D{1,2}(\d{1,2})/u.exec(birth)
   if (parts === null || countryCode === undefined) return undefined
   return { birthYear: Number(parts[1]), birthMonth: Number(parts[2]), countryCode }
@@ -56,7 +47,7 @@ const keeping = <A extends ReadonlyArray<unknown>, B, R>(f: (...args: A) => Effe
 
 /** Whether this device already passed the gate, so sign-in can start at the email. */
 export class GetAgeAnswer extends Query.Service<GetAgeAnswer>()("tutor/ios/GetAgeAnswer", {
-  success: Schema.NullOr(AgeAnswer),
+  success: Schema.NullOr(AgeQuestion),
   staleTime: "1 day"
 }) {
   static readonly layer = this.toLayer(keeping(() => Effect.map(read, ({ last }) => last)))
@@ -81,21 +72,21 @@ export class KeepAgeAnswer extends Command.Service<KeepAgeAnswer>()("tutor/ios/K
 
 /**
  * Tells the server the age of whoever just signed in: their own answer from before, or else the one given here
- * just now, which becomes theirs. A server without the route, or one that can't be reached, changes nothing here.
+ * just now, which becomes theirs. A server that can't be reached changes nothing here.
  */
 export class Attest extends Command.Service<Attest>()("tutor/ios/Attest", { mode: "switch" }) {
   static readonly layer = this.toLayer(
-    Effect.flatMap(HttpClient.HttpClient, (http) =>
+    Effect.flatMap(ApiClient, (client) =>
       keeping(() =>
         Effect.gen(function* () {
           const kept = yield* read
-          const me = yield* jsonCall(Me, get("/api/me"))
-          const account = me.email ?? "this account"
+          const { email } = yield* client.open.get_me()
+          const account = email ?? "this account"
           const answer = kept.accounts[account] ?? kept.last
           if (answer === null) return
           yield* writeSaved(Kept, AGE_GATE_KEY, { ...kept, accounts: { ...kept.accounts, [account]: answer } })
-          yield* voidCall(send("POST", "/api/account/age-gate", answer))
-        }).pipe(Effect.ignore, Effect.provideService(HttpClient.HttpClient, http))
+          yield* client.write.attest_age({ payload: answer })
+        }).pipe(Effect.ignore)
       )
     )
   )

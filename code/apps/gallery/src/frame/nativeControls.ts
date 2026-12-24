@@ -27,6 +27,8 @@ export const notStyle = new Set([
   "allowFontScaling",
   "autoCapitalize",
   "autoCorrect",
+  // The phone rounds these corners a little more smoothly, which CSS can't say yet.
+  "borderCurve",
   "collapsable",
   "contentContainerStyle",
   "editable",
@@ -43,6 +45,7 @@ export const notStyle = new Set([
   "role",
   "secureTextEntry",
   "spellCheck",
+  "submitBehavior",
   "textAlignVertical",
   "value"
 ])
@@ -92,17 +95,32 @@ const drawInput = <M>(h: Html.H<M>, node: NativeElement<M>, key: string) => {
     maxlength: typeof maxLength === "number" ? String(maxLength) : undefined,
     inputmode: typeof keyboardType === "string" ? inputModes[keyboardType] : undefined
   }
-  return node.props["multiline"] === true
-    ? h.textarea.key(key).class("g-native").attrs(attrs).value(value).style(style).on("input", send)
-    : h.input
-        .key(key)
-        .class("g-native")
-        .attrs({ ...attrs, type: node.props["secureTextEntry"] === true ? "password" : "text" })
-        .value(value)
-        .style(style)
-        .on("input", send)
-        // Return on the phone's keyboard. In a field of many lines it starts a new one, there as here.
-        .on("keydown", ({ key }) => (key === "Enter" ? sent<M>(node.handlers["submit"], { value }) : undefined))
+  const submit = () => sent<M>(node.handlers["submit"], { value })
+  if (node.props["multiline"] === true) {
+    // It starts a line high and grows, and Return makes a new line unless the field sends with it.
+    const box = h.textarea
+      .key(key)
+      .class("g-native")
+      .attrs({ ...attrs, rows: "1" })
+      .value(value)
+      .style(style)
+    return node.props["submitBehavior"] === "submit"
+      ? box.on("input", send).on("keydown", ({ key, shift }) => (key === "Enter" && !shift ? submit() : undefined), {
+          preventDefault: true
+        })
+      : box.on("input", send)
+  }
+  return (
+    h.input
+      .key(key)
+      .class("g-native")
+      .attrs({ ...attrs, type: node.props["secureTextEntry"] === true ? "password" : "text" })
+      .value(value)
+      .style(style)
+      .on("input", send)
+      // Return on the phone's keyboard. In a field of many lines it starts a new one, there as here.
+      .on("keydown", ({ key }) => (key === "Enter" ? submit() : undefined))
+  )
 }
 
 /** What the system's own controls take besides a style. */

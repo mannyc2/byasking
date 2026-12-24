@@ -1,7 +1,8 @@
+import { around } from "./navigation.ts"
 import type { ShellLayout, ShellState } from "@tutor/ui/dashboard/logic"
 import { AccountMenu, AppShell } from "@tutor/ui/dashboard/web"
 import { ErrorState } from "@tutor/ui/web"
-import { DateTime, Layer, Schedule, Schema, Stream } from "effect"
+import { DateTime, Layer, Option, Schedule, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 import type * as Socket from "effect/socket/Socket"
 import { AsyncResult } from "effect/reactivity"
@@ -11,13 +12,14 @@ import { NotFound } from "./pages/NotFound.ts"
 import { Loading } from "./pages/parts.ts"
 import { Today } from "./pages/Today.ts"
 import { AppRoute, signInHref } from "./routes.ts"
-import { Account, SignOut } from "./services/Account.ts"
+import { SignOut } from "./services/SignOut.ts"
 import { LeaveFor, narrowWindow, online } from "./services/browser.ts"
-import { GetMe } from "./services/GetMe.ts"
-import { GetDueReviews, ReadsLive } from "./services/queries.ts"
+import { GetMe, GetDueReviews, ListCourses } from "@tutor/client/reads"
+import { ReadsLive } from "./services/live.ts"
 
 // Each page but Today is its own chunk, loaded on its first visit. Nothing else imports these modules.
 const CoursesPage = Component.lazy("CoursesPage", () => import("./pages/Courses.ts").then((m) => m.CoursesPage))
+const NewCoursePage = Component.lazy("NewCoursePage", () => import("./pages/NewCourse.ts").then((m) => m.NewCoursePage))
 const CoursePage = Component.lazy("CoursePage", () => import("./pages/Course.ts").then((m) => m.CoursePage))
 const SkillPage = Component.lazy("SkillPage", () => import("./pages/Skill.ts").then((m) => m.SkillPage))
 const SessionPage = Component.lazy("SessionPage", () => import("./pages/Session.ts").then((m) => m.SessionPage))
@@ -55,26 +57,6 @@ const eachMinute = Stream.fromEffectSchedule(DateTime.nowInCurrentZone, Schedule
 
 const go = (route: AppRoute) => Router.push(AppRoute, route).pipe(Command.asNoop)
 
-/** Which nav item a page sits under. */
-const section = (route: AppRoute) => {
-  switch (route._tag) {
-    case "Courses":
-    case "Course":
-    case "Skill":
-    case "Reader":
-      return "courses"
-    case "History":
-      return "history"
-    case "Settings":
-      return "settings"
-    case "Studio":
-    case "StudioCourse":
-      return "studio"
-    default:
-      return "today"
-  }
-}
-
 /** The name the account menu shows: what comes before the @ of the address. */
 const nameOf = (email: string) => email.split("@")[0] ?? email
 
@@ -110,7 +92,8 @@ export const App = Html.component({
   message: AppMessage,
   queries: {
     me: { query: GetMe, args: () => ({}) },
-    due: { query: GetDueReviews, args: () => ({}) }
+    due: { query: GetDueReviews, args: () => ({}) },
+    courses: { query: ListCourses, args: () => ({}) }
   }
 })
   .make({
@@ -151,7 +134,7 @@ export const App = Html.component({
     head: () => [Head.titleTemplate((title) => `${title} in Socratic tutor`), HtmlHead.lang("en")],
     view: (h, model) => {
       const { accountOpen, narrow, now, route } = model
-      const { due, me } = h.queries
+      const { courses, due, me } = h.queries
       const email = AsyncResult.isSuccess(me) ? me.value.email : undefined
       const state: ShellState = !model.online
         ? { _tag: "Offline" }
@@ -159,20 +142,22 @@ export const App = Html.component({
           ? { _tag: "SignedOut", signIn: { label: "Sign in", href: signInHref(AppRoute.printPath(route)) } }
           : { _tag: "SignedIn" }
       const layout: ShellLayout = route._tag === "Session" ? "session" : narrow ? "phone" : "web"
-      const here = section(route)
       const fallback = loadingPage(h)
       const key = AppRoute.printPath(route)
       const main = AppRoute.match(route, {
         Today: () => Today(h, { key, props: { now } }),
         Courses: ({ search }) => CoursesPage(h, { key, props: search, fallback }),
-        Course: ({ params }) => CoursePage(h, { key, props: { ...params, now, narrow }, fallback }),
+        NewCourse: () => NewCoursePage(h, { key, props: {}, fallback }),
+        Course: ({ params, search }) =>
+          CoursePage(h, { key: `course:${params.courseId}`, props: { ...params, ...search, now, narrow }, fallback }),
         Skill: ({ params }) => SkillPage(h, { key, props: { ...params, now }, fallback }),
-        Session: ({ params }) => SessionPage(h, { key, props: params, fallback }),
-        History: ({ search }) => HistoryPage(h, { key: "history", props: { ...search, now, narrow }, fallback }),
+        // The page drops the review from its address once it has begun, and it's still the same page.
+        Session: ({ params, search }) =>
+          SessionPage(h, { key: `session:${params.courseId}`, props: { ...params, ...search }, fallback }),
+        History: ({ search }) => HistoryPage(h, { key: "history", props: { ...search, now }, fallback }),
         Reader: ({ params, search }) => ReaderPage(h, { key, props: { ...params, ...search, narrow }, fallback }),
-        Settings: ({ search }) => Settings(h, { key: "settings", props: { ...search, now, narrow }, fallback }),
-        Studio: () => StudioPage(h, { key, props: {}, fallback }),
-        StudioCourse: ({ params }) => StudioPage(h, { key, props: params, fallback }),
+        Settings: ({ search }) => Settings(h, { key: "settings", props: { ...search, now }, fallback }),
+        StudioCourse: ({ params }) => StudioPage(h, { key, props: { ...params, now, narrow }, fallback }),
         Landing: () =>
           LandingPage(h, { key: "landing", props: { signedIn: typeof email === "string", now }, fallback }),
         Device: ({ search }) => DevicePage(h, { key: "device", props: search, fallback }),
@@ -186,29 +171,12 @@ export const App = Html.component({
         {
           layout,
           state,
-          nav: {
-            label: "Main",
-            items: [
-              {
-                key: "today",
-                label: "Today",
-                href: AppRoute.Today.href(),
-                current: here === "today",
-                count: AsyncResult.isSuccess(due) ? due.value.dueNow.length : 0,
-                counted: "due"
-              },
-              { key: "courses", label: "Courses", href: AppRoute.Courses.href(), current: here === "courses" },
-              { key: "studio", label: "Studio", href: AppRoute.Studio.href(), current: here === "studio" },
-              { key: "history", label: "History", href: AppRoute.History.href(), current: here === "history" },
-              {
-                key: "settings",
-                label: "Settings",
-                href: AppRoute.Settings.href(),
-                icon: "settings",
-                current: here === "settings"
-              }
-            ]
-          }
+          ...around({
+            route,
+            narrow,
+            courses: Option.getOrElse(AsyncResult.value(courses), () => ({ courses: [] })).courses,
+            due: AsyncResult.isSuccess(due) ? due.value.dueNow.length : 0
+          })
         },
         {
           main: page(main),
@@ -228,4 +196,4 @@ export const App = Html.component({
       )
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(ReadsLive, SignOut.layer, GetMe.layer.pipe(Layer.provide(Account.layerHttp)))))
+  .pipe(Component.provide(Layer.mergeAll(ReadsLive, SignOut.layer)))

@@ -13,7 +13,7 @@ import { learnerMigrations } from "./migrations.ts"
 import { AlarmClock, LearnerObject, LiveSockets } from "./object.ts"
 import { AnalyticsKey } from "./repos/outbox.ts"
 import { SecretsKey } from "./repos/secrets.ts"
-import type { WireResult } from "./rpc.ts"
+import type { WireResult } from "./wire.ts"
 import { learnerServices } from "./services.ts"
 
 export interface LearnerShape {

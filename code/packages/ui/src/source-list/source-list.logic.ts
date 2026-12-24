@@ -1,7 +1,9 @@
-import type { Fact, MeterOptions, PressableOptions } from "@tutor/design-system/options"
+import type { Fact, IconName, MenuOptions, MeterOptions, PressableOptions } from "@tutor/design-system/options"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { BadgeOptions } from "../badge/badge.logic.ts"
+import { type ItemAction, itemMenu, type ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { MetaItem } from "../meta/meta.logic.ts"
 
 /** Which version of a text it is, and what may be done with it. */
 export interface SourceDetails {
@@ -14,6 +16,13 @@ export const sourceFacts = ({ edition, licence, translator }: SourceDetails): Re
   { label: "Edition", value: edition },
   ...(translator === undefined ? [] : [{ label: "Translator", value: translator }]),
   ...(licence === undefined ? [] : [{ label: "Licence", value: licence }])
+]
+
+/** The same on one line, under its title. */
+export const sourceMeta = ({ edition, licence, translator }: SourceDetails): ReadonlyArray<MetaItem> => [
+  { label: "Edition:", words: edition, icon: "courses" },
+  ...(translator === undefined ? [] : [{ label: "Translated by", words: translator, icon: "user" as const }]),
+  ...(licence === undefined ? [] : [{ label: "Licence:", words: licence, icon: "note" as const }])
 ]
 
 /** What happens to a source before the tutor can cite it, in order. */
@@ -63,6 +72,17 @@ export const sourceDetail = (state: SourceState): string | undefined =>
     NotShared: () => "You can see where it's cited, but not its text."
   })
 
+/** What leads its row. */
+export const sourceIcon = (state: SourceState): IconName =>
+  SourceState.match(state, {
+    Ingesting: (): IconName => "download",
+    Ready: (): IconName => "courses",
+    Failed: (): IconName => "notice",
+    NotShared: (): IconName => "lock"
+  })
+
+export const notSharedBadge: BadgeOptions = { label: "Not shared", icon: "lock" }
+
 export const sourceMeter = (
   title: string,
   { progress, step }: { readonly step: IngestStep; readonly progress: number }
@@ -73,6 +93,12 @@ export const sourceRetry = <M>({ onRetry }: SourceRow<M>): PressableOptions<M> |
 
 export const sourceMenu = <M>(list: string, { key, menu, title }: SourceRow<M>): ItemMenuOptions<M> | undefined =>
   menu === undefined ? undefined : { key: `${list}:${key}:menu`, name: title, made: "learner", ...menu }
+
+/** The same as the menu it opens, for a row that has a place of its own for it. */
+export const sourceActions = <M>(list: string, source: SourceRow<M>): MenuOptions<M, ItemAction> | undefined => {
+  const menu = sourceMenu(list, source)
+  return menu === undefined ? undefined : itemMenu(menu)
+}
 
 export const noSources = {
   title: "No sources yet",

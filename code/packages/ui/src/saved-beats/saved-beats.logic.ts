@@ -1,7 +1,8 @@
-import type { Fact, PressableOptions } from "@tutor/design-system/options"
+import type { MenuOptions, PressableOptions } from "@tutor/design-system/options"
 import { timeWords } from "@tutor/design-system/options"
 import type { DateTime } from "effect"
-import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import { type ItemAction, itemMenu, type ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { MetaItem } from "../meta/meta.logic.ts"
 
 /** A beat the learner kept from the stage. */
 export interface SavedBeat<M, Content> {
@@ -37,30 +38,30 @@ export const inOrder = <Beat extends { readonly pinned: boolean }>(beats: Readon
   ...beats.filter(({ pinned }) => !pinned)
 ]
 
-export const beatFacts = (
+export const beatMeta = (
   { savedAt, skill }: Pick<SavedBeat<never, never>, "skill" | "savedAt">,
   now: DateTime.Zoned
-): ReadonlyArray<Fact<string>> => [
-  { label: "Skill", value: skill },
-  { label: "Saved", value: timeWords({ at: savedAt, now, form: "day" }) }
+): ReadonlyArray<MetaItem> => [
+  { label: "On", words: skill, icon: "target" },
+  { label: "Saved", words: timeWords({ at: savedAt, now, form: "day" }), icon: "clock" }
 ]
 
 /** The name stays the same either way, and `pressed` says whether it's on. */
 export const pinButton = <M>({
   onPin,
-  pinned
-}: Pick<SavedBeat<M, unknown>, "onPin" | "pinned">): PressableOptions<M> => ({
-  label: "Pin",
+  pinned,
+  title
+}: Pick<SavedBeat<M, unknown>, "onPin" | "pinned" | "title">): PressableOptions<M> => ({
+  label: `Pin ${title}`,
+  icon: "pin",
+  iconOnly: true,
+  emphasis: pinned ? "soft" : "bare",
   size: "small",
   pressed: pinned,
   onPress: onPin
 })
 
-export const beatMenu = <M>(list: string, { key, menu, title }: SavedBeat<M, unknown>): ItemMenuOptions<M> => ({
-  key: `${list}:${key}:menu`,
-  name: title,
-  made: "learner",
-  ...menu
-})
+export const beatMenu = <M>(list: string, { key, menu, title }: SavedBeat<M, unknown>): MenuOptions<M, ItemAction> =>
+  itemMenu({ key: `${list}:${key}:menu`, name: title, made: "learner", ...menu })
 
 export const noBeats = { title: "No saved beats yet", body: "Beats you save from the stage appear here." } as const

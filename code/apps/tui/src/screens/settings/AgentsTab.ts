@@ -1,19 +1,20 @@
+import type { GrantInfo } from "@tutor/core/capabilities/agents"
+import type { TokenView } from "@tutor/core/capabilities/tokens"
 import { OpenTui } from "@effect/ui-opentui"
 import { Stack, Text } from "@tutor/design-system/tui"
 import type { AccessScope, AgentGrant } from "@tutor/ui/account/logic"
 import { accessScopes } from "@tutor/ui/account/logic"
+import { TokenId } from "@tutor/domain"
 import { ConnectedAgents } from "@tutor/ui/account/tui"
 import { agentNames } from "@tutor/ui/logic"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { GetGrants, RevokeGrant } from "../../account.ts"
-import type { GrantInfo } from "../../accountApi.ts"
-import type { ApiFailed } from "../../http.ts"
-import { GetAgents } from "../../queries.ts"
-import { GetSite, GetTokens, RevokeToken } from "../../settings.ts"
-import type { TokenInfo } from "../../settingsApi.ts"
-import { failedWords, Loaded } from "./common.ts"
+import type { ApiFailed } from "@tutor/core/client"
+import { settingsProps } from "@tutor/client/settingsHost"
+import { host, Loaded } from "./common.ts"
+import { GetGrants, GetAgents, GetTokens } from "@tutor/client/reads"
+import { RevokeGrant, RevokeToken } from "@tutor/client/settings"
 
 const Message = UiSchema.TaggedEnum({
   PressedRevoke: { key: Schema.String },
@@ -52,7 +53,7 @@ const fromGrant =
 /** A token is how an agent here holds its access, so revoking the token shuts that agent out. */
 const fromToken =
   (revoking: ReadonlyArray<string>) =>
-  ({ agent, lastUsedAt, name, scopes, tokenId }: TokenInfo): AgentGrant => ({
+  ({ agent, lastUsedAt, name, scopes, tokenId }: TokenView): AgentGrant => ({
     key: `${TOKEN}${tokenId}`,
     agent,
     host: name,
@@ -61,25 +62,25 @@ const fromToken =
     state: stateOf(`${TOKEN}${tokenId}`, revoking)
   })
 
-const revoked = (key: string, site: AsyncResult.AsyncResult<string, unknown>) =>
+const revoked = (key: string, site: string | undefined) =>
   Command.match({
     onSuccess: () => Message.Revoked({ key }),
     onFailure: (error: ApiFailed) =>
-      Message.Failed({ key, error: failedWords(error, { what: "Access", tab: "agents", site }) })
+      Message.Failed({ key, error: host.failed(error, { what: "Access", tab: "connections", site }) })
   })
 
-const revoking = (key: string, site: AsyncResult.AsyncResult<string, unknown>) =>
+const revoking = (key: string, site: string | undefined) =>
   key.startsWith(GRANT)
     ? RevokeGrant.make({ grantId: key.slice(GRANT.length) }).pipe(revoked(key, site))
-    : RevokeToken.make({ tokenId: key.slice(TOKEN.length) }).pipe(revoked(key, site))
+    : RevokeToken.make({ tokenId: TokenId.make(key.slice(TOKEN.length)) }).pipe(revoked(key, site))
 
 /**
  * The agents that can reach the learner's courses, and a way to cut one off. The dialog stays open while it works, and
- * says so there if it couldn't. A server that doesn't list grants yet leaves only tokens to revoke here.
+ * says so there if it couldn't.
  */
 export const AgentsTab = OpenTui.component({
   name: "AgentsTab",
-  props: Schema.Struct({ now: Schema.DateTimeZoned }),
+  props: settingsProps,
   model: Schema.Struct({
     confirming: Schema.NullOr(Schema.String),
     revoking: Schema.Array(Schema.String),
@@ -89,8 +90,7 @@ export const AgentsTab = OpenTui.component({
   queries: {
     tokens: { query: GetTokens, args: () => ({}) },
     grants: { query: GetGrants, args: () => ({}) },
-    agents: { query: GetAgents, args: () => ({}) },
-    site: { query: GetSite, args: () => ({}) }
+    agents: { query: GetAgents, args: () => ({}) }
   }
 }).make({
   init: () => ({ confirming: null, revoking: [], error: null }),
@@ -99,7 +99,7 @@ export const AgentsTab = OpenTui.component({
     PressedCancel: ($) => $.evolve({ confirming: null, error: null }),
     PressedConfirm: ($) => {
       const key = $.model.confirming
-      const { site } = $.queries
+      const { site } = $.props
       if (key === null || $.model.revoking.includes(key)) return $.model
       return $.evolve({ revoking: [...$.model.revoking, key], error: null }).run(revoking(key, site))
     },
@@ -112,8 +112,8 @@ export const AgentsTab = OpenTui.component({
     PressedRetry: ($) => $.run(ReadAgain.make())
   },
   view: (h, model) =>
-    Loaded(h, h.queries.tokens, { what: "your agents", onRetry: Message.PressedRetry() }, (tokens) => {
-      const grants = Option.getOrNull(AsyncResult.value(h.queries.grants)) ?? []
+    Loaded(h, h.queries.tokens, { what: "your agents", onRetry: Message.PressedRetry() }, ({ tokens }) => {
+      const grants = Option.getOrUndefined(AsyncResult.value(h.queries.grants))?.grants ?? []
       const known = Option.getOrUndefined(AsyncResult.value(h.queries.agents))?.agents ?? []
       const held = new Set([...tokens, ...grants].map(({ agent }) => agent))
       const others = known.filter((agent) => !held.has(agent))

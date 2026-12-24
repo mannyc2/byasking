@@ -1,18 +1,16 @@
-import { DateTime, Duration, Effect, Layer, Option, Result, Schema } from "effect"
+import { DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
-import { hashToken, TokenEdgeVerifier } from "@tutor/auth"
-import { Jurisdiction } from "@tutor/core"
+import { HttpRouter, HttpServerRequest } from "effect/http"
+import { hashToken } from "@tutor/auth"
+import { DeviceCodes, Jurisdiction, type Principal, Scope } from "@tutor/core"
 import { LearnerId } from "@tutor/domain"
 import { codeCharacters, CODE_LENGTH } from "@tutor/ui/account/logic"
 import { WorkerConfig } from "../config.ts"
-import { EdgeLimiter, Learners } from "../services.ts"
+import { EdgeLimiter } from "../services.ts"
 import { siteOrigin } from "../site.ts"
-import { DirectoryMiddleware } from "./d1Session.ts"
-import { problem } from "./middleware.ts"
+import { form, handToken, neverCached, oauthError, param, scopesAsked } from "./appGrant.ts"
 import { OAuthPlatform } from "./oauthServer.ts"
-import { webCaller } from "./stepUp.ts"
 
 /** How long a device code waits to be approved (RFC 8628 `expires_in`). */
 export const DEVICE_CODE_TTL = Duration.minutes(10)
@@ -20,8 +18,6 @@ export const DEVICE_CODE_TTL = Duration.minutes(10)
 export const POLL_INTERVAL = 5
 export const SLOW_DOWN_STEP = 5
 export const DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
-/** What an approved device may do: read and write the learner's courses. Managing the account takes a consent. */
-export const DEVICE_SCOPES = ["tutor:read", "tutor:write"] as const
 
 /** Consonants only, as RFC 8628 suggests, so no code spells a word or mixes up 0 and O. */
 const ALPHABET = "BCDFGHJKLMNPQRSTVWXZ"
@@ -29,6 +25,7 @@ const TTL_SECONDS = Duration.toSeconds(DEVICE_CODE_TTL)
 
 const DeviceGrant = Schema.Struct({
   userCode: Schema.String,
+  scopes: Schema.Array(Scope),
   learner: Schema.NullOr(Schema.Struct({ learnerId: LearnerId, jurisdiction: Jurisdiction })),
   interval: Schema.Int,
   lastPollAt: Schema.NullOr(Schema.Int),
@@ -42,19 +39,7 @@ const encodeGrant = Schema.encodeSync(GrantJson)
 const codeKey = (hash: string) => `device:code:${hash}`
 const userKey = (userCode: string) => `device:user:${userCode}`
 
-/** RFC 8628's error answer: 400 with the error's name, never cached. */
-const oauthError = (error: string, extra: Record<string, unknown> = {}) =>
-  HttpServerResponse.jsonUnsafe({ error, ...extra }, { status: 400, headers: { "cache-control": "no-store" } })
-
-/** A device's request: a form, as RFC 8628 has it. */
-const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-  Effect.orElseSucceed(request.urlParamsBody, () => UrlParams.empty)
-)
-const EnteredCode = Schema.Struct({ user_code: Schema.String })
-const param = (all: UrlParams.UrlParams, name: string) => Option.getOrElse(UrlParams.getFirst(all, name), () => "")
-
-const store = Effect.gen(function* () {
-  const { kv } = yield* OAuthPlatform
+const storeOver = Effect.fnUntraced(function* ({ kv }: OAuthPlatform["Service"]) {
   const nowMs = DateTime.toEpochMillis(yield* DateTime.now)
   const ttl = (grant: DeviceGrant) => ({ expirationTtl: Math.max(60, Math.ceil((grant.expiresAt - nowMs) / 1000)) })
   return {
@@ -68,6 +53,7 @@ const store = Effect.gen(function* () {
     put: kv.put
   }
 })
+const store = Effect.flatMap(OAuthPlatform, storeOver)
 
 /** A fair pick from the alphabet per character: bytes past the last whole run of it are drawn again. */
 const userCode = Effect.gen(function* () {
@@ -87,12 +73,15 @@ const issue = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const from = request.headers["cf-connecting-ip"] ?? "unknown"
   if (!(yield* (yield* EdgeLimiter).allow(`device:${from}`))) return oauthError("slow_down")
+  const scopes = scopesAsked(param(yield* form, "scope"))
+  if (Option.isNone(scopes)) return oauthError("invalid_scope")
   const deviceCode = Base64Url.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(32))
   const code = yield* userCode
   const kv = yield* store
   const hash = yield* hashToken(deviceCode)
   const grant = {
     userCode: code,
+    scopes: scopes.value,
     learner: null,
     interval: POLL_INTERVAL,
     lastPollAt: null,
@@ -102,42 +91,43 @@ const issue = Effect.gen(function* () {
   yield* kv.put(userKey(code), hash, { expirationTtl: TTL_SECONDS })
   const { domain, stage } = yield* WorkerConfig
   const page = `${siteOrigin(domain, stage)}/device`
-  return HttpServerResponse.jsonUnsafe(
-    {
-      device_code: deviceCode,
-      user_code: `${code.slice(0, 4)}-${code.slice(4)}`,
-      verification_uri: page,
-      verification_uri_complete: `${page}?code=${code}`,
-      expires_in: TTL_SECONDS,
-      interval: POLL_INTERVAL
-    },
-    { headers: { "cache-control": "no-store" } }
-  )
+  return neverCached({
+    device_code: deviceCode,
+    user_code: `${code.slice(0, 4)}-${code.slice(4)}`,
+    verification_uri: page,
+    verification_uri_complete: `${page}?code=${code}`,
+    expires_in: TTL_SECONDS,
+    interval: POLL_INTERVAL
+  })
 })
 
-/** POST /oauth/device/approve: the signed-in learner enters the device's code on the tutor's own page. */
-const approve = Effect.gen(function* () {
-  const caller = yield* webCaller
-  if (Result.isFailure(caller)) return caller.failure
-  const request = yield* HttpServerRequest.HttpServerRequest
-  if (request.headers["content-type"]?.includes("application/json") !== true) {
-    return problem(415, "unsupported_media_type", "Send the code as JSON.")
-  }
-  const entered = Schema.decodeUnknownOption(EnteredCode)(yield* Effect.orElseSucceed(request.json, () => null))
-  const code = codeCharacters(Option.match(entered, { onNone: () => "", onSome: ({ user_code }) => user_code }))
-  const kv = yield* store
-  const hash = yield* kv.hashOf(code)
-  const grant = Option.isNone(hash) ? Option.none() : yield* kv.find(hash.value)
-  if (Option.isNone(hash) || Option.isNone(grant) || grant.value.expiresAt <= kv.nowMs) {
-    return problem(
-      404,
-      "invalid_user_code",
-      "That code isn't waiting for approval. Check it, or start again on the device."
-    )
-  }
-  const { jurisdiction, learnerId } = caller.success.principal
-  yield* kv.save(hash.value, { ...grant.value, learner: { learnerId, jurisdiction } })
-  return HttpServerResponse.jsonUnsafe({ approved: true }, { headers: { "cache-control": "no-store" } })
+/**
+ * The devices waiting for one learner to let them in. The learner types the code on the tutor's own site, or on an app
+ * that manages their account, so this answers through the typed API and not at an OAuth address.
+ */
+export const deviceCodes = Effect.map(OAuthPlatform, (platform) => ({ jurisdiction, learnerId }: Principal) => {
+  const waiting = Effect.fnUntraced(function* (entered: string) {
+    const kv = yield* storeOver(platform)
+    const hash = yield* kv.hashOf(codeCharacters(entered))
+    const grant = Option.isNone(hash) ? Option.none() : yield* kv.find(hash.value)
+    return Option.isSome(hash) && Option.isSome(grant) && grant.value.expiresAt > kv.nowMs
+      ? Option.some({ kv, hash: hash.value, grant: grant.value })
+      : Option.none()
+  })
+  return DeviceCodes.of({
+    find: (userCode) =>
+      Effect.map(
+        waiting(userCode),
+        Option.map(({ grant: { scopes } }) => ({ scopes }))
+      ),
+    approve: Effect.fn("DeviceCodes.approve")(function* (userCode) {
+      const found = yield* waiting(userCode)
+      if (Option.isNone(found)) return false
+      const { grant, hash, kv } = found.value
+      yield* kv.save(hash, { ...grant, learner: { learnerId, jurisdiction } })
+      return true
+    })
+  })
 })
 
 /** POST /oauth/device/token: the device asks whether it was approved, and gets its token once it was. */
@@ -158,23 +148,11 @@ const token = Effect.gen(function* () {
   }
   // Gone before the token exists, so the code can't be used twice.
   yield* kv.forget(hash, grant)
-  const minted = yield* (yield* TokenEdgeVerifier).mint(grant.learner)
-  yield* (yield* Learners).object(grant.learner).mintCredential({
-    name: "Device sign-in",
-    agent: "other",
-    scopes: DEVICE_SCOPES,
-    expiresInDays: null,
-    minted: { hash: minted.hash, prefix: minted.prefix, lastFour: minted.lastFour }
-  })
-  return HttpServerResponse.jsonUnsafe(
-    { access_token: minted.token, token_type: "Bearer", scope: DEVICE_SCOPES.join(" ") },
-    { headers: { "cache-control": "no-store" } }
-  )
+  return yield* handToken(grant.learner, { name: "Device sign-in", scopes: grant.scopes })
 })
 
 /** RFC 8628's device authorization grant, over the OAuth store's key-value table. */
 export const DeviceCodeRoutes = Layer.mergeAll(
   HttpRouter.add("POST", "/oauth/device/code", issue),
-  HttpRouter.add("POST", "/oauth/device/token", token),
-  HttpRouter.add("POST", "/oauth/device/approve", approve).pipe(Layer.provide(DirectoryMiddleware.layer))
+  HttpRouter.add("POST", "/oauth/device/token", token)
 )

@@ -18,6 +18,7 @@ import {
   TOKENS_PER_BEAT
 } from "../src/studio/savedBeats.ts"
 import { ada, bob, catalogue, courseId, newSource, publishing } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const [v1, v2] = [CourseVersion.make(1), CourseVersion.make(2)]
 const beatFor = (skill: string): AuthoredBeat => {
@@ -43,94 +44,86 @@ const withVectors = SavedBeatReuse.layer.pipe(
   Layer.provideMerge(Layer.mergeAll(localEmbedder(), inMemoryVectorIndex))
 )
 
+const test = testOver(engine)
+
 describe("saved beats", () => {
-  it.effect("checks a beat against the texts and keeps it under its course, version, skill and kind, once", () =>
-    Effect.gen(function* () {
-      yield* withElements
-      const first = yield* indexSavedBeat({ courseId, owner: ada, beat: prop1 })
-      expect(first).toMatchObject({ added: true, kind: "Diagram", refs: ["Elements sec-4.1"] })
-      expect(first.beat).toMatchObject({
-        courseId,
-        version: v1,
-        skillId: prop1.skillId,
-        title: prop1.title,
-        pinned: true
-      })
-      const again = yield* indexSavedBeat({ courseId, owner: ada, beat: prop1 })
-      expect(again.added).toBe(false)
-      expect(again.beat.beatId).toBe(first.beat.beatId)
-      const store = yield* CourseStore
-      expect(yield* store.findBeats({ courseId, viewer: ada, skillId: prop1.skillId })).toHaveLength(1)
-    }).pipe(Effect.provide(engine))
-  )
+  test("checks a beat against the texts and keeps it under its course, version, skill and kind, once", function* () {
+    yield* withElements
+    const first = yield* indexSavedBeat({ courseId, owner: ada, beat: prop1 })
+    expect(first).toMatchObject({ added: true, kind: "Diagram", refs: ["Elements sec-4.1"] })
+    expect(first.beat).toMatchObject({
+      courseId,
+      version: v1,
+      skillId: prop1.skillId,
+      title: prop1.title,
+      pinned: true
+    })
+    const again = yield* indexSavedBeat({ courseId, owner: ada, beat: prop1 })
+    expect(again.added).toBe(false)
+    expect(again.beat.beatId).toBe(first.beat.beatId)
+    const store = yield* CourseStore
+    expect(yield* store.findBeats({ courseId, viewer: ada, skillId: prop1.skillId })).toHaveLength(1)
+  })
 
-  it.effect("refuses a misquotation, a citation to a passage that isn't there, and a scene the stage can't play", () =>
-    Effect.gen(function* () {
-      yield* withElements
-      const misquoted = {
-        ...prop1,
-        says: [{ text: "“On a given line to construct a square.”", cite: "Elements sec-4.1" }]
-      }
-      const quote = yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: misquoted }))
-      expect(quote._tag).toBe("CitationRejected")
-      const missing = { ...prop1, says: [{ text: "As Euclid shows.", cite: "Elements sec-4.99" }] }
-      expect((yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: missing })))._tag).toBe(
-        "CitationRejected"
-      )
-      const unplayable = { ...prop4, scene: { ...prop4.scene, label: "x".repeat(500) } }
-      const refused = yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: unplayable }))
-      expect(refused._tag).toBe("BeatRefused")
-      const store = yield* CourseStore
-      expect(yield* store.findBeats({ courseId, viewer: ada })).toEqual([])
-    }).pipe(Effect.provide(engine))
-  )
+  test("refuses a misquotation, a citation to a passage that isn't there, and a scene the stage can't play", function* () {
+    yield* withElements
+    const misquoted = {
+      ...prop1,
+      says: [{ text: "“On a given line to construct a square.”", cite: "Elements sec-4.1" }]
+    }
+    const quote = yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: misquoted }))
+    expect(quote._tag).toBe("CitationRejected")
+    const missing = { ...prop1, says: [{ text: "As Euclid shows.", cite: "Elements sec-4.99" }] }
+    expect((yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: missing })))._tag).toBe("CitationRejected")
+    const unplayable = { ...prop4, scene: { ...prop4.scene, label: "x".repeat(500) } }
+    const refused = yield* Effect.flip(indexSavedBeat({ courseId, owner: ada, beat: unplayable }))
+    expect(refused._tag).toBe("BeatRefused")
+    const store = yield* CourseStore
+    expect(yield* store.findBeats({ courseId, viewer: ada })).toEqual([])
+  })
 
-  it.effect(
-    "serves a saved beat for nothing, the closest and the pinned first, and never one from a later version",
-    () =>
-      Effect.gen(function* () {
-        yield* withElements
-        for (const beat of [prop1, prop4, prop32]) yield* indexSavedBeat({ courseId, owner: ada, beat })
-        const store = yield* CourseStore
-        yield* store.publishCourse(publishing())
-        const request = { courseId, viewer: bob, version: v1, skillId: SkillId.make("prop-1") } as const
-        const served = yield* serveSavedBeat(request)
-        expect(served._tag).toBe("Reused")
-        if (served._tag === "Reused") {
-          expect(served.tokens).toBe(0)
-          expect(served.match.payload.draft.scene._tag).toBe("Diagram")
-          expect(served.match.sameVersion).toBe(true)
-        }
-        expect(yield* matchSavedBeats({ ...request, kind: "ArgumentMap" })).toEqual([])
-        const asked = yield* matchSavedBeats({
-          ...request,
-          skillId: SkillId.make("prop-4"),
-          query: "superposition of triangles"
-        })
-        expect(asked[0]?.similarity).toBeGreaterThan(0)
-        const none = yield* serveSavedBeat({ ...request, skillId: SkillId.make("prop-48") })
-        expect(none).toEqual({ _tag: "NeedsWriter", skillId: "prop-48", kind: null })
+  test("serves a saved beat for nothing, the closest and the pinned first, and never one from a later version", function* () {
+    yield* withElements
+    for (const beat of [prop1, prop4, prop32]) yield* indexSavedBeat({ courseId, owner: ada, beat })
+    const store = yield* CourseStore
+    yield* store.publishCourse(publishing())
+    const request = { courseId, viewer: bob, version: v1, skillId: SkillId.make("prop-1") } as const
+    const served = yield* serveSavedBeat(request)
+    expect(served._tag).toBe("Reused")
+    if (served._tag === "Reused") {
+      expect(served.tokens).toBe(0)
+      expect(served.match.payload.draft.scene._tag).toBe("Diagram")
+      expect(served.match.sameVersion).toBe(true)
+    }
+    expect(yield* matchSavedBeats({ ...request, kind: "ArgumentMap" })).toEqual([])
+    const asked = yield* matchSavedBeats({
+      ...request,
+      skillId: SkillId.make("prop-4"),
+      query: "superposition of triangles"
+    })
+    expect(asked[0]?.similarity).toBeGreaterThan(0)
+    const none = yield* serveSavedBeat({ ...request, skillId: SkillId.make("prop-48") })
+    expect(none).toEqual({ _tag: "NeedsWriter", skillId: "prop-48", kind: null })
 
-        // A beat saved to version 2 isn't shown to a learner still on version 1.
-        yield* store.publishCourse(publishing({ summary: "Second", title: "Book I, read again" }))
-        const later = { ...prop1, title: "A second look at I.1" }
-        const saved = yield* indexSavedBeat({ courseId, owner: ada, beat: later })
-        expect(saved.beat.version).toBe(v2)
-        expect((yield* matchSavedBeats(request)).map(({ beat }) => beat.title)).not.toContain(later.title)
-        const forV2 = yield* matchSavedBeats({ ...request, version: v2 })
-        expect(forV2.map(({ beat, sameVersion }) => `${beat.title} ${sameVersion}`)).toEqual([
-          "A second look at I.1 true",
-          `${prop1.title} false`
-        ])
+    // A beat saved to version 2 isn't shown to a learner still on version 1.
+    yield* store.publishCourse(publishing({ summary: "Second", title: "Book I, read again" }))
+    const later = { ...prop1, title: "A second look at I.1" }
+    const saved = yield* indexSavedBeat({ courseId, owner: ada, beat: later })
+    expect(saved.beat.version).toBe(v2)
+    expect((yield* matchSavedBeats(request)).map(({ beat }) => beat.title)).not.toContain(later.title)
+    const forV2 = yield* matchSavedBeats({ ...request, version: v2 })
+    expect(forV2.map(({ beat, sameVersion }) => `${beat.title} ${sameVersion}`)).toEqual([
+      "A second look at I.1 true",
+      `${prop1.title} false`
+    ])
 
-        const report = yield* SavedBeatReuse.use((reuse) =>
-          reuse.report({ courseId, viewer: ada, skills: euclid.skills.map(({ id }) => id) })
-        )
-        expect(report).toMatchObject({ requests: 2, reused: 1, written: 1, rate: 0.5, tokensSaved: TOKENS_PER_BEAT })
-        expect(report.skills[0]?.skillId).toBe("prop-48")
-        expect(report.coverage).toBeCloseTo(3 / euclid.skills.length, 5)
-      }).pipe(Effect.provide(engine))
-  )
+    const report = yield* SavedBeatReuse.use((reuse) =>
+      reuse.report({ courseId, viewer: ada, skills: euclid.skills.map(({ id }) => id) })
+    )
+    expect(report).toMatchObject({ requests: 2, reused: 1, written: 1, rate: 0.5, tokensSaved: TOKENS_PER_BEAT })
+    expect(report.skills[0]?.skillId).toBe("prop-48")
+    expect(report.coverage).toBeCloseTo(3 / euclid.skills.length, 5)
+  })
 
   it.effect("puts a beat's words in the vector index when there is one", () =>
     Effect.gen(function* () {

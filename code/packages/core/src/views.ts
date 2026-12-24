@@ -40,6 +40,10 @@ export const CourseSummary = Schema.Struct({
   version: CourseVersion,
   skills: Schema.Int,
   due: Schema.Int,
+  /** Whether any of it has been taught or checked. The next skill's level can't say: it's 0 again after each one. */
+  started: Schema.Boolean,
+  /** How many of the skills are learned: at the level the ones after them build on. */
+  learned: Schema.Int,
   nextSkill: Schema.NullOr(NextSkill),
   /** The agent tutoring the course right now. */
   activeAgent: Schema.NullOr(Agent)

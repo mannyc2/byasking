@@ -39,5 +39,5 @@ export const sourcesSheet = <M>(
   reader:
     o.reader === undefined || o.passage === undefined
       ? undefined
-      : { label: "Open in reader", href: o.reader, emphasis: "plain" }
+      : { label: "Open in reader", href: o.reader, emphasis: "soft", icon: "courses" }
 })

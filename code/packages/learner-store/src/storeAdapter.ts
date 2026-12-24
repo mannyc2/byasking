@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
-import { IdempotencyConflict, QuotaExceeded, RateLimited, UnknownCourse, WriteRefused } from "@tutor/domain"
+import { UnknownCourse, WriteRefused } from "@tutor/domain"
 import { GradeCorrection } from "@tutor/domain/deciders/correctGrade"
 import {
   JobView,
@@ -22,35 +22,25 @@ import {
   Appearance,
   DEFAULT_NUDGE_TIME,
   defaultAppearance,
-  mergeAppearance,
+  patchPreferences,
   type UpdateSettings
 } from "@tutor/core/capabilities/settings"
 import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { gradeCorrections, learner } from "./db/schema.ts"
-import { LearnerLimits } from "./limits.ts"
 import { EventJournal } from "./repos/events.ts"
-import { IdempotencyRepo } from "./repos/idempotency.ts"
 import { JobRepo } from "./repos/jobs.ts"
 import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
-import { RateGate } from "./repos/rateGate.ts"
 import { Reminders } from "./reminders.ts"
-import { AccountMethods } from "./rpc.ts"
-import { StoreMethods, type StoreMethodName } from "./storeRpc.ts"
-import { LearnerTx, type LogRead, type WriteError, type WriteResult } from "./tx.ts"
-import { serve, type WireResult } from "./wire.ts"
-
-const wrapRefusal = <E>(error: E | IdempotencyConflict | RateLimited | QuotaExceeded): E | WriteRefused =>
-  error instanceof IdempotencyConflict || error instanceof RateLimited || error instanceof QuotaExceeded
-    ? new WriteRefused({ reason: error })
-    : error
+import type { LearnerMethods } from "./rpc.ts"
+import { LearnerTx, refusing, type LogRead, type WriteError, type WriteResult } from "./tx.ts"
+import type { HandlersOf } from "./wire.ts"
 
 /** Settles a store write for its caller: storage failures die, refusals are wrapped, and pages hear what moved. */
 const settle =
   (onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>) =>
   <A, E>(write: Effect.Effect<WriteResult<A>, E | WriteError>): Effect.Effect<A, E | WriteRefused> =>
     write.pipe(
-      dieOnDbError,
-      Effect.mapError((error) => wrapRefusal<E>(error)),
+      refusing,
       Effect.tap((result) => {
         if (result.replayed) return Effect.void
         const courses = [
@@ -75,9 +65,6 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
   afterJob: (job: JobView) => Effect.Effect<JobView>
 ) {
   const tx = yield* LearnerTx
-  const db = yield* LearnerDb
-  const idempotency = yield* IdempotencyRepo
-  const gate = yield* RateGate
   const journal = yield* EventJournal
   const jobs = yield* JobRepo
 
@@ -113,77 +100,54 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
     log?: LogRead
   ) => Effect.flatMap(storeFor(principal, log), f)
 
-  const encodeJob = Schema.encodeEffect(StartJobRequest)
-  const decodeJobView = Schema.decodeUnknownEffect(Schema.toCodecJson(JobView))
-  const encodeJobView = Schema.encodeEffect(Schema.toCodecJson(JobView))
-
   const startImportJob = Effect.fn("LearnerObject.startImportJob")(function* (
     principal: Principal,
     request: StartJobRequest
   ) {
-    const args = yield* Effect.orDie(encodeJob(request))
-    const started = yield* db
-      .transaction(
-        Effect.gen(function* () {
-          const argsHash = yield* idempotency.argsHash("start_import_job", args)
-          const seen = yield* idempotency.lookup({ key: request.eventId, tool: "start_import_job", argsHash })
-          if (Option.isSome(seen)) return { job: yield* Effect.orDie(decodeJobView(seen.value)), replayed: true }
-          if (yield* journal.hasEvent(request.eventId)) return yield* new IdempotencyConflict({ key: request.eventId })
-          const limits = yield* LearnerLimits
-          yield* gate.take(`token:${principal.tokenId}`, limits.writesPerToken)
-          yield* gate.take("learner", limits.writesPerLearner)
-          const snapshot = yield* tx.read(principal)
-          if (!HashMap.has(snapshot.projection.courses, request.courseId)) {
-            return yield* new UnknownCourse({ courseId: request.courseId })
-          }
-          const created = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
-          yield* idempotency.save({
-            key: request.eventId,
-            tool: "start_import_job",
-            argsHash,
-            result: yield* Effect.orDie(encodeJobView(created))
-          })
-          return { job: created, replayed: false }
+    const { output, replayed } = yield* tx
+      .write(
+        {
+          principal,
+          key: request.eventId,
+          tool: "start_import_job",
+          args: yield* Effect.orDie(Schema.encodeEffect(StartJobRequest)(request)),
+          output: Schema.toCodecJson(JobView)
+        },
+        Effect.fnUntraced(function* ({ projection }) {
+          const { courseId } = request
+          if (!HashMap.has(projection.courses, courseId)) return yield* new UnknownCourse({ courseId })
+          const job = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
+          return { respond: () => job }
         })
       )
-      .pipe(dieOnDbError, Effect.mapError(wrapRefusal))
+      .pipe(refusing)
     // A retry gets the first answer. Nothing changed, so no page hears of it.
-    return started.replayed ? started.job : yield* afterJob(started.job)
+    return replayed ? output : yield* afterJob(output)
   })
 
-  const M = StoreMethods
-  const handlers: { readonly [K in StoreMethodName]: (wire: unknown) => Effect.Effect<WireResult> } = {
-    listCourses: serve(M.listCourses, ({ principal }) => runStore(principal, (s) => s.listCourses)),
-    getCourse: serve(M.getCourse, ({ input, principal }) => runStore(principal, (s) => s.getCourse(input))),
-    getDueReviews: serve(M.getDueReviews, ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input))),
-    getSkillHistory: serve(M.getSkillHistory, ({ input, principal }) =>
-      runStore(principal, (s) => s.getSkillHistory(input), journal.readBySkill(input.courseId, input.skillId))
-    ),
-    exportMyData: serve(M.exportMyData, ({ input, principal }) =>
+  return {
+    listCourses: ({ principal }) => runStore(principal, (s) => s.listCourses),
+    getCourse: ({ input, principal }) => runStore(principal, (s) => s.getCourse(input)),
+    getDueReviews: ({ input, principal }) => runStore(principal, (s) => s.getDueReviews(input)),
+    getSkillHistory: ({ input, principal }) =>
+      runStore(principal, (s) => s.getSkillHistory(input), journal.readBySkill(input.courseId, input.skillId)),
+    exportMyData: ({ input, principal }) =>
       runStore(
         principal,
         (s) => s.exportMyData(input),
         // One more than a page holds, which is how the store knows there is a next one.
         journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
-      )
-    ),
-    createCourse: serve(M.createCourse, ({ input, principal }) => runStore(principal, (s) => s.createCourse(input))),
-    deleteCourse: serve(M.deleteCourse, ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input))),
-    startSession: serve(M.startSession, ({ input, principal }) => runStore(principal, (s) => s.startSession(input))),
-    endSession: serve(M.endSession, ({ input, principal }) => runStore(principal, (s) => s.endSession(input))),
-    recordCheck: serve(M.recordCheck, ({ grade, input, principal }) =>
-      runStore(principal, (s) => s.recordCheck(input, grade))
-    ),
-    voidCheck: serve(M.voidCheck, ({ input, principal }) => runStore(principal, (s) => s.voidCheck(input))),
-    requestLevelChange: serve(M.requestLevelChange, ({ input, principal }) =>
-      runStore(principal, (s) => s.requestLevelChange(input))
-    ),
-    startImportJob: serve(M.startImportJob, ({ principal, request }) => startImportJob(principal, request)),
-    submitJobInput: serve(M.submitJobInput, ({ input, jobId }) =>
-      dieOnDbError(jobs.submitInput(jobId, input)).pipe(Effect.flatMap(afterJob))
-    )
-  }
-  return handlers
+      ),
+    createCourse: ({ input, principal }) => runStore(principal, (s) => s.createCourse(input)),
+    deleteCourse: ({ input, principal }) => runStore(principal, (s) => s.deleteCourse(input)),
+    startSession: ({ input, principal }) => runStore(principal, (s) => s.startSession(input)),
+    endSession: ({ input, principal }) => runStore(principal, (s) => s.endSession(input)),
+    recordCheck: ({ grade, input, principal }) => runStore(principal, (s) => s.recordCheck(input, grade)),
+    voidCheck: ({ input, principal }) => runStore(principal, (s) => s.voidCheck(input)),
+    requestLevelChange: ({ input, principal }) => runStore(principal, (s) => s.requestLevelChange(input)),
+    startImportJob: ({ principal, request }) => startImportJob(principal, request),
+    submitJobInput: ({ input, jobId }) => jobs.submitInput(jobId, input).pipe(Effect.flatMap(afterJob))
+  } satisfies Partial<HandlersOf<typeof LearnerMethods>>
 })
 
 const encodeCorrection = Schema.encodeSync(GradeCorrection)
@@ -205,9 +169,12 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
 
   const preferences = Effect.gen(function* () {
     const { nudgesEnabled, timeZone } = yield* settings.getSettings
-    const [row] = yield* db.select({ nudgeTime: learner.nudgeTime, appearance: learner.appearance }).from(learner)
+    const [row] = yield* db
+      .select({ name: learner.name, nudgeTime: learner.nudgeTime, appearance: learner.appearance })
+      .from(learner)
     const appearance = Option.flatMap(Option.fromNullishOr(row?.appearance), decodeAppearance)
     return {
+      name: row?.name ?? null,
       timeZone,
       nudgesEnabled,
       nudgeTime: row?.nudgeTime ?? DEFAULT_NUDGE_TIME,
@@ -224,12 +191,10 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
         yield* tx.rebuild
       }
       if (patch.nudgesEnabled !== undefined) yield* settings.setNudges(patch.nudgesEnabled)
-      yield* db.update(learner).set({
-        nudgeTime: patch.nudgeTime ?? current.nudgeTime,
-        appearance: encodeAppearance(mergeAppearance(current.appearance, patch.appearance))
-      })
+      const { appearance, name, nudgeTime } = patchPreferences(current, patch)
+      yield* db.update(learner).set({ name, nudgeTime, appearance: encodeAppearance(appearance) })
       yield* reminders.reschedule
-    }).pipe(transaction, Effect.andThen(rearm), Effect.andThen(preferences), dieOnDbError)
+    }).pipe(transaction, Effect.andThen(rearm), Effect.andThen(preferences))
 
   const correctGrade = (principal: Principal, input: CorrectGrade) =>
     tx
@@ -259,10 +224,9 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
       )
       .pipe(settle(onChanged))
 
-  const M = AccountMethods
   return {
-    preferences: serve(M.preferences, () => dieOnDbError(preferences)),
-    updatePreferences: serve(M.updatePreferences, updatePreferences),
-    correctGrade: serve(M.correctGrade, ({ input, principal }) => correctGrade(principal, input))
-  }
+    preferences: () => preferences,
+    updatePreferences: updatePreferences,
+    correctGrade: ({ input, principal }) => correctGrade(principal, input)
+  } satisfies Partial<HandlersOf<typeof LearnerMethods>>
 })

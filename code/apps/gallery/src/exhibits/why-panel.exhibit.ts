@@ -3,14 +3,14 @@ import { Node, Pressable, Stack } from "@tutor/design-system/web"
 import type { WhyContent, WhyPanelOptions } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { WhyPanel } from "@tutor/ui/web"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
+import { type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { inTime, now } from "./samples.ts"
 
 const node = { label: "You either know what you seek or you do not.", signal: { state: "conflict" as const } }
 
-const contentOf = <M>(ctx: RenderContext<M>): WhyContent<M> => {
+const contentOf = (ctx: Ctx): WhyContent<Sync> => {
   if (ctx.state === "loading") return { _tag: "Loading" }
-  if (ctx.state === "failed") return { _tag: "Failed", onRetry: ctx.onSync({ state: "ready" }) }
+  if (ctx.state === "failed") return { _tag: "Failed", onRetry: ctx.to("ready") }
   return {
     _tag: "Ready",
     claim: "Your example is something a person half knows, and the first premise leaves no room for that.",
@@ -22,34 +22,31 @@ const contentOf = <M>(ctx: RenderContext<M>): WhyContent<M> => {
   }
 }
 
-const panel = <M>(ctx: RenderContext<M>): WhyPanelOptions<M> => ({
-  key: `why:${ctx.instance}`,
+const panel = (ctx: Ctx): WhyPanelOptions<Sync> => ({
+  key: ctx.key("why"),
   open: ctx.state !== "closed",
-  onClose: ctx.onSync({ state: "closed" }),
+  onClose: ctx.to("closed"),
   content: contentOf(ctx)
 })
 
-const opener = <M>(ctx: RenderContext<M>) => ({
+const opener = (ctx: Ctx) => ({
   label: "Why the tutor thinks this",
   size: "small" as const,
-  onPress: ctx.onSync({ state: "ready" })
+  onPress: ctx.to("ready")
 })
 
 export const whyPanelExhibit = defineExhibit({
   id: "why-panel",
   title: "WhyPanel",
   group: "Components",
-  kind: "component",
   summary: "What the tutor thinks and what it had to go on. It opens from a thing's menu, beside the stage.",
   code: ['WhyPanel(h, { key, open, onClose, content: { _tag: "Ready", claim, evidence, made } })'],
-  variants: [],
-  states: [
-    { id: "ready", label: "Ready", description: "One sentence, then the words it rests on, then who made it." },
-    { id: "loading", label: "Loading", description: "The panel opens at once." },
-    { id: "failed", label: "Failed", description: "Try again, without closing it." },
-    { id: "closed", label: "Closed", description: "In a session, the thing's own menu opens it." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    ready: ["Ready", "One sentence, then the words it rests on, then who made it."],
+    loading: ["Loading", "The panel opens at once."],
+    failed: ["Failed", "Try again, without closing it."],
+    closed: ["Closed", "In a session, the thing's own menu opens it."]
+  },
   defaultViewport: "desktop",
   coversPage: true,
   renderWeb: (h, ctx) =>

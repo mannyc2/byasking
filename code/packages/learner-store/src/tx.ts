@@ -8,13 +8,14 @@ import {
   type LearnerProjection,
   project,
   PROJECTION_VERSION,
-  type QuotaExceeded,
-  type RateLimited,
-  type TutorEvent
+  QuotaExceeded,
+  RateLimited,
+  type TutorEvent,
+  WriteRefused
 } from "@tutor/domain"
 import { LearnerChange, type LearnerSnapshot, type Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
-import { type DbError, LearnerDb } from "./db/client.ts"
+import { type DbError, dieOnDbError, LearnerDb } from "./db/client.ts"
 import { withEditedMaps } from "./editedMaps.ts"
 import { checkQuota, LearnerLimits } from "./limits.ts"
 import { Reminders } from "./reminders.ts"
@@ -63,6 +64,14 @@ export interface WriteResult<A> {
 }
 
 export type WriteError = DbError | IdempotencyConflict | RateLimited | QuotaExceeded
+
+/** Settles a write for a port: storage failures die, and what the write boundary refuses is a `WriteRefused`. */
+export const refusing = <A, E, R>(write: Effect.Effect<A, E | WriteError, R>): Effect.Effect<A, E | WriteRefused, R> =>
+  Effect.mapError(dieOnDbError(write), (error) =>
+    error instanceof IdempotencyConflict || error instanceof RateLimited || error instanceof QuotaExceeded
+      ? new WriteRefused({ reason: error })
+      : error
+  )
 
 /** The part of the log a read looks at. Most look at none of it: the projection answers them. */
 export type LogRead = Effect.Effect<ReadonlyArray<EventRecord>, DbError>

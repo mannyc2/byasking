@@ -2,26 +2,26 @@ import "@tutor/ui/dashboard.css"
 import type { Filter, FilterBarOptions } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { FilterBar } from "@tutor/ui/dashboard/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
 const ALL = "all"
 
 /** The course picked is a variant, so picking one keeps the sheet as it is. */
-const bar = <M>(ctx: RenderContext<M>): FilterBarOptions<M> => {
-  const course = variantValue(ctx.variants, "course", ALL)
-  const go = (picked: string) => ctx.onSync({ variants: { ...ctx.variants, course: picked } })
-  const filters: ReadonlyArray<Filter<M>> = [
+const bar = (ctx: Ctx, layout: "row" | "sheet"): FilterBarOptions<Sync> => {
+  const course = ctx.variants["course"] ?? ALL
+  const go = (picked: string) => ctx.pick("course", picked)
+  const filters: ReadonlyArray<Filter<Sync>> = [
     {
       key: "course",
       label: "Course",
       value: course,
       all: ALL,
       choices: [
-        { value: ALL, label: "All" },
+        { value: ALL, label: "All courses" },
         { value: "meno", label: "Plato's Meno" },
         { value: "effect", label: "Effect 4" }
       ],
-      onPick: (picked) => go(picked)
+      onPick: go
     },
     {
       key: "agent",
@@ -39,12 +39,12 @@ const bar = <M>(ctx: RenderContext<M>): FilterBarOptions<M> => {
     }
   ]
   return {
-    key: `filters:${ctx.instance}`,
+    key: ctx.key("filters"),
     label: "Filter your history",
-    layout: variantValue(ctx.variants, "layout", "row") === "sheet" ? "sheet" : "row",
+    layout,
     filters,
     onClear: go(ALL),
-    sheet: { open: ctx.state === "open", onToggle: (open) => ctx.onSync({ state: open ? "open" : "shut" }) }
+    sheet: { open: ctx.state === "open", onToggle: (open) => ctx.to(open ? "open" : "shut") }
   }
 }
 
@@ -52,37 +52,16 @@ export const filterBarExhibit = defineExhibit({
   id: "filter-bar",
   title: "FilterBar",
   group: "Components",
-  kind: "component",
-  summary: "Narrowing a long list. Clear shows only while a filter is on.",
-  code: ['FilterBar(h, { key, label: "Filter your history", layout: "sheet", filters, onClear, sheet })'],
-  variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "row",
-      options: [
-        { value: "row", label: "Side by side" },
-        { value: "sheet", label: "Behind a button" }
-      ]
-    },
-    {
-      key: "course",
-      label: "Course",
-      defaultValue: ALL,
-      options: [
-        { value: ALL, label: "None on" },
-        { value: "meno", label: "Plato's Meno" },
-        { value: "effect", label: "Effect 4" }
-      ]
-    }
-  ],
-  states: [
-    { id: "shut", label: "As it sits", description: "Clear filters shows only while one is on." },
-    { id: "open", label: "Sheet open", description: "Behind a button, the filters open in a sheet." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  summary: "Narrowing a long list. On the web each filter is a small menu, tinted while it hides anything.",
+  code: ['FilterBar(h, { key, label: "Filter your history", filters, onClear })'],
+  variants: [axis("course", "Course", { [ALL]: "None on", meno: "Plato's Meno", effect: "Effect 4" })],
+  states: {
+    shut: ["As it sits", "Clear filters shows only while one is on."],
+    open: ["Sheet open", "On iOS, the filters open in a sheet from one button."]
+  },
+  mcp: false,
   defaultViewport: "tablet",
   coversPage: true,
-  renderWeb: (h, ctx) => FilterBar(h, bar(ctx)),
-  renderNative: (h, ctx) => IosUi.FilterBar(h, bar(ctx))
+  renderWeb: (h, ctx) => FilterBar(h, bar(ctx, "row")),
+  renderNative: (h, ctx) => IosUi.FilterBar(h, bar(ctx, "sheet"))
 })

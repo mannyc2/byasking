@@ -105,6 +105,12 @@ const inWords = { relative, day, date, clock } satisfies Record<
 export const timeWords = ({ at, form = "relative", now }: TimeOptions): string =>
   inWords[form](DateTime.setZone(at, now.zone), now) ?? ""
 
+/** The day the learner is in, without the year: "Friday 22 December". */
+export const todayWords = (now: DateTime.Zoned): string => {
+  const { day: dayOfMonth, month } = DateTime.toParts(now)
+  return `${weekday(now)} ${dayOfMonth} ${months[month - 1]}`
+}
+
 /** How many days off it is on the learner's calendar: 0 for today, -1 for yesterday. */
 export const daysAway = ({ at, now }: Pick<TimeOptions, "at" | "now">): number =>
   daysApart(DateTime.setZone(at, now.zone), now)

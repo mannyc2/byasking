@@ -4,7 +4,7 @@ import { Node, Stack, Text } from "@tutor/design-system/web"
 import type { ItemMenuOptions } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { ItemMenu } from "@tutor/ui/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
 interface Thing {
   readonly name: string
@@ -26,48 +26,28 @@ const things: Record<ItemMenuOptions<unknown>["made"], Thing> = {
   }
 }
 
-const madeOf = <M>(ctx: RenderContext<M>): keyof typeof things => {
-  const made = variantValue(ctx.variants, "made", "tutor")
-  return made === "learner" || made === "source" ? made : "tutor"
-}
+const madeOf = (ctx: Ctx) => ctx.option("made", ["tutor", "learner", "source"])
 
-const menu = <M>(ctx: RenderContext<M>): ItemMenuOptions<M> => ({
-  key: `item:${ctx.instance}`,
+const menu = (ctx: Ctx): ItemMenuOptions<Sync> => ({
+  key: ctx.key("item"),
   name: things[madeOf(ctx)].name,
   made: madeOf(ctx),
   open: ctx.state === "open",
-  onToggle: (open) => ctx.onSync({ state: open ? "open" : "closed" }),
-  onPick: () => ctx.onSync({ state: "closed" })
+  onToggle: (open) => ctx.to(open ? "open" : "closed"),
+  onPick: () => ctx.to("closed")
 })
 
 export const itemMenuExhibit = defineExhibit({
   id: "item-menu",
   title: "ItemMenu",
   group: "Session",
-  kind: "component",
   summary: "What can be done to one thing on the stage, which depends on who put it there.",
   code: ['ItemMenu(h, { key, name: "your example", made: "learner", open, onToggle, onPick }, Node(h, { label }))'],
-  variants: [
-    {
-      key: "made",
-      label: "Put there by",
-      defaultValue: "tutor",
-      options: [
-        { value: "tutor", label: "The tutor" },
-        { value: "learner", label: "The learner" },
-        { value: "source", label: "The source" }
-      ]
-    }
-  ],
-  states: [
-    {
-      id: "closed",
-      label: "Closed",
-      description: "With a mouse the button shows on hover. On a phone it's always there."
-    },
-    { id: "open", label: "Open", description: "Arrow keys move, and Escape closes it." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  variants: [axis("made", "Put there by", { tutor: "The tutor", learner: "The learner", source: "The source" })],
+  states: {
+    closed: ["Closed", "With a mouse the button shows on hover. On a phone it's always there."],
+    open: ["Open", "Arrow keys move, and Escape closes it."]
+  },
   defaultViewport: "tablet",
   coversPage: true,
   variantState: "open",

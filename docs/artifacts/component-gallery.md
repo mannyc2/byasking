@@ -36,10 +36,10 @@ The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole sessi
 ## Adding an exhibit
 
 1. Write `src/exhibits/<name>.exhibit.ts` with `defineExhibit`.
-2. Add it to `EXHIBITS` in `src/exhibits/registry.ts`. Once `fix/web-gallery` is merged, add it to `src/exhibits/loaders.ts` instead and run `pnpm --filter @tutor/gallery manifest`.
+2. Add it to `src/exhibits/loaders.ts` and run `pnpm --filter @tutor/gallery manifest`. Run that again whenever its title, states or variants change.
 3. Run `pnpm --filter @tutor/gallery test`, then look at all four views, in light and dark.
 
-Exhibits named `cont-*` come from the Wave 2 lanes. Each lane's own test (`test/cont-<set>.test.ts`) draws them in every state, option and surface, and Wave 3 adds them to the list.
+Exhibits named `kit-*` are the parts the other components are put together from (`Panel`, `Badge`, `Emblem` and so on). Exhibits named `cont-*` come from the Wave 2 lanes. Each lane's own test (`test/cont-<set>.test.ts`) draws them in every state, option and surface, and Wave 3 adds them to the list.
 
 | Field | Rule |
 | --- | --- |

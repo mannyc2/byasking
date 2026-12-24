@@ -1,38 +1,44 @@
-import { ChoiceGroup, NavLink, Row, Stack, TextField } from "@tutor/design-system/web"
+import { courseMap } from "@tutor/client/skill"
+import { ChoiceGroup, Stack, Tabs } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
 import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/web"
-import { EmptyState, Section } from "@tutor/ui/web"
-import { type DateTime, Effect, Schema } from "effect"
+import { EmptyState } from "@tutor/ui/web"
+import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AppRoute } from "../routes.ts"
-import { GetCourse, ReadsLive } from "../services/queries.ts"
-import { courseMap, filteredMap, SkillFilter, skillFilters } from "../services/skillView.ts"
-import { Failure, Loading, Screen } from "./parts.ts"
+import { GetCourseLearners, LearnersLive, People } from "../course/learners.ts"
+import { AppRoute, courseLinks, CourseTab } from "../routes.ts"
+import { ShareDialog } from "../studio/share.web.ts"
+import { Failure, Loading, rootServed, Screen } from "./parts.ts"
+import { GetCourse } from "@tutor/client/reads"
+import { ReadsLive } from "../services/live.ts"
 
 const MapLayout = Schema.Literals(["graph", "outline"])
 type MapLayout = typeof MapLayout.Type
+/** A state in the map's key. */
+const Focus = Schema.NullOr(Schema.Literals(["learned", "due", "learning", "locked"]))
 
 const CourseMessage = UiSchema.TaggedEnum({
+  PickedTab: { tab: CourseTab },
   PressedStart: {},
   PickedLayout: { layout: MapLayout },
-  PickedFilter: { filter: SkillFilter },
-  TypedQuery: { query: Schema.String },
-  ClearedFilters: {},
+  /** A state in the map's key was pressed, or pressed again to show every skill. */
+  Focused: { on: Focus },
   /** The pointer or the keyboard is on a skill, or has left it. */
   Traced: { skill: Schema.NullOr(Schema.String) },
-  PressedRetry: {}
+  PressedRetry: {},
+  Sharing: { open: Schema.Boolean }
 })
 type CourseMessage = typeof CourseMessage.Type
 
 const CourseModel = Schema.Struct({
   /** `null` until the learner picks: a map on a wide screen. */
   layout: Schema.NullOr(MapLayout),
-  filter: SkillFilter,
-  query: Schema.String,
+  focus: Focus,
   /** The skill whose chain the map lights. */
-  traced: Schema.NullOr(Schema.String)
+  traced: Schema.NullOr(Schema.String),
+  sharing: Schema.Boolean
 })
 type CourseModel = typeof CourseModel.Type
 
@@ -47,6 +53,8 @@ const CourseDefinition = Html.component({
   name: "CoursePage",
   props: Schema.Struct({
     courseId: CourseId,
+    /** The learner's own side of it, when none is given. */
+    tab: Schema.optional(CourseTab),
     /** The learner's time, in this browser's zone. `null` while the app is still opening. */
     now: Schema.NullOr(Schema.DateTimeZoned),
     /** A phone's width, where the map is always a list. */
@@ -54,107 +62,53 @@ const CourseDefinition = Html.component({
   }),
   model: CourseModel,
   message: CourseMessage,
-  queries: { course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) } }
+  queries: {
+    course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
+    learners: { query: GetCourseLearners, args: ({ props }) => ({ courseId: props.courseId }) }
+  }
 })
 
 type H = Html.H<CourseMessage>
 
-/** The map's controls on one line: which skills, a name to find, and map or list. */
-const Tools = (
-  h: H,
-  model: CourseModel,
-  { count, layout, narrow }: { count: number; layout: MapLayout; narrow: boolean }
-) =>
-  Row(h, { gap: 3, wrap: true, justify: "between", align: "center" })
-    .class("w-map-tools")
-    .children(
-      Row(h, { gap: 3, wrap: true, align: "center" }).children(
-        ChoiceGroup(h, {
-          key: "filter",
-          label: "Which skills to show",
-          hideLabel: true,
-          layout: "segmented",
-          value: model.filter,
-          choices: skillFilters,
-          onPick: (filter) => CourseMessage.PickedFilter({ filter })
-        }),
-        // A few skills fit in one look, so there's only a search once there are more.
-        count > 4 &&
-          h.div.class("w-map-find").children(
-            TextField(h, {
-              key: "find",
-              label: "Find a skill",
-              hideLabel: true,
-              kind: "search",
-              placeholder: "Find a skill",
-              value: model.query,
-              onUpdate: (query) => CourseMessage.TypedQuery({ query })
-            })
-          )
-      ),
-      !narrow &&
-        ChoiceGroup(h, {
-          key: "layout",
-          label: "Show the skills as",
-          hideLabel: true,
-          layout: "segmented",
-          value: layout,
-          choices: layouts,
-          onPick: (picked) => CourseMessage.PickedLayout({ layout: picked })
-        })
-    )
+const LayoutPicker = (h: H, layout: MapLayout) =>
+  ChoiceGroup(h, {
+    key: "layout",
+    label: "Show the skills as",
+    hideLabel: true,
+    layout: "segmented",
+    value: layout,
+    choices: layouts,
+    onPick: (picked) => CourseMessage.PickedLayout({ layout: picked })
+  })
 
-/** The controls, then the skills that pass them, or a way back to all of them. */
-const Skills = (
-  h: H,
-  model: CourseModel,
-  o: {
-    readonly layout: MapLayout
-    readonly narrow: boolean
-    readonly now: DateTime.Zoned
-    readonly title: string
-    readonly map: ReturnType<typeof courseMap>
-  }
-) => {
-  const shown = filteredMap(o.map, model.filter, model.query)
-  return Stack(h, { gap: 4 }).children(
-    Tools(h, model, { count: o.map.skills.length, layout: o.layout, narrow: o.narrow }),
-    shown.skills.length === 0
-      ? EmptyState(h, {
-          title: "No skills match",
-          body: "Try other words, or show every skill again.",
-          action: { label: "Clear filters", emphasis: "plain", onPress: CourseMessage.ClearedFilters() }
-        })
-      : SkillMap(h, {
-          key: "map",
-          label: `Skills in ${o.title}`,
-          layout: o.layout,
-          mode: "view",
-          now: o.now,
-          ...shown,
-          trace: { skill: model.traced, onTrace: (skill) => CourseMessage.Traced({ skill }) }
-        })
-  )
-}
-
-/** One course: where the learner is in each skill, the order they build on each other, and the way into a session. */
+/**
+ * One course, in two tabs that never mix. Skills is the learner's own: where they are in each, and the way into a
+ * session. People is what others see: who's learning it, and who can open it.
+ */
 export const CoursePage = CourseDefinition.make({
-  init: () => ({ layout: null, filter: "all", query: "", traced: null }),
+  init: () => ({ layout: null, focus: null, traced: null, sharing: false }),
   update: {
     PressedStart: ($) =>
       $.run(Router.push(AppRoute, AppRoute.Session({ params: { courseId: $.props.courseId } })).pipe(Command.asNoop)),
+    // In the address, so a link opens the tab and a reload keeps it.
+    PickedTab: ($, { tab }) =>
+      $.run(
+        Router.replace(
+          AppRoute,
+          AppRoute.Course({ params: { courseId: $.props.courseId }, search: tab === "skills" ? {} : { tab } })
+        ).pipe(Command.asNoop)
+      ),
     PickedLayout: ($, { layout }) => $.evolve({ layout, traced: null }),
-    PickedFilter: ($, { filter }) => $.evolve({ filter }),
-    TypedQuery: ($, { query }) => $.evolve({ query }),
-    ClearedFilters: ($) => $.evolve({ filter: "all", query: "" }),
+    Focused: ($, { on }) => $.evolve({ focus: on }),
     Traced: ($, { skill }) => ($.model.traced === skill ? $.model : $.evolve({ traced: skill })),
-    PressedRetry: ($) => $.run(ReadAgain.make())
+    PressedRetry: ($) => $.run(ReadAgain.make()),
+    Sharing: ($, { open }) => $.evolve({ sharing: open })
   },
   head: ({ queries }) => [Head.title(AsyncResult.isSuccess(queries.course) ? queries.course.value.title : "Course")],
   view: (h, model) => {
-    const { courseId, narrow, now } = h.props
+    const { courseId, narrow, now, tab = "skills" } = h.props
     const here = AppRoute.Course.href({ params: { courseId } })
-    const back = { label: "Today", href: AppRoute.Today.href() }
+    const back = { label: "Courses", href: AppRoute.Courses.href() }
     return AsyncResult.match(h.queries.course, {
       onInitial: () => Screen(h, { title: "Course", back })(Loading(h, "Loading this course.", 6)),
       onFailure: ({ cause, waiting }) =>
@@ -168,35 +122,72 @@ export const CoursePage = CourseDefinition.make({
           })
         ),
       onSuccess: ({ value: course }) => {
+        const learners = AsyncResult.isSuccess(h.queries.learners) ? h.queries.learners.value : null
         const layout: MapLayout = narrow ? "outline" : (model.layout ?? "graph")
-        const map = now === null ? undefined : courseMap(course, now)
-        return Stack(h, { gap: 8 }).children(
+        const skills = () =>
+          course.skills.length === 0
+            ? EmptyState(h, { title: "No skills yet", body: "Press Edit to add the skills this course should teach." })
+            : now === null
+              ? Loading(h, "Drawing the skill map.", 6)
+              : SkillMap(
+                  h,
+                  {
+                    key: "map",
+                    label: `Skills in ${course.title}`,
+                    layout,
+                    mode: "view",
+                    now,
+                    ...courseMap(course, now, courseLinks.skill),
+                    next: course.nextSkill?.skillId,
+                    focus: { on: model.focus, onFocus: (on) => CourseMessage.Focused({ on }) },
+                    trace: { skill: model.traced, onTrace: (skill) => CourseMessage.Traced({ skill }) }
+                  },
+                  ...(narrow ? [] : [LayoutPicker(h, layout)])
+                )
+        const people = () =>
+          learners === null
+            ? Loading(h, "Loading who's learning this.", 4)
+            : rootServed(
+                People(h, {
+                  key: "people",
+                  props: { courseId, skills: course.skills.map(({ name, skillId }) => ({ skillId, name })) },
+                  onEmit: { Shared: () => CourseMessage.Sharing({ open: true }) }
+                })
+              )
+        return Stack(h, { gap: 6 }).children(
           CourseHeader(h, {
             title: course.title,
-            ...(course.nextSkill === null ? {} : { description: `Next up: ${course.nextSkill.name}.` }),
             viewer: "owner",
-            owner: "You",
-            visibility: "private",
-            version: course.version,
             back,
+            editHref: AppRoute.StudioCourse.href({ params: { courseId } }),
             onStart: CourseMessage.PressedStart()
           }),
-          // Every course listed here is the learner's own, so each can be changed in the studio.
-          NavLink(h, { label: "Edit in Studio", href: AppRoute.StudioCourse.href({ params: { courseId } }) }),
-          Section(
+          Tabs(
             h,
-            { title: "Skills" },
-            course.skills.length === 0
-              ? EmptyState(h, {
-                  title: "No skills yet",
-                  body: "Ask your agent to add the skills this course should teach. They show here once it has."
-                })
-              : map === undefined || now === null
-                ? Loading(h, "Drawing the skill map.", 6)
-                : Skills(h, model, { layout, narrow, now, title: course.title, map })
-          )
+            {
+              key: "course",
+              label: course.title,
+              value: tab,
+              tabs: [
+                { value: "skills", label: "Skills" },
+                {
+                  value: "people",
+                  label: "People",
+                  count: learners === null ? undefined : learners.learners.length || undefined
+                }
+              ],
+              onPick: (picked) => CourseMessage.PickedTab({ tab: picked })
+            },
+            tab === "skills" ? skills() : people()
+          ),
+          model.sharing &&
+            ShareDialog(h, {
+              key: "share",
+              props: { courseId, title: course.title },
+              onEmit: { Closed: () => CourseMessage.Sharing({ open: false }) }
+            })
         )
       }
     })
   }
-}).pipe(Component.provide(ReadsLive))
+}).pipe(Component.provide(Layer.mergeAll(ReadsLive, LearnersLive)))

@@ -18,7 +18,7 @@ const said: Record<LiveState, string> = {
   offline: "Offline. Changes show once you're back."
 }
 
-/** The word beside the dot. */
+/** The word it shows. */
 export const liveWords = (state: LiveState): string => shown[state]
 
 /** What screen readers hear when it changes. The words are on the page from the start, so only a change is read. */
@@ -32,4 +32,10 @@ export const liveRetry = <M>({
 }: LiveStatusOptions<M>): PressableOptions<M> | undefined =>
   state !== "offline" || onRetry === undefined
     ? undefined
-    : { label: retrying ? "Trying again" : "Try again", size: "small", disabled: retrying, onPress: onRetry }
+    : {
+        label: retrying ? "Trying again" : "Try again",
+        size: "small",
+        emphasis: "soft",
+        disabled: retrying,
+        onPress: onRetry
+      }

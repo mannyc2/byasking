@@ -1,6 +1,6 @@
-import { Effect, ErrorReporter, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
-import { type CourseId, type CourseVersion, LearnerId } from "@tutor/domain"
+import { type CourseId, type CourseVersion, LearnerId, Refusal } from "@tutor/domain"
 import { CorpusSearch, type SourceView } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import type { DiagramSource } from "@tutor/diagram/types"
@@ -18,15 +18,11 @@ import type { StarterCourse, StarterSource } from "./library/types.ts"
 export const LIBRARY_OWNER = LearnerId.make("lrn_starter_library")
 
 /** A starter course that didn't hold up, and everything wrong with it, before any of it was published. */
-export class StarterRejected extends Schema.TaggedError<StarterRejected, { readonly brand: unique symbol }>()(
+export class StarterRejected extends Refusal<StarterRejected, { readonly brand: unique symbol }>()(
   "StarterRejected",
-  { courseId: Schema.String, problems: Schema.Array(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The starter course ${this.courseId} wasn't published: ${this.problems.join(" ")}`
-  }
-}
+  { courseId: Schema.String, problems: Schema.Array(Schema.String) },
+  ({ courseId, problems }) => `The starter course ${courseId} wasn't published: ${problems.join(" ")}`
+) {}
 
 /** What a diagram check says, as `checkDiagram` from `@tutor/diagram` gives it. */
 export interface DiagramVerdict {

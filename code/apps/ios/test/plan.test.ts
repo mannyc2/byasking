@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { Locator } from "effect/ui/testing"
-import { BILLING_ADDRESS, NO_BILLING, NOT_OPENED } from "../src/screens/settings/planWords.ts"
+import { BILLING_ADDRESS, NOT_OPENED } from "../src/screens/settings/planWords.ts"
 import { button, named } from "./support/phone.ts"
 import { inSettings, type Opened, open, proPlan, settingsServer } from "./support/settings.ts"
 
@@ -55,18 +55,6 @@ describe("Plan and usage", () => {
         })
       )
     })
-  )
-
-  it.live.each([404, 503])("sends the learner to the web when the server answers %i", (status) =>
-    inSettings(settingsServer({ billing: status }), (it) =>
-      Effect.gen(function* () {
-        yield* open(it, "Plan and usage")
-        yield* it.play.expect(Locator.text(NO_BILLING)).toExist()
-        yield* it.play.expect(Locator.text("Something went wrong", { exact: false })).toBeAbsent()
-        yield* it.play.fire(button("Manage billing on the web"), "press", { x: 0, y: 0 })
-        expect(opened(it)).toEqual([BILLING_ADDRESS])
-      })
-    )
   )
 
   it.live("says when Safari couldn't open billing", () =>

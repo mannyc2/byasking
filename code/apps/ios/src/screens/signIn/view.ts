@@ -4,11 +4,12 @@ import { SafeArea } from "@effect/ui-native/kit"
 import { Notice, Pressable, Row, SecretField, Stack, Text } from "@tutor/design-system/native"
 import { color, kitHelper } from "@tutor/design-system/native/theme"
 import { space } from "@tutor/design-system/tokens"
-import { AgeGate, CheckEmail, DeviceCode, SignInForm } from "@tutor/ui/account/native"
+import { AgeGate, AuthCard, CheckEmail, SignInForm } from "@tutor/ui/account/native"
 import { type DateTime, Redacted } from "effect"
 import { SITE_ORIGIN } from "../../routes.ts"
 import { looksLikeBearer } from "../../services/auth.ts"
-import { MIN_AGE, SignInMessage, type SignInModel, shortAddress, tokenWords } from "./model.ts"
+import { DeviceSignIn } from "./DeviceSignIn.ts"
+import { MIN_AGE, SignInMessage, type SignInModel, tokenWords } from "./model.ts"
 
 type H = Native.H<SignInMessage>
 type Props = { readonly expired: boolean; readonly now: DateTime.Zoned | null }
@@ -30,51 +31,34 @@ const OtherWays = (h: H, model: SignInModel) =>
     )
   )
 
-const Device = (h: H, model: SignInModel) => {
-  const { device } = model
-  if (device.grant === null) {
-    return device.state === "Failed"
-      ? Notice(h, {
-          text: "A code couldn't be made.",
-          detail: "Check your connection and try again.",
-          action: { label: "Try again", onPress: SignInMessage.PressedRestart() }
-        })
-      : Text(h, { tone: "quiet" }).children("Asking the tutor for a code")
-  }
-  return DeviceCode(h, {
-    key: "device",
-    side: "show",
-    code: device.grant.user_code,
-    address: shortAddress(device.grant.verification_uri),
-    copied: device.copied,
-    onCopy: SignInMessage.PressedShare(),
-    onRestart: SignInMessage.PressedRestart(),
-    state: { _tag: device.state === "Approved" ? "Approved" : device.state === "Waiting" ? "Waiting" : "Expired" }
-  })
-}
-
 const Token = (h: H, model: SignInModel) => {
   const typed = Redacted.value(model.token).trim()
   const ready = looksLikeBearer(typed) && !model.checkingToken
-  return Stack(h, { gap: 4 }).children(
-    Text(h, { tone: "quiet" }).children(
-      "On the web, open Settings, then Tokens, and mint one for this phone. Paste it here."
-    ),
-    SecretField(h, {
-      key: "token",
-      label: "Personal token",
-      value: model.token,
-      placeholder: "stp_",
-      error: model.tokenProblem === null ? undefined : tokenWords[model.tokenProblem],
-      disabled: model.checkingToken,
-      onUpdate: (token) => SignInMessage.TypedToken({ token })
-    }),
-    Pressable(h, {
-      label: model.checkingToken ? "Checking the token" : "Sign in with this token",
-      emphasis: "primary",
-      disabled: !ready,
-      onPress: SignInMessage.PressedUseToken()
-    })
+  return AuthCard(
+    h,
+    {
+      icon: "key",
+      title: "Paste a token",
+      lead: "On the web, open Settings, then Tokens, and make one for this phone. Paste it here."
+    },
+    Stack(h, { gap: 4 }).children(
+      SecretField(h, {
+        key: "token",
+        label: "Personal token",
+        value: model.token,
+        placeholder: "stp_",
+        error: model.tokenProblem === null ? undefined : tokenWords[model.tokenProblem],
+        disabled: model.checkingToken,
+        onUpdate: (token) => SignInMessage.TypedToken({ token })
+      }),
+      Pressable(h, {
+        label: model.checkingToken ? "Checking the token" : "Sign in with this token",
+        emphasis: "primary",
+        size: "large",
+        disabled: !ready,
+        onPress: SignInMessage.PressedUseToken()
+      })
+    )
   )
 }
 
@@ -109,7 +93,7 @@ const Step = (h: H, model: SignInModel, now: DateTime.Zoned) => {
         onChangeEmail: SignInMessage.PressedChangeEmail()
       })
     case "device":
-      return Device(h, model)
+      return DeviceSignIn(h, { key: "device", props: { renew: false } })
     case "token":
       return Token(h, model)
   }

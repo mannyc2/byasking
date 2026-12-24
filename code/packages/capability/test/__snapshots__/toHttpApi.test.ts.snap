@@ -70,6 +70,47 @@ exports[`toHttpApi > describes the same contracts as OpenAPI 1`] = `
   },
   "openapi": "3.1.0",
   "paths": {
+    "/hello": {
+      "get": {
+        "operationId": "open.greet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "hello": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "hello",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "open",
+        ],
+      },
+    },
     "/jobs": {
       "get": {
         "operationId": "jobs.count_jobs",
@@ -282,6 +323,70 @@ exports[`toHttpApi > describes the same contracts as OpenAPI 1`] = `
       },
     },
     "/notes/{id}": {
+      "delete": {
+        "operationId": "write.forget_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "quietly",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false",
+              ],
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingEncoded",
+                },
+              },
+            },
+            "description": "Missing",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "write",
+        ],
+      },
       "get": {
         "operationId": "read.read_note",
         "parameters": [
@@ -360,6 +465,302 @@ exports[`toHttpApi > describes the same contracts as OpenAPI 1`] = `
           "read",
         ],
       },
+      "patch": {
+        "operationId": "write.rename_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "title",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                    },
+                    "title": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingEncoded",
+                },
+              },
+            },
+            "description": "Missing",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "write",
+        ],
+      },
+    },
+    "/notes/{id}/follow": {
+      "post": {
+        "operationId": "write.follow_note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "words": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                },
+                "required": [
+                  "words",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "word": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "word",
+                          "at",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "string",
+                    },
+                    "event": {
+                      "type": "string",
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
+                  },
+                  "required": [
+                    "event",
+                    "data",
+                  ],
+                  "type": "object",
+                },
+                "x-effect-stream": {
+                  "causeSchema": {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "_tag": {
+                              "enum": [
+                                "Fail",
+                              ],
+                              "type": "string",
+                            },
+                            "error": {
+                              "not": {},
+                            },
+                          },
+                          "required": [
+                            "_tag",
+                            "error",
+                          ],
+                          "type": "object",
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "_tag": {
+                              "enum": [
+                                "Die",
+                              ],
+                              "type": "string",
+                            },
+                            "defect": {},
+                          },
+                          "required": [
+                            "_tag",
+                            "defect",
+                          ],
+                          "type": "object",
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "_tag": {
+                              "enum": [
+                                "Interrupt",
+                              ],
+                              "type": "string",
+                            },
+                            "fiberId": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                },
+                                {
+                                  "type": "null",
+                                },
+                              ],
+                            },
+                          },
+                          "required": [
+                            "_tag",
+                            "fiberId",
+                          ],
+                          "type": "object",
+                        },
+                      ],
+                    },
+                    "type": "array",
+                  },
+                  "encoding": "sse",
+                  "errorSchema": {
+                    "not": {},
+                  },
+                  "failureEvent": "effect/http-api/stream/failure",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusedEncoded",
+                },
+              },
+            },
+            "description": "Refused",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingEncoded",
+                },
+              },
+            },
+            "description": "Missing",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MalformedEncoded",
+                },
+              },
+            },
+            "description": "Malformed",
+          },
+        },
+        "security": [],
+        "tags": [
+          "write",
+        ],
+      },
     },
     "/transcripts": {
       "post": {
@@ -417,65 +818,12 @@ exports[`toHttpApi > describes the same contracts as OpenAPI 1`] = `
         ],
       },
     },
-    "/write": {
-      "post": {
-        "operationId": "write.write",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "not": {
-                  "type": "null",
-                },
-              },
-            },
-          },
-          "required": true,
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "not": {
-                    "type": "null",
-                  },
-                },
-              },
-            },
-            "description": "Success",
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RefusedEncoded",
-                },
-              },
-            },
-            "description": "Refused",
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MalformedEncoded",
-                },
-              },
-            },
-            "description": "Malformed",
-          },
-        },
-        "security": [],
-        "tags": [
-          "write",
-        ],
-      },
-    },
   },
   "security": [],
   "tags": [
+    {
+      "name": "open",
+    },
     {
       "name": "read",
     },

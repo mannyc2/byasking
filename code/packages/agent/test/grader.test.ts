@@ -16,6 +16,7 @@ import {
 import { CurrentExchange, recordAnswer, RecordAnswerLive } from "../src/recordAnswer.ts"
 import { aiError, json, type Reply, scripted } from "./support/scripted.ts"
 import { checksOf, course, Learner, openSession, tables, uuid } from "./support/world.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 const code = (text: string) => MisconceptionCode.make(text)
 const request: GradeRequest = {
@@ -55,51 +56,43 @@ const unavailable = (reply: Reply<Response.PartEncoded>) =>
   Effect.flip(Effect.map(gradeWith(reply), ({ grade }) => grade))
 
 describe("DecisionGrader", () => {
-  it.effect("decodes the model's verdict", () =>
-    Effect.gen(function* () {
-      const { grade, sent } = yield* gradeWith(json(verdict))
-      expect(grade).toEqual({ ...verdict, resolvedMisconceptions: [code("treats_and_as_or")] })
-      const format = sent[0]?.responseFormat
-      expect(format?.type === "json" && format.objectName).toBe("grade")
-      const said = JSON.stringify(sent[0]?.prompt.content)
-      expect(said).toContain("<<<question\\nWhat is true AND false?\\nquestion>>>")
-      expect(said).toContain("<<<answer\\nFalse, because AND needs both sides true.\\nanswer>>>")
-    })
-  )
+  test("decodes the model's verdict", function* () {
+    const { grade, sent } = yield* gradeWith(json(verdict))
+    expect(grade).toEqual({ ...verdict, resolvedMisconceptions: [code("treats_and_as_or")] })
+    const format = sent[0]?.responseFormat
+    expect(format?.type === "json" && format.objectName).toBe("grade")
+    const said = JSON.stringify(sent[0]?.prompt.content)
+    expect(said).toContain("<<<question\\nWhat is true AND false?\\nquestion>>>")
+    expect(said).toContain("<<<answer\\nFalse, because AND needs both sides true.\\nanswer>>>")
+  })
 
-  it.effect("is GradeUnavailable when the model refuses", () =>
-    Effect.gen(function* () {
-      expect(yield* unavailable(json(verdict, "content-filter"))).toMatchObject({ problem: "refused" })
-      const policy = aiError(new AiError.ContentPolicyError({ description: "declined" }))
-      expect(yield* unavailable(policy)).toMatchObject({ problem: "refused" })
-    })
-  )
+  test("is GradeUnavailable when the model refuses", function* () {
+    expect(yield* unavailable(json(verdict, "content-filter"))).toMatchObject({ problem: "refused" })
+    const policy = aiError(new AiError.ContentPolicyError({ description: "declined" }))
+    expect(yield* unavailable(policy)).toMatchObject({ problem: "refused" })
+  })
 
-  it.effect("is GradeUnavailable, never a guess, when the reply isn't a verdict", () =>
-    Effect.gen(function* () {
-      const malformed = [{ type: "text", text: "Looks right to me!" }, json(verdict)[1]!] as const
-      for (const reply of [malformed, json({ ...verdict, outcome: "great" }), json(verdict, "length")]) {
-        const error = yield* unavailable(reply)
-        expect(error).toBeInstanceOf(GradeUnavailable)
-        expect(error.problem).toBe("invalid_output")
-      }
-      expect(
-        yield* unavailable(
-          aiError(new AiError.NetworkError({ reason: "TransportError", method: "POST", url: "https://model.test" }))
-        )
-      ).toMatchObject({
-        problem: "model_error"
-      })
+  test("is GradeUnavailable, never a guess, when the reply isn't a verdict", function* () {
+    const malformed = [{ type: "text", text: "Looks right to me!" }, json(verdict)[1]!] as const
+    for (const reply of [malformed, json({ ...verdict, outcome: "great" }), json(verdict, "length")]) {
+      const error = yield* unavailable(reply)
+      expect(error).toBeInstanceOf(GradeUnavailable)
+      expect(error.problem).toBe("invalid_output")
+    }
+    expect(
+      yield* unavailable(
+        aiError(new AiError.NetworkError({ reason: "TransportError", method: "POST", url: "https://model.test" }))
+      )
+    ).toMatchObject({
+      problem: "model_error"
     })
-  )
+  })
 
-  it.effect("is GradeUnavailable when the model takes too long", () =>
-    Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(unavailable("hang"))
-      yield* TestClock.adjust(GRADE_TIMEOUT)
-      expect(yield* Fiber.join(fiber)).toMatchObject({ problem: "timeout" })
-    })
-  )
+  test("is GradeUnavailable when the model takes too long", function* () {
+    const fiber = yield* Effect.forkChild(unavailable("hang"))
+    yield* TestClock.adjust(GRADE_TIMEOUT)
+    expect(yield* Fiber.join(fiber)).toMatchObject({ problem: "timeout" })
+  })
 
   it("resolves only open codes, only on a correct answer, and never opens what it resolves", () => {
     const open = [code("a"), code("b")]
@@ -152,22 +145,18 @@ describe("record_answer", () => {
       return { result, checks: yield* checksOf(tables) }
     }).pipe(Effect.provide(Learner))
 
-  it.effect("records nothing when the answer can't be graded", () =>
-    Effect.gen(function* () {
-      for (const reply of [json(verdict, "content-filter"), json({ nope: true })]) {
-        const { result, checks } = yield* answer(reply)
-        expect(result._tag).toBe("Failure")
-        expect(result._tag === "Failure" && result.failure._tag).toBe("GradeUnavailable")
-        expect(checks).toEqual([])
-      }
-    })
-  )
+  test("records nothing when the answer can't be graded", function* () {
+    for (const reply of [json(verdict, "content-filter"), json({ nope: true })]) {
+      const { result, checks } = yield* answer(reply)
+      expect(result._tag).toBe("Failure")
+      expect(result._tag === "Failure" && result.failure._tag).toBe("GradeUnavailable")
+      expect(checks).toEqual([])
+    }
+  })
 
-  it.effect("records the grader's verdict, not the agent's", () =>
-    Effect.gen(function* () {
-      const { result, checks } = yield* answer(json({ ...verdict, outcome: "partial", resolvedMisconceptions: [] }))
-      expect(result._tag).toBe("Success")
-      expect(checks.map((check) => check.outcome)).toEqual(["partial"])
-    })
-  )
+  test("records the grader's verdict, not the agent's", function* () {
+    const { result, checks } = yield* answer(json({ ...verdict, outcome: "partial", resolvedMisconceptions: [] }))
+    expect(result._tag).toBe("Success")
+    expect(checks.map((check) => check.outcome)).toEqual(["partial"])
+  })
 })

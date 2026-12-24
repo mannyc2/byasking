@@ -1,9 +1,6 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Redacted, Ref, Result, Schema } from "effect"
 import { Tool } from "effect/ai"
-import { HttpClientRequest, HttpRouter, HttpServer, HttpServerRequest } from "effect/http"
-import { HttpApiBuilder } from "effect/http-api"
-import { serveHttpApi, toHttpApi } from "@tutor/capability"
 import {
   CourseId,
   CourseVersion,
@@ -19,26 +16,16 @@ import { correctGrade, GradeBook, Grades } from "../src/capabilities/grades.ts"
 import {
   getSettings,
   type LearnerPreferences,
-  mergeAppearance,
+  patchPreferences,
   Settings,
   SettingsStore,
   updateSettings
 } from "../src/capabilities/settings.ts"
 import { editSkillMap, type EditSkillMap, SkillMapEditor, SkillMaps } from "../src/capabilities/skillMap.ts"
 import { isAnthropicKey, KeyVault, lastFourOf } from "../src/ports/KeyVault.ts"
-import {
-  apiContracts,
-  ClientInteraction,
-  CurrentPrincipal,
-  DecodeErrors,
-  HttpCapabilities,
-  LearnerStore,
-  LearnerStoreLive,
-  type Principal,
-  RequireScope
-} from "../src/index.ts"
+import { ClientInteraction, CurrentPrincipal, LearnerStore, LearnerStoreLive, type Principal } from "../src/index.ts"
 import { MemoryTx } from "./memoryStore.ts"
-import { AppServices, course, everything, newCourse, requestServices, tables, uuid } from "./world.ts"
+import { course, everything, newCourse, requestServices, send, serverFor, tables, uuid } from "./world.ts"
 
 const KEY = Redacted.make(`sk-ant-api03-${"x".repeat(80)}WXYZ`)
 
@@ -68,6 +55,7 @@ describe("KeyVault.inMemory", () => {
 })
 
 const start: LearnerPreferences = {
+  name: null,
   timeZone: "UTC",
   nudgesEnabled: false,
   nudgeTime: "08:30",
@@ -83,12 +71,7 @@ const MemorySettings = Layer.effect(
       update: (patch) =>
         patch.timeZone === "Mars/Olympus"
           ? Effect.fail(new TextRejected({ field: "timeZone", reason: "it isn't an IANA time zone" }))
-          : Ref.updateAndGet(stored, (s) => ({
-              timeZone: patch.timeZone ?? s.timeZone,
-              nudgesEnabled: patch.nudgesEnabled ?? s.nudgesEnabled,
-              nudgeTime: patch.nudgeTime ?? s.nudgeTime,
-              appearance: mergeAppearance(s.appearance, patch.appearance)
-            }))
+          : Ref.updateAndGet(stored, (s) => patchPreferences(s, patch))
     })
   )
 )
@@ -128,7 +111,10 @@ layer(Settings.pipe(Layer.provideMerge(MemorySettings)))("get_settings and updat
     expect(getSettings.spec.mcp?.exposed).toBe(true)
     expect(updateSettings.spec.scope).toBe("tutor:manage")
     expect(updateSettings.spec.mcp).toBeUndefined()
-    expect([getSettings.endpoint, updateSettings.endpoint]).toEqual([undefined, undefined])
+    expect([getSettings, updateSettings].map(({ endpoint }) => `${endpoint.method} ${endpoint.path}`)).toEqual([
+      "GET /api/settings",
+      "PATCH /api/settings"
+    ])
   })
 })
 
@@ -214,29 +200,7 @@ describe("correct_grade", () => {
     expect([correctGrade.endpoint.method, correctGrade.endpoint.path]).toEqual(["POST", "/api/checks/:checkId/correct"])
   })
 
-  const groups = { ...apiContracts, manage: [...apiContracts.manage, correctGrade] } as const
-  const Api = toHttpApi(groups, { decodeErrors: DecodeErrors, authorize: RequireScope })
-  const serverFor = (caller: Principal) => {
-    const PerRequest = HttpRouter.middleware<{ provides: Layer.Success<ReturnType<typeof learnerOf>> }>()(
-      Effect.map(Layer.build(learnerOf(caller)), (services) => (answer) => Effect.provideContext(answer, services))
-    )
-    return serveHttpApi(Api, groups).pipe(
-      Layer.provide(Layer.mergeAll(DecodeErrors.layer, RequireScope.layer, HttpCapabilities, Grades)),
-      Layer.provide(AppServices),
-      Layer.provideMerge(PerRequest.layer),
-      Layer.provideMerge(HttpServer.layerServices)
-    )
-  }
-  const post = (path: string, body: unknown) =>
-    Effect.gen(function* () {
-      const app = yield* HttpRouter.toHttpEffect(HttpApiBuilder.layer(Api))
-      const request = yield* HttpClientRequest.bodyJson(HttpClientRequest.post(`http://localhost${path}`), body)
-      const response = yield* app.pipe(
-        Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(request))
-      )
-      const text = response.body._tag === "Uint8Array" ? new TextDecoder().decode(response.body.body) : "null"
-      return { status: response.status, body: JSON.parse(text) }
-    }).pipe(Effect.scoped)
+  const post = (path: string, body: unknown) => send("POST", path, body)
 
   layer(serverFor(learner))("over HTTP", (it) => {
     it.effect("answers at the check's own path, and refuses a reason that isn't plain text", () =>

@@ -1,12 +1,14 @@
 import type { Native } from "@effect/ui-native"
 import { Link as KitLink } from "@effect/ui-native/kit/Link"
-import { Graph, Icon, Mark, NavLink, Row, Stack, Text } from "@tutor/design-system/native"
+import { Graph, Mark, NavLink, Row, Stack, Text } from "@tutor/design-system/native"
 import { color, hue, pressedStyle } from "@tutor/design-system/native/theme"
 import type { Signal } from "@tutor/design-system/options"
-import { layout, radius, space } from "@tutor/design-system/tokens"
-import { Due } from "../due/due.native.ts"
+import { layout, space } from "@tutor/design-system/tokens"
+import { Badge } from "../badge/badge.native.ts"
+import { Due } from "../due/due.view.ts"
 import { ItemMenu } from "../item-menu/item-menu.native.ts"
-import { LevelMeter } from "../level/level.native.ts"
+import { LevelRing } from "../level-ring/level-ring.native.ts"
+import { rowLook, rowsLook } from "../panel/panel.native.ts"
 import {
   type MapSkill,
   needsWords,
@@ -18,9 +20,10 @@ import {
   skillMapModeWords,
   skillMenu,
   skillSignal,
-  skillStateWords,
-  stateMark
+  skillStateShort,
+  skillStateWords
 } from "./skill-map.logic.ts"
+import { nativeKit } from "../kit/kit.native.ts"
 
 /** The name, as a link while the map is only being looked at. A mark on it goes on its words. */
 const SkillName = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill, mark?: Signal) => {
@@ -37,9 +40,28 @@ const SkillName = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill,
         .children(words)
 }
 
-/** VoiceOver reads the line as one, so it says what the dashed outline means. */
-const StateLine = <M>(h: Native.Tags<M>, skill: MapSkill, mark: Signal | undefined) =>
-  Row(h, { gap: 1 })
+/** Its level in a ring, with a lock while it can't be learned yet. */
+const Medallion = <M>(h: Native.Tags<M>, skill: MapSkill, size: "small" | "regular") =>
+  LevelRing(h, {
+    skill: skill.name,
+    level: skill.level,
+    target: skill.target,
+    size,
+    locked: skill.state === "locked"
+  })
+
+/** A state that needs a look or is settled wears a badge. The rest are quiet words. */
+const State = <M>(h: Native.Tags<M>, skill: MapSkill) => {
+  const words = skillStateShort(skill.state)
+  if (skill.state === "due") return Badge(h, { label: words, tone: "due" })
+  if (skill.state === "mastered") return Badge(h, { label: words, tone: "done" })
+  if (skill.state === "placing") return Badge(h, { label: words, tone: "action" })
+  return Text(h, { role: "small", tone: "muted" }).children(words)
+}
+
+/** Its state, and when it's next due. VoiceOver reads it as one, so it says what the dashed outline means. */
+const StateLine = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) =>
+  Row(h, { gap: 2, wrap: true })
     .props({
       accessible: true,
       accessibilityLabel: [skillStateWords(skill.state), skill.own === true ? OWN_SKILL_WORDS : undefined]
@@ -47,20 +69,9 @@ const StateLine = <M>(h: Native.Tags<M>, skill: MapSkill, mark: Signal | undefin
         .join(", ")
     })
     .children(
-      skill.state === "mastered" && Icon(h, { name: "check", role: "small" }),
-      Text(h, { role: "small", tone: skill.state === "locked" ? "muted" : "quiet" }).children(
-        mark === undefined ? skillStateWords(skill.state) : Mark(h, mark).children(skillStateWords(skill.state))
-      )
+      State(h, skill),
+      skill.state !== "due" && skill.due !== null && Due(nativeKit(h), { at: skill.due, now: o.now })
     )
-
-const Ends = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) => [
-  LevelMeter(h, {
-    skill: skill.name,
-    level: skill.level,
-    ...(skill.target === undefined ? {} : { target: skill.target })
-  }),
-  Due(h, { at: skill.due, now: o.now })
-]
 
 const withMenu = <M, R>(
   h: Native.Tags<M>,
@@ -89,40 +100,41 @@ const Card = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>, skill: MapSkill) =>
     h,
     o,
     skill,
-    Stack(h, { gap: 2 })
-      .style({ padding: space[3], borderRadius: radius[2], backgroundColor: color.surface, ...cardLook(skill) })
+    Row(h, { gap: 3 })
+      .style({ padding: space[3], borderRadius: 16, backgroundColor: color.surface, ...cardLook(skill) })
       .children(
-        SkillName(h, o, skill),
-        StateLine(h, skill, stateMark(skill)),
-        Row(h, { gap: 3, wrap: true, justify: "between" }).children(Ends(h, o, skill))
+        Medallion(h, skill, "regular"),
+        Stack(h, { gap: 1 })
+          .style({ flexGrow: 1, flexShrink: 1 })
+          .children(SkillName(h, o, skill), StateLine(h, o, skill))
       )
   )
 
 const Outline = <M>(h: Native.Tags<M>, o: SkillMapOptions<M>) =>
   h.view
     .props({ role: "list", accessibilityLabel: o.label })
-    .style({ borderBottomWidth: 1, borderBottomColor: color.line })
+    .style(rowsLook)
     .children(
-      o.skills.map((skill) => {
+      o.skills.map((skill, i) => {
         const marks = outlineMarks(skill)
         const needs = needsWords(o, skill.key)
         return h.view
           .key(skill.key)
-          .style({ borderTopWidth: 1, borderTopColor: color.line, paddingVertical: space[3] })
+          .style(rowLook(i === 0))
           .children(
             withMenu(
               h,
               o,
               skill,
-              Row(h, { gap: 4, justify: "between", wrap: true }).children(
+              Row(h, { gap: 3 }).children(
+                Medallion(h, skill, "small"),
                 Stack(h, { gap: 1 })
-                  .style({ flexShrink: 1 })
+                  .style({ flexGrow: 1, flexShrink: 1 })
                   .children(
                     SkillName(h, o, skill, marks.name),
                     needs !== undefined && Text(h, { role: "small", tone: "muted" }).children(needs),
-                    StateLine(h, skill, marks.words)
-                  ),
-                Stack(h, { gap: 1, align: "end" }).children(Ends(h, o, skill))
+                    StateLine(h, o, skill)
+                  )
               )
             )
           )

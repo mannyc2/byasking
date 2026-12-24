@@ -2,11 +2,11 @@ import { Native } from "@effect/ui-native"
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { Agent } from "@tutor/domain"
-import { Effect, Layer, Schema } from "effect"
+import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { Locator, Play } from "effect/ui/testing"
 import {
   connectAgent,
   type ConnectAgentOptions,
@@ -17,6 +17,7 @@ import {
 } from "../src/logic.ts"
 import * as native from "../src/native.ts"
 import * as web from "../src/web.ts"
+import { button, itOnPhone, itOnWeb } from "./support/hosts.ts"
 
 const address = "https://tutor.example.com/mcp"
 const Sent = UiSchema.TaggedEnum({
@@ -112,22 +113,20 @@ describe("ConnectAgent on the web", () => {
   // Copy has a live region of its own, inside the command.
   const said = Locator.and(live, Locator.not(live.pipe(Locator.inside(Locator.className("p-command")))))
 
-  it.effect("keeps one place to announce, and fills it when an agent comes", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebPage, {})
-      yield* play.expect(HtmlLocator.role("button", { name: "Close" })).toHaveAttributes({ autofocus: "" })
-      yield* play.expect(said).toHaveText("")
-      yield* play.click(HtmlLocator.role("button", { name: "Copy" }))
-      expect(play.root.model()).toEqual([Sent.Copied()])
+  itOnWeb("keeps one place to announce, and fills it when an agent comes", function* () {
+    const play = yield* HtmlPlay.make(WebPage, {})
+    yield* play.expect(button("Close")).toHaveAttributes({ autofocus: "" })
+    yield* play.expect(said).toHaveText("")
+    yield* play.click(button("Copy"))
+    expect(play.root.model()).toEqual([Sent.Copied()])
 
-      play.root.setProps({ agent: "claude_code" })
-      yield* play.expect(said).toHaveText("Claude Code is connected. Ask it to teach you a course.")
-      yield* play.expect(HtmlLocator.role("button", { name: "Copy" })).toHaveCount(0)
-      yield* play.expect(HtmlLocator.role("dialog", { name: "Claude Code is connected" })).toExist()
-      yield* play.click(HtmlLocator.role("button", { name: "Open your courses" }))
-      expect(play.root.model()).toEqual([Sent.Copied(), Sent.Opened()])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+    play.root.setProps({ agent: "claude_code" })
+    yield* play.expect(said).toHaveText("Claude Code is connected. Ask it to teach you a course.")
+    yield* play.expect(button("Copy")).toHaveCount(0)
+    yield* play.expect(HtmlLocator.role("dialog", { name: "Claude Code is connected" })).toExist()
+    yield* play.click(button("Open your courses"))
+    expect(play.root.model()).toEqual([Sent.Copied(), Sent.Opened()])
+  })
 })
 
 describe("ConnectAgent on iOS", () => {
@@ -137,19 +136,17 @@ describe("ConnectAgent on iOS", () => {
     view: (h) => h.view.children(native.ConnectAgent(h, options(h.props)))
   })
 
-  it.effect("has VoiceOver say who came and what's next", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const play = yield* Play.make(IosPage, {})
-      yield* play.expect(Locator.text("Waiting for an agent to connect")).toExist()
-      expect(device.log()).toEqual([])
+  itOnPhone("has VoiceOver say who came and what's next", function* () {
+    const device = yield* TestDevice.TestDevice
+    const play = yield* Play.make(IosPage, {})
+    yield* play.expect(Locator.text("Waiting for an agent to connect")).toExist()
+    expect(device.log()).toEqual([])
 
-      play.root.setProps({ agent: "claude_ai" })
-      yield* play.expect(Locator.text("Claude is connected")).toExist()
-      yield* play.expect(Locator.text("Waiting for an agent to connect")).toHaveCount(0)
-      expect(device.log()).toEqual([
-        { _tag: "Announce", announcement: "Claude is connected. Ask it to teach you a course." }
-      ])
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios"))))
-  )
+    play.root.setProps({ agent: "claude_ai" })
+    yield* play.expect(Locator.text("Claude is connected")).toExist()
+    yield* play.expect(Locator.text("Waiting for an agent to connect")).toHaveCount(0)
+    expect(device.log()).toEqual([
+      { _tag: "Announce", announcement: "Claude is connected. Ask it to teach you a course." }
+    ])
+  })
 })

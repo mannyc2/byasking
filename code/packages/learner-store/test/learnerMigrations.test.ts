@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import * as Cloudflare from "@alchemy.run/cloudflare"
-import { afterEach, describe, expect, it } from "@effect/vitest"
+import { afterEach, describe, expect } from "@effect/vitest"
 import { Context, Effect } from "effect"
 import { LEARNER_MIGRATIONS, learnerMigrations } from "../src/migrations.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 /** Runs the capture with what Alchemy gives it in one phase: services by key, as much of each as capturing uses. */
 const captured = (services: Record<string, unknown>) =>
@@ -39,21 +40,19 @@ afterEach(() => {
 })
 
 describe("the learner's migrations", () => {
-  it.effect("are found by a deploy from any directory, and by the Worker it bundled", () =>
-    Effect.gen(function* () {
-      const here = yield* deploy
-      process.chdir("/")
-      const elsewhere = yield* deploy
-      expect(elsewhere).toEqual(here)
-      // Nothing of the machine that deployed is in the bundle.
-      expect(Object.keys(here)).toEqual([expect.stringContaining(JSON.stringify(LEARNER_MIGRATIONS))])
-      expect(JSON.stringify(here)).not.toContain(directory)
+  test("are found by a deploy from any directory, and by the Worker it bundled", function* () {
+    const here = yield* deploy
+    process.chdir("/")
+    const elsewhere = yield* deploy
+    expect(elsewhere).toEqual(here)
+    // Nothing of the machine that deployed is in the bundle.
+    expect(Object.keys(here)).toEqual([expect.stringContaining(JSON.stringify(LEARNER_MIGRATIONS))])
+    expect(JSON.stringify(here)).not.toContain(directory)
 
-      // The running Worker has its bundle, and neither a disk nor a host to ask.
-      globalThis.__ALCHEMY_RUNTIME__ = true
-      const running = yield* captured({ "Cloudflare.SqlMigrationsRuntime": here })
-      expect(running.records).toHaveLength(3)
-      expect(running.records).toEqual(Object.values(here)[0]?.records)
-    })
-  )
+    // The running Worker has its bundle, and neither a disk nor a host to ask.
+    globalThis.__ALCHEMY_RUNTIME__ = true
+    const running = yield* captured({ "Cloudflare.SqlMigrationsRuntime": here })
+    expect(running.records).toHaveLength(4)
+    expect(running.records).toEqual(Object.values(here)[0]?.records)
+  })
 })

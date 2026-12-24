@@ -1,14 +1,18 @@
 /** Courses, their sources, and reading them. The names are the same on the web and on iOS. */
+import { onNative } from "./kit/kit.native.ts"
+import * as views from "./views.ts"
+
 export { Passage } from "./passage/passage.native.ts"
 export { PassageNote } from "./passage-note/passage-note.native.ts"
-export { SourcesSheet } from "./sources-sheet/sources-sheet.native.ts"
 export { Reader } from "./reader/reader.native.ts"
-export { SourceList } from "./source-list/source-list.native.ts"
 export { AddSource } from "./add-source/add-source.native.ts"
 export { SavedBeats } from "./saved-beats/saved-beats.native.ts"
-export { ShareCourse } from "./share-course/share-course.native.ts"
-export { VersionNotice } from "./version-notice/version-notice.native.ts"
 export { CourseCard } from "./course-card/course-card.native.ts"
-export { CourseBrowser } from "./course-browser/course-browser.native.ts"
-export { ReportCourse } from "./report-course/report-course.native.ts"
-export { StartCourse } from "./start-course/start-course.native.ts"
+export { CourseBrowser, CourseSearch } from "./course-browser/course-browser.native.ts"
+
+export const ReportCourse = onNative(views.ReportCourse)
+export const ShareCourse = onNative(views.ShareCourse)
+export const SourceList = onNative(views.SourceList)
+export const SourcesSheet = onNative(views.SourcesSheet)
+export const StartCourse = onNative(views.StartCourse)
+export const VersionNotice = onNative(views.VersionNotice)

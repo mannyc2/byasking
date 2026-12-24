@@ -2,10 +2,22 @@
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { Command, Query } from "effect/ui"
 import { Auth, DeviceCode, SignInFailed } from "./auth.ts"
-import { GetAgents, GetCourse, GetDueReviews, GetHistory, GetMe, GetSkillHistory, ListCourses } from "./queries.ts"
-import { GetGrants, GetPlan } from "./account.ts"
-import { GetAccountStatus, GetKeyStatus, GetSettings, GetTokens } from "./settings.ts"
+import { GetPlan } from "./account.ts"
 import { GetShared } from "./share.ts"
+import {
+  GetAgents,
+  GetCourse,
+  GetDueReviews,
+  GetHistory,
+  GetMe,
+  GetSkillHistory,
+  ListCourses,
+  GetGrants,
+  GetAccountStatus,
+  GetKeyStatus,
+  GetSettings,
+  GetTokens
+} from "@tutor/client/reads"
 
 const auth = <A>(f: (auth: Auth["Service"]) => A) => Effect.map(Auth, f)
 

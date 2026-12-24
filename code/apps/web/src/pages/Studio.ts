@@ -1,166 +1,245 @@
-import { Pressable, Row, Span, Stack, Tabs } from "@tutor/design-system/web"
-import { CourseId } from "@tutor/domain"
-import { EmptyState, ErrorState, Section } from "@tutor/ui/web"
-import { Effect, Schema } from "effect"
-import type { HttpClient } from "effect/http"
+import { SkillMapChange, SkillMapView } from "@tutor/core/capabilities/skillMap"
+import { ChoiceGroup, Pressable, Row } from "@tutor/design-system/web"
+import { CourseId, Level, SkillId } from "@tutor/domain"
+import { SkillMap } from "@tutor/ui/dashboard/web"
+import { EmptyState, Section } from "@tutor/ui/web"
+import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Head, UiSchema, type View } from "effect/ui"
+import { Command, Component, Head, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { GetCourseLearners, LearnersLive } from "../course/learners.ts"
 import { AppRoute } from "../routes.ts"
-import { StudioCorpusPanel } from "../studio/corpusPanel.web.ts"
-import { StudioDagEditor } from "../studio/dagEditor.web.ts"
-import { StudioPublishPanel } from "../studio/publishPanel.web.ts"
-import { StudioCourse, StudioCourses } from "../studio/reads.ts"
+import { AddText } from "../studio/addText.web.ts"
+import { Assistant } from "../studio/assistant.web.ts"
+import { applyChanges, latestMap, touchedSkills } from "../studio/mapEdits.logic.ts"
+import { StudioSources } from "../studio/reads.ts"
+import { ShareDialog } from "../studio/share.web.ts"
+import { SkillEditor } from "../studio/skillEditor.web.ts"
+import { Texts } from "../studio/texts.web.ts"
 import { StudioLive } from "../studio/writes.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
+import { GetCourse } from "@tutor/client/reads"
+import { ReadsLive } from "../services/live.ts"
 
-const StudioTab = Schema.Literals(["map", "texts", "publish"])
-type StudioTab = typeof StudioTab.Type
+const MapLayout = Schema.Literals(["graph", "outline"])
+type MapLayout = typeof MapLayout.Type
 
-const tabs = [
-  { value: "map", label: "Skill map" },
-  { value: "texts", label: "Texts" },
-  { value: "publish", label: "Publish" }
-] as const
+/** The one thing being done over the page. */
+const Doing = UiSchema.TaggedEnum({
+  /** `null` adds a skill. */
+  Skill: { skillId: Schema.NullOr(SkillId) },
+  Text: {},
+  Share: {}
+})
+type Doing = typeof Doing.Type
+
+const StudioModel = Schema.Struct({
+  /** `null` until the owner picks: a map on a wide screen. */
+  layout: Schema.NullOr(MapLayout),
+  doing: Schema.NullOr(Doing),
+  /** The map as it was last saved here, until the course is read again. */
+  saved: Schema.NullOr(SkillMapView),
+  /** What the assistant would change, drawn dashed. */
+  proposed: Schema.Array(SkillMapChange)
+})
+type StudioModel = typeof StudioModel.Type
 
 const StudioMessage = UiSchema.TaggedEnum({
-  PickedCourse: { courseId: CourseId },
-  PressedOtherCourse: {},
-  PickedTab: { tab: StudioTab },
+  PickedLayout: { layout: MapLayout },
+  Began: { doing: Doing },
+  Ended: {},
+  Saved: { map: SkillMapView },
+  Proposed: { changes: Schema.Array(SkillMapChange) },
   PressedRetry: {}
 })
+type StudioMessage = typeof StudioMessage.Type
+type H = Html.H<StudioMessage>
 
 const ReadAgain = Command.make("ReadStudioAgain", {}, () =>
-  Effect.as(Effect.all([StudioCourses.invalidate(), StudioCourse.invalidate()]), Component.noop)
+  Effect.as(Effect.all([GetCourse.invalidate(), StudioSources.invalidate()]), Component.noop)
 )
 
-// SAFETY: the panels read and write through the app's HttpClient, which main.ts provides at the root for every page.
-// The design system's Tabs takes a panel that needs nothing, so the requirement is dropped here and met by the root.
-const panelOf = <M>(content: View.Content<M, HttpClient.HttpClient>) => content as unknown as View.Content<M, never>
+const layouts = [
+  { value: "graph", label: "Map" },
+  { value: "outline", label: "List" }
+] as const
 
-const INTRO = "Build its skill map, add the texts it teaches from, and choose who can open it."
+/** The map to work on, with whatever's proposed drawn into it. A skill opens its editor once nothing's waiting. */
+const Skills = (
+  h: H,
+  {
+    layout,
+    map,
+    narrow,
+    now,
+    proposed,
+    title
+  }: Pick<StudioModel, "proposed"> & {
+    readonly layout: MapLayout
+    readonly map: SkillMapView
+    readonly narrow: boolean
+    readonly now: typeof Schema.DateTimeZoned.Type
+    readonly title: string
+  }
+) => {
+  const add = Pressable(h, {
+    label: "Add skill",
+    icon: "plus",
+    size: "small",
+    onPress: StudioMessage.Began({ doing: Doing.Skill({ skillId: null }) })
+  })
+  const skills = applyChanges(map.skills, proposed)
+  if (skills.length === 0) {
+    return EmptyState(h, {
+      title: "No skills yet",
+      level: 2,
+      body: "Ask for some, or add the first one yourself.",
+      action: { label: "Add skill", onPress: StudioMessage.Began({ doing: Doing.Skill({ skillId: null }) }) }
+    })
+  }
+  const touched = touchedSkills(map.skills, skills)
+  const waiting = proposed.length > 0
+  return SkillMap(
+    h,
+    {
+      key: "map",
+      label: `Skills in ${title}`,
+      layout,
+      mode: "editing",
+      now,
+      skills: skills.map(({ id, name }) => ({
+        key: id,
+        name,
+        state: "in_progress" as const,
+        level: Level.make(0),
+        due: null,
+        own: touched.has(id)
+      })),
+      edges: skills.flatMap(({ id, prerequisites }) => prerequisites.map((from) => ({ from, to: id }))),
+      ...(waiting
+        ? { proposed: true }
+        : {
+            onEdit: (key) => StudioMessage.Began({ doing: Doing.Skill({ skillId: SkillId.make(key) }) })
+          })
+    },
+    ...(narrow
+      ? []
+      : [
+          ChoiceGroup(h, {
+            key: "layout",
+            label: "Show the skills as",
+            hideLabel: true,
+            layout: "segmented",
+            value: layout,
+            choices: layouts,
+            onPick: (picked) => StudioMessage.PickedLayout({ layout: picked })
+          })
+        ]),
+    ...(waiting ? [] : [add])
+  )
+}
 
-/**
- * Where an owner builds a course: its skill map, its texts, and who can open it. Given no course, it lists the owner's
- * own and builds the one picked, without leaving the page.
- */
+/** Where a course is changed: its skills, by asking or by hand, and the texts it teaches from. */
 export const StudioPage = Html.component({
   name: "StudioPage",
-  props: Schema.Struct({ courseId: Schema.optional(CourseId) }),
-  model: Schema.Struct({ picked: Schema.NullOr(CourseId), tab: StudioTab }),
+  props: Schema.Struct({
+    courseId: CourseId,
+    /** The learner's time, in this browser's zone. `null` while the app is still opening. */
+    now: Schema.NullOr(Schema.DateTimeZoned),
+    /** A phone's width, where the map is always a list. */
+    narrow: Schema.Boolean
+  }),
+  model: StudioModel,
   message: StudioMessage,
   queries: {
-    courses: { query: StudioCourses, args: ({ props }) => (props.courseId === undefined ? {} : undefined) },
-    course: {
-      query: StudioCourse,
-      args: ({ model, props }) => {
-        const courseId = props.courseId ?? model.picked
-        return courseId === null ? undefined : { courseId }
-      }
-    }
+    course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) },
+    learners: { query: GetCourseLearners, args: ({ props }) => ({ courseId: props.courseId }) },
+    sources: { query: StudioSources, args: ({ props }) => ({ courseId: props.courseId }) }
   }
 })
   .make({
-    init: () => ({ picked: null, tab: "map" as const }),
+    init: () => ({ layout: null, doing: null, saved: null, proposed: [] }),
     update: {
-      PickedCourse: ($, { courseId }) => $.evolve({ picked: courseId, tab: "map" }),
-      PressedOtherCourse: ($) => $.evolve({ picked: null }),
-      PickedTab: ($, { tab }) => $.evolve({ tab }),
+      PickedLayout: ($, { layout }) => $.evolve({ layout }),
+      Began: ($, { doing }) => $.set({ ...$.model, doing }),
+      Ended: ($) => $.set({ ...$.model, doing: null }),
+      Saved: ($, { map }) => $.set({ ...$.model, saved: map }),
+      Proposed: ($, { changes }) => $.evolve({ proposed: changes }),
       PressedRetry: ($) => $.run(ReadAgain.make())
     },
     head: ({ queries }) => [
-      Head.title(AsyncResult.isSuccess(queries.course) ? `Studio: ${queries.course.value.title}` : "Studio")
+      Head.title(AsyncResult.isSuccess(queries.course) ? `Edit ${queries.course.value.title}` : "Edit course")
     ],
     view: (h, model) => {
-      const courseId = h.props.courseId ?? model.picked
-      if (courseId === null) {
-        const list = AsyncResult.match(h.queries.courses, {
-          onInitial: () => Loading(h, "Loading your courses.", 4),
-          onFailure: ({ waiting }) =>
-            ErrorState(h, {
-              cause: "failed",
-              what: "your courses",
-              onRetry: StudioMessage.PressedRetry(),
-              retrying: waiting
-            }),
-          onSuccess: ({ value }) =>
-            value.courses.length === 0
-              ? EmptyState(h, {
-                  title: "No courses yet",
-                  level: 2,
-                  body: "Start a course from Today. It shows here to build."
-                })
-              : Stack(h, { gap: 3 }).children(
-                  value.courses.map((course) =>
-                    Row(h, { gap: 3, wrap: true })
-                      .key(course.courseId)
-                      .children(
-                        Pressable(h, {
-                          label: course.title,
-                          onPress: StudioMessage.PickedCourse({ courseId: course.courseId })
-                        }),
-                        Span(h, { role: "small", tone: "muted" }).children(
-                          course.skills === 1 ? "1 skill" : `${course.skills} skills`
-                        )
-                      )
-                  )
-                )
-        })
-        return Screen(h, { title: "Course studio", description: "Pick one of your courses to build." })(
-          Section(h, { title: "Your courses" }, list)
-        )
-      }
-      const other =
-        h.props.courseId === undefined
-          ? Pressable(h, { label: "Another course", onPress: StudioMessage.PressedOtherCourse() })
-          : undefined
+      const { courseId, narrow, now } = h.props
+      const back = { label: "Back to the course", href: AppRoute.Course.href({ params: { courseId } }) }
       return AsyncResult.match(h.queries.course, {
-        onInitial: () => Screen(h, "Course studio", other)(Loading(h, "Loading this course.", 6)),
+        onInitial: () => Screen(h, { title: "Edit course", back })(Loading(h, "Loading this course.", 6)),
         onFailure: ({ cause, waiting }) =>
-          Screen(
-            h,
-            "Course studio",
-            other
-          )(
+          Screen(h, { title: "Edit course", back })(
             Failure(h, {
               cause,
               what: "this course",
-              returnTo: AppRoute.Today.href(),
+              returnTo: AppRoute.StudioCourse.href({ params: { courseId } }),
               onRetry: StudioMessage.PressedRetry(),
               retrying: waiting
             })
           ),
         onSuccess: ({ value: course }) => {
-          const skills = course.skills.map(({ name, prerequisites, skillId }) => ({ id: skillId, name, prerequisites }))
-          const key = `${course.courseId}`
-          const panel =
-            model.tab === "map"
-              ? StudioDagEditor(h, {
-                  key: `map-${key}`,
-                  props: { map: { courseId: course.courseId, version: course.version, skills } }
+          const map = latestMap(course, model.saved)
+          const mine = AsyncResult.isSuccess(h.queries.learners) && h.queries.learners.value.mine
+          const { doing, proposed } = model
+          const close = { Closed: () => StudioMessage.Ended() }
+          const share = Pressable(h, {
+            label: "Share",
+            icon: "share",
+            onPress: StudioMessage.Began({ doing: Doing.Share() })
+          })
+          const skills =
+            now === null
+              ? Loading(h, "Drawing the skill map.", 6)
+              : Skills(h, {
+                  layout: narrow ? "outline" : (model.layout ?? "graph"),
+                  map,
+                  narrow,
+                  now,
+                  proposed,
+                  title: course.title
                 })
-              : model.tab === "texts"
-                ? StudioCorpusPanel(h, { key: `texts-${key}`, props: { courseId: course.courseId } })
-                : StudioPublishPanel(h, { key: `publish-${key}`, props: { courseId: course.courseId, skills } })
-          return Screen(
-            h,
-            { title: course.title, description: INTRO },
-            other
-          )(
-            Tabs(
-              h,
-              {
-                key: "studio",
-                label: "Studio",
-                value: model.tab,
-                tabs,
-                onPick: (tab) => StudioMessage.PickedTab({ tab })
-              },
-              panelOf(panel)
-            )
+          const assistant = Assistant(h, {
+            key: "assistant",
+            props: { map },
+            onEmit: {
+              Proposed: ({ changes }) => StudioMessage.Proposed({ changes }),
+              Saved: ({ map: saved }) => StudioMessage.Saved({ map: saved })
+            }
+          })
+          return Screen(h, { title: `Edit ${course.title}`, back }, mine ? Row(h).children(share) : undefined)(
+            // A phone's map is a long list, so asking comes before it there.
+            h.div.class("w-studio").children(...(narrow ? [assistant, skills] : [skills, assistant])),
+            mine &&
+              Section(
+                h,
+                { title: "Texts", detail: "What the tutor teaches from, and cites." },
+                Texts(h, {
+                  courseId,
+                  sources: h.queries.sources,
+                  onAdd: StudioMessage.Began({ doing: Doing.Text() }),
+                  onRetry: StudioMessage.PressedRetry()
+                })
+              ),
+            doing?._tag === "Skill" &&
+              SkillEditor(h, {
+                key: `skill-${doing.skillId ?? ""}`,
+                props: { map, skillId: doing.skillId },
+                onEmit: { ...close, Saved: ({ map: saved }) => StudioMessage.Saved({ map: saved }) }
+              }),
+            doing?._tag === "Text" && AddText(h, { key: "text", props: { courseId }, onEmit: close }),
+            doing?._tag === "Share" &&
+              ShareDialog(h, { key: "share", props: { courseId, title: course.title }, onEmit: close })
           )
         }
       })
     }
   })
-  .pipe(Component.provide(StudioLive))
+  .pipe(Component.provide(Layer.mergeAll(ReadsLive, LearnersLive, StudioLive)))

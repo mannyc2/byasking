@@ -14,5 +14,5 @@ export {
   START,
   USERS
 } from "./harness.ts"
-export type { LearnerHost, SchedulerKind } from "./learners.ts"
+export type { LearnerHost, SchedulerKind } from "@tutor/api/testing/learnerObjects"
 export type { ModelBlock, ModelCall } from "./fakes.ts"

@@ -1,18 +1,23 @@
 /* The app's own layout. Colours, type, the shell and the components' looks come from tutor.css and @tutor/ui. */
 
-/* A line of text stays readable on a wide window. The session's stage takes the whole width. */
-.c-shell:not([data-layout="session"]) .c-shell-main > * {
-  max-width: 960px;
+/* The shell fills the window, so a short page still has the phone's tab bar at its foot. */
+.c-shell[data-layout="phone"] {
+  min-height: 100dvh;
 }
 
-/* The session page's skill list, until it moves onto the stage. */
-.t-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Two panels side by side, each as tall as what's in it. */
+.w-split {
+  display: grid;
+  gap: var(--sp-5);
+  align-items: start;
+}
+@media (min-width: 1080px) {
+  .w-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
-/* Settings > Appearance > Motion. "Device" leaves it to prefers-reduced-motion, which tutor.css follows. */
+/* Settings > Appearance > Motion. "Same as device" leaves it to prefers-reduced-motion, which tutor.css follows. */
 :root[data-motion="reduce"] {
   --d-quick: 0ms;
   --d-base: 0ms;
@@ -27,52 +32,36 @@
 }
 
 /* ---- Settings > Plan & billing ---- */
-.st-plan {
+.st-tab {
+  max-width: 760px;
+}
+/* A page that's one card, such as signing in a device: in the middle, a little below the top. */
+.st-device {
+  display: grid;
+  justify-items: center;
+  padding-block: var(--sp-8);
+}
+
+.st-spend {
+  container: spend / inline-size;
   display: grid;
   gap: var(--sp-3);
-  justify-items: start;
-  padding: var(--sp-6);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  background: var(--n-surface);
-  box-shadow: var(--sh-sm, 0 1px 2px color-mix(in srgb, var(--n-text) 6%, transparent));
-}
-/* What's paid for has an ink edge all round, and nothing louder. */
-.st-plan[data-plan="pro"] {
-  border-color: var(--n-text);
-  box-shadow:
-    inset 0 0 0 1px var(--n-text),
-    var(--sh-md, 0 12px 32px -12px color-mix(in srgb, var(--n-text) 14%, transparent));
-}
-.st-plan-badge {
-  padding: 2px var(--sp-2);
-  border: 1px solid var(--n-line-strong);
-  border-radius: 999px;
-}
-.st-budget {
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--n-line);
-}
-.st-spend {
-  display: grid;
-  gap: var(--sp-2);
-  max-width: 520px;
 }
 .st-spend-track {
   position: relative;
-  height: 10px;
-  border-radius: 999px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
   background: var(--n-sunken);
-  box-shadow: inset 0 0 0 1px var(--n-line);
 }
 .st-spend-fill {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: inherit;
-  background: var(--n-text);
+  background: var(--n-action);
   transition: width var(--d-reveal) var(--ease);
 }
-/* Past the notch the fill is striped, so the warning shows without a hue. */
+/* Striped once it's near the cap, so it says so without its colour. */
 .st-spend[data-standing="warning"] .st-spend-fill,
 .st-spend[data-standing="spent"] .st-spend-fill {
   background: repeating-linear-gradient(
@@ -83,13 +72,11 @@
 }
 .st-spend-notch {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
   margin-left: -1px;
-  border-radius: 1px;
   background: var(--n-surface);
-  box-shadow: 0 0 0 1px var(--n-line-strong);
 }
 .st-spend-scale {
   position: relative;
@@ -103,69 +90,266 @@
   position: absolute;
   transform: translateX(-50%);
 }
+/* The notch stays. Its label would sit on the cap's. */
+@container spend (max-width: 480px) {
+  .st-spend-warn {
+    display: none;
+  }
+}
 .st-usage {
   width: 100%;
-  max-width: 640px;
   border-collapse: collapse;
   font: var(--t-body);
   font-variant-numeric: tabular-nums;
 }
 .st-usage th,
 .st-usage td {
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: 1px solid var(--n-line);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--n-line);
   text-align: right;
 }
 .st-usage th:first-child {
   text-align: left;
-  font-weight: 500;
+  font-weight: 600;
 }
 .st-usage thead th {
-  font: var(--t-label);
-  color: var(--n-text-quiet);
+  padding-block: var(--sp-2);
+  font: var(--t-small);
+  color: var(--n-text-muted);
 }
-
-/* A course's map: its controls on one line over it, wrapping on a narrow window. */
-.w-map-tools {
-  width: 100%;
-}
-/* A fixed width, so the row around it can size itself: a percentage here would be circular. */
-.w-map-find {
-  width: 240px;
-  max-width: 100%;
+.st-usage thead th:first-child {
+  font-weight: 400;
 }
 @media (max-width: 640px) {
-  .w-map-find {
-    flex: 1 1 100%;
-    width: 100%;
+  .st-usage th,
+  .st-usage td {
+    padding-inline: var(--sp-2);
+  }
+  .st-usage :is(th, td):first-child {
+    padding-left: var(--sp-5);
+  }
+  .st-usage :is(th, td):last-child {
+    padding-right: var(--sp-5);
   }
 }
 
-/* The session page: who teaches, over the lesson. Held close together so a lesson fits a laptop's window. */
-.w-sess-frame {
-  width: 100%;
-  max-width: 1168px;
-  margin: 0 auto;
-  padding: var(--sp-2) var(--sp-4) var(--sp-5);
+/* ---- sharing a course ---- */
+.w-share-news ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.w-sess-frame > .p-tabs {
-  gap: var(--sp-3);
+/* Sharing: the course's address, and what's new in it. */
+.w-share-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 6px 6px var(--sp-3);
+  background: var(--n-sunken);
+  border-radius: var(--r-2);
 }
-/* With the panel open there's a column more to fit. */
+.w-share-address {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font: var(--t-small);
+  color: var(--n-text-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w-share-news ul {
+  font: var(--t-small);
+}
+
+/* ---- changing a course: its map, asking for a change beside it, and its texts ---- */
+.w-studio {
+  display: grid;
+  gap: var(--sp-5);
+  align-items: start;
+}
 @media (min-width: 1080px) {
-  .w-sess-frame[data-inspector] {
-    max-width: 1440px;
-    padding-inline: var(--sp-6);
+  .w-studio {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  /* The map can be taller than the window, so asking stays in reach beside it. */
+  .w-studio > :last-child {
+    position: sticky;
+    top: var(--sp-5);
+  }
+}
+/* How to look at it on the left, and what to do to it on the right. */
+.w-studio .c-map-tools {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+.w-ask-ideas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+/* Reversed, so it opens at the newest and stays there as more comes in. */
+.w-asked-scroll {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: min(52dvh, 480px);
+  margin-inline: calc(-1 * var(--sp-2));
+  padding-inline: var(--sp-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.w-asked-list,
+.w-asked-changes ul,
+.w-texts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-asked-list {
+  display: grid;
+  gap: var(--sp-4);
+}
+.w-asked {
+  display: grid;
+  gap: var(--sp-3);
+  overflow-wrap: anywhere;
+}
+.w-asked[data-by="author"] {
+  justify-self: end;
+  max-width: 88%;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--soft);
+  border-radius: var(--r-3) var(--r-3) var(--r-1) var(--r-3);
+}
+.w-asked-wait {
+  margin-top: var(--sp-4);
+}
+/* What it would change, dashed as on the map until it's saved. */
+.w-asked-changes {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 2px dashed var(--sig-own-line);
+  border-radius: var(--r-2);
+}
+.w-asked-changes:not(:has(button)) {
+  border: 1px solid var(--n-line);
+}
+.w-asked-changes ul {
+  display: grid;
+  gap: var(--sp-2);
+  font: var(--t-small);
+}
+.w-skill-needs {
+  display: grid;
+  max-height: 264px;
+  padding: 3px;
+  overflow-y: auto;
+}
+/* Away from Cancel and Save, since it opens something else. */
+.w-skill-split {
+  margin-right: auto;
+}
+.w-texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+.w-text {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  background: var(--n-surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-3);
+}
+.w-text > .p-link {
+  font: var(--t-label);
+  text-decoration-color: transparent;
+}
+.w-text > .p-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.w-text:has(> .p-link):hover {
+  border-color: var(--n-line-strong);
+  box-shadow: var(--sh-sm);
+}
+.w-texts > :last-child:not(.w-text) {
+  align-self: center;
+}
+.w-text-drop .p-textarea,
+.w-text-drop textarea {
+  min-height: 180px;
+}
+.w-text-found {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--n-sunken);
+  border-radius: var(--r-3);
+}
+.w-text-units {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  font: var(--t-small);
+}
+.w-text-units dt {
+  font-weight: 700;
+}
+.w-text-units dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--n-text-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the session page: the whole window, with no sidebar ---- */
+.w-sess {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--sp-3) var(--sp-5);
+}
+.w-lesson {
+  flex: 1 1 auto;
+}
+/* A line of news with nothing in it yet takes no room. */
+.w-news > :empty,
+.w-turn:empty {
+  position: absolute;
+}
+.w-spend {
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--n-sunken);
+  border-radius: var(--r-2);
+}
+.w-lobby {
+  display: grid;
+  gap: var(--sp-6);
+}
+.w-lobby-column {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: var(--sp-10);
+}
+@media (max-width: 720px) {
+  .w-sess {
+    padding: var(--sp-2) var(--sp-4) var(--sp-4);
   }
 }
 
 /* ---- the panel beside the session's stage ---- */
-@media (min-width: 1080px) {
-  /* The open panel quotes the beat's sources in full, so they aren't listed again under the stage. */
-  [data-inspector] > .w-sess-more {
-    display: none;
-  }
-}
 /* The beats so far: a numbered ledger, the one on the stage filled in the action's ink. */
 .w-insp-beats,
 .w-insp-sources {

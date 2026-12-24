@@ -1,9 +1,9 @@
-import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import { Context, DateTime, Duration, Effect, Layer, Option, Record } from "effect"
+import { serveAll, type WireResult } from "./wire.ts"
 import { sql } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
 import type { JobView, LiveChange } from "@tutor/core"
 import { makeBoardMethods } from "./boardHandlers.ts"
-import { isBoardMethod } from "./boardRpc.ts"
 import { LearnerCommands } from "./commands.ts"
 import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
@@ -19,20 +19,10 @@ import { RateGate } from "./repos/rateGate.ts"
 import { SecretsRepo } from "./repos/secrets.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
-import {
-  AccountMethods,
-  isAccountMethod,
-  isLearnerMethod,
-  type LearnerMethodName,
-  LearnerMethods,
-  type NextAlarm,
-  serve,
-  type WireResult
-} from "./rpc.ts"
+import { LearnerMethods, type NextAlarm } from "./rpc.ts"
 import { makeAccountStoreMethods, makeStoreMethods } from "./storeAdapter.ts"
 import { makeAppendTurns } from "./transcriptUploads.ts"
 import { LearnerTx } from "./tx.ts"
-import type { HandlersOf } from "./wire.ts"
 
 /** The object's one alarm. `none` clears it. */
 export class AlarmClock extends Context.Service<
@@ -126,72 +116,6 @@ export class LearnerObject extends Context.Service<
         const changed = (changes: ReadonlyArray<LiveChange>) => Effect.andThen(live.publish(changes), dieOnDbError(arm))
         const afterJob = (job: JobView) => Effect.as(changed([jobChanged(job)]), job)
 
-        const storeMethods = yield* makeStoreMethods(changed, afterJob)
-        const board = yield* makeBoardMethods(changed, dieOnDbError(arm))
-        const M = LearnerMethods
-        const methods: { readonly [K in LearnerMethodName]: (wire: unknown) => Effect.Effect<WireResult> } = {
-          ...storeMethods,
-          execute: serve(M.execute, ({ command, key, principal }) =>
-            dieOnDbError(commands.execute(principal, key, command)).pipe(
-              Effect.tap((outcome) =>
-                changed(
-                  [...new Set(outcome.events.map((e) => e.courseId))].map((courseId) => ({
-                    _tag: "ProjectionChanged",
-                    courseId,
-                    seq: outcome.seq
-                  }))
-                )
-              )
-            )
-          ),
-          view: serve(M.view, () => dieOnDbError(projections.view)),
-          history: serve(M.history, ({ courseId, skillId }) => dieOnDbError(journal.readBySkill(courseId, skillId))),
-          settings: serve(M.settings, () =>
-            dieOnDbError(
-              Effect.map(settings.getSettings, (s) => ({ timeZone: s.timeZone, nudgesEnabled: s.nudgesEnabled }))
-            )
-          ),
-          // Which day a check counts for depends on the time zone, and with it when its skill is due.
-          setTimeZone: serve(M.setTimeZone, ({ timeZone }) =>
-            dieOnDbError(Effect.andThen(transaction(Effect.andThen(settings.setTimeZone(timeZone), tx.rebuild)), arm))
-          ),
-          setNudges: serve(M.setNudges, ({ enabled }) =>
-            dieOnDbError(
-              Effect.andThen(transaction(Effect.andThen(settings.setNudges(enabled), reminders.reschedule)), arm)
-            )
-          ),
-          mintCredential: serve(M.mintCredential, ({ expiresInDays, ...input }) =>
-            dieOnDbError(
-              credentials.mint({
-                ...input,
-                expiresIn: expiresInDays === null ? Option.none() : Option.some(Duration.days(expiresInDays))
-              })
-            )
-          ),
-          authenticate: serve(M.authenticate, ({ token }) => dieOnDbError(credentials.authenticate(token))),
-          listCredentials: serve(M.listCredentials, () => dieOnDbError(credentials.list)),
-          revokeCredential: serve(M.revokeCredential, ({ tokenId }) => dieOnDbError(credentials.revoke(tokenId))),
-          startJob: serve(M.startJob, ({ kind, statusMessage, ttlMs }) =>
-            dieOnDbError(
-              jobs.start({
-                kind,
-                ...(ttlMs === null ? {} : { ttl: Duration.millis(ttlMs) }),
-                ...(statusMessage === null ? {} : { statusMessage })
-              })
-            ).pipe(Effect.flatMap(afterJob))
-          ),
-          getJob: serve(M.getJob, ({ jobId }) => dieOnDbError(jobs.get(jobId))),
-          listJobs: serve(M.listJobs, ({ limit }) => dieOnDbError(jobs.list(limit))),
-          updateJob: serve(M.updateJob, ({ jobId, ...patch }) =>
-            dieOnDbError(jobs.update(jobId, patch)).pipe(Effect.flatMap(afterJob))
-          ),
-          cancelJob: serve(M.cancelJob, ({ jobId }) => dieOnDbError(jobs.cancel(jobId)).pipe(Effect.flatMap(afterJob))),
-          appendTurns: serve(M.appendTurns, ({ principal, turns }) => dieOnDbError(appendTurns(principal, turns))),
-          listTurns: serve(M.listTurns, ({ after, externalSessionId, limit }) =>
-            dieOnDbError(transcripts.listTurns({ externalSessionId, limit, ...(after === null ? {} : { after }) }))
-          )
-        }
-
         // Every row in one transaction, so a deletion that stops halfway leaves the learner as they were.
         const wipeAll = Effect.gen(function* () {
           const tables = yield* transaction(
@@ -205,33 +129,68 @@ export class LearnerObject extends Context.Service<
           return { tables, sockets: yield* sockets.closeAll(4410, "account deleted") }
         })
 
-        const A = AccountMethods
-        const account: HandlersOf<typeof AccountMethods> = {
+        const served = serveAll(LearnerMethods, {
+          ...(yield* makeStoreMethods(changed, afterJob)),
           ...(yield* makeAccountStoreMethods(changed, dieOnDbError(arm))),
-          putSecret: serve(A.putSecret, ({ name, value }) =>
-            Effect.flatMap(secrets, (s) => dieOnDbError(s.put(name, value)))
-          ),
-          secretStatus: serve(A.secretStatus, ({ name }) =>
-            Effect.flatMap(secrets, (s) => dieOnDbError(s.status(name)))
-          ),
+          ...(yield* makeBoardMethods(changed, dieOnDbError(arm))),
+          execute: ({ command, key, principal }) =>
+            commands.execute(principal, key, command).pipe(
+              Effect.tap((outcome) =>
+                changed(
+                  [...new Set(outcome.events.map((e) => e.courseId))].map((courseId) => ({
+                    _tag: "ProjectionChanged",
+                    courseId,
+                    seq: outcome.seq
+                  }))
+                )
+              )
+            ),
+          view: () => projections.view,
+          history: ({ courseId, skillId }) => journal.readBySkill(courseId, skillId),
+          settings: () =>
+            Effect.map(settings.getSettings, (s) => ({ timeZone: s.timeZone, nudgesEnabled: s.nudgesEnabled })),
+          // Which day a check counts for depends on the time zone, and with it when its skill is due.
+          setTimeZone: ({ timeZone }) =>
+            Effect.andThen(transaction(Effect.andThen(settings.setTimeZone(timeZone), tx.rebuild)), arm),
+          setNudges: ({ enabled }) =>
+            Effect.andThen(transaction(Effect.andThen(settings.setNudges(enabled), reminders.reschedule)), arm),
+          mintCredential: ({ expiresInDays, ...input }) =>
+            credentials.mint({
+              ...input,
+              expiresIn: expiresInDays === null ? Option.none() : Option.some(Duration.days(expiresInDays))
+            }),
+          authenticate: ({ token }) => credentials.authenticate(token),
+          listCredentials: () => credentials.list,
+          revokeCredential: ({ tokenId }) => credentials.revoke(tokenId),
+          startJob: ({ kind, statusMessage, ttlMs }) =>
+            jobs
+              .start({
+                kind,
+                ...(ttlMs === null ? {} : { ttl: Duration.millis(ttlMs) }),
+                ...(statusMessage === null ? {} : { statusMessage })
+              })
+              .pipe(Effect.flatMap(afterJob)),
+          getJob: ({ jobId }) => jobs.get(jobId),
+          listJobs: ({ limit }) => jobs.list(limit),
+          updateJob: ({ jobId, ...patch }) => jobs.update(jobId, patch).pipe(Effect.flatMap(afterJob)),
+          cancelJob: ({ jobId }) => jobs.cancel(jobId).pipe(Effect.flatMap(afterJob)),
+          appendTurns: ({ principal, turns }) => appendTurns(principal, turns),
+          listTurns: ({ after, externalSessionId, limit }) =>
+            transcripts.listTurns({ externalSessionId, limit, ...(after === null ? {} : { after }) }),
+          putSecret: ({ name, value }) => Effect.flatMap(secrets, (s) => s.put(name, value)),
+          secretStatus: ({ name }) => Effect.flatMap(secrets, (s) => s.status(name)),
           // A secret that won't open is a defect here: nothing the caller sent can fix it, and storing it again can.
-          getSecret: serve(A.getSecret, ({ name }) => Effect.flatMap(secrets, (s) => Effect.orDie(s.get(name)))),
-          deleteSecret: serve(A.deleteSecret, ({ name }) =>
-            Effect.flatMap(secrets, (s) => dieOnDbError(s.delete(name)))
-          ),
-          wipeAll: serve(A.wipeAll, () => dieOnDbError(wipeAll)),
-          wake: serve(A.wake, () => Effect.andThen(alarm, dieOnDbError(nextAlarm)))
-        }
+          getSecret: ({ name }) => Effect.flatMap(secrets, (s) => Effect.orDie(s.get(name))),
+          deleteSecret: ({ name }) => Effect.flatMap(secrets, (s) => s.delete(name)),
+          wipeAll: () => wipeAll,
+          wake: () => Effect.andThen(alarm, nextAlarm)
+        })
 
         const call = (method: string, input: unknown): Effect.Effect<WireResult> =>
-          (isLearnerMethod(method)
-            ? methods[method](input)
-            : isAccountMethod(method)
-              ? account[method](input)
-              : isBoardMethod(method)
-                ? board[method](input)
-                : Effect.die(`The Learner object has no method ${method}`)
-          ).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
+          Option.match(Record.get(served, method), {
+            onNone: () => Effect.die(`The Learner object has no method ${method}`),
+            onSome: (handler) => handler(input)
+          }).pipe(Effect.withSpan("LearnerObject.call", { attributes: { method } }))
 
         /** Sends a channel's ready rows. `refused`: its queue took none, or only some, of them. */
         const drain = (channel: OutboxChannel) =>

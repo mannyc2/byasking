@@ -2,19 +2,34 @@ import type { TodayCourse, TodayReview, TodayScreenOptions } from "@tutor/ui/log
 import * as IosUi from "@tutor/ui/native"
 import { TodayScreen } from "@tutor/ui/web"
 import { Level } from "@tutor/domain"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { inTime, now } from "./samples.ts"
 
 const oldest: ReadonlyArray<TodayReview> = [
-  { key: "paradox", skill: "Meno's paradox", course: "Plato's Meno", level: Level.make(3), at: inTime({ days: -2 }) },
+  {
+    key: "paradox",
+    skill: "Meno's paradox",
+    course: "Plato's Meno",
+    level: Level.make(3),
+    at: inTime({ days: -2 }),
+    href: "#paradox"
+  },
   {
     key: "recollection",
     skill: "Recollection",
     course: "Plato's Meno",
     level: Level.make(1),
-    at: inTime({ hours: -2 })
+    at: inTime({ hours: -2 }),
+    href: "#recollection"
   },
-  { key: "layers", skill: "Layers and services", course: "Effect 4", level: Level.make(4), at: inTime({ hours: -1 }) }
+  {
+    key: "layers",
+    skill: "Layers and services",
+    course: "Effect 4",
+    level: Level.make(4),
+    at: inTime({ hours: -1 }),
+    href: "#layers"
+  }
 ]
 
 const laterToday: ReadonlyArray<TodayReview> = [
@@ -33,9 +48,9 @@ const meno: TodayCourse = {
   title: "Plato's Meno",
   href: "#meno",
   nextSkill: "Doubling the square",
-  skills: 9,
-  due: 2,
-  nextSkillLevel: Level.make(2),
+  started: true,
+  skills: 12,
+  learned: 5,
   sessionHref: "#meno-session"
 }
 const courses: ReadonlyArray<TodayCourse> = [
@@ -45,92 +60,79 @@ const courses: ReadonlyArray<TodayCourse> = [
     title: "Effect 4",
     href: "#effect",
     nextSkill: "Streams",
+    started: true,
     skills: 18,
-    due: 1,
-    nextSkillLevel: Level.make(3),
+    learned: 2,
     sessionHref: "#effect-session"
   },
   {
     key: "logic",
     title: "Propositional logic",
     href: "#logic",
-    nextSkill: null,
-    skills: 6,
-    due: 0,
+    nextSkill: "Truth tables",
+    started: false,
+    skills: 8,
+    learned: 0,
     sessionHref: "#logic-session"
   }
 ]
 
+const manyDue = [
+  ...oldest,
+  ...["Fibers", "Scopes", "Schedules", "Queues", "Tracing", "Testing with a clock"].map((skill, i) => ({
+    key: skill,
+    skill,
+    course: "Effect 4",
+    level: Level.make(3),
+    at: inTime({ minutes: i * 5 - 50 }),
+    href: "#review"
+  }))
+]
+
 const nothingDue = { due: 0, overdue: 0, oldest: [], laterToday: [] }
 
-const today = <M>(ctx: RenderContext<M>): TodayScreenOptions<M> => {
-  const stay = ctx.onSync({ state: ctx.state })
-  const base: TodayScreenOptions<M> = {
+const today = (ctx: Ctx): TodayScreenOptions<Sync> => {
+  const stay = ctx.to(ctx.state)
+  const base: TodayScreenOptions<Sync> = {
     now,
     teaching: [],
     reviews: { due: 3, overdue: 1, oldest, next: inTime({ days: 5 }), laterToday },
-    courses: variantValue(ctx.variants, "courses", "several") === "one" ? [meno] : courses,
+    courses: ctx.variants["courses"] === "one" ? [meno] : courses,
     agent: "claude_code",
-    onStart: stay,
-    onConnect: stay,
-    desk: {
-      key: `desk:${ctx.instance}`,
-      tab: ctx.state === "later" ? "later" : "now",
-      onPick: (tab) => ctx.onSync({ state: tab === "later" ? "later" : "due" })
-    }
+    onShowAll: stay,
+    onConnect: stay
   }
-  switch (ctx.state) {
-    case "teaching":
-      return { ...base, teaching: [{ agent: "claude_code", course: "Plato's Meno", href: "#session" }] }
-    case "quiet":
-      return { ...base, reviews: { ...nothingDue, next: inTime({ days: 5 }) } }
-    case "quiet-later":
-      return { ...base, reviews: { ...nothingDue, next: inTime({ hours: 3 }), laterToday } }
-    case "fresh":
-      return { ...base, reviews: { ...nothingDue, next: null } }
-    case "empty":
-      return { ...base, reviews: { ...nothingDue, next: null }, courses: [], agent: null }
-    case "empty-connected":
-      return { ...base, reviews: { ...nothingDue, next: null }, courses: [] }
-    default:
-      return base
+  const changes: Readonly<Record<string, Partial<TodayScreenOptions<Sync>>>> = {
+    teaching: { teaching: [{ agent: "claude_code", course: "Plato's Meno", href: "#session" }] },
+    many: { reviews: { due: 9, overdue: 1, oldest: manyDue, next: inTime({ days: 5 }) } },
+    quiet: { reviews: { ...nothingDue, next: inTime({ days: 5 }) } },
+    "quiet-later": { reviews: { ...nothingDue, next: inTime({ hours: 3 }), laterToday } },
+    fresh: { reviews: { ...nothingDue, next: null } },
+    empty: { reviews: { ...nothingDue, next: null }, courses: [], agent: null },
+    "empty-connected": { reviews: { ...nothingDue, next: null }, courses: [] }
   }
+  return { ...base, ...changes[ctx.state] }
 }
 
 export const todayScreenExhibit = defineExhibit({
   id: "today-screen",
   title: "Today",
   group: "Screens",
-  kind: "screen",
   summary:
-    "What's due and the one thing to press, beside a desk of the reviews themselves, then the courses as a roster. It's the first thing a learner sees.",
-  code: ["TodayScreen(h, { now, teaching, reviews, courses, agent, onStart, onConnect, desk })"],
-  variants: [
-    {
-      key: "courses",
-      label: "Courses",
-      defaultValue: "several",
-      options: [
-        { value: "several", label: "Several" },
-        { value: "one", label: "One" }
-      ]
-    }
-  ],
-  states: [
-    { id: "due", label: "Reviews due", description: "The oldest three, and a button that starts on them." },
-    { id: "later", label: "Later today", description: "The desk's other tab: what comes due later today." },
-    { id: "teaching", label: "An agent is teaching", description: "One line on top, and a link to follow along." },
-    { id: "quiet", label: "Nothing due", description: "Says when the next one is. The button goes on with a course." },
-    {
-      id: "quiet-later",
-      label: "Nothing due yet today",
-      description: "The desk lists what comes due later today, with no tabs."
-    },
-    { id: "fresh", label: "Nothing planned", description: "A course is there and nothing has been taught yet." },
-    { id: "empty", label: "No courses", description: "No agent is connected either, so that comes first." },
-    { id: "empty-connected", label: "No courses, connected", description: "The agent makes the course, so ask it." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+    "What's due, counted and by name, each with its own way to review it. Then how far along each course is, and the ones not begun. It's the first thing a learner sees.",
+  code: ["TodayScreen(h, { now, teaching, reviews, courses, agent, onShowAll, onConnect })"],
+  variants: [axis("courses", "Courses", { several: "Several", one: "One" })],
+  states: {
+    due: ["Reviews due", "How many, then each by name, oldest first, and later today's."],
+    many: ["Many reviews due", "The first five, and a button that shows the rest."],
+    teaching: ["An agent is teaching", "One line on top, and a link to follow along."],
+    quiet: ["Nothing due", "When the next review is, and a button to go on with the last course."],
+    "quiet-later": ["Nothing due yet today", "What comes due later today, by name."],
+    fresh: ["Nothing planned", "A course is there and nothing has been taught yet."],
+    empty: ["No courses", "No agent is connected either, so that comes first."],
+    "empty-connected": ["No courses, connected", "The agent makes the course, so ask it."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => h.div.class("g-page").children(TodayScreen(h, today(ctx))),
   renderNative: (h, ctx) => IosUi.TodayScreen(h, today(ctx))

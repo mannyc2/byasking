@@ -1,23 +1,14 @@
-import { Heading, NavLink, Notice, Pressable, Row, Span, Stack, Text, Time } from "@tutor/design-system/web"
+import type { MonthlyUsage, PlanSummary } from "@tutor/core/capabilities/billing"
+import { NavLink, Notice, Pressable, Stack, Text, Time } from "@tutor/design-system/web"
+import { Badge, Panel, Tile } from "@tutor/ui/web"
 import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { statusOf } from "../../pages/parts.ts"
 import { AppRoute } from "../../routes.ts"
+import { GetPlan, GetUsage } from "@tutor/client/reads"
 import { LeaveFor } from "../browser.ts"
-import { notThereYet } from "../http.ts"
-import {
-  BillingLive,
-  GetPlan,
-  GetUsage,
-  type MonthlyUsage,
-  OpenPortal,
-  type PlanSummary,
-  refusedWords,
-  StartCheckout,
-  WARN_PERCENT
-} from "./billingApi.ts"
+import { BillingLive, OpenPortal, refusedWords, StartCheckout, WARN_PERCENT } from "./billingApi.ts"
 import {
   count,
   dollars,
@@ -43,26 +34,13 @@ const BillingMessage = UiSchema.TaggedEnum({
 })
 type BillingMessage = typeof BillingMessage.Type
 type H = Html.H<BillingMessage>
+type Now = Parameters<typeof Time>[1]["now"]
 
-const keyHref = AppRoute.Settings.href({ search: { tab: "key" } })
+const keyHref = AppRoute.Settings.href({ search: { tab: "connections" } })
 
 const ReadAgain = Command.make("ReadBillingAgain", {}, () =>
   Effect.as(Effect.andThen(GetPlan.invalidate(), GetUsage.invalidate()), Component.noop)
 )
-
-/** The server has no billing yet, or Stripe isn't set up on it: the tutor still runs on the learner's own key. */
-const isClosed = (status: number) => notThereYet(status) || status === 503
-
-const Closed = (h: H) =>
-  Stack(h, { gap: 3 })
-    .attr("role", "status")
-    .children(
-      Text(h).children("Plans aren't open on this server yet. Nothing here is charged."),
-      Row(h, { gap: 2, wrap: true }).children(
-        Span(h, { tone: "quiet" }).children("The tutor runs on your own model key."),
-        NavLink(h, { label: "Your tutor key", href: keyHref })
-      )
-    )
 
 /** The month's budget as a bar, with a notch where the learner is told and the cap at its end. */
 const SpendMeter = (h: H, spend: PlanSummary["spend"]) => {
@@ -79,6 +57,7 @@ const SpendMeter = (h: H, spend: PlanSummary["spend"]) => {
       "data-standing": standing
     })
     .children(
+      Text(h, { role: "heading", numeric: true }).children(spendWords(spend)),
       h.div
         .class("st-spend-track")
         .attr("aria-hidden", "true")
@@ -96,23 +75,22 @@ const SpendMeter = (h: H, spend: PlanSummary["spend"]) => {
             .style({ left: `${WARN_PERCENT}%` })
             .children(`${WARN_PERCENT}%`),
           h.span.children(`Cap ${dollars(spend.capMicroCents)}`)
-        ),
-      Text(h, { role: "label", numeric: true }).children(spendWords(spend))
+        )
     )
 }
 
-const Budget = (h: H, { period, spend }: PlanSummary, now: Parameters<typeof Time>[1]["now"]) => {
-  const resets = ["It starts over on ", Time(h, { at: period.endsAt, now, form: "date" }), "."]
+const Budget = (h: H, { period, spend }: PlanSummary, now: Now) => {
+  const resets = ["It starts over on ", Time(h, { at: period.endsAt, now, form: "date", role: "small" }), "."]
   if (spend.byoActive) {
-    return Stack(h, { gap: 2 }).children(
+    return Stack(h, { gap: 3, align: "start" }).children(
       Text(h).children("Your own model key runs the tutor, so none of this month's budget is used."),
-      NavLink(h, { label: "Your tutor key", href: keyHref })
+      NavLink(h, { label: "Your Anthropic key", href: keyHref, emphasis: "soft" })
     )
   }
   if (spend.capMicroCents === 0) {
-    return Stack(h, { gap: 2 }).children(
+    return Stack(h, { gap: 3, align: "start" }).children(
       Text(h).children("The free plan doesn't pay for the tutor's model. Add your own key, or move to Hosted Pro."),
-      NavLink(h, { label: "Your tutor key", href: keyHref })
+      NavLink(h, { label: "Your Anthropic key", href: keyHref, emphasis: "soft" })
     )
   }
   const standing = standingOf(spend)
@@ -120,7 +98,7 @@ const Budget = (h: H, { period, spend }: PlanSummary, now: Parameters<typeof Tim
     SpendMeter(h, spend),
     Text(h, { role: "small", tone: "quiet" }).children(...resets),
     standing !== "fine" && Notice(h, standingWords[standing]),
-    standing !== "fine" && NavLink(h, { label: "Use your own model key", href: keyHref })
+    standing !== "fine" && NavLink(h, { label: "Use your own model key", href: keyHref, emphasis: "soft" })
   )
 }
 
@@ -153,36 +131,37 @@ const UsageTable = (h: H, { sources }: MonthlyUsage) =>
     )
 
 /** The plan, what it does, and the one thing to do about it. */
-const Plan = (h: H, plan: PlanSummary, now: Parameters<typeof Time>[1]["now"], working: boolean) => {
+const Plan = (h: H, plan: PlanSummary, now: Now, working: boolean) => {
   const paying = isPaying(plan)
-  return h.section
-    .class("st-plan")
-    .attrs({ "aria-labelledby": "st-plan-name", "data-plan": plan.plan })
-    .children(
-      Row(h, { gap: 3, align: "center", wrap: true }).children(
-        Heading(h, 2).attr("id", "st-plan-name").children(planName(plan.plan)),
-        Span(h, { role: "label", tone: "quiet" })
-          .class("st-plan-badge")
-          .children(paying ? "Your plan" : "Current plan")
-      ),
-      Text(h).children(statusWords(plan)),
-      paying &&
-        plan.currentPeriodEnd !== null &&
-        Text(h, { tone: "quiet" }).children(
-          `${periodEndWords(plan)} `,
-          Time(h, { at: plan.currentPeriodEnd, now, form: "date" }),
-          "."
-        ),
-      paying
-        ? plan.manageable &&
-            Pressable(h, { label: "Manage subscription", disabled: working, onPress: BillingMessage.PressedManage() })
-        : Pressable(h, {
-            label: "Upgrade to Hosted Pro",
-            emphasis: "primary",
-            disabled: working,
-            onPress: BillingMessage.PressedUpgrade()
+  return Panel(
+    h,
+    { title: planName(plan.plan), detail: statusWords(plan) },
+    paying && plan.currentPeriodEnd !== null
+      ? Text(h).children(`${periodEndWords(plan)} `, Time(h, { at: plan.currentPeriodEnd, now, form: "date" }), ".")
+      : undefined,
+    {
+      lead: Tile(h, { icon: "card" }),
+      actions: Badge(h, paying ? { label: "Your plan", tone: "done" } : { label: "Current plan" }),
+      ...(paying
+        ? plan.manageable
+          ? {
+              foot: Pressable(h, {
+                label: "Manage subscription",
+                disabled: working,
+                onPress: BillingMessage.PressedManage()
+              })
+            }
+          : {}
+        : {
+            foot: Pressable(h, {
+              label: "Upgrade to Hosted Pro",
+              emphasis: "primary",
+              disabled: working,
+              onPress: BillingMessage.PressedUpgrade()
+            })
           })
-    )
+    }
+  )
 }
 
 /** The plan, the month's spend against its budget, and Stripe's pages for paying and managing. */
@@ -229,36 +208,17 @@ export const BillingTab = Html.component({
     view: (h, model) => {
       const { plan, usage } = h.queries
       const { now } = h.props
-      if (AsyncResult.isFailure(plan) && isClosed(statusOf(plan.cause))) return Closed(h)
-      return Loaded(
-        h,
-        plan,
-        { what: "your plan", tab: "billing", onRetry: BillingMessage.PressedRetry(), missing: "Your plan" },
-        (summary) =>
-          Stack(h, { gap: 6 }).children(
+      return Loaded(h, plan, { what: "your plan", tab: "billing", onRetry: BillingMessage.PressedRetry() }, (summary) =>
+        Stack(h, { gap: 4 })
+          .class("st-tab")
+          .children(
             Plan(h, summary, now, model.working),
             model.error !== null && Text(h).attr("role", "alert").children(model.error),
-            h.section
-              .class("st-budget")
-              .attr("aria-labelledby", "st-budget-title")
-              .children(
-                Stack(h, { gap: 3 }).children(
-                  Heading(h, 3).attr("id", "st-budget-title").children("This month's model budget"),
-                  Budget(h, summary, now)
-                )
-              ),
+            Panel(h, { title: "This month's model budget" }, Budget(h, summary, now)),
             AsyncResult.isSuccess(usage) &&
               !summary.spend.byoActive &&
               summary.spend.capMicroCents > 0 &&
-              h.section
-                .class("st-budget")
-                .attr("aria-labelledby", "st-usage-title")
-                .children(
-                  Stack(h, { gap: 3 }).children(
-                    Heading(h, 3).attr("id", "st-usage-title").children("Where it went"),
-                    UsageTable(h, usage.value)
-                  )
-                )
+              Panel(h, { title: "Where it went", flush: true }, UsageTable(h, usage.value))
           )
       )
     }

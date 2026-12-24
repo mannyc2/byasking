@@ -1,5 +1,5 @@
 import type { OpenTui } from "@effect/ui-opentui"
-import { Heading, NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
+import { color, Heading, NavLink, Pressable, Row, Stack, Text } from "@tutor/design-system/tui"
 import {
   type EmptyStateOptions,
   type ErrorStateOptions,
@@ -62,3 +62,7 @@ export const ErrorState = <M>(h: OpenTui.Tags<M>, o: ErrorStateOptions<M>) => {
         )
   )
 }
+
+/** A row of a list, ruled above. */
+export const listRow = <M>(h: OpenTui.Tags<M>) =>
+  h.box.style({ flexDirection: "column", flexShrink: 0, border: ["top"], borderColor: color.line })

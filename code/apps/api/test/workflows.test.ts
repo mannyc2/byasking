@@ -1,74 +1,31 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Console, Duration, Effect, Exit, Layer, Option, Ref } from "effect"
+import { backgroundWorld } from "./support/background.ts"
+import { Duration, Effect, Exit, Layer, Option, Ref } from "effect"
 import { Digest } from "effect/crypto"
 import { TestClock } from "effect/testing"
 import { AccountDirectory } from "@tutor/auth"
 import { CorpusSearch, SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { CourseId, LearnerId, SkillId } from "@tutor/domain"
-import { accountClient, type AccountClient } from "@tutor/learner-store/ports"
-import type { WireResult } from "@tutor/learner-store/rpc"
-import { AccountAccess, LearnerAccounts } from "../src/background/deleteAccount.ts"
-import { FailureCounter, type FailurePoint } from "../src/errorReporter.ts"
-import { catalogueOver, directoryOver } from "../src/services.ts"
+import { catalogueOver } from "../src/services.ts"
 import { signInRecordsOver } from "../src/workflows/bindings.ts"
 import { corpusIngestWorkflow, type CorpusIngestParams, SourceUploads } from "../src/workflows/corpusIngestWorkflow.ts"
 import { deleteAccountWorkflow, deletionInstanceId, SignInRecords } from "../src/workflows/deleteAccountWorkflow.ts"
 import { onCron, scheduledSweep, SWEEP_CRON } from "../src/workflows/scheduled.ts"
 import { memorySteps, StepJournal, WorkflowSteps } from "../src/workflows/steps.ts"
-import { BillingMemory, billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
-import { catalogueD1, CryptoTest, directoryD1 } from "./support/harness.ts"
+import { billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
+import { seedShown, shownNames } from "./support/catalogue.ts"
+import { catalogueD1, directoryD1 } from "./support/harness.ts"
 
 const NOW = Date.UTC(2026, 11, 20, 3)
-
-/** What the fakes saw: calls to objects, access revoked, sign-in records forgotten, log lines and failure points. */
-interface Seen {
-  readonly calls: Array<string>
-  readonly revoked: Array<string>
-  readonly forgotten: Array<string>
-  readonly lines: Array<string>
-  readonly points: Array<FailurePoint>
-}
 
 /** The steps' names and what became of each, in order, across every run so far. */
 const journal = Effect.flatMap(StepJournal, Ref.get).pipe(
   Effect.map((records) => records.map(({ name, outcome }) => `${outcome} ${name}`))
 )
 
-/** The directory on a fake D1, learners' objects that wipe on request (or fail, if broken), and fake access. */
-const accounts = () => {
-  const seen: Seen = { calls: [], revoked: [], forgotten: [], lines: [], points: [] }
-  const broken = Ref.makeUnsafe<ReadonlyArray<string>>([])
-  const recording: Console.Console = {
-    ...globalThis.console,
-    info: (...args) => void seen.lines.push(args.join(" ")),
-    error: (...args) => void seen.lines.push(args.join(" "))
-  }
-  const objects = LearnerAccounts.of({
-    object: ({ learnerId }): AccountClient<never> =>
-      accountClient((method) =>
-        Effect.gen(function* () {
-          seen.calls.push(`${method} ${learnerId}`)
-          if ((yield* Ref.get(broken)).includes(learnerId)) return yield* Effect.die(`${learnerId} is unreachable`)
-          const value = method === "wipeAll" ? { tables: 14, sockets: 2 } : null
-          return { _tag: "Success", value } satisfies WireResult
-        })
-      )
-  })
-  const layer = Layer.mergeAll(
-    directoryOver(directoryD1().d1),
-    Layer.succeed(LearnerAccounts, objects),
-    Layer.succeed(AccountAccess, {
-      revokeGrants: (userId) => Effect.sync(() => (seen.revoked.push(`grants ${userId}`), 3)),
-      endSessions: (userId) => Effect.sync(() => (seen.revoked.push(`sessions ${userId}`), 1))
-    }),
-    Layer.succeed(SignInRecords, { forget: (userId) => Effect.sync(() => (seen.forgotten.push(userId), 4)) }),
-    Layer.succeed(FailureCounter, { writeDataPoint: (point) => void seen.points.push(point) }),
-    Layer.succeed(Console.Console, recording),
-    BillingMemory
-  ).pipe(Layer.provideMerge(CryptoTest))
-  return { seen, broken, layer }
-}
+/** What the fakes answer for what they revoke and close. */
+const COUNTS = { grants: 3, sockets: 2 }
 
 /** A learner who asked to go, with the grace already over. */
 const dueLearner = (userId: string) =>
@@ -91,10 +48,11 @@ const STEPS = [
 
 describe("the account deletion workflow", () => {
   it.effect("runs its five steps once the grace is over, and an instance after it finds no one", () => {
-    const { layer, seen } = accounts()
+    const { layer, seen } = backgroundWorld(COUNTS)
     return Effect.gen(function* () {
       const learnerId = yield* dueLearner("user_ada")
       yield* seedBilling(learnerId)
+      yield* seedShown(learnerId)
       const report = yield* deleteAccountWorkflow({ learnerId })
       expect(report).toEqual({
         outcome: "deleted",
@@ -113,6 +71,7 @@ describe("the account deletion workflow", () => {
       expect(yield* directory.isTombstoned(learnerId)).toBe(true)
       // Billing keeps nothing of them: no plan, no spend, no age answer.
       expect(yield* billingOf(learnerId)).toEqual(NO_BILLING)
+      expect(yield* shownNames).toEqual([])
 
       const audit = JSON.parse(seen.lines.at(-1) ?? "{}")
       expect(audit).toMatchObject({ event: "account_deleted", learnerId, grantsRevoked: 3, tablesWiped: 14 })
@@ -128,7 +87,7 @@ describe("the account deletion workflow", () => {
   it.effect(
     "resumes where it stopped: the failed step runs again, the ones before it answer from what was kept",
     () => {
-      const { layer, seen, broken } = accounts()
+      const { layer, seen, broken } = backgroundWorld(COUNTS)
       return Effect.gen(function* () {
         const learnerId = yield* dueLearner("user_bob")
         yield* seedBilling(learnerId)
@@ -160,7 +119,7 @@ describe("the account deletion workflow", () => {
   )
 
   it.effect("stops at the first step for a learner who undid it or isn't due, and touches nothing", () => {
-    const { layer, seen } = accounts()
+    const { layer, seen } = backgroundWorld(COUNTS)
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOW)
       const directory = yield* AccountDirectory
@@ -182,7 +141,7 @@ describe("the account deletion workflow", () => {
 
 describe("the hourly sweep", () => {
   it.effect("hands each due deletion to the workflow and logs one line of counts", () => {
-    const { layer, seen } = accounts()
+    const { layer, seen } = backgroundWorld(COUNTS)
     return Effect.gen(function* () {
       const first = yield* dueLearner("user_a")
       const second = yield* dueLearner("user_b")
@@ -203,7 +162,7 @@ describe("the hourly sweep", () => {
   })
 
   it.effect("deletes inline when the workflow won't start, and reports that it didn't", () => {
-    const { layer, seen } = accounts()
+    const { layer, seen } = backgroundWorld(COUNTS)
     return Effect.gen(function* () {
       const learnerId = yield* dueLearner("user_c")
       yield* onCron({ cron: SWEEP_CRON, scheduledTime: NOW }, () => Effect.die(new Error("workflows are down")))

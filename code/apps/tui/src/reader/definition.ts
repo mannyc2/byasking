@@ -1,11 +1,14 @@
 /** What the reader screen keeps, reads and hears. */
 import { OpenTui } from "@effect/ui-opentui"
+import { SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseId } from "@tutor/domain"
 import { PassageState } from "@tutor/ui/corpus/logic"
 import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { UiSchema } from "effect/ui"
-import { GetMarks, Marks, NO_MARKS } from "../marks.ts"
+import { Marks, NO_MARKS } from "@tutor/client/marks"
+import { Editing } from "@tutor/client/reader"
+import { GetMarks } from "../marks.ts"
 import { ListSources, ReadPassage, SearchTexts } from "../queries.ts"
 import { passageFor } from "../views/reader.ts"
 
@@ -39,7 +42,7 @@ export const sourceIn = (
 
 export const ReaderDefinition = OpenTui.component({
   name: "ReaderScreen",
-  props: Schema.Struct({ courseId: CourseId, sourceId: Schema.String, ref: Schema.optional(Schema.String) }),
+  props: Schema.Struct({ courseId: CourseId, sourceId: SourceId, ref: Schema.optional(Schema.String) }),
   model: Schema.Struct({
     jump: Schema.String,
     find: Schema.String,
@@ -49,8 +52,7 @@ export const ReaderDefinition = OpenTui.component({
     passage: PassageState,
     /** What the learner marked since the screen opened, over what was kept. */
     marks: Schema.NullOr(Marks),
-    /** The unit whose note is being written, and what's written so far. */
-    editing: Schema.NullOr(Schema.Struct({ ref: Schema.String, draft: Schema.String })),
+    editing: Editing,
     noteMenu: Schema.NullOr(Schema.String),
     unkept: Schema.Boolean
   }),

@@ -1,75 +1,65 @@
 /**
- * The learner's courses as one ruled sheet: each row says how big the course is, the skill it teaches next and how
- * far along that is, what's due, and the ways in. Rows line up in columns on a wide window and stack on a phone.
+ * The learner's courses. `progress` is for going on with them: a bar and words for how far along each one is, then the
+ * skill it goes on with, under column heads so no row has to say "next". `lines` is for ones not begun: a name and a way
+ * to start.
  */
-import type { Level } from "@tutor/domain"
 
 export interface RosterCourse {
   readonly key: string
   readonly title: string
   /** The course's map. */
   readonly href: string
+  /** Whether any of it has been taught. */
+  readonly started: boolean
   readonly skills: number
-  /** Reviews due now. */
-  readonly due: number
+  /** How many of the skills are learned. */
+  readonly learned: number
   /** The skill to teach next, or `null` once they're all taught. */
   readonly nextSkill: string | null
-  /** Where the learner is in that skill. */
-  readonly nextSkillLevel?: Level | undefined
   /** Its session. Left out where there's no way in from here. */
   readonly sessionHref?: string | undefined
-  /** The studio, on a course of the learner's own. */
-  readonly studioHref?: string | undefined
 }
 
 export interface CourseRosterOptions {
   /** What it lists, for screen readers: "Your courses". */
   readonly label: string
+  readonly layout: "progress" | "lines"
   readonly courses: ReadonlyArray<RosterCourse>
 }
 
-/** The columns, as the head of the sheet names them. A phone stacks each row, so it has no head. */
-export const ROSTER_COLUMNS = ["Course", "Up next", "Reviews"] as const
+/** What each column holds, said once over them all. */
+export const rosterColumns = ["Course", "Progress", "Next"] as const
 
-export const skillsWords = (skills: number): string => (skills === 1 ? "1 skill" : `${skills} skills`)
-
-/** Nothing due is said quietly, so only a course that needs a look stands out. */
-export const ROSTER_CLEAR = "Clear"
-
-export const ALL_TAUGHT = "Every skill is taught"
-
-/**
- * What the session link does: review what's due, go on with a course already begun, or begin one. A course is begun
- * once its next skill has a level, or once every skill has been taught.
- */
-export const sessionVerb = ({ due, nextSkill, nextSkillLevel }: RosterCourse): "Review" | "Resume" | "Play" => {
-  if (due > 0) return "Review"
-  return nextSkill === null || (nextSkillLevel ?? 0) > 0 ? "Resume" : "Play"
+/** What's learned and what's left. The bar over it draws the same thing. */
+export const progressWords = ({
+  learned,
+  skills,
+  started
+}: Pick<RosterCourse, "learned" | "skills" | "started">): string => {
+  if (!started) return skills === 1 ? "Not started, 1 skill" : `Not started, ${skills} skills`
+  if (learned < skills) return `${learned} learned, ${skills - learned} to go`
+  return skills === 1 ? "1 learned" : `All ${skills} learned`
 }
 
-/** Each row has its own Map and session link, so a screen reader hears which course each one is for. */
-export const rosterNames = (course: RosterCourse) => ({
-  map: `Map of ${course.title}`,
-  session: `${sessionVerb(course)} ${course.title}`,
-  studio: `Edit ${course.title} in Studio`
+/** The skill the session goes on with. With none left to teach, a session goes over what's known. */
+export const goesOnWith = ({ nextSkill }: Pick<RosterCourse, "nextSkill">): string => nextSkill ?? "Go over it again"
+
+/** Each course has its own way in, so a screen reader hears which course it's for and what it does. */
+export const sessionName = ({
+  nextSkill,
+  started,
+  title
+}: Pick<RosterCourse, "nextSkill" | "started" | "title">): string => {
+  const verb = started ? "Resume" : "Start"
+  return nextSkill === null ? `${verb} ${title}` : `${verb} ${title}: ${nextSkill}`
+}
+
+/** The courses to go on with, and the ones not begun, each in the order they came. */
+export const byBegun = <C extends Pick<RosterCourse, "started">>(courses: ReadonlyArray<C>) => ({
+  begun: courses.filter(({ started }) => started),
+  fresh: courses.filter(({ started }) => !started)
 })
 
-/** Enough to draw a row: the counts the sheet's columns need. A course list without them stays a plain list. */
-export const isRosterCourse = <C extends { readonly skills?: number | undefined; readonly due?: number | undefined }>(
-  course: C
-): course is C & { readonly skills: number; readonly due: number } =>
-  course.skills !== undefined && course.due !== undefined
-
-/** The sheet in a sentence: "11 skills across 3 courses". */
-export const rosterSummary = (courses: ReadonlyArray<Pick<RosterCourse, "skills">>): string => {
-  const skills = skillsWords(courses.reduce((sum, { skills }) => sum + skills, 0))
-  return courses.length === 1 ? `${skills} in one course.` : `${skills} across ${courses.length} courses.`
-}
-
-/** What's due in a course, in words, for a surface that has no column headed "Reviews". */
+/** What's due in a course, in words. */
 export const dueWords = (due: number): string =>
   due === 0 ? "Nothing due" : due === 1 ? "1 review due" : `${due} reviews due`
-
-/** A row's second line where there are no columns: how big the course is and what's next. */
-export const rosterDetail = ({ nextSkill, skills }: Pick<RosterCourse, "nextSkill" | "skills">): string =>
-  nextSkill === null ? `${skillsWords(skills)}. ${ALL_TAUGHT}.` : `${skillsWords(skills)}. Up next is ${nextSkill}.`

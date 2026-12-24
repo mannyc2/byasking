@@ -1,0 +1,8 @@
+# What the browser may load and run in the app. The API Worker's own pages send a stricter policy of their own.
+# Only our own scripts run. Inline styles are allowed: effect/ui's kit sets style attributes, and effect-diagram writes a
+# style element into each drawing, different for each, so neither a hash nor a stylesheet of ours can stand in.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin

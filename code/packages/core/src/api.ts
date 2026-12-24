@@ -5,6 +5,7 @@ import { TextRejected } from "@tutor/domain"
 import { apiContracts } from "./capabilities/index.ts"
 import { Declared, ScopeMissing } from "./declared.ts"
 import { CurrentPrincipal } from "./principal.ts"
+import { AnyVisitor, SignedIn } from "./signIn.ts"
 
 // The typed HTTP API. Nothing here needs a server, so the web app builds its client from the same value.
 
@@ -42,4 +43,9 @@ export class RequireScope extends HttpApiMiddleware.Service<RequireScope, { requ
   )
 }
 
-export const TutorApi = toHttpApi(apiContracts, { decodeErrors: DecodeErrors, authorize: RequireScope })
+export const TutorApi = toHttpApi(apiContracts, {
+  decodeErrors: DecodeErrors,
+  authorize: RequireScope,
+  signedIn: SignedIn,
+  visitor: AnyVisitor
+})

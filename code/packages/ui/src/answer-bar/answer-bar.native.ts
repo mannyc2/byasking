@@ -14,6 +14,9 @@ export const AnswerBar = <M>(h: Native.Tags<M>, o: AnswerBarOptions<M>) => {
             .children(Mark(h, { state: "own" }).children(o.selection.text)),
           clear !== undefined && Pressable(h, clear)
         ),
-      Row(h, { gap: 3, align: "start" }).children(grow(h.view).children(TextField(h, field)), Pressable(h, send))
+      Row(h, { gap: 2, align: "start" }).children(
+        grow(h.view).children(TextField(h, field)),
+        Pressable(h, { ...send, iconOnly: true })
+      )
     )
 }

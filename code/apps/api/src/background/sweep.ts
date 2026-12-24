@@ -2,7 +2,8 @@ import { Cause, Console, Effect, Option } from "effect"
 import { AccountDirectory, type LearnerAlarm } from "@tutor/auth"
 import type { LearnerId } from "@tutor/domain"
 import { FailureCounter, failureLine } from "../errorReporter.ts"
-import { LearnerAccounts, runAccountDeletion } from "./deleteAccount.ts"
+import { Learners } from "../services.ts"
+import { runAccountDeletion } from "./deleteAccount.ts"
 
 /** How many alarms, and how many deletions, one sweep takes on. The rest wait for the next one. */
 export const SWEEP_BATCH = 100
@@ -29,7 +30,7 @@ export interface SweepReport {
 export const runSweep = Effect.fn("runSweep")(function* (options: SweepOptions = {}) {
   const { batch = SWEEP_BATCH, concurrency = SWEEP_CONCURRENCY } = options
   const directory = yield* AccountDirectory
-  const accounts = yield* LearnerAccounts
+  const accounts = yield* Learners
   const counter = yield* FailureCounter
   const log = yield* Console.Console
 

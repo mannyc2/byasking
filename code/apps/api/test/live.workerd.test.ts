@@ -20,7 +20,7 @@ import {
   TurnId
 } from "@tutor/domain"
 import { learnerClient, learnerPorts, MAX_LIVE_SOCKETS, type WireResult } from "@tutor/learner-store"
-import { liveChanges } from "../../web/src/session/SessionFeed.ts"
+import { liveChanges } from "@tutor/client/stage"
 import { type Running, startWorkerd } from "./workerd/harness.ts"
 
 const LEARNER = LearnerId.make("lrn_live")

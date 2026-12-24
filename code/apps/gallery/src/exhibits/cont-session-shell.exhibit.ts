@@ -12,20 +12,12 @@ import {
 } from "@tutor/ui/session-stage/logic"
 import * as Ios from "@tutor/ui/session-stage/native"
 import { ArgumentMap, ChoiceAnswer, LevelChange, SessionShell, SessionSummary } from "@tutor/ui/session-stage/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 import { choiceSample } from "./cont-session-answers.exhibit.ts"
 import { sessionKeys, sourceSample, steerAxis, steerSample } from "./cont-session-controls.exhibit.ts"
 import { levelChangeSample, summarySample } from "./cont-session-outcomes.exhibit.ts"
-import {
-  argument,
-  beat,
-  earlierBeat,
-  menuOf,
-  pickAxis,
-  pickedIn,
-  picking,
-  SESSION_SURFACES
-} from "./cont-session-samples.exhibit.ts"
+import { argument, beat, earlierBeat, menuOf, pickAxis, pickedIn, picking } from "./cont-session-samples.ts"
 
 const COUNT = 5
 const NOW = 2
@@ -44,89 +36,77 @@ const choiceBeat: Beat = {
   }
 }
 
-const layoutOf = ({ surface, variants }: RenderContext<unknown>): SessionLayout => {
-  const layout = variantValue(variants, "layout", "surface")
+const layoutOf = ({ surface, variants }: Ctx): SessionLayout => {
+  const layout = variants["layout"] ?? "surface"
   if (layout === "desktop" || layout === "phone" || layout === "inline") return layout
   return surface === "mcp-inline" ? "inline" : surface === "web-desktop" ? "desktop" : "phone"
 }
 
-const sessionState = <M>(ctx: RenderContext<M>): SessionState<M> => {
-  const goTo = (state: string) => ctx.onSync({ state })
-  switch (ctx.state) {
-    case "starting":
-      return { _tag: "Starting" }
-    case "playing":
-      return { _tag: "Playing" }
-    case "awaiting-tutor":
-      return { _tag: "AwaitingTutor", wait: "waiting" }
-    case "tutor-lost":
-      return { _tag: "AwaitingTutor", wait: "lost", action: { does: "retry", onPress: goTo("awaiting-tutor") } }
-    case "replaying":
-      return { _tag: "Replaying", onReturn: goTo("awaiting-answer") }
-    case "paused":
-      return { _tag: "Paused", onResume: goTo("playing") }
-    case "ended":
-      return { _tag: "Ended" }
-    case "leased":
-      return {
-        _tag: "LeasedElsewhere",
-        holder: { agent: "claude_code", where: "other-agent" },
-        onWatch: goTo("playing"),
-        onTakeOver: goTo("awaiting-answer")
-      }
-    case "offline":
-      return { _tag: "Offline", onRetry: goTo("awaiting-answer") }
-    default:
-      return { _tag: "AwaitingAnswer" }
-  }
-}
+const sessionStates = (ctx: Ctx): Readonly<Record<string, SessionState<Sync>>> => ({
+  starting: { _tag: "Starting" },
+  playing: { _tag: "Playing" },
+  "awaiting-tutor": { _tag: "AwaitingTutor", wait: "waiting" },
+  "tutor-lost": {
+    _tag: "AwaitingTutor",
+    wait: "lost",
+    action: { does: "retry", onPress: ctx.to("awaiting-tutor") }
+  },
+  replaying: { _tag: "Replaying", onReturn: ctx.to("awaiting-answer") },
+  paused: { _tag: "Paused", onResume: ctx.to("playing") },
+  ended: { _tag: "Ended" },
+  leased: {
+    _tag: "LeasedElsewhere",
+    holder: { agent: "claude_code", where: "other-agent" },
+    onWatch: ctx.to("playing"),
+    onTakeOver: ctx.to("awaiting-answer")
+  },
+  offline: { _tag: "Offline", onRetry: ctx.to("awaiting-answer") }
+})
 
-const shellSample = <M>(ctx: RenderContext<M>) => {
-  const state = sessionState(ctx)
+const shellSample = (ctx: Ctx) => {
+  const state = sessionStates(ctx)[ctx.state] ?? { _tag: "AwaitingAnswer" as const }
   const replaying = state._tag === "Replaying"
-  const shown = replaying
-    ? earlierBeat
-    : variantValue(ctx.variants, "answer", "stage") === "choices"
-      ? choiceBeat
-      : beat
+  const shown = replaying ? earlierBeat : ctx.variants["answer"] === "choices" ? choiceBeat : beat
   const revealed = state._tag === "Playing" || state._tag === "Paused" ? HALFWAY : undefined
   const scene = sceneAt(shown, revealed)
   const map: ArgumentMapScene = scene._tag === "ArgumentMap" ? scene : argument
   const picked = map.premises.find(({ id }) => id === pickedIn(ctx))
-  const answer: AnswerBarOptions<M> = {
-    key: `answer:${ctx.instance}`,
+  const answer: AnswerBarOptions<Sync> = {
+    key: ctx.key("answer"),
     label: "Your answer",
     placeholder: "Press a premise, or type your answer",
     value: "",
     selection: picked === undefined ? undefined : { text: picked.text, onClear: picking(ctx)(null) },
-    onUpdate: () => ctx.onSync({}),
-    onSubmit: ctx.onSync({ state: "awaiting-tutor" })
+    onUpdate: () => ctx.stay,
+    onSubmit: ctx.to("awaiting-tutor")
   }
-  const shell: SessionShellOptions<M> = {
+  const shell: SessionShellOptions<Sync> = {
     layout: layoutOf(ctx),
     state,
     agent: "claude_code",
     bar: {
       title: "Meno's paradox",
-      source: sourceSample(ctx),
+      course: "Plato's Meno",
+      exit: { label: "Back to Plato's Meno", href: "/courses/meno" },
       steer: steerSample(ctx),
-      onEnd: ctx.onSync({ state: "ended" }),
+      onEnd: ctx.to("ended"),
       fullscreenHref: "/sessions/meno"
     },
+    sources: [sourceSample(ctx)],
     label: map.label,
     beat: state._tag === "Starting" ? null : shown,
     revealed,
     steps: {
       count: COUNT,
       current: replaying ? NOW - 1 : NOW,
-      onStep: (index) => ctx.onSync({ state: index < NOW ? "replaying" : "awaiting-answer" })
+      onStep: (index) => ctx.to(index < NOW ? "replaying" : "awaiting-answer")
     },
     answer,
     keys: sessionKeys,
     mac: true
   }
-  const argumentMap: ArgumentMapOptions<M> = {
-    key: `map:${ctx.instance}`,
+  const argumentMap: ArgumentMapOptions<Sync> = {
+    key: ctx.key("map"),
     scene: map,
     state: sessionStage(state),
     selectedId: picked?.id,
@@ -137,8 +117,8 @@ const shellSample = <M>(ctx: RenderContext<M>) => {
     shell,
     argumentMap,
     // Its own pick is the exhibit's state, so here it only shows the question.
-    choices: shown === choiceBeat ? { ...choiceSample({ ...ctx, state: "idle" }), hideLabel: true } : undefined,
-    change: variantValue(ctx.variants, "change", "none") === "none" ? undefined : levelChangeSample(ctx),
+    choices: shown === choiceBeat ? { ...choiceSample(ctx.with({ state: "idle" })), hideLabel: true } : undefined,
+    change: ctx.variants["change"] === "none" ? undefined : levelChangeSample(ctx),
     summary: summarySample(ctx)
   }
 }
@@ -147,74 +127,36 @@ export const sessionShellExhibit = defineExhibit({
   id: "session-shell",
   title: "Session shell",
   group: "Screens",
-  kind: "screen",
   summary:
     "The session's page: the thing being worked on, the tutor's words at its foot, and one place to answer. No chat.",
   code: ["SessionShell(h, { layout, state, agent, bar, label, beat, revealed, steps, answer, keys }, { scene })"],
   variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "surface",
-      options: [
-        { value: "surface", label: "The surface's own" },
-        { value: "desktop", label: "Desktop" },
-        { value: "phone", label: "Phone" },
-        { value: "inline", label: "Inline" }
-      ]
-    },
-    {
-      key: "answer",
-      label: "Question",
-      defaultValue: "stage",
-      options: [
-        { value: "stage", label: "On the stage" },
-        { value: "choices", label: "Choices" }
-      ]
-    },
-    {
-      key: "change",
-      label: "Level change",
-      defaultValue: "none",
-      options: [
-        { value: "none", label: "None" },
-        { value: "raised", label: "Raised" },
-        { value: "refused", label: "Refused" }
-      ]
-    },
+    axis("layout", "Layout", { surface: "The surface's own", desktop: "Desktop", phone: "Phone", inline: "Inline" }),
+    axis("answer", "Question", { stage: "On the stage", choices: "Choices" }),
+    axis("change", "Level change", { none: "None", raised: "Raised", refused: "Refused" }),
     pickAxis("picked", "Pressed", [{ value: "p1", label: "Premise 1" }]),
     steerAxis
   ],
-  states: [
-    { id: "awaiting-answer", label: "Awaiting answer", description: "Press a premise, type, or both." },
-    { id: "playing", label: "Playing", description: "The tutor's words come out, and the stage follows them." },
-    { id: "awaiting-tutor", label: "Awaiting tutor", description: "Who is thinking takes the caption's place." },
-    { id: "tutor-lost", label: "Tutor lost", description: "The answer is saved, and can go again." },
-    { id: "replaying", label: "Replaying", description: "An earlier beat, with a way back to now." },
-    { id: "paused", label: "Paused", description: "The words stop where they are." },
-    { id: "starting", label: "Starting", description: "It holds the stage's space until the first beat." },
-    { id: "leased", label: "Leased elsewhere", description: "Another agent has the session." },
-    { id: "offline", label: "Offline", description: "The stage stays, with a line that says so." },
-    { id: "ended", label: "Ended", description: "The summary takes the stage's place." }
-  ],
-  surfaces: SESSION_SURFACES,
-  defaultViewport: "desktop",
-  renderWeb: (h, ctx) => {
-    const { argumentMap, change, choices, shell, summary } = shellSample(ctx)
-    return SessionShell(h, shell, {
-      scene: ArgumentMap(h, argumentMap),
-      summary: SessionSummary(h, summary),
-      ...(change === undefined ? {} : { change: LevelChange(h, change) }),
-      ...(choices === undefined ? {} : { choices: ChoiceAnswer(h, choices) })
-    })
+  states: {
+    "awaiting-answer": ["Awaiting answer", "Press a premise, type, or both."],
+    playing: ["Playing", "The tutor's words come out, and the stage follows them."],
+    "awaiting-tutor": ["Awaiting tutor", "Who is thinking takes the caption's place."],
+    "tutor-lost": ["Tutor lost", "The answer is saved, and can go again."],
+    replaying: ["Replaying", "An earlier beat, with a way back to now."],
+    paused: ["Paused", "The words stop where they are."],
+    starting: ["Starting", "It holds the stage's space until the first beat."],
+    leased: ["Leased elsewhere", "Another agent has the session."],
+    offline: ["Offline", "The stage stays, with a line that says so."],
+    ended: ["Ended", "The summary takes the stage's place."]
   },
-  renderNative: (h, ctx) => {
+  defaultViewport: "desktop",
+  ...composed(({ draw }, ctx) => {
     const { argumentMap, change, choices, shell, summary } = shellSample(ctx)
-    return Ios.SessionShell(h, shell, {
-      scene: Ios.ArgumentMap(h, argumentMap),
-      summary: Ios.SessionSummary(h, summary),
-      ...(change === undefined ? {} : { change: Ios.LevelChange(h, change) }),
-      ...(choices === undefined ? {} : { choices: Ios.ChoiceAnswer(h, choices) })
+    return draw(SessionShell<Sync>, Ios.SessionShell, shell, {
+      scene: draw(ArgumentMap<Sync>, Ios.ArgumentMap, argumentMap),
+      summary: draw(SessionSummary<Sync>, Ios.SessionSummary, summary),
+      ...(change === undefined ? {} : { change: draw(LevelChange<Sync>, Ios.LevelChange, change) }),
+      ...(choices === undefined ? {} : { choices: draw(ChoiceAnswer<Sync>, Ios.ChoiceAnswer, choices) })
     })
-  }
+  })
 })

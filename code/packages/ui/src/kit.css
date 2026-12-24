@@ -1,0 +1,396 @@
+/*
+ * The parts every screen is put together from (decision 35). One container, one kind of row, one badge, one cover.
+ * A component adds `c-panel` or `c-rows` to its own element instead of drawing an edge and a corner again.
+ */
+
+/* ---- a list of ours lays out its own rows, without bullets ---- */
+:where(ul, ol):where([class^="c-"], [class^="u-"]) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- panel ---- */
+.c-panel {
+  --panel-pad: var(--sp-5);
+  min-width: 0;
+  background: var(--n-surface);
+  border: 1px solid var(--n-line);
+  border-radius: var(--r-3);
+}
+.c-panel[data-tone="well"] {
+  background: var(--n-sunken);
+  border-color: transparent;
+}
+.c-panel[data-tone="tint"] {
+  background: var(--soft);
+  border-color: transparent;
+}
+.c-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--panel-pad) var(--panel-pad) 0;
+}
+.c-panel-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* As tall as the tile before it, so one line sits at its middle and a third runs on below. */
+.c-panel-head > :is(.c-tile, .c-emblem, .c-avatar, .c-ring) + .c-panel-words {
+  justify-content: center;
+  min-height: 44px;
+}
+.c-panel-actions {
+  align-self: center;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.c-panel-body {
+  padding: var(--panel-pad);
+}
+.c-panel-head + .c-panel-body {
+  padding-top: var(--sp-4);
+}
+.c-panel[data-flush] > .c-panel-body {
+  padding: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.c-panel[data-flush] > .c-panel-head {
+  padding-bottom: var(--sp-3);
+}
+/* A heading and a button, with nothing under them. */
+.c-panel > .c-panel-head:last-child {
+  padding-bottom: var(--panel-pad);
+}
+.c-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--panel-pad) var(--sp-4);
+}
+/* A sheet inside a panel is the panel: it gives up its own edge. */
+.c-panel .c-panel:not([data-tone]) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* ---- rows: ruled between, and a row that opens something answers the pointer ---- */
+.c-rows > li {
+  position: relative;
+  padding: var(--sp-4) var(--sp-5);
+  transition: background-color var(--d-quick) var(--ease);
+}
+/* The rule is inset, so rows read as one list and not a table. */
+.c-rows > li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--sp-5);
+  left: var(--sp-5);
+  border-top: 1px solid var(--n-line);
+}
+.c-rows > li:first-child {
+  border-top-left-radius: calc(var(--r-3) - 1px);
+  border-top-right-radius: calc(var(--r-3) - 1px);
+}
+.c-rows > li:last-child {
+  border-bottom-left-radius: calc(var(--r-3) - 1px);
+  border-bottom-right-radius: calc(var(--r-3) - 1px);
+}
+
+/* ---- a course's cover ---- */
+.c-emblem {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background: var(--pig-field);
+  border-radius: 12px;
+}
+.c-emblem[data-size="small"] {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.c-emblem[data-size="large"] {
+  width: 88px;
+  height: 88px;
+  border-radius: 20px;
+}
+.c-emblem > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Filling a wide box, the figure is larger than it and runs off its edges, as it does on a book. */
+.c-emblem[data-size="cover"] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 72px;
+  border-radius: 0;
+}
+.c-emblem[data-size="cover"] > svg {
+  position: absolute;
+  top: -40%;
+  right: -4%;
+  width: auto;
+  height: 180%;
+  aspect-ratio: 1;
+}
+.c-emblem [data-tone="figure"] {
+  --shape: var(--pig-figure);
+}
+.c-emblem [data-tone="between"] {
+  --shape: var(--pig-between);
+}
+.c-emblem [data-tone="field"] {
+  --shape: var(--pig-field);
+}
+.c-emblem [data-tone] {
+  fill: var(--shape);
+}
+.c-emblem [data-line] {
+  fill: none;
+  stroke: var(--shape);
+}
+
+/* ---- who someone is ---- */
+.c-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font: 700 14px/1 var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--n-on-inverse);
+  background: var(--n-inverse);
+  border-radius: 50%;
+}
+.c-avatar[data-size="small"] {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.c-avatar[data-size="large"] {
+  width: 64px;
+  height: 64px;
+  font-size: 24px;
+}
+
+/* ---- a state, in a word or two ---- */
+.c-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  font: 600 13px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--n-text-quiet);
+  background: var(--n-sunken);
+  border-radius: 13px;
+}
+.c-badge .p-text {
+  color: inherit;
+}
+.c-badge .p-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+.c-badge:has(.p-icon) {
+  padding-left: 8px;
+}
+.c-badge[data-tone="due"] {
+  color: var(--sig-attention-text);
+  background: var(--sig-attention-fill);
+}
+.c-badge[data-tone="done"] {
+  color: var(--sig-agree-text);
+  background: var(--sig-agree-fill);
+}
+.c-badge[data-tone="action"] {
+  color: var(--on-soft);
+  background: var(--soft);
+}
+/* The learner's own is dashed and never filled (decision 23). */
+.c-badge[data-tone="own"] {
+  color: var(--sig-own-text);
+  background: none;
+  outline: 1.5px dashed var(--sig-own-line);
+  outline-offset: -1.5px;
+}
+
+/* ---- numbers worth reading ---- */
+.c-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4) var(--sp-8);
+}
+.c-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.c-stat-value {
+  font: 700 26px/1.1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--n-text);
+}
+.c-stat-label {
+  font: var(--t-small);
+  color: var(--n-text-muted);
+}
+
+/* ---- a level, as a medallion ---- */
+.c-ring {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.c-ring[data-size="small"] {
+  width: 34px;
+  height: 34px;
+}
+.c-ring[data-size="large"] {
+  width: 96px;
+  height: 96px;
+}
+.c-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.c-ring-part {
+  fill: none;
+  stroke: var(--ink-empty);
+  stroke-width: 4.5px;
+  transition: stroke var(--d-scene) var(--ease);
+}
+.c-ring-part[data-filled] {
+  stroke: var(--n-action);
+}
+/* The level to reach: outlined in the same colour until it's filled. */
+.c-ring-part[data-target] {
+  stroke: color-mix(in srgb, var(--n-action) 42%, var(--n-surface));
+}
+.c-ring[data-size="large"] .c-ring-part {
+  stroke-width: 4px;
+}
+.c-ring-number {
+  position: relative;
+  font: 700 16px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text);
+}
+.c-ring[data-size="small"] .c-ring-number {
+  font-size: 13px;
+}
+.c-ring[data-size="large"] .c-ring-number {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+.c-ring[data-locked] .c-ring-number {
+  color: var(--n-text-muted);
+}
+
+/* ---- a few facts on one line ---- */
+.c-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+  font: var(--t-small);
+  color: var(--n-text-quiet);
+}
+.c-meta > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- an icon with a place of its own, and the app's mark ---- */
+.c-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--on-soft);
+  background: var(--soft);
+  border-radius: var(--r-2);
+}
+.c-tile[data-size="large"] {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+.c-tile[data-tone="quiet"] {
+  color: var(--n-text-quiet);
+  background: var(--n-sunken);
+}
+.c-tile .p-text {
+  color: inherit;
+}
+.c-tile[data-tone="solid"] {
+  color: var(--n-on-action);
+  background: var(--n-action);
+}
+.c-brand {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--n-action);
+}
+.c-brand[data-size="large"] {
+  width: 64px;
+  height: 64px;
+}
+
+/* ---- what is in something, a line each ---- */
+.c-checks {
+  display: grid;
+  gap: var(--sp-2);
+}
+.c-checks > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+/* ---- how something went, beside what it's about ---- */
+.c-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--n-sunken);
+  border-radius: var(--r-2);
+}
+.c-panel[data-tone="well"] .c-status {
+  background: var(--n-surface);
+}
+/* An icon before a sentence stands on its first line, whatever the line's height. */
+:is(.c-status, .c-checks > li, .c-passage-note) > .p-icon {
+  height: 1lh;
+  margin: 0;
+}

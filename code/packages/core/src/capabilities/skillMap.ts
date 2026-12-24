@@ -79,6 +79,7 @@ export const editSkillMap = defineContract("edit_skill_map", {
   ],
   annotations: { title: "Edit a skill map", readOnly: false, destructive: false, idempotent: true },
   dependencies: [SkillMapEditor],
+  http: { method: "POST", path: "/api/courses/:courseId/skills" },
   mcp: {
     exposed: true,
     toModelOutput: ({ skills, version }) => modelText(`The map is at version ${version}, with ${skills.length} skills.`)

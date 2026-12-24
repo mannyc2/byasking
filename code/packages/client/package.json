@@ -1,0 +1,20 @@
+{
+  "name": "@tutor/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@tutor/capability": "workspace:*",
+    "@tutor/core": "workspace:*",
+    "@tutor/design-system": "workspace:*",
+    "@tutor/domain": "workspace:*",
+    "@tutor/ui": "workspace:*",
+    "effect": "4.2.1"
+  }
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseId } from "@tutor/domain"
 import { Effect, Option } from "effect"
 import { Locator } from "effect/ui/testing"
@@ -10,20 +11,26 @@ import { adasPhone, atMorning, felt, MENO_PATH, press, refused, separatorsIn, te
 const KEY = "tutor:marks:logic:meno"
 const meno = (ref?: string) =>
   IosRoute.Reader({
-    params: { courseId: CourseId.make("logic"), sourceId: "meno" },
+    params: { courseId: CourseId.make("logic"), sourceId: SourceId.make("meno") },
     search: ref === undefined ? {} : { ref }
   })
 
 const JUMP = "Jump to a reference, e.g. 82b"
 
 /** The reference beside a unit, drawn bold where the reader is. */
+/** A reference in the margin is centred there, which tells it from the same words in a button. */
 const isCurrent = (
   play: { readonly root: { readonly all: (locator: Locator.Locator) => ReadonlyArray<unknown> } },
   ref: string
 ) =>
   play.root.all(Locator.text(ref)).some((node) => {
     const props: unknown = Reflect.get(Object(node), "props")
-    return typeof props === "object" && props !== null && Reflect.get(props, "fontWeight") === "600"
+    return (
+      typeof props === "object" &&
+      props !== null &&
+      Reflect.get(props, "fontWeight") === "600" &&
+      Reflect.get(props, "textAlign") === "center"
+    )
   })
 
 /** What the phone keeps for the source, as JSON. */

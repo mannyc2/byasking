@@ -26,8 +26,11 @@ export type Sent = {
   readonly body: string | undefined
 }
 
+/** Answers one request. `bearer` is the token it came with, for a test where the phone changes tokens. */
+export type Answers = (url: URL, method: string, body: string | undefined, bearer: string | undefined) => Answer
+
 /** The API Worker as the phone reaches it: answers by path, and a record of each request. */
-export const fakeApi = (answer: (url: URL, method: string, body: string | undefined) => Answer) => {
+export const fakeApi = (answer: Answers) => {
   const requests: Array<Sent> = []
   const layer = Layer.succeed(
     HttpClient.HttpClient,
@@ -35,7 +38,8 @@ export const fakeApi = (answer: (url: URL, method: string, body: string | undefi
       Effect.suspend(() => {
         const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : undefined
         requests.push({ path: url.pathname, method: request.method, headers: request.headers, body })
-        const answered = answer(url, request.method, body)
+        const bearer = request.headers["authorization"]?.replace(/^Bearer /, "")
+        const answered = answer(url, request.method, body, bearer)
         if (answered === "offline") {
           const reason = new HttpClientError.TransportError({ request, description: "offline" })
           return Effect.fail(new HttpClientError.HttpClientError({ reason }))
@@ -49,6 +53,9 @@ export const fakeApi = (answer: (url: URL, method: string, body: string | undefi
   const sent = (path: string) => requests.filter((request) => request.path === path)
   return { layer, requests, sent, count: (path: string) => sent(path).length }
 }
+
+/** The server doesn't know the token, or there was none. */
+export const signedOut = () => Response.json({ _tag: "SignedOut" }, { status: 401 })
 
 /** No answer at all: the phone is offline. */
 export const unreachable: Answer = "offline"
@@ -107,7 +114,7 @@ export const fakeSockets = (dialled: (socket: FakeSocket) => void = (socket) => 
 type Phone = {
   /** The bearer already in the Keychain, or none. */
   readonly token?: string | undefined
-  readonly answer: (url: URL, method: string, body: string | undefined) => Answer
+  readonly answer: Answers
   readonly dialled?: (socket: FakeSocket) => void
   /** Preferences already kept, by key. */
   readonly saved?: Record<string, string>

@@ -5,16 +5,24 @@ The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses,
 ## Layout
 
 - `packages/domain`: events, skill map, levels, projections (pure).
-- `packages/scheduler`: ladder review scheduler (1, 3, 7, 14, 30, 60 days).
+- `packages/scheduler`: when a skill is reviewed next: FSRS-6, beside the older ladder (1, 3, 7, 14, 30, 60 days).
 - `packages/capability`: contracts with scopes, turned into MCP tools and HTTP endpoints.
 - `packages/core`: the tools and their handlers, the ports they need, SKILL.md, the MCP registrations and the HTTP API.
-- `packages/learner-store`: the Learner Durable Object. One learner's SQLite database, twelve tables: `learner` (settings and counters), `credentials` (personal tokens), `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `jobs`, `transcript_turns` and `outbox`.
+- `packages/learner-store`: the Learner Durable Object. One learner's SQLite database, fourteen tables: `learner` (settings and counters), `credentials` (personal tokens), `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `jobs`, `transcript_turns`, `outbox`, `learner_secrets` (their own model key, encrypted) and `grade_corrections`.
 - `packages/auth`: signed personal tokens (`stp_…`) and the global D1 directory.
+- `packages/course`: shared courses, the corpus engine with search and citation checks, and the starter library (`src/seeds`).
+- `packages/agent`: our own tutor agent, the beat writer and the grader.
+- `packages/billing`: plans, Stripe, spend limits, the age gate and the export of everything we hold.
+- `packages/media`: code morph and narration, on one clock.
 - `packages/design-system`: the tokens, and the primitives every surface is built from, with a web and an iOS view of each (a few fields are web only so far).
 - `packages/diagram`: Effect Diagram v3 (`@effect-diagram/*` 3.0.0 from npm) integration: Tutor Look, multi-type checking/patching/SVG engine, Story timelines, headless Board, Effect UI `BoardView`/`DiagramView`, and agent verbs bridge.
 - `packages/ui`: the components the screens are made of, such as `TodayScreen`, `LevelMeter` and `Reader`. Each has one logic file and a web and an iOS view.
-- `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, and the queues for reminders and analytics.
-- `apps/web`: the Effect UI web app.
+- `packages/client`: what the web, iOS and terminal apps share: queries and commands made from the API's contracts, and each screen's logic without its view.
+- `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, the queues for reminders and analytics, and the Workflows for deletion, ingest and the starter library. `src/testing` is the in-memory database and learner objects that its tests, `apps/e2e` and the dev server share.
+- `apps/web`: the Effect UI web app. `public/_headers` is its content security policy: a new outside address has to be added there.
+- `apps/tui`: the terminal app, `byasking`, on OpenTUI.
+- `apps/ios`: the iOS app, on React Native through `@effect/ui-native`.
+- `apps/e2e`: the end-to-end tests, and the dev server the web app runs against.
 - `apps/gallery`: every component and its variants, on each surface (`pnpm gallery`); how to add one is in `../docs/artifacts/component-gallery.md`.
 - `apps/infra`: the Alchemy stack (`dev` and `pr-<n>` stages, alerts).
 
@@ -27,7 +35,7 @@ pnpm test
 pnpm lint
 ```
 
-`pnpm lint` checks layering (no cross-layer imports, no adapters in the pure core, surfaces only in capability, no server code in the browser build) and fails any visible text that joins values with a separator. An exception needs a `// lint-allow <rule>: <reason>` comment. It then runs Oxlint with the strict Effect and TypeScript rules; an exception there is an `// oxlint-disable-next-line <rule> -- <reason>` comment.
+`pnpm lint` checks layering (no cross-layer imports, no adapters in the pure core, surfaces only in capability, no server code in the browser build) and fails any visible text that joins values with a separator, and any eyebrow: a small or quiet line placed over a heading. An exception needs a `// lint-allow <rule>: <reason>` comment. It then runs Oxlint with the strict Effect and TypeScript rules; an exception there is an `// oxlint-disable-next-line <rule> -- <reason>` comment.
 
 Also useful:
 

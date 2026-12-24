@@ -4,7 +4,7 @@ import { at, open, pass } from "./support/app.ts"
 import { type Answer, fakeTutor, moved, turnOf } from "./support/tutor.ts"
 import * as wire from "./support/wire.ts"
 
-const STAGE = "GET /api/sessions/meno/stage"
+const STAGE = "GET /api/courses/meno/stage"
 const COURSE = "GET /api/courses/meno"
 const TURN = "POST /api/agent/turn"
 

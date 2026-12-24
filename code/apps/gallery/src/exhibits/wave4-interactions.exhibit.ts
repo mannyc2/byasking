@@ -10,17 +10,8 @@ import { color } from "@tutor/design-system/native/theme"
 import { type DropPlace, moveItem, type SelectedSpan, type Signal } from "@tutor/design-system/options"
 import { radius } from "@tutor/design-system/tokens"
 import * as Web from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
-
-const surfaces: ["web-desktop", "web-phone", "ios"] = ["web-desktop", "web-phone", "ios"]
-
-/** A variant axis from its options, the first of them the default. */
-const axis = (key: string, label: string, options: Readonly<Record<string, string>>) => ({
-  key,
-  label,
-  options: Object.entries(options).map(([value, words]) => ({ value, label: words })),
-  defaultValue: Object.keys(options)[0] ?? ""
-})
+import { axis, type Ctx, defineExhibit, type IosTags, type WebTags, type Sync } from "../core/define.ts"
+import { composed, type Drawn } from "../core/draw.ts"
 
 /* Selectable */
 
@@ -60,7 +51,7 @@ const spans: Readonly<Record<string, SelectedSpan>> = {
   several: { startRef: "82c", endRef: "82e" }
 }
 
-const selectedOf = <M>(ctx: RenderContext<M>): SelectedSpan | null =>
+const selectedOf = (ctx: Ctx): SelectedSpan | null =>
   ctx.state === "default" || ctx.state === "focus-ring" ? null : (spans[ctx.variants["span"] ?? "several"] ?? null)
 
 /** The words of a turn, with its marked words drawn as a mark in the signal state. */
@@ -73,59 +64,60 @@ const turnParts = (turn: Turn, signals: boolean) => {
 /** Where the keyboard is in the focus state: the first unit, as Tab lands on it. */
 const FOCUSED = "82b"
 
-const selectOptions = <M>(ctx: RenderContext<M>) => ({
+const selectOptions = (ctx: Ctx) => ({
   key: `${ctx.instance}:passage`,
   label: "Passage from Meno",
   refs: REFS,
   selected: selectedOf(ctx),
   disabled: ctx.state === "disabled",
-  onSelect: (span: SelectedSpan | null) => ctx.onSync({ state: span === null ? "default" : "selected" })
+  onSelect: (span: SelectedSpan | null) => ctx.to(span === null ? "default" : "selected")
 })
+
+/** The ring `:focus-visible` gives the unit, pinned on its content for a still frame. */
+const WebRing = (h: WebTags, words: ReadonlyArray<Drawn>) =>
+  Web.Stack(h, { gap: 1 })
+    .style({ outline: "2px solid var(--n-focus)", outlineOffset: "2px" })
+    .children(...words)
+const IosRing = (h: IosTags, words: ReadonlyArray<Drawn>) =>
+  Ios.Stack(h, { gap: 1 })
+    .style({ borderWidth: 2, borderColor: color.focus, borderRadius: radius[2] })
+    .children(...words)
 
 export const selectableExhibit = defineExhibit({
   id: "selectable",
   title: "Selectable",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "A text to pick a stretch from, a unit at a time or from one unit to another. What's picked has one 2px ink ring around all of it.",
   code: ['Selectable(h, { key, label: "Passage from Meno", refs, selected, onSelect }, (ref) => drawUnit(ref))'],
   variants: [axis("span", "Picked", { several: "Several units", one: "One unit" })],
-  states: [
-    { id: "default", label: "Default", description: "Nothing picked. A press picks a unit." },
-    { id: "selected", label: "Selected", description: "A stretch picked: one ring around it, with no edge inside." },
-    { id: "disabled", label: "Disabled", description: "What was picked stays shown, and presses do nothing." },
-    { id: "focus-ring", label: "Focus ring", description: "The keyboard's place, on the first unit." },
-    { id: "signal", label: "Signal", description: "Words tied to the picture keep their hues inside the ring." }
-  ],
-  surfaces,
+  states: {
+    default: ["Default", "Nothing picked. A press picks a unit."],
+    selected: ["Selected", "A stretch picked: one ring around it, with no edge inside."],
+    disabled: ["Disabled", "What was picked stays shown, and presses do nothing."],
+    "focus-ring": ["Focus ring", "The keyboard's place, on the first unit."],
+    signal: ["Signal", "Words tied to the picture keep their hues inside the ring."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   variantState: "selected",
-  renderWeb: (h, ctx) =>
-    Web.Selectable(h, selectOptions(ctx), (ref) => {
+  ...composed(({ draw, Stack, Text }, ctx) =>
+    draw(Web.Selectable<Sync>, Ios.Selectable, selectOptions(ctx), (ref) => {
       const turn = PASSAGE.find((one) => one.ref === ref) ?? { ref, who: "", says: "" }
       const { after, before, mark } = turnParts(turn, ctx.state === "signal")
-      const unit = Web.Stack(h, { gap: 1 }).children(
-        Web.Text(h, { role: "label", tone: "quiet" }).children(`${turn.ref} ${turn.who}`),
-        Web.Text(h, { role: "reading" }).children(before, mark && Web.Mark(h, mark.signal).children(mark.words), after)
-      )
-      // The ring `:focus-visible` gives the unit, pinned on its content for a still frame.
+      const words = [
+        Text({ role: "label", tone: "quiet" }).children(`${turn.ref} ${turn.who}`),
+        Text({ role: "reading" }).children(
+          before,
+          mark && draw(Web.Mark<Sync>, Ios.Mark, mark.signal).children(mark.words),
+          after
+        )
+      ]
       return ctx.state === "focus-ring" && ref === FOCUSED
-        ? unit.style({ outline: "2px solid var(--n-focus)", outlineOffset: "2px" })
-        : unit
-    }),
-  renderNative: (h, ctx) =>
-    Ios.Selectable(h, selectOptions(ctx), (ref) => {
-      const turn = PASSAGE.find((one) => one.ref === ref) ?? { ref, who: "", says: "" }
-      const { after, before, mark } = turnParts(turn, ctx.state === "signal")
-      const unit = Ios.Stack(h, { gap: 1 }).children(
-        Ios.Text(h, { role: "label", tone: "quiet" }).children(`${turn.ref} ${turn.who}`),
-        Ios.Text(h, { role: "reading" }).children(before, mark && Ios.Mark(h, mark.signal).children(mark.words), after)
-      )
-      return ctx.state === "focus-ring" && ref === FOCUSED
-        ? unit.style({ borderWidth: 2, borderColor: color.focus, borderRadius: radius[2] })
-        : unit
+        ? draw(WebRing, IosRing, words)
+        : Stack({ gap: 1 }).children(...words)
     })
+  )
 })
 
 /* DragArea */
@@ -148,11 +140,11 @@ const placesOf = (state: string) => (state === "dropped" ? DROPPED : START)
 const isHeld = (state: string, item: string) => (state === "dragging" || state === "over-target") && item === "diagonal"
 const isOver = (state: string, place: string) => state === "over-target" && place === "answer"
 
-const dragOptions = <M>(ctx: RenderContext<M>) => ({
+const dragOptions = (ctx: Ctx) => ({
   key: `${ctx.instance}:sides`,
   places: placesOf(ctx.state),
-  axis: ctx.variants["axis"] === "horizontal" ? ("horizontal" as const) : ("vertical" as const),
-  onMove: () => ctx.onSync({ state: "dropped" })
+  axis: ctx.option("axis", ["vertical", "horizontal"]),
+  onMove: () => ctx.to("dropped")
 })
 
 /** The ring a held thing gets on iOS: the surface, then ink, around it. */
@@ -163,7 +155,6 @@ export const dragAreaExhibit = defineExhibit({
   id: "drag-area",
   title: "DragArea",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "Things to move between places, by a pointer, a finger, a press at each end or the keyboard. The page owns the order and hears of a move once it's done.",
   code: [
@@ -172,13 +163,13 @@ export const dragAreaExhibit = defineExhibit({
     "    place.items.map(({ id, label }) => draggable(dragging, id, Node(h, { label }))))))"
   ],
   variants: [axis("axis", "Axis", { vertical: "Down the page", horizontal: "Across" })],
-  states: [
-    { id: "idle", label: "Idle", description: "Everything where it starts, and the slot empty." },
-    { id: "dragging", label: "Dragging", description: "The diagonal held, with a ring and a gap around it." },
-    { id: "over-target", label: "Over target", description: "Held over the slot, which takes an ink ring." },
-    { id: "dropped", label: "Dropped", description: "The diagonal in the slot, and the move told to the page." }
-  ],
-  surfaces,
+  states: {
+    idle: ["Idle", "Everything where it starts, and the slot empty."],
+    dragging: ["Dragging", "The diagonal held, with a ring and a gap around it."],
+    "over-target": ["Over target", "Held over the slot, which takes an ink ring."],
+    dropped: ["Dropped", "The diagonal in the slot, and the move told to the page."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) =>
     Web.DragArea(h, dragOptions(ctx), (dragging) =>
@@ -233,7 +224,7 @@ const fixes: Readonly<Record<string, string>> = {
 const lineSignal = (state: string): Signal | undefined =>
   state === "guess" ? { state: "conflict" } : state === "fixed" ? { state: "agree" } : undefined
 
-const lineOptions = <M>(ctx: RenderContext<M>, number: number) =>
+const lineOptions = (ctx: Ctx, number: number) =>
   number !== EDITED
     ? { number, dimmed: ctx.state === "fixed" }
     : {
@@ -241,9 +232,9 @@ const lineOptions = <M>(ctx: RenderContext<M>, number: number) =>
         signal: lineSignal(ctx.state),
         editable: {
           value: fixes[ctx.state] ?? "",
-          onUpdate: (value: string) => ctx.onSync({ state: value.includes("sqrt") ? "typing" : "guess" }),
-          onSubmit: () => ctx.onSync({ state: "fixed" }),
-          onCancel: ctx.onSync({ state: "guess" })
+          onUpdate: (value: string) => ctx.to(value.includes("sqrt") ? "typing" : "guess"),
+          onSubmit: () => ctx.to("fixed"),
+          onCancel: ctx.to("guess")
         }
       }
 
@@ -251,32 +242,23 @@ export const editableCodeLineExhibit = defineExhibit({
   id: "code-line-editable",
   title: "CodeLine, editable",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "A line of code the learner changes in place: a field with the line's text, named by its number. Return sends it, and Escape (a button on iOS) puts it back.",
   code: ["CodeLine(h, { number: 4, editable: { value, onUpdate, onSubmit, onCancel } })"],
-  variants: [],
-  states: [
-    { id: "guess", label: "The guess", description: "The line as given, struck as a conflict." },
-    { id: "typing", label: "Typing", description: "Changed partway, with no signal yet." },
-    { id: "fixed", label: "Fixed", description: "Sent and agreed, and the other lines step back." }
-  ],
-  surfaces,
+  states: {
+    guess: ["The guess", "The line as given, struck as a conflict."],
+    typing: ["Typing", "Changed partway, with no signal yet."],
+    fixed: ["Fixed", "Sent and agreed, and the other lines step back."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) =>
-    Web.Code(h, "Doubling a square").children(
+  ...composed(({ draw }, ctx) =>
+    draw(Web.Code<Sync>, Ios.Code, "Doubling a square").children(
       PROGRAM.map((text, index) => {
-        const o = lineOptions(ctx, index + 1)
-        const line = Web.CodeLine(h, o).key(String(index))
-        return "editable" in o ? line : line.children(text)
-      })
-    ),
-  renderNative: (h, ctx) =>
-    Ios.Code(h, "Doubling a square").children(
-      PROGRAM.map((text, index) => {
-        const o = lineOptions(ctx, index + 1)
-        const line = Ios.CodeLine(h, o).key(String(index))
-        return "editable" in o ? line : line.children(text)
+        const options = lineOptions(ctx, index + 1)
+        const line = draw(Web.CodeLine<Sync>, Ios.CodeLine, options).key(String(index))
+        return "editable" in options ? line : line.children(text)
       })
     )
+  )
 })

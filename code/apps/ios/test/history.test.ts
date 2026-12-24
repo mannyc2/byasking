@@ -19,7 +19,7 @@ import {
   uuid
 } from "./support/records.ts"
 
-const history = (search: Partial<{ readonly kind: "all" | "sessions" | "correct" | "partial" | "wrong" }> = {}) =>
+const history = (search: Partial<{ readonly kind: "all" | "correct" | "partial" | "wrong" }> = {}) =>
   IosRoute.History({ search: { kind: "all", ...search } })
 
 /** The course filter, which iOS draws as its own segmented control. */
@@ -27,36 +27,45 @@ const courseFilter = Locator.make("the course filter", (root) =>
   Locator.elements(root).filter((node) => node.tag === "segmented" && node.props?.["accessibilityLabel"] === "Course")
 )
 
-/** One session of Logic yesterday, with `count` checks of truth tables a minute apart. */
-const manyChecks = (count: number) => ({
+/** A skill's row, which is a link with its words inside. */
+const skillRow = (name: string) =>
+  Locator.make(`the row of ${name}`, (root) =>
+    Locator.elements(root).filter(
+      (node) =>
+        (node.props?.["role"] ?? node.props?.["accessibilityRole"]) === "link" && Locator.textOf(node).startsWith(name)
+    )
+  )
+
+/** This many sessions of Logic yesterday, a minute apart, each with one check of truth tables. */
+const manySessions = (count: number) => ({
   events: [
     exported.events[0],
-    record(3, "2026-12-18T09:00:00.000Z", "claude_code", { _tag: "SessionStarted", session: "s1", courseId: "logic" }),
-    ...Array.from({ length: count }, (_, i) =>
-      record(
-        10 + i,
-        DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 18, 9, 1 + i))),
-        "claude_code",
-        check(uuid(1000 + i), "s1", "logic", "truth-tables", "correct")
-      )
-    )
+    ...Array.from({ length: count }, (_, i) => {
+      const at = DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 18, 9, 1 + i)))
+      const session = `s${i}`
+      return [
+        record(10 + 2 * i, at, "claude_code", { _tag: "SessionStarted", session, courseId: "logic" }),
+        record(11 + 2 * i, at, "claude_code", check(uuid(1000 + i), session, "logic", "truth-tables", "correct"))
+      ]
+    }).flat()
   ],
   nextAfterSeq: null
 })
 
 describe("HistoryScreen", () => {
-  it.effect("lists the sessions and checks a day at a time, leaving out sessions that taught nothing", () => {
+  it.effect("lists the sessions a day at a time with how each skill went, leaving out the page's own", () => {
     const { api, layer } = adasPhone()
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
       yield* goTo(history())
-      yield* play.expect(text("Claude Code taught 2 skills in 25 minutes")).toExist()
-      yield* play.expect(text("Cursor taught 1 skill in 10 minutes")).toExist()
+      yield* play.expect(text("Claude Code taught for 25 minutes")).toExist()
+      yield* play.expect(text("Cursor taught for 10 minutes")).toExist()
       // A session opened to ask for a level taught nothing, so it isn't here.
       yield* play.expect(text("The web tutor taught")).toBeAbsent()
       yield* play.expect(role("region", "Yesterday")).toExist()
-      yield* play.expect(text("A review question at level 2")).toExist()
+      yield* play.expect(text("Truth tables")).toExist()
+      yield* play.expect(text("Correct")).toExist()
       expect(api.count("/api/export")).toBe(1)
       expect(separatorsIn(play.root.text())).toEqual([])
     }).pipe(Effect.scoped, Effect.provide(layer))
@@ -71,7 +80,7 @@ describe("HistoryScreen", () => {
       yield* press(button("Filters"))(play)
       // All courses, Logic, Geometry.
       yield* play.fire(courseFilter, "change", { index: 2 })
-      yield* play.expect(text("Cursor taught 1 skill")).toExist()
+      yield* play.expect(text("Cursor taught")).toExist()
       yield* play.expect(text("Claude Code taught")).toBeAbsent()
       const top = topOf(play)
       expect(top?._tag === "History" ? top.search : undefined).toEqual({ course: "geometry", kind: "all" })
@@ -84,38 +93,35 @@ describe("HistoryScreen", () => {
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
-      yield* goTo(history({ kind: "sessions" }))
-      yield* play.expect(text("Claude Code taught 2 skills")).toExist()
-      yield* play.expect(text("A review question at level 2")).toBeAbsent()
+      yield* goTo(history({ kind: "wrong" }))
+      yield* play.expect(text("Validity")).toExist()
+      yield* play.expect(text("Truth tables")).toBeAbsent()
       yield* press(button("Clear filters"))(play)
-      yield* play.expect(text("A review question at level 2")).toExist()
+      yield* play.expect(text("Truth tables")).toExist()
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
-  it.effect("shows fifty at a time, with more on request", () => {
-    const { layer } = adasPhone({ "/api/export": () => Response.json(manyChecks(60)) })
+  it.effect("shows twenty at a time, with more on request", () => {
+    const { layer } = adasPhone({ "/api/export": () => Response.json(manySessions(30)) })
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
       yield* goTo(history({ kind: "correct" }))
       yield* play.expect(button("Show 10 more")).toExist()
-      expect(play.root.all(text("A review question at level 2"))).toHaveLength(50)
+      expect(play.root.all(text("Claude Code taught"))).toHaveLength(20)
       yield* press(button("Show 10 more"))(play)
-      expect(play.root.all(text("A review question at level 2"))).toHaveLength(60)
+      expect(play.root.all(text("Claude Code taught"))).toHaveLength(30)
       yield* play.expect(button("Show 10 more")).toBeAbsent()
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
-  it.effect("opens a check's skill to change its grade", () => {
+  it.effect("makes each skill a link, since its page is where a grade is changed", () => {
     const { layer } = adasPhone()
     return Effect.gen(function* () {
       yield* atMorning
       const play = yield* openApp
       yield* goTo(history({ kind: "correct" }))
-      yield* press(button('Actions for the check "A review question at level 2"'))(play)
-      yield* press(button("Change this grade"))(play)
-      const top = topOf(play)
-      expect(top?._tag === "Skill" ? top.params : undefined).toEqual({ courseId: "logic", skillId: "truth-tables" })
+      yield* play.expect(skillRow("Truth tables")).toExist()
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 

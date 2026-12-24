@@ -1,9 +1,7 @@
-import { Context, Effect, HashMap, Layer, Match, Option, Result, Schema } from "effect"
+import { Context, Effect, HashMap, Layer, Match, Option, Result, Schema, Struct } from "effect"
 import {
   Agent,
-  CheckKind,
   checkHistory,
-  Confidence,
   CourseId,
   CoursePinned,
   decideCheck,
@@ -13,15 +11,11 @@ import {
   decideStartSession,
   decideVoidCheck,
   EventId,
-  Grader,
-  HintCount,
   IdempotencyConflict,
   InvalidSkillMap,
   Level,
   LevelChangeNotEarned,
   localDay,
-  MisconceptionCode,
-  Outcome,
   QuotaExceeded,
   RateLimited,
   SessionClosed,
@@ -50,21 +44,8 @@ export const TutorCommand = Schema.TaggedUnion({
     placements: Schema.Array(Schema.Struct({ skillId: SkillId, level: Level }))
   },
   StartSession: { courseId: CourseId },
-  RecordCheck: {
-    session: SessionHandle,
-    skillId: SkillId,
-    kind: CheckKind,
-    outcome: Outcome,
-    prompted: Schema.Boolean,
-    hintCount: HintCount,
-    confidence: Schema.NullOr(Confidence),
-    targetLevel: Level,
-    timeZone: Schema.NullOr(Schema.String),
-    misconceptions: Schema.Array(MisconceptionCode),
-    resolvedMisconceptions: Schema.Array(MisconceptionCode),
-    answerRef: Schema.NullOr(EventId),
-    grader: Grader
-  },
+  // What the event keeps, but for what the write itself knows: the check's id is the key, and the session has its course.
+  RecordCheck: Struct.omit(TutorEvent.cases.CheckRecorded.fields, ["_tag", "checkId", "courseId"]),
   ChangeLevel: { session: SessionHandle, skillId: SkillId, expectedLevel: Level, to: Level },
   EndSession: { session: SessionHandle, focusNext: Schema.NullOr(SkillId), nextStep: Schema.NullOr(ShortPlan) },
   VoidCheck: { courseId: CourseId, skillId: SkillId, checkId: EventId }

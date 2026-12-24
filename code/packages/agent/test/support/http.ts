@@ -1,29 +1,3 @@
-import { Effect, Layer } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
-
-export interface Sent {
-  readonly url: string
-  readonly headers: Headers
-  readonly body: string
-}
-
-/** An HttpClient that answers from a function and remembers what it was asked. */
-export const fakeHttp = (answer: (request: Request) => Response) => {
-  const requests: Array<Sent> = []
-  const layer = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request, url) =>
-      Effect.sync(() => {
-        const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
-        const headers = new Headers(request.headers)
-        requests.push({ url: url.toString(), headers, body })
-        return HttpClientResponse.fromWeb(request, answer(new Request(url, { method: request.method, headers })))
-      })
-    )
-  )
-  return { layer, requests }
-}
-
 /** What Anthropic answers to a key it doesn't know. */
 export const unauthorized = () =>
   Response.json(

@@ -25,7 +25,9 @@ export interface CourseBrowserOptions<M> {
   readonly start: NoticeAction<M>
 }
 
-export const searchField = <M>({ key, onQuery, query }: CourseBrowserOptions<M>): TextFieldOptions<M> => ({
+export type CourseSearchOptions<M> = Pick<CourseBrowserOptions<M>, "key" | "query" | "onQuery">
+
+export const searchField = <M>({ key, onQuery, query }: CourseSearchOptions<M>): TextFieldOptions<M> => ({
   key: `${key}:search`,
   label: "Find a course",
   placeholder: "Virtue, recursion, the Meno",
@@ -60,8 +62,8 @@ export const noCourses = <M>({
 export const spokenResults = (o: CourseBrowserOptions<unknown>): string =>
   o.state === "empty" ? noCourses(o).title : resultWords(o)
 
-/** A shelf holds three tiles at most. More than that is a list to read down. */
+/** On a phone and in the terminal. Covers are found by eye, so a few are tiles, and more than that a list to read down. */
 export const cardLayout = ({ courses }: Pick<CourseBrowserOptions<unknown>, "courses">): "row" | "tile" =>
-  courses.length <= 3 ? "tile" : "row"
+  courses.length <= 12 ? "tile" : "row"
 
 export const loadingCards = ["first", "second", "third"] as const

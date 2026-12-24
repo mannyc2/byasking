@@ -1,5 +1,5 @@
 /** A hosted tutor with everything it works with: a scripted model, the learner's stage and diagrams, and billing. */
-import { DateTime, Effect, Layer, Option, Redacted, Stream } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { BillingDbMemory } from "@tutor/billing/db/memory"
 import { BillingRepo } from "@tutor/billing/db/repo"
@@ -18,7 +18,7 @@ import { HostedStores } from "../../src/hostedStores.ts"
 import { ByoKeys, ModelAccess } from "../../src/modelAccess.ts"
 import { ChatThreadStore } from "../../src/threadStore.ts"
 import { TutorAgent } from "../../src/tutorAgent.ts"
-import { fakeHttp } from "./http.ts"
+import { fakeHttp } from "../../../domain/test/fakeHttp.ts"
 import { type Script, scripted } from "./scripted.ts"
 import { caller, course, Learner, proofs, tables } from "./world.ts"
 
@@ -111,12 +111,4 @@ export const staged = (
       )
     )
     return { layer, sent: model.sent, asked }
-  })
-
-/** One turn, to its end. */
-export const turn = (message: string, sessionId: SessionHandle) =>
-  Effect.gen(function* () {
-    const agent = yield* TutorAgent
-    const request = { learnerId: caller.learnerId, courseId: course, sessionId: Option.some(sessionId), message }
-    return yield* Stream.runCollect(agent.turn(request))
   })

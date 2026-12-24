@@ -1,63 +1,27 @@
 /** What the Agents and Plan tabs read and change: grants to agents, the plan, and the way to pay in a browser. */
 import { Effect, Layer, Schema } from "effect"
 import { Command, Query } from "effect/ui"
-import { AccountApi, type BillingPage, GrantInfo, PlanSummary } from "./accountApi.ts"
+import { PlanSummary } from "@tutor/core/capabilities/billing"
+import { ApiClient, ApiFailed, asApiFailed } from "@tutor/core/client"
+import type { BillingPage } from "@tutor/client/plan"
 import { Browser, isWebAddress } from "./browser.ts"
 import { Server } from "./config.ts"
-import { ApiFailed, notThereYet } from "./http.ts"
-import { GetAgents } from "./queries.ts"
 
-const api = <A>(f: (api: AccountApi["Service"]) => A) => Effect.map(AccountApi, f)
-
-/** Null from a server without the route, or with billing switched off, so the tab says so instead of failing. */
-const orAbsent = <A>(call: Effect.Effect<A, ApiFailed>, absent: (status: number) => boolean) =>
-  Effect.catchIf(
-    call,
-    ({ status }) => absent(status),
-    () => Effect.succeed(null)
-  )
-
-/** The agents let in through a browser. Null from a server that doesn't list them yet. */
-export class GetGrants extends Query.Service<GetGrants>()("tutor/tui/GetGrants", {
-  success: Schema.NullOr(Schema.Array(GrantInfo)),
-  error: ApiFailed,
-  staleTime: "10 seconds"
-}) {
-  static readonly layer = this.toLayer(
-    api(
-      ({ grants }) =>
-        () =>
-          orAbsent(grants, notThereYet)
-    )
-  )
-}
-
-export class RevokeGrant extends Command.Service<RevokeGrant>()("tutor/tui/RevokeGrant", {
-  args: { grantId: Schema.String },
-  error: ApiFailed,
-  mode: "queue",
-  invalidates: () => [GetGrants, GetAgents]
-}) {
-  static readonly layer = this.toLayer(
-    api(
-      ({ revokeGrant }) =>
-        ({ grantId }) =>
-          revokeGrant(grantId)
-    )
-  )
-}
-
-/** The plan and this month's spend. Null where the server has no billing, or has it switched off. */
+/** The plan and this month's spend. Null where the server has billing switched off, so the tab says so. */
 export class GetPlan extends Query.Service<GetPlan>()("tutor/tui/GetPlan", {
   success: Schema.NullOr(PlanSummary),
   error: ApiFailed,
   staleTime: "30 seconds"
 }) {
   static readonly layer = this.toLayer(
-    api(
-      ({ plan }) =>
-        () =>
-          orAbsent(plan, (status) => notThereYet(status) || status === 503)
+    Effect.map(
+      ApiClient,
+      (client) => () =>
+        Effect.catchIf(
+          asApiFailed(client.read.get_plan()),
+          ({ status }) => status === 503,
+          () => Effect.succeed(null)
+        )
     )
   )
 }
@@ -77,12 +41,18 @@ export class OpenBilling extends Command.Service<OpenBilling>()("tutor/tui/OpenB
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const { billingPage } = yield* AccountApi
+      const { manage } = yield* ApiClient
+      /** The address of a Stripe page made for this learner, which lasts a few minutes. Empty when none was made. */
+      const stripe = (page: BillingPage) =>
+        Effect.gen(function* () {
+          const { url } = yield* page === "checkout" ? manage.start_checkout() : manage.open_billing_portal()
+          return url
+        }).pipe(Effect.orElseSucceed(() => ""))
       const { origin } = yield* Server
       const browser = yield* Browser
-      return ({ page }: { readonly page: BillingPage | "settings" }) =>
+      return ({ page }) =>
         Effect.gen(function* () {
-          const made = page === "settings" ? "" : yield* Effect.orElseSucceed(billingPage(page), () => "")
+          const made = page === "settings" ? "" : yield* stripe(page)
           const url = isWebAddress(made) ? made : planSettingsOf(origin)
           return { url, opened: yield* browser.open(url) }
         })
@@ -90,4 +60,4 @@ export class OpenBilling extends Command.Service<OpenBilling>()("tutor/tui/OpenB
   )
 }
 
-export const AccountLive = Layer.mergeAll(GetGrants.layer, RevokeGrant.layer, GetPlan.layer, OpenBilling.layer)
+export const AccountLive = Layer.mergeAll(GetPlan.layer, OpenBilling.layer)

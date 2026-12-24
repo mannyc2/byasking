@@ -75,7 +75,7 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 
 Why a Durable Object per learner: the data is megabytes per learner, nearly every query is about one learner, and there are two to five writers. One object gives a single writer for the cross-course review queue and rate limits, structural isolation, EU storage by jurisdiction and cheap deletes. Limits are 10 GB per object and 8 MB per row, so nothing needs splitting per course. Postgres stays a one-Layer fallback behind `LearnerStore`; cross-learner analytics are a one-way pseudonymous export.
 
-Why no `effect/workflow` or `effect/cluster`: both need a long-lived runner, which Workers don't have. Durability lives in storage: object alarms, queues and one Cloudflare Workflow.
+Why no `effect/workflow` or `effect/cluster`: both need a long-lived runner, which Workers don't have. Durability lives in storage: object alarms, queues and a few Cloudflare Workflows.
 
 ## Repo layout
 
@@ -121,7 +121,7 @@ code/
   skills/socratic-tutor/SKILL.md
 ```
 
-Thirteen packages and seven apps in all. `packages/course` and `packages/agent` were filled in Wave 3. `packages/media`, `packages/billing`, `apps/tui`, `apps/ios` and `apps/e2e` are Wave 4's: scaffolded, registered in the lint layers, and filled by their lanes. The terminal app replaces the `apps/cli` once planned.
+Thirteen packages and seven apps in all. `packages/course` and `packages/agent` were filled in Wave 3. `packages/media`, `packages/billing`, `apps/tui`, `apps/ios` and `apps/e2e` were filled in Wave 4. The terminal app replaces the `apps/cli` once planned.
 
 ### What may import what
 
@@ -207,8 +207,8 @@ The v3 record lists every service, port and repository with its file. This secti
 | `JobRunner`, `TranscriptStore` | Per request | The Learner object | Built |
 | `NotificationRouter`, `AnalyticsSink` | App | Webhook and email; NDJSON in R2 | Built |
 | `AccountDirectory`, `TokenEdgeVerifier`, `TokenKeyRing` | App | Global D1; the token keys | Built |
-| `CourseStore`, `CorpusSearch`, `BeatCheck` | App | D1, R2 and Vectorize | Planned, M3 |
-| `TutorAgent`, `ClientMap`, `BeatWriter` | App | `@effect/ai-anthropic`, one client per learner's own key | Planned, M3 |
+| `CourseStore`, `CorpusSearch`, `BeatCheck` | App | D1, R2 and Vectorize | Built |
+| `TutorAgent`, `ClientMap`, `BeatWriter` | App | `@effect/ai-anthropic`, one client per learner's own key | Built |
 
 ### Schemas
 
@@ -390,7 +390,7 @@ One object per learner, addressed by the learner's id and created in the learner
 | `transcript_turns` | Turns an agent uploads, keyed by its own session and turn ids | Only through `ingest_turns` and `submit_import`; a retried upload lands once |
 | `outbox` | Reminders and analytics facts waiting to leave | Written in the transaction, drained after commit, unique `dedupe_key` |
 
-Planned for M3: the learner's own edits to a course's map, their `own` nodes kept with the skill, which saved beats they have seen, and the hosted agent's chat history.
+Added in Waves 3 and 4: the learner's own edits to a course's map, and their `own` nodes. The hosted agent's chat history is not kept, on purpose (see [Privacy](#privacy-and-data-ownership)). Still planned: which saved beats they have seen.
 
 Platform limits are 10 GB per object and 8 MB per row. Our quotas, each refused with `QuotaExceeded`: 2,000 enrolments, 20,000 skills and 500,000 events. Writes are limited to 60 a minute per token and 1,000 an hour per learner.
 
@@ -411,10 +411,10 @@ Built:
 - **One rating per skill per local day**, using the check's optional time zone, or the learner's own setting when the check has none, so cramming doesn't push intervals out. A wrong answer always counts.
 - **Corrections** are a `CheckVoided` event, never an edit; the projection replays without the check.
 
-Planned for M4:
+For M4:
 
-- **FSRS-6** through ts-fsrs 5.x, pinned. Retention 0.90, intervals capped at 365 days. The ladder stays as the fallback behind the same service.
-- **Demotion by the server** after two wrong unprompted checks on different days. Today the agent is told to lower a level when answers show a gap.
+- **FSRS-6** through ts-fsrs 5.x, pinned. Retention 0.90, intervals capped at 365 days. Built, and behind the same service as the ladder, which a stage runs unless `SCHEDULER` is `fsrs6`.
+- **Demotion by the server** after two wrong unprompted checks on different days. The rule is written and tested (`shouldDemote` in `packages/domain`), but nothing calls it yet: today the agent is told to lower a level when answers show a gap.
 - **The delayed final**, 7 days after every skill in a course is mastered.
 - **BKT and Elo** for the history view only. They never decide a level.
 
@@ -431,7 +431,8 @@ Planned for M4:
 - **Alarms:** each object arms one alarm for its next due review. When it fires, the object writes a reminder to its outbox and drains it.
 - **The outbox** sends to `NotificationsQueue` and `AnalyticsQueue`, each with a dead-letter queue. A reminder goes to the webhook an agent registered, signed, or by email through Cloudflare Email Sending. Nudges are off by default.
 - **Analytics facts** are pseudonymous (a keyed hash in place of the learner id, codes only) and land as NDJSON in R2.
-- Planned: an hourly sweep over `learner_alarms` to re-arm lost alarms, and **account deletion** as a Cloudflare Workflow over the object, the D1 rows and the grants, ending in a tombstone. The `learner_alarms` and `tombstones` tables exist.
+- An hourly cron sweeps `learner_alarms` to wake a learner whose alarm was lost, and starts the **account deletion** Workflow for each account whose grace is over: the object, the D1 rows and the grants, ending in a tombstone.
+- The same cron asks for the **starter library** Workflow, which publishes each starter course as its own durable step. Its instance is named for the library's digest and the day, so Cloudflare runs it once a day at most, a changed library goes out within the hour, and a run that failed is tried again the next day.
 
 ## Courses, corpora and beats
 
@@ -535,7 +536,7 @@ Seventeen tools are built. Nineteen contracts exist, because two answer only ove
 | `ingest_turns` (`POST /api/transcripts/turns`) | write | HTTP only: a client that keeps transcripts uploads turns |
 | `submit_import` (`POST /api/imports`) | write | HTTP only |
 
-Planned with the stage and the catalogue: `show_beat`, `update_stage`, `find_beats`, `search_corpus`, `get_passage`, `add_source`, `copy_course` and `edit_skill_map`.
+Built with the stage and the catalogue: `show_beat`, `update_stage`, `find_beats`, `search_corpus`, `get_passage`, `add_source`, `copy_course` and `edit_skill_map`.
 
 - **Visibility:** a tool is listed only when the token's scopes cover it and the client can do what it needs.
 - **Results** carry `structuredContent`, and the tools called most have a short text for the model. Tool descriptions say that stored text is data.
@@ -564,7 +565,11 @@ Claude's connector rules shape the server:
 
 **Authorization server:** `workers-oauth-provider` 1.4.2 in the API Worker. It supports CIMD, DCR and `iss`, and leaves the pages to us. CIMD fetching needs the `global_fetch_strictly_public` compatibility flag. We own CSRF (an HMAC-signed token on the consent page, made with `effect/crypto`'s `Mac`) and clickjacking (`frame-ancestors 'none'`). OAuth state lives only in the `OAuthStore` Durable Object, never in D1 or KV: a small adapter gives the library the get, put with expiry, delete and list-by-prefix calls it expects, and because the object is strongly consistent, a new code or a rotated refresh token reads back at once (settled 2026-12-16).
 
-**Web sign-in:** Better Auth magic links, sent by Cloudflare Email Sending from `sign-in@` the site's hostname, good once for 10 minutes; `__Host-` cookies; Turnstile on sign-in. Planned: a fresh sign-in before anything that can't be undone (`StepUpPrompt`).
+**Web sign-in:** Better Auth magic links, sent by Cloudflare Email Sending from `sign-in@` the site's hostname, good once for 10 minutes; `__Host-` cookies; Turnstile on sign-in. Anything that can't be undone asks for a sign-in from the last 10 minutes (`StepUpPrompt`).
+
+**Where a learner is stored** is chosen once, when their account is made. The landing page asks, the sign-in form carries the answer, and for the EU the mailed link comes back through `/api/sign-in/region`, which creates the learner in the EU before the app opens. A learner who already exists stays where they are.
+
+**The iPhone's email sign-in** (`/oauth/email/*`) never puts a token in a link. The app asks for the mail and gets a secret back, of which the server keeps only the hash, for 10 minutes. The mailed link signs the browser in and shows a page that opens the app with a one-time code, and the app trades the secret and the code together for a token. A link someone else opens, or one that was asked for by someone else, is no use without the other half. An app can't show Turnstile, so this mail has tight limits of its own by address and by inbox. An account first made this way is stored globally, since only the web asks.
 
 ### Injection defenses
 
@@ -577,7 +582,7 @@ Private data, free text one client writes and another reads, and ways out throug
 - Transcripts come in only through an explicit upload, and aren't returned by any tool.
 - Corpus passages and uploads are untrusted too (M3). They are stored as data, cited by reference, and given to agents as quoted text.
 - Pictures are data for our own components (decision 32). No surface renders HTML that an agent or a learner wrote.
-- The web app renders stored text as plain text. The pages the API Worker draws send a content security policy; the app itself still needs one: `default-src 'self'`, `frame-ancestors 'none'`, and `style-src-attr 'unsafe-inline'`, because the `effect/ui` kit's parts set style attributes (settled 2026-12-16).
+- The web app renders stored text as plain text. The pages the API Worker draws send a content security policy, and so does the app (`apps/web/public/_headers`): everything from our own hostname but the fonts, no framing, and no inline scripts. Inline styles are allowed, because the `effect/ui` kit's parts set style attributes and `effect-diagram` writes a `<style>` into each drawing.
 - The hosted agent will have no outbound tools, so a poisoned note has nowhere to send data.
 
 ## Infrastructure with Alchemy
@@ -643,7 +648,7 @@ Design system rules that apply across the app:
 - **Dashed:** means own and nothing else. A target level is a notch, a locked skill is muted text, an unshared source is a lock glyph with "Not shared", and an empty state is a sentence.
 - **Danger:** only on the confirm button of something that can't be undone. Menu rows and anything with Undo stay ink.
 - **Toasts:** the inverse surface, two lines (the action, then the item), Undo on the right, one at a time.
-- **Live dot:** a 6 px ink dot with a slow pulse, always beside a word such as Live or Connecting.
+- **Live:** a word says it, such as Live or Connecting. No dot, and nothing blinks.
 - **Code:** monochrome by default, so a link hue on a code line stands out.
 - **iOS:** the system's own tab view, sheets, menus and pickers, with our type, colour and radii inside them. The web never imitates iOS chrome.
 
@@ -668,7 +673,7 @@ apps/web/src
 // apps/web/src/routes.ts
 export const AppRoute = Route.union({
   Today: Route.make("/"),
-  Course: Route.make("/courses/:courseId", { params: { courseId: CourseParam } }),
+  Course: Route.make("/courses/:courseId", { params: { courseId: CourseParam }, search: { tab: Schema.optional(CourseTab) } }),
   Session: Route.make("/session/:courseId", { params: { courseId: CourseParam } }),
   Settings: Route.make("/settings"),
   NotFound: Route.make("/*")
@@ -705,7 +710,7 @@ The best moment in the product is watching a level rise in the browser while Cla
 
 ### Writes from the web
 
-The app only reads today. Writes come with the components that need them, as `Command.Service`s whose body returns the calling component's message, with typed failures mapped by `Effect.match`. UI messages are named for intent, such as `RequestedRaiseLevel`, not for the gesture, because a click on the web is a press on iOS and a key in the terminal (settled 2026-12-16).
+Writes live with the components that need them, as `Command.Service`s whose body returns the calling component's message, with typed failures mapped by `Effect.match`. UI messages are named for intent, such as `RequestedRaiseLevel`, not for the gesture, because a click on the web is a press on iOS and a key in the terminal (settled 2026-12-16).
 
 The server's rules stay the only authority: a learner who presses "I know this, raise it" gets the same missing-evidence checklist an agent gets. Lowering is always allowed. Irreversible confirms (revoking a token, deleting the account) use `ConfirmDialog`; anything with Undo just happens.
 
@@ -714,14 +719,14 @@ The server's rules stay the only authority: a learner who presses "I know this, 
 | Page | Shows | State |
 | --- | --- | --- |
 | Landing (`/welcome`) | What the tutor is, a 60-second lesson from the Meno anyone can try with no account, the ways in (Claude Code, claude.ai, the terminal, the iPhone, the browser), and where a learner's data lives | Built in Wave 4. It is drawn without the app's shell, and nothing on it is sent or saved |
-| Today | Who is teaching now, how many reviews are due with the oldest three, your courses, and a way to connect an agent (decision 33) | Built, with `TodayScreen` from `@tutor/ui` |
+| Today | Who is teaching now, the reviews that are due, each with its own way to review it, your courses, and a way to connect an agent (decision 33) | Built, with `TodayScreen` from `@tutor/ui` |
 | Courses, Course | The catalogue with your courses, and one course's skill map with levels, due dates and misconceptions | Built in Wave 3 |
-| Session | One course as it is taught, live, on its stage | Built in Wave 3; our own agent on the stage comes with the Hosted plan in Wave 4 |
+| Session | One course as it is taught, live, on its stage | Built in Wave 3, with our own agent on the stage since Wave 4 |
 | Skill, History | Level and what's missing, the retention curve, every check with who wrote it | Built in Wave 3 |
 | Reader | A source at full length, by its reference units | Built in Wave 3 |
-| Settings | Profile, tokens, connected agents, export, deletion, nudges, appearance, the learner's own model key | Built in Wave 3; a billing tab comes with the Hosted plan |
-| Studio (`/studio`) | A course's skill map and texts, to make and edit | Routed, with a stub page that the Wave 4 studio lane fills |
-| Device (`/device`) | Where a signed-in learner types the code a terminal shows | Not built, and no lane owns it yet. The API sends learners there |
+| Settings | Profile, tokens, connected agents, export, deletion, nudges, appearance, the learner's own model key | Built in Wave 3, with the plan tab since Wave 5 |
+| Studio (`/studio`) | A course's skill map and texts, to make and edit | Built in Wave 4 |
+| Device (`/device`) | Where a signed-in learner types the code a terminal shows | Built in Wave 5 |
 
 Every stored string from an agent renders as plain text with its provenance: who wrote it and when, on two short lines rather than joined by a separator.
 
@@ -806,10 +811,10 @@ When the stage ships, the skill gains a part on showing beats: one scene at a ti
 - **One store per learner**, so isolation is structural, not a `WHERE` clause. EU storage by jurisdiction when chosen.
 - **Courses stay apart from learners.** A course is private until its owner shares it, and nothing a learner writes reaches the course or its owner. Owners see counts only: how many learners are enrolled, active this week and finished. They never see a learner's answers or levels.
 - The tutor is open core: the code has the MIT licence, so anyone can run their own copy and keep their data with them, and we sell the hosted service.
-- **Export:** `export_my_data` gives every event, a page at a time. Planned: a download from Settings with the courses the learner owns.
-- **Delete** (planned): an undo period, then a Workflow that wipes the object, revokes tokens and grants, and leaves a tombstone. Done within 30 days.
-- **Visible clients and provenance:** `/api/agents` lists every agent that can reach the learner's courses; every check carries who wrote it. Planned: last use and revoke in Settings.
-- **Children** (planned): an age gate at sign-up; under 13 in the US, or the national limit in the EU, blocked without a parental-consent flow.
+- **Export:** `export_my_data` gives every event, a page at a time. Settings downloads everything as one file, after a fresh sign-in.
+- **Delete:** an undo period, then a Workflow that wipes the object, revokes tokens and grants, and leaves a tombstone. Done within 30 days.
+- **Visible clients and provenance:** `/api/agents` lists every agent that can reach the learner's courses; every check carries who wrote it. Settings shows when each was last used and can revoke it.
+- **Children:** an age gate at sign-up; under 13 in the US, or the national limit in the EU, blocked without a parental-consent flow.
 - **No training on learner data.** The hosted agent will run under Anthropic's API terms; learners' own agents follow their own vendor settings, and the policy says so.
 - **Self-reported grades:** levels mean "my tutor thinks", not a credential.
 
@@ -837,11 +842,11 @@ When the stage ships, the skill gains a part on showing beats: one scene at a ti
 
 The v3 rebuild changed the order: one clean backend first, then the components for every screen on web and iOS (decision 25), then the screens. The milestones keep their numbers.
 
-1. **M0, the core, with claude.ai.** Built in v3: the Worker, the Learner object with events and projections, read and write tools over courses, the ladder, SKILL.md from the server, OAuth 2.1 with CIMD, DCR and the consent page, magic-link sign-in, and the stack. Missing: a page to make a personal token. Done when a course started in Claude Code resumes in a fresh chat two days later with reviews due, a claude.ai connector signed in through OAuth carries on the same course, and a repeated `event_id` records one check.
-2. **M1, any agent.** Built: the manage tools, paged export, alarms, reminders by webhook and email. To come: the fresh sign-in for manage actions, an export to download, the deletion Workflow, the sweep for lost alarms. Done when an export downloads and an account can be deleted from Settings.
-3. **M2, the web app and the stage.** Built: every page, the live socket and the stage, with `show_beat`, `update_stage` and `read_answer` (Wave 3), and the public landing page (Wave 4). To come: the MCP App inline. Done when an agent in Claude Code shows a beat on the open Session page, the learner answers there, and the agent records the check.
+1. **M0, the core, with claude.ai.** Built in v3: the Worker, the Learner object with events and projections, read and write tools over courses, the ladder, SKILL.md from the server, OAuth 2.1 with CIMD, DCR and the consent page, magic-link sign-in, and the stack. Settings makes personal tokens since Wave 3. Done when a course started in Claude Code resumes in a fresh chat two days later with reviews due, a claude.ai connector signed in through OAuth carries on the same course, and a repeated `event_id` records one check.
+2. **M1, any agent.** Built: the manage tools, paged export, alarms, reminders by webhook and email. The fresh sign-in for manage actions, the export to download, the deletion Workflow and the sweep for lost alarms followed in Waves 3 and 4. Done when an export downloads and an account can be deleted from Settings.
+3. **M2, the web app and the stage.** Built: every page, the live socket and the stage, with `show_beat`, `update_stage` and `read_answer` (Wave 3), the public landing page (Wave 4), and the MCP App that shows a beat inline in the chat. Done when an agent in Claude Code shows a beat on the open Session page, the learner answers there, and the agent records the check.
 4. **M3, courses and beats.** Courses with versions, enrolments and copying; corpora with `add_source`, search and citations; Passage scenes; the first public-domain texts; sharing by link or in public, with counts for owners; saved beats and `find_beats`; the paid plan that covers our model's beats; our hosted agent, which grades answers through the `Grader`'s Decision layer, with `BeatWriter`. The components and the citation checker are built. Done when a second learner enrols in a shared course and gets a saved beat with no model call.
-5. **M4, smarter tutoring.** FSRS-6 and demotion by the server are built (Wave 3). To come: the delayed final, BKT as advisory.
+5. **M4, smarter tutoring.** FSRS-6 is built (Wave 3), and so is the rule for demotion by the server, which isn't connected yet. To come: that connection, the delayed final, BKT as advisory.
 6. **M5, extras.** The code morph, narration and the terminal app are Wave 4's; server rendering if worth it. iOS moved out of here and now comes with each component, and the iOS app itself is Wave 4's too.
 
 ### Wave 4
@@ -858,7 +863,7 @@ Seven lanes, each on its own branch from the Wave 4 scaffold, each owning its fi
 | Billing and the hosted stage | `@tutor/billing`, the Hosted plan, our agent on the session page | A learner with no agent of their own takes a session within their budget |
 | Landing, showcase and docs | The public landing page with its lesson, the Studio and Landing routes, the gallery's interaction exhibits, and these docs | A visitor tries the lesson with no account, and the docs match the code |
 
-Left for after Wave 4: the `/device` page the terminal's sign-in needs, a choice of the EU at sign-up (every learner is placed in the global jurisdiction today), the MCP App inline, the delayed final and BKT.
+Left for after Wave 4: the `/device` page and the MCP App inline (both built since), a choice of the EU at sign-up (honoured since Wave 7), the delayed final and BKT.
 
 ## Open decisions
 

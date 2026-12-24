@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { HttpClient } from "effect/http"
-import { ApiClient } from "../src/services/apiClient.ts"
+import { ApiClient } from "@tutor/core/client"
 import { Bookmark, BOOKMARK_HEADER, type BookmarkStorage, layerBookmarkedHttp } from "../src/services/Bookmark.ts"
 import { answersFor, fakeApi } from "./support/api.ts"
 

@@ -11,7 +11,7 @@ import type { CourseId, DiagramId, LearnerId, SessionHandle } from "@tutor/domai
 import { BeatWriter } from "./beatWriter.ts"
 import { AgentSettings } from "./clientMap.ts"
 import type { BudgetExhausted, NotEntitled } from "./errors.ts"
-import type { AgentStreamEvent } from "./events.ts"
+import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { ByoKeys, ModelAccess } from "./modelAccess.ts"
 import { systemPrompt, trimThread } from "./prompt.ts"
 import { CurrentExchange } from "./recordAnswer.ts"

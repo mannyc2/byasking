@@ -1,6 +1,7 @@
 /** Bringing a text into a course. The learner names it, and the tutor says which edition it would use. */
 import type {
   Choice,
+  IconName,
   MeterOptions,
   NoticeAction,
   PressableOptions,
@@ -55,9 +56,9 @@ export interface AddSourceOptions<M> {
 }
 
 export const inputChoices: ReadonlyArray<Choice<SourceInput>> = [
-  { value: "search", label: "Search" },
-  { value: "url", label: "Address" },
-  { value: "upload", label: "File" }
+  { value: "search", label: "Search", icon: "search" },
+  { value: "url", label: "Address", icon: "globe" },
+  { value: "upload", label: "File", icon: "note" }
 ]
 
 /** The largest file the tutor takes, which both surfaces say before one is picked. */
@@ -119,8 +120,20 @@ export const ingestMeter = (title: string, progress: number): MeterOptions => ({
   words: `${Math.round(progress * 100)}% done`
 })
 
+/** What the tutor found is headed by its title, or by that it was found. */
+export const guessTitle = ({ title }: Pick<AddSourceOptions<unknown>, "title">): string => title ?? "Found it"
+
+export const addingTitle = ({ title }: Pick<AddSourceOptions<unknown>, "title">): string =>
+  `Adding ${title ?? "the text"}`
+
+export const guessActions = <M>({ onAdd, onAgain }: AddSourceOptions<M>): ReadonlyArray<PressableOptions<M>> => [
+  { label: "Add it", emphasis: "primary", onPress: onAdd },
+  { label: "Look for another", emphasis: "bare", onPress: onAgain }
+]
+
 /** How it ended, and the one thing to do next. */
 export interface SourceOutcome<M> {
+  readonly icon: IconName
   readonly title: string
   readonly body: string
   readonly action: NoticeAction<M>
@@ -131,10 +144,16 @@ const named = ({ title }: Pick<AddSourceOptions<unknown>, "title">) => title ?? 
 export const sourceOutcome = <M>(o: AddSourceOptions<M>): SourceOutcome<M> | undefined => {
   const done: NoticeAction<M> = { label: "Done", emphasis: "primary", onPress: o.onDone }
   if (AddSourceState.is("Ready")(o.state)) {
-    return { title: `${named(o)} is ready`, body: "The tutor can teach from it and cite it.", action: done }
+    return {
+      icon: "check",
+      title: `${named(o)} is ready`,
+      body: "The tutor can teach from it and cite it.",
+      action: done
+    }
   }
   if (AddSourceState.is("Reused")(o.state)) {
     return {
+      icon: "check",
       title: `${named(o)} is ready`,
       body: "The tutor already had this edition, so there was nothing to wait for.",
       action: done
@@ -142,6 +161,7 @@ export const sourceOutcome = <M>(o: AddSourceOptions<M>): SourceOutcome<M> | und
   }
   return AddSourceState.is("Failed")(o.state)
     ? {
+        icon: "notice",
         title: `${named(o)} wasn't added`,
         body: o.state.reason,
         action: { label: "Try again", onPress: o.onRetry }

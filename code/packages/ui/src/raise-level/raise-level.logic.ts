@@ -34,13 +34,13 @@ export const raiseButton = <M>(o: RaiseLevelOptions<M>): PressableOptions<M> | u
   switch (o.state._tag) {
     case "Idle":
     case "Refused":
-      return o.level >= TOP ? undefined : { label: RAISE_LABEL, onPress: o.onRequest }
+      return o.level >= TOP ? undefined : { label: RAISE_LABEL, icon: "rise", onPress: o.onRequest }
     case "Requesting":
       return { label: "Asking the tutor", disabled: true }
     case "Raised":
       return undefined
     case "Stale":
-      return { label: "Load it again", onPress: o.onReload }
+      return { label: "Load it again", icon: "replay", onPress: o.onReload }
   }
 }
 

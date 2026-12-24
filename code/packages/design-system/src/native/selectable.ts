@@ -1,10 +1,10 @@
 /** Picking a stretch of a text on iOS, a press at a time. */
 import type { Native } from "@effect/ui-native"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { pressHint, pressSpan, type SelectableOptions, selectedEdges, selectedWords } from "../options/selectable.ts"
 import { layout, radius, space } from "../tokens.ts"
 import { Announce } from "./scroll.ts"
-import { color, pressedStyle } from "./theme.ts"
+import { press } from "./press.ts"
+import { color } from "./theme.ts"
 
 const EDGE = 2
 
@@ -49,17 +49,13 @@ export const Selectable = <M>(
     .children(
       o.refs.map((ref) => {
         const edges = selectedEdges(o.selected, ref, o.refs)
-        return KitPressable(h, {
+        return press(h, {
           onPress: o.onSelect(pressSpan(o.selected, ref, o.refs)),
-          props: { disabled, pressedStyle }
+          hint: disabled ? undefined : pressHint(o.selected, ref, o.refs),
+          state: { selected: edges !== undefined },
+          disabled
         })
           .key(ref)
-          .props({
-            role: "button",
-            accessible: true,
-            accessibilityHint: disabled ? undefined : pressHint(o.selected, ref, o.refs),
-            accessibilityState: { selected: edges !== undefined, disabled }
-          })
           .style(unitLook(edges))
           .children(draw(ref))
       }),

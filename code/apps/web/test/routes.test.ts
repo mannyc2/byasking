@@ -22,13 +22,13 @@ describe("routes", () => {
     })
     expect(parsed("/settings")).toMatchObject({ _tag: "Settings", search: { tab: "profile" } })
     expect(parsed("/welcome")._tag).toBe("Landing")
-    expect(parsed("/studio")._tag).toBe("Studio")
+    // The studio's own list of courses is gone, and its address opens the one list there is.
+    expect(parsed("/studio")).toMatchObject({ _tag: "Courses", search: {} })
     expect(parsed("/studio/plato-meno")).toMatchObject({ _tag: "StudioCourse", params: { courseId: "plato-meno" } })
   })
 
   it("gives the front door and the studio their own addresses, apart from the courses'", () => {
     expect(AppRoute.Landing.href()).toBe("/welcome")
-    expect(AppRoute.Studio.href()).toBe("/studio")
     expect(AppRoute.StudioCourse.href({ params: { courseId: CourseId.make("plato-meno") } })).toBe("/studio/plato-meno")
     expect(signInHref(AppRoute.Landing.href())).toBe("/sign-in?return_to=%2Fwelcome")
     // Only the EU is asked for by name.
@@ -55,6 +55,14 @@ describe("routes", () => {
     expect(AppRoute.History.href({ search: { kind: "all", course: undefined } })).toBe("/history")
   })
 
+  it("opens the right settings tab from a link to one that was renamed or joined to another", () => {
+    const opened = (tab: string) => AppRoute.print(parsed(`/settings?tab=${tab}`))
+    expect(opened("nudges")).toBe("/settings?tab=notifications")
+    expect(["agents", "key", "tokens"].map(opened)).toEqual(Array(3).fill("/settings?tab=connections"))
+    expect(["export", "delete"].map(opened)).toEqual(Array(2).fill("/settings?tab=data"))
+    expect(opened("plan")).toBe("/settings?tab=billing")
+  })
+
   it("prints the path it parses", () => {
     for (const url of [
       "/",
@@ -65,12 +73,11 @@ describe("routes", () => {
       "/history",
       "/history?course=logic&kind=wrong",
       "/reader/meno/jowett?ref=82b",
-      "/settings?tab=key",
+      "/settings?tab=connections",
       "/settings?tab=billing",
       "/device",
       "/device?user_code=WDJBMJHT",
       "/welcome",
-      "/studio",
       "/studio/plato-meno"
     ]) {
       expect(AppRoute.print(parsed(url))).toBe(url)

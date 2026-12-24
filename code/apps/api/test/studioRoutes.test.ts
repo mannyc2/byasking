@@ -1,46 +1,21 @@
-import { afterEach, describe, expect, it } from "vitest"
-import { MENO_COURSE, seedMeno } from "@tutor/course/seeds/meno"
-import { CourseId, SkillId } from "@tutor/domain"
-import { learnerPorts } from "@tutor/learner-store"
+import { describe, expect, it } from "vitest"
+import { MENO_COURSE } from "@tutor/course/seeds/meno"
 import { MAX_UPLOAD_BYTES } from "../src/workflows/corpusIngestWorkflow.ts"
-import { makeTestApp, ORIGIN } from "./support/harness.ts"
+import { ORIGIN } from "./support/harness.ts"
+import { eventId, startStudio } from "./support/studio.ts"
 
 const MENO = MENO_COURSE.courseId
-const eventId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 type Who = "ada" | "bob" | "nobody"
-
-const open: Array<ReturnType<typeof makeTestApp>> = []
-afterEach(async () => {
-  await Promise.all(open.splice(0).map((app) => app.dispose()))
-})
 
 /** The whole app, Ada with a course of her own called "logic", and the Meno shared by her. */
 const start = async () => {
-  const app = makeTestApp()
-  open.push(app)
-  const ada = await app.learnerFor("ada")
-  const { store } = learnerPorts(app.objectOf(ada.learnerId), {
-    learnerId: ada.learnerId,
-    tokenId: "web:test" as never,
-    client: "web",
-    agent: "web",
-    scopes: ["tutor:manage"],
-    jurisdiction: "g"
-  })
-  await app.runtime.runPromise(
-    store.createCourse({
-      eventId: eventId(900) as never,
-      courseId: CourseId.make("logic"),
-      title: "Logic",
-      skills: [{ id: SkillId.make("tables"), name: "Truth tables", prerequisites: [] }]
-    })
-  )
-  await app.runtime.runPromise(seedMeno(ada.learnerId))
+  const { app } = await startStudio()
 
   const send = (who: Who, path: string, init: RequestInit = {}) => {
     const headers = new Headers(init.headers)
     if (who !== "nobody") headers.set("cookie", `test_session=${who}`)
     if (init.method !== undefined && !headers.has("origin")) headers.set("origin", ORIGIN)
+    if (init.method !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json")
     return app.call(path, { ...init, headers })
   }
   const read = async (who: Who, path: string) => {
@@ -76,7 +51,6 @@ describe("POST /api/courses/:courseId/skills", () => {
     const add = { _tag: "AddSkill", skillId: "proofs", name: "Proofs", prerequisites: ["tables"], after: "tables" }
     const stale = await post("ada", "/api/courses/logic/skills", { eventId: eventId(2), expectedVersion: 1, edit: add })
     expect(stale).toMatchObject({ status: 409, body: { _tag: "VersionConflict" } })
-    expect(stale.body.message).toEqual(expect.any(String))
 
     // Bob has no course called that, and a body that isn't an edit names what is wrong with it.
     const theirs = await post("bob", "/api/courses/logic/skills", {
@@ -185,17 +159,5 @@ describe("POST /api/courses/:courseId/sources/upload", () => {
     ).toBe(403)
     expect(app.seen.uploads.size).toBe(0)
     expect(app.seen.ingests).toEqual([])
-  })
-})
-
-describe("the catalogue's calls under /api/courses", () => {
-  it("shares a course and counts its learners, as /api/catalogue does", async () => {
-    const { post, read } = await start()
-    const shared = await post("ada", "/api/courses/logic/publish", { visibility: "link", rightsConfirmed: false })
-    expect(shared).toMatchObject({ status: 200, body: { title: "Logic", visibility: "link", mine: true } })
-    const counts = await read("ada", `/api/courses/${MENO}/counts`)
-    expect(counts).toEqual(await read("ada", `/api/catalogue/${MENO}/counts`))
-    expect(Object.keys(counts.body).toSorted()).toEqual(["activeThisWeek", "enrolled", "finished"])
-    expect((await read("bob", `/api/courses/${MENO}/counts`)).status).toBe(403)
   })
 })

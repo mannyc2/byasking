@@ -1,7 +1,7 @@
 /**
- * Where a magic link lands: `byasking://auth/callback?token=…`. It keeps the
- * token and opens the screen sign-in was for, or says the link didn't work
- * and offers another.
+ * Where a mailed link lands: `byasking://auth/callback?code=…`. It trades the
+ * code for a token and opens the screen sign-in was for, or says the link
+ * didn't work and offers another.
  */
 import { Native } from "@effect/ui-native"
 import { MagicLinkLanding } from "@tutor/ui/account/native"
@@ -21,16 +21,16 @@ const resetTo = (route: IosRoute) => SwitchTab.make({ route }).pipe(Command.asNo
 
 export const CallbackScreen = Native.component({
   name: "CallbackScreen",
-  props: Schema.Struct({ token: Schema.optional(Schema.String), returnTo: Schema.optional(Schema.String) }),
+  props: Schema.Struct({ code: Schema.optional(Schema.String), returnTo: Schema.optional(Schema.String) }),
   model: Schema.Literals(["signing-in", "refused"]),
   message: CallbackMessage
 })
   .make({
     init: ($) =>
-      $.props.token === undefined
+      $.props.code === undefined
         ? "refused"
         : $.set("signing-in").run(
-            TakeCallback.make({ token: $.props.token }).pipe(Command.map((ok) => CallbackMessage.Taken({ ok })))
+            TakeCallback.make({ code: $.props.code }).pipe(Command.map((ok) => CallbackMessage.Taken({ ok })))
           ),
     update: {
       Taken: ($, { ok }) => (ok ? $.run(resetTo(returnRoute($.props.returnTo))) : $.set("refused")),

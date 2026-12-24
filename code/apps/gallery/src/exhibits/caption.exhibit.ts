@@ -1,9 +1,8 @@
-import { Stack } from "@tutor/design-system/web"
-import * as Ios from "@tutor/design-system/native"
-import type { CaptionOptions } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
+import type { CaptionOptions } from "@tutor/ui/logic"
 import { Caption } from "@tutor/ui/web"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 import { beatByState } from "./session-stage.beats.ts"
 
 const { ask, says } = beatByState("beat-5")
@@ -14,26 +13,23 @@ const captions: Record<string, ReadonlyArray<CaptionOptions>> = {
   earlier: [{ says, voice: "earlier" }]
 }
 
-const captionsIn = (state: string) => captions[state] ?? [{ says }]
-
 export const captionExhibit = defineExhibit({
   id: "caption",
   title: "Caption",
   group: "Session",
-  kind: "component",
   summary: "What the tutor says, under the picture it describes. Words that stand for something on the stage match it.",
   code: ['Caption(h, { says: ["It rests on ", { text: "the first premise", signal: { link: "link1" } }], revealed })'],
-  variants: [],
-  states: [
-    { id: "said", label: "Said", description: "All of it is out." },
-    { id: "revealing", label: "Arriving", description: "The space is kept, so nothing moves as the words come." },
-    { id: "ask", label: "Asking", description: "The question the tutor waits on is heavier." },
-    { id: "earlier", label: "Earlier", description: "From a beat that's being shown again." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    said: ["Said", "All of it is out."],
+    revealing: ["Arriving", "The space is kept, so nothing moves as the words come."],
+    ask: ["Asking", "The question the tutor waits on is heavier."],
+    earlier: ["Earlier", "From a beat that's being shown again."]
+  },
   defaultViewport: "tablet",
-  renderWeb: (h, ctx) =>
-    Stack(h, { gap: 2 }).children(captionsIn(ctx.state).map((o, i) => Caption(h, o).key(`caption-${i}`))),
-  renderNative: (h, ctx) =>
-    Ios.Stack(h, { gap: 2 }).children(captionsIn(ctx.state).map((o, i) => IosUi.Caption(h, o).key(`caption-${i}`)))
+  ...composed(({ draw, Stack }, { state }) => {
+    const shown = captions[state] ?? [{ says }]
+    return Stack({ gap: 2 }).children(
+      shown.map((options, i) => draw(Caption<Sync>, IosUi.Caption, options).key(`caption-${i}`))
+    )
+  })
 })

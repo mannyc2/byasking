@@ -2,14 +2,16 @@
 import type { Native } from "@effect/ui-native"
 import { RefreshControl, SafeArea } from "@effect/ui-native/kit"
 import type { CourseView } from "@tutor/core/views"
-import { Pressable, Row, Skeleton, Span, Stack, Text } from "@tutor/design-system/native"
+import { Notice, Pressable, Row, Skeleton, Span, Stack, Text } from "@tutor/design-system/native"
 import { color, kitHelper } from "@tutor/design-system/native/theme"
 import { layout, space } from "@tutor/design-system/tokens"
 import type { LoadFailure, PageHeaderOptions } from "@tutor/ui/logic"
 import { ErrorState, PageHeader } from "@tutor/ui/native"
-import { Cause } from "effect"
+import { failedCall } from "@tutor/client/failures"
+import type { Cause } from "effect"
 import { IosRoute } from "../routes.ts"
-import { ApiFailed } from "../services/api.ts"
+import { inWords } from "@tutor/client/skill"
+import { cannotManage } from "@tutor/client/api"
 
 /** What a screen's frame shows above its content, and what it does on a pull. */
 export interface ScreenOptions<M> {
@@ -59,11 +61,8 @@ export const Screen =
         )
       )
 
-/** The status of the call that failed, or 0 when no answer came back. */
-export const statusOf = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause)
-  return error instanceof ApiFailed ? error.status : 0
-}
+/** What a learner who pasted a token does to get the rest. */
+export const SIGN_IN_WITH_CODE = "Sign out in Settings, then sign in with a code."
 
 /** How a failed load reads: offline, not there, or failed. */
 export const failureOf = (status: number): LoadFailure =>
@@ -81,10 +80,15 @@ export interface FailureOptions<M> {
 
 /**
  * What went wrong, and what to do about it. A 401 never shows here: the HTTP
- * client signs the app out, and the app opens sign-in.
+ * client signs the app out, and the app opens sign-in. What a pasted token
+ * can't read says so, since trying again finds the same.
  */
 export const Failure = <M>(h: Native.Tags<M>, { away, cause, onRetry, retrying = false, what }: FailureOptions<M>) => {
-  const kind = failureOf(statusOf(cause))
+  const failed = failedCall(cause)
+  if (cannotManage(failed)) {
+    return Notice(h, { text: `This phone's token can't read ${what}.`, detail: SIGN_IN_WITH_CODE })
+  }
+  const kind = failureOf(failed.status)
   return ErrorState(h, {
     cause: kind,
     what,
@@ -99,9 +103,6 @@ export const Loading = <M>(h: Native.Tags<M>, what: string, lines = 3) =>
   Stack(h, { gap: 3 })
     .props({ accessible: true, accessibilityLabel: what, accessibilityState: { busy: true } })
     .children(Text(h, { tone: "muted" }).children(what), Skeleton(h, { lines }))
-
-/** A misconception's code as people read it: `confuses_area_with_side` becomes "Confuses area with side". */
-export const inWords = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ")
 
 /** A course's skills in prerequisite order, each with how far the learner has got. */
 export const SkillList = <M>(h: Native.Tags<M>, skills: CourseView["skills"]) =>

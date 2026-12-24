@@ -2,7 +2,7 @@ import { type AddSourceOptions, AddSourceState, SourceInput } from "@tutor/ui/co
 import * as IosCorpus from "@tutor/ui/corpus/native"
 import { AddSource } from "@tutor/ui/corpus/web"
 import { Schema } from "effect"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
 const isInput = Schema.is(SourceInput)
 
@@ -11,7 +11,7 @@ const editions = [
   { value: "lamb", words: "the Perseus Greek text with Lamb's translation" }
 ]
 
-const states = {
+const states: Readonly<Record<string, AddSourceState>> = {
   idle: AddSourceState.Idle(),
   searching: AddSourceState.Searching(),
   guessed: AddSourceState.Guessed(),
@@ -20,31 +20,27 @@ const states = {
   ready: AddSourceState.Ready(),
   failed: AddSourceState.Failed({ reason: "The page answered, but there was no text on it." })
 }
-const isState = (state: string): state is keyof typeof states => state in states
-
-const add = <M>(ctx: RenderContext<M>): AddSourceOptions<M> => {
-  const input = variantValue(ctx.variants, "input", "search")
-  const to = (state: string) => ctx.onSync({ state })
-  const changed = (variant: Record<string, string>) => ctx.onSync({ variants: { ...ctx.variants, ...variant } })
+const add = (ctx: Ctx): AddSourceOptions<Sync> => {
+  const input = ctx.variants["input"] ?? "search"
   return {
-    key: `add:${ctx.instance}`,
-    state: isState(ctx.state) ? states[ctx.state] : states.idle,
+    key: ctx.key("add"),
+    state: states[ctx.state] ?? AddSourceState.Idle(),
     input: isInput(input) ? input : "search",
     value: input === "url" ? "https://www.perseus.tufts.edu/meno" : "Plato's Meno",
     title: "Meno",
     guess: {
       lead: "I'll add",
-      value: variantValue(ctx.variants, "edition", "jowett"),
+      value: ctx.variants["edition"] ?? "jowett",
       readings: editions,
-      onChange: (edition) => changed({ edition })
+      onChange: (edition) => ctx.pick("edition", edition)
     },
-    onInput: (picked) => changed({ input: picked }),
-    onUpdate: () => to("idle"),
-    onFind: to("guessed"),
-    onAdd: to("ingesting"),
-    onAgain: to("idle"),
-    onRetry: to("ingesting"),
-    onDone: to("idle")
+    onInput: (picked) => ctx.pick("input", picked),
+    onUpdate: () => ctx.to("idle"),
+    onFind: ctx.to("guessed"),
+    onAdd: ctx.to("ingesting"),
+    onAgain: ctx.to("idle"),
+    onRetry: ctx.to("ingesting"),
+    onDone: ctx.to("idle")
   }
 }
 
@@ -52,46 +48,28 @@ export const addSourceExhibit = defineExhibit({
   id: "add-source",
   title: "AddSource",
   group: "Components",
-  kind: "component",
   summary: "The learner names a text. The tutor says which edition it would add, and the learner can change that.",
   code: ["AddSource(h, { key, state, input, value, title, guess, onInput, onUpdate, onFind, onAdd, onAgain, ... })"],
   variants: [
-    {
-      key: "input",
-      label: "From",
-      defaultValue: "search",
-      options: [
-        { value: "search", label: "A search" },
-        { value: "url", label: "An address" },
-        { value: "upload", label: "A file" }
-      ]
-    },
-    {
-      key: "edition",
-      label: "Edition",
-      defaultValue: "jowett",
-      options: [
-        { value: "jowett", label: "Jowett" },
-        { value: "lamb", label: "Lamb" }
-      ]
-    }
+    axis("input", "From", { search: "A search", url: "An address", upload: "A file" }),
+    axis("edition", "Edition", { jowett: "Jowett", lamb: "Lamb" })
   ],
-  states: [
-    { id: "idle", label: "Idle", description: "A field, or a place for a file." },
-    { id: "searching", label: "Searching", description: "The field waits with its words in it." },
-    { id: "guessed", label: "Guessed", description: "One edition, stated, with Change beside it." },
-    { id: "ingesting", label: "Adding", description: "How far it is, and what's left." },
-    { id: "reused", label: "Already here", description: "Another course had it, so there's no wait." },
-    { id: "ready", label: "Ready", description: "The tutor can cite it." },
-    { id: "failed", label: "Failed", description: "Why, and a way to try again." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  states: {
+    idle: ["Idle", "A field, or a place for a file."],
+    searching: ["Searching", "The field waits with its words in it."],
+    guessed: ["Guessed", "One edition, stated, with Change beside it."],
+    ingesting: ["Adding", "How far it is, and what's left."],
+    reused: ["Already here", "Another course had it, so there's no wait."],
+    ready: ["Ready", "The tutor can cite it."],
+    failed: ["Failed", "Why, and a way to try again."]
+  },
+  mcp: false,
   defaultViewport: "phone",
   renderWeb: (h, ctx) =>
     AddSource(h, {
       ...add(ctx),
-      onFile: () => ctx.onSync({ state: "ingesting" }),
-      onReject: () => ctx.onSync({ state: "idle" })
+      onFile: () => ctx.to("ingesting"),
+      onReject: () => ctx.to("idle")
     }),
-  renderNative: (h, ctx) => IosCorpus.AddSource(h, { ...add(ctx), onChooseFile: ctx.onSync({ state: "ingesting" }) })
+  renderNative: (h, ctx) => IosCorpus.AddSource(h, { ...add(ctx), onChooseFile: ctx.to("ingesting") })
 })

@@ -1,7 +1,7 @@
 import * as Ios from "@tutor/design-system/native"
 import type { BarPlotOptions, LinePlotOptions } from "@tutor/design-system/options"
 import { BarPlot, LinePlot, Stack, Text } from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
+import { type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
 const TARGET = 0.9
 /** How likely recall is, `days` after a review that set a stability of `stability` days. */
@@ -40,7 +40,7 @@ const linePlot = (overdue: boolean): LinePlotOptions => {
 const counts = [6, 2, 0, 5, 9, 3, 1, 4, 4, 2, 7, 0, 3, 2]
 const days = ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
 
-const barPlot = <M>(ctx: RenderContext<M>): BarPlotOptions<M> => ({
+const barPlot = (ctx: Ctx): BarPlotOptions<Sync> => ({
   label: "Reviews due in the next two weeks",
   height: 96,
   bars: counts.map((value, i) => {
@@ -54,7 +54,7 @@ const barPlot = <M>(ctx: RenderContext<M>): BarPlotOptions<M> => ({
     }
   }),
   picked: ctx.state === "picked" ? "day-4" : null,
-  onPick: () => ctx.onSync({ state: ctx.state === "picked" ? "recall" : "picked" })
+  onPick: () => ctx.to(ctx.state === "picked" ? "recall" : "picked")
 })
 
 const sentence = (overdue: boolean) =>
@@ -66,19 +66,16 @@ export const plotExhibit = defineExhibit({
   id: "plot",
   title: "Charts",
   group: "Primitives",
-  kind: "primitive",
   summary: "LinePlot and BarPlot. A sentence says what a chart shows; the chart is there for the shape.",
   code: [
     'LinePlot(h, { label, x, y, points, target: { at: 0.9, label: "90% target" }, now: { at, label: "Now" } })',
     "BarPlot(h, { label, bars, picked, onPick })"
   ],
-  variants: [],
-  states: [
-    { id: "recall", label: "On track", description: "The ring is the next review, where the line meets the target." },
-    { id: "overdue", label: "Below target", description: "The dot takes the highlighter, the only colour here." },
-    { id: "picked", label: "A day picked", description: "The page says more about that day." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    recall: ["On track", "The ring is the next review, where the line meets the target."],
+    overdue: ["Below target", "The dot takes the highlighter, the only colour here."],
+    picked: ["A day picked", "The page says more about that day."]
+  },
   defaultViewport: "phone",
   renderWeb: (h, ctx) => {
     const overdue = ctx.state === "overdue"

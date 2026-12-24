@@ -1,7 +1,7 @@
 import * as Ios from "@tutor/design-system/native"
 import type { Signal, TokenKind } from "@tutor/design-system/options"
 import { Code, CodeLine, Pressable, Row, Stack, Token } from "@tutor/design-system/web"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit } from "../core/define.ts"
 
 const codeLines: ReadonlyArray<ReadonlyArray<readonly [TokenKind, string]>> = [
   [
@@ -50,20 +50,17 @@ export const codeWalkExhibit = defineExhibit({
   id: "code-walk",
   title: "CodeWalk",
   group: "Primitives",
-  kind: "primitive",
   summary:
     "Monochrome syntax by default so link hues and conflict strikes stand out cleanly on highlighted code lines.",
   code: [
     'Code(h, "Counting what is due").children(lines.map((l, i) => CodeLine(h, { number: i + 1, signal: signals[i] })...))'
   ],
-  variants: [],
-  states: [
-    { id: "none", label: "Unfocused", description: "All lines at full contrast with monochrome syntax." },
-    { id: "line-2", label: "First link", description: "Line two highlighted with link1 while other lines dim." },
-    { id: "pair", label: "Two links", description: "Lines two and three tied to link1 and link2." },
-    { id: "conflict", label: "Conflict line", description: "Line four struck through with conflict state." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  states: {
+    none: ["Unfocused", "All lines at full contrast with monochrome syntax."],
+    "line-2": ["First link", "Line two highlighted with link1 while other lines dim."],
+    pair: ["Two links", "Lines two and three tied to link1 and link2."],
+    conflict: ["Conflict line", "Line four struck through with conflict state."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const signals = codeSignalsFor(ctx.state)
@@ -83,7 +80,7 @@ export const codeWalkExhibit = defineExhibit({
           label: "Next highlight",
           emphasis: "plain",
           size: "small",
-          onPress: ctx.onSync({ state: nextState })
+          onPress: ctx.to(nextState)
         })
       )
     )

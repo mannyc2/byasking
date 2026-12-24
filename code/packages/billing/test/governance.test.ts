@@ -7,6 +7,7 @@ import { byoKey, type ModelCall, noByoKey, SpendGovernance } from "../src/govern
 import { costOf, isPriced } from "../src/pricing.ts"
 import { periodAt } from "../src/schema.ts"
 import { ada, bob, governed, NOON, subscribe, subscription } from "./support/world.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const HAIKU = "claude-haiku-5-5"
 /** One Haiku call of 1,000 tokens in and 200 out: 10,000 and 10,000 micro-cents. */
@@ -26,6 +27,8 @@ const atNoon = TestClock.setTime(NOON * 1000)
 const monthKey = Effect.map(DateTime.now, (now) => periodAt(now).monthKey)
 const ledger = Effect.flatMap(monthKey, (month) => BillingRepo.use((repo) => repo.monthUsage(ada, month)))
 const onPro = Effect.andThen(atNoon, subscribe(subscription("active")))
+
+const test = testOver(governed(CALL))
 
 describe("costOf", () => {
   it("prices a call to the micro-cent from Anthropic's list prices", () => {
@@ -86,27 +89,23 @@ describe("SpendGovernance on the paid plan", () => {
     }).pipe(Effect.provide(governed(10 * CALL)))
   )
 
-  it.effect("rounds the share down, so 99.9% is never shown as spent", () =>
-    Effect.gen(function* () {
-      yield* onPro
-      expect(yield* record({ tokens: { input: 1999, output: 0 } })).toMatchObject({ percentUsed: 99, exhausted: false })
-      expect(yield* authorize()).toBe("platform")
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("rounds the share down, so 99.9% is never shown as spent", function* () {
+    yield* onPro
+    expect(yield* record({ tokens: { input: 1999, output: 0 } })).toMatchObject({ percentUsed: 99, exhausted: false })
+    expect(yield* authorize()).toBe("platform")
+  })
 
-  it.effect("starts over with the month, and keeps each learner's budget apart", () =>
-    Effect.gen(function* () {
-      yield* onPro
-      yield* subscribe(subscription("active", { learnerId: bob, customerId: "cus_bob", subscriptionId: "sub_bob" }))
-      yield* record()
-      expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "BudgetExhausted" })
-      expect(yield* authorize(noByoKey, bob)).toBe("platform")
-      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-31T23:59:59Z")))
-      expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "BudgetExhausted" })
-      yield* TestClock.adjust("1 seconds")
-      expect(yield* authorize()).toBe("platform")
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("starts over with the month, and keeps each learner's budget apart", function* () {
+    yield* onPro
+    yield* subscribe(subscription("active", { learnerId: bob, customerId: "cus_bob", subscriptionId: "sub_bob" }))
+    yield* record()
+    expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "BudgetExhausted" })
+    expect(yield* authorize(noByoKey, bob)).toBe("platform")
+    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-31T23:59:59Z")))
+    expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "BudgetExhausted" })
+    yield* TestClock.adjust("1 seconds")
+    expect(yield* authorize()).toBe("platform")
+  })
 
   it.effect("pays only while the subscription is paid up", () =>
     Effect.gen(function* () {
@@ -150,24 +149,20 @@ describe("SpendGovernance on the paid plan", () => {
 })
 
 describe("SpendGovernance with the learner's own key", () => {
-  it.effect("never touches the platform's budget, and runs even when that is spent", () =>
-    Effect.gen(function* () {
-      yield* onPro
-      yield* record()
-      const spent = yield* ledger
-      expect(yield* authorize(byoKey)).toBe("byo")
-      const after = yield* record({ payer: "byo", model: "claude-opus-5-5", tokens: { input: 90_000, output: 9000 } })
-      expect(after).toMatchObject({ usedMicroCents: CALL, byoActive: true })
-      expect(yield* ledger).toEqual(spent)
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("never touches the platform's budget, and runs even when that is spent", function* () {
+    yield* onPro
+    yield* record()
+    const spent = yield* ledger
+    expect(yield* authorize(byoKey)).toBe("byo")
+    const after = yield* record({ payer: "byo", model: "claude-opus-5-5", tokens: { input: 90_000, output: 9000 } })
+    expect(after).toMatchObject({ usedMicroCents: CALL, byoActive: true })
+    expect(yield* ledger).toEqual(spent)
+  })
 
-  it.effect("needs no plan", () =>
-    Effect.gen(function* () {
-      yield* atNoon
-      expect(yield* authorize(byoKey, bob)).toBe("byo")
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("needs no plan", function* () {
+    yield* atNoon
+    expect(yield* authorize(byoKey, bob)).toBe("byo")
+  })
 
   it.effect("a refused key stops the call, and a paid plan with budget left never stands in for it", () =>
     Effect.gen(function* () {
@@ -185,37 +180,33 @@ describe("SpendGovernance with the learner's own key", () => {
 })
 
 describe("the plan a learner sees", () => {
-  it.effect("is free until they subscribe, and shows no Stripe id", () =>
-    Effect.gen(function* () {
-      yield* atNoon
-      const plan = SpendGovernance.use((governance) => governance.plan(ada, noByoKey))
-      expect(yield* plan).toMatchObject({
-        plan: "free",
-        status: null,
-        manageable: false,
-        spend: { capMicroCents: 0, percentUsed: 0, warningAt80: false, exhausted: false }
-      })
-      yield* subscribe(subscription("active", { cancelAtPeriodEnd: true }))
-      const pro = yield* plan
-      expect(pro).toMatchObject({ plan: "pro", status: "active", cancelAtPeriodEnd: true, manageable: true })
-      expect(JSON.stringify(pro)).not.toMatch(/cus_|sub_/u)
-      yield* subscribe(subscription("past_due"))
-      expect(yield* plan).toMatchObject({ plan: "pro", status: "past_due", spend: { capMicroCents: 0 } })
-      yield* subscribe(subscription("canceled"))
-      expect(yield* plan).toMatchObject({ plan: "free", status: "canceled", manageable: true })
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("is free until they subscribe, and shows no Stripe id", function* () {
+    yield* atNoon
+    const plan = SpendGovernance.use((governance) => governance.plan(ada, noByoKey))
+    expect(yield* plan).toMatchObject({
+      plan: "free",
+      status: null,
+      manageable: false,
+      spend: { capMicroCents: 0, percentUsed: 0, warningAt80: false, exhausted: false }
+    })
+    yield* subscribe(subscription("active", { cancelAtPeriodEnd: true }))
+    const pro = yield* plan
+    expect(pro).toMatchObject({ plan: "pro", status: "active", cancelAtPeriodEnd: true, manageable: true })
+    expect(JSON.stringify(pro)).not.toMatch(/cus_|sub_/u)
+    yield* subscribe(subscription("past_due"))
+    expect(yield* plan).toMatchObject({ plan: "pro", status: "past_due", spend: { capMicroCents: 0 } })
+    yield* subscribe(subscription("canceled"))
+    expect(yield* plan).toMatchObject({ plan: "free", status: "canceled", manageable: true })
+  })
 
-  it.effect("is gone once the account is, and an old event can't bring it back", () =>
-    Effect.gen(function* () {
-      yield* onPro
-      yield* record()
-      const repo = yield* BillingRepo
-      yield* repo.forget(ada)
-      expect(yield* repo.subscriptionOf(ada)).toEqual(Option.none())
-      expect(yield* repo.monthSpend(ada, yield* monthKey)).toBe(0)
-      expect(yield* subscribe(subscription("active"))).toBe(false)
-      expect(yield* repo.subscriptionOf(ada)).toEqual(Option.none())
-    }).pipe(Effect.provide(governed(CALL)))
-  )
+  test("is gone once the account is, and an old event can't bring it back", function* () {
+    yield* onPro
+    yield* record()
+    const repo = yield* BillingRepo
+    yield* repo.forget(ada)
+    expect(yield* repo.subscriptionOf(ada)).toEqual(Option.none())
+    expect(yield* repo.monthSpend(ada, yield* monthKey)).toBe(0)
+    expect(yield* subscribe(subscription("active"))).toBe(false)
+    expect(yield* repo.subscriptionOf(ada)).toEqual(Option.none())
+  })
 })

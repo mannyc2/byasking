@@ -1,57 +1,48 @@
 import * as Ios from "@tutor/design-system/native"
-import type { ChoiceGroupOptions } from "@tutor/design-system/options"
 import { ChoiceGroup } from "@tutor/design-system/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 
-const values = ["private", "link", "public"] as const
-type Visibility = (typeof values)[number]
+type Visibility = "private" | "link" | "public"
 
-const group = <M>(ctx: RenderContext<M>): ChoiceGroupOptions<M, Visibility> => ({
-  key: `visibility:${ctx.instance}`,
-  label: "Who can see this course",
-  value: values.find((value) => value === ctx.state) ?? null,
-  layout: variantValue(ctx.variants, "layout", "list") === "segmented" ? "segmented" : "list",
-  choices: [
-    { value: "private", label: "Private", detail: "Only you" },
-    { value: "link", label: "Link only", detail: "Anyone with the link can learn from it. It isn't listed." },
-    { value: "public", label: "Public", detail: "Listed in Browse after review" }
-  ],
-  ...(ctx.state === "unanswered" ? { error: "Pick who can see it first." } : {}),
-  disabled: ctx.state === "disabled",
-  onPick: (state) => ctx.onSync({ state })
-})
+const choices = [
+  { value: "private", label: "Private", detail: "Only you", icon: "lock" },
+  {
+    value: "link",
+    label: "Link only",
+    detail: "Anyone with the link can learn from it. It isn't listed.",
+    icon: "link"
+  },
+  { value: "public", label: "Public", detail: "Listed in Browse after review", icon: "globe" }
+] as const
 
 export const choiceExhibit = defineExhibit({
   id: "choice-group",
   title: "ChoiceGroup",
   group: "Fields",
-  kind: "primitive",
-  summary: "One of a few, all in view, each with what picking it means. The picked one has the 2 px ink ring.",
+  summary:
+    "One of a few, all in view, each with what picking it means. The picked one has the 2 px ink ring, and in a segmented row it's filled with ink.",
   code: ['ChoiceGroup(h, { key, label: "Who can see this course", value, choices, onPick })'],
   variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "list",
-      options: [
-        { value: "list", label: "List" },
-        { value: "segmented", label: "Segmented" }
-      ]
-    }
+    axis("layout", "Layout", { list: "List", grid: "Grid", segmented: "Segmented" }),
+    axis("icons", "Icons", { without: "Words alone", with: "Each with its icon" })
   ],
-  states: [
-    { id: "private", label: "Private", description: "Arrow keys move and pick on the web." },
-    { id: "link", label: "Link only", description: "A longer detail wraps and the rows keep their edges." },
-    { id: "public", label: "Public", description: "No colour says this one matters more." },
-    {
-      id: "unanswered",
-      label: "Not picked",
-      description: "Nothing is picked for the learner, and the error says what to do."
-    },
-    { id: "disabled", label: "Disabled", description: "Drawn at 45 percent." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    private: ["Private", "Arrow keys move and pick on the web."],
+    link: ["Link only", "A longer detail wraps and the rows keep their edges."],
+    public: ["Public", "No colour says this one matters more."],
+    unanswered: ["Not picked", "Nothing is picked for the learner, and the error says what to do."],
+    disabled: ["Disabled", "Drawn at 45 percent."]
+  },
   defaultViewport: "phone",
-  renderWeb: (h, ctx) => ChoiceGroup(h, group(ctx)),
-  renderNative: (h, ctx) => Ios.ChoiceGroup(h, group(ctx))
+  ...drawn(ChoiceGroup<Sync, Visibility>, Ios.ChoiceGroup, (ctx) => ({
+    key: ctx.key("visibility"),
+    label: "Who can see this course",
+    value: ctx.stateIn(["private", "link", "public"]) ?? null,
+    layout: ctx.option("layout", ["list", "grid", "segmented"]),
+    choices: choices.map(({ icon, ...choice }) => (ctx.variants["icons"] === "with" ? { ...choice, icon } : choice)),
+    ...(ctx.state === "unanswered" ? { error: "Pick who can see it first." } : {}),
+    disabled: ctx.state === "disabled",
+    onPick: ctx.to
+  }))
 })

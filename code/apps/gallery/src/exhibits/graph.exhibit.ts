@@ -1,7 +1,8 @@
 import * as Ios from "@tutor/design-system/native"
 import type { GraphOptions, Signal } from "@tutor/design-system/options"
 import { Graph, Node, Scene, SceneBody } from "@tutor/design-system/web"
-import { defineExhibit } from "../core/exhibit.ts"
+import { defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 
 const words: Record<string, string> = {
   know: "You know it, or you don't",
@@ -56,23 +57,19 @@ export const graphExhibit = defineExhibit({
   id: "graph",
   title: "Graph",
   group: "Primitives",
-  kind: "primitive",
   summary: "Things and what they lead to, top to bottom. It places the nodes; you say what each one looks like.",
   code: ["Graph(h, { label, nodes, edges: [{ from, to, words }] }, (id) => Node(h, { label: wordsFor(id) }))"],
-  variants: [],
-  states: [
-    { id: "plain", label: "As stated", description: "One arrowhead, however many lines arrive." },
-    { id: "named", label: "The caption names one", description: "That line and its premise take the caption's hue." },
-    { id: "against", label: "An objection", description: "A strike across the line, and the learner's idea in dashes." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    plain: ["As stated", "One arrowhead, however many lines arrive."],
+    named: ["The caption names one", "That line and its premise take the caption's hue."],
+    against: ["An objection", "A strike across the line, and the learner's idea in dashes."]
+  },
   defaultViewport: "phone",
-  renderWeb: (h, { state }) =>
-    Scene(h, { label: "Meno's paradox", size: "compact" }).children(
-      SceneBody(h).children(Graph(h, shown(state), (id) => Node(h, nodeOptions(id, state))))
-    ),
-  renderNative: (h, { state }) =>
-    Ios.Scene(h, { label: "Meno's paradox", size: "compact" }).children(
-      Ios.SceneBody(h).children(Ios.Graph(h, shown(state), (id) => Ios.Node(h, nodeOptions(id, state))))
+  ...composed(({ draw }, { state }) =>
+    draw(Scene<Sync>, Ios.Scene, { label: "Meno's paradox", size: "compact" }).children(
+      draw(SceneBody<Sync>, Ios.SceneBody).children(
+        draw(Graph<Sync>, Ios.Graph, shown(state), (id) => draw(Node<Sync>, Ios.Node, nodeOptions(id, state)))
+      )
     )
+  )
 })

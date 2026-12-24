@@ -1,19 +1,20 @@
 import "@tutor/ui/dashboard.css"
 import * as Ios from "@tutor/design-system/native"
-import { Heading, Stack, Text } from "@tutor/design-system/web"
+import { Heading } from "@tutor/design-system/web"
 import type { AccountMenuOptions, AppShellOptions, LiveStatusOptions, ShellLayout } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { AccountMenu, AppShell, LiveStatus } from "@tutor/ui/dashboard/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
-import { navItems } from "./cont-dashboard-samples.exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
+import { navItems } from "./cont-dashboard-samples.ts"
 
 /** A wide window has the nav down the side, and a phone has a tab bar. A session hides both. */
-const layoutOf = <M>(ctx: RenderContext<M>): ShellLayout => {
-  if (variantValue(ctx.variants, "frame", "nav") === "session") return "session"
+const layoutOf = (ctx: Ctx): ShellLayout => {
+  if (ctx.variants["frame"] === "session") return "session"
   return ctx.surface === "web-desktop" ? "web" : "phone"
 }
 
-const shell = <M>(ctx: RenderContext<M>): AppShellOptions<M> => ({
+const shell = (ctx: Ctx): AppShellOptions<Sync> => ({
   layout: layoutOf(ctx),
   state:
     ctx.state === "signed-out"
@@ -21,62 +22,43 @@ const shell = <M>(ctx: RenderContext<M>): AppShellOptions<M> => ({
       : ctx.state === "offline"
         ? { _tag: "Offline" }
         : { _tag: "SignedIn" },
-  nav: { label: "Main", items: navItems("today", 3, () => ctx.onSync({ state: ctx.state })) }
+  nav: { label: "Main", items: navItems("today", 3, () => ctx.to(ctx.state)) }
 })
 
-const account = <M>(ctx: RenderContext<M>): AccountMenuOptions<M> => ({
-  key: `account:${ctx.instance}`,
+const account = (ctx: Ctx): AccountMenuOptions<Sync> => ({
+  key: ctx.key("account"),
   name: "Ada Lovelace",
   email: "ada@example.com",
   open: false,
-  onToggle: () => ctx.onSync({ state: ctx.state }),
-  onPick: () => ctx.onSync({ state: ctx.state })
+  onToggle: () => ctx.to(ctx.state),
+  onPick: () => ctx.to(ctx.state)
 })
 
-const live = <M>(ctx: RenderContext<M>): LiveStatusOptions<M> =>
-  ctx.state === "offline" ? { state: "offline", onRetry: ctx.onSync({ state: "signed-in" }) } : { state: "live" }
-
-const TITLE = "Today"
-const BODY = "3 reviews are due. The oldest is Meno's paradox, from Thursday."
+const live = (ctx: Ctx): LiveStatusOptions<Sync> =>
+  ctx.state === "offline" ? { state: "offline", onRetry: ctx.to("signed-in") } : { state: "live" }
 
 export const appShellExhibit = defineExhibit({
   id: "app-shell",
   title: "AppShell",
   group: "Screens",
-  kind: "screen",
   summary: "What frames every signed-in screen: the nav, the page, who's signed in, and whether it's live.",
   code: ["AppShell(h, { layout, state, nav }, { main, status: LiveStatus(h, live), account: AccountMenu(h, me) })"],
-  variants: [
-    {
-      key: "frame",
-      label: "Frame",
-      defaultValue: "nav",
-      options: [
-        { value: "nav", label: "With the nav" },
-        { value: "session", label: "In a session" }
-      ]
-    }
-  ],
-  states: [
-    { id: "signed-in", label: "Signed in", description: "The nav down the side, or a tab bar at the foot of a phone." },
-    { id: "offline", label: "Offline", description: "The page stays, with a notice, and Try again beside Offline." },
-    { id: "signed-out", label: "Signed out", description: "No nav: there's nowhere to go but in." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  variants: [axis("frame", "Frame", { nav: "With the nav", session: "In a session" })],
+  states: {
+    "signed-in": ["Signed in", "The nav down the side, or a tab bar at the foot of a phone."],
+    offline: ["Offline", "The page stays, with a notice, and Try again beside Offline."],
+    "signed-out": ["Signed out", "No nav: there's nowhere to go but in."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) =>
-    AppShell(h, shell(ctx), {
-      main: Stack(h, { gap: 3 }).children(Heading(h, 1).children(TITLE), Text(h, { tone: "quiet" }).children(BODY)),
-      status: LiveStatus(h, live(ctx)),
-      account: AccountMenu(h, account(ctx))
-    }),
-  renderNative: (h, ctx) =>
-    IosUi.AppShell(h, shell(ctx), {
-      main: Ios.Stack(h, { gap: 3 }).children(
-        Ios.Heading(h, 1).children(TITLE),
-        Ios.Text(h, { tone: "quiet" }).children(BODY)
+  ...composed(({ draw, Stack, Text }, ctx) =>
+    draw(AppShell<Sync>, IosUi.AppShell, shell(ctx), {
+      main: Stack({ gap: 3 }).children(
+        draw(Heading<Sync>, Ios.Heading, 1).children("Today"),
+        Text({ tone: "quiet" }).children("3 reviews are due. The oldest is Meno's paradox, from Thursday.")
       ),
-      status: IosUi.LiveStatus(h, live(ctx)),
-      account: IosUi.AccountMenu(h, account(ctx))
+      status: draw(LiveStatus<Sync>, IosUi.LiveStatus, live(ctx)),
+      account: draw(AccountMenu<Sync>, IosUi.AccountMenu, account(ctx))
     })
+  )
 })

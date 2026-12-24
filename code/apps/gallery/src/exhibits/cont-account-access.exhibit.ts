@@ -1,19 +1,10 @@
-/** Three settings tabs about who else gets in: agents, tokens, and the key the tutor runs on. */
-import type {
-  AccessState,
-  AgentGrant,
-  ConnectedAgentsOptions,
-  TokenRow,
-  TokensOptions,
-  TokensState,
-  TutorKeyOptions,
-  TutorKeyState
-} from "@tutor/ui/account/logic"
+/** What Connections holds: the agents let in, the access tokens, and the key the tutor runs on. */
+import type { AccessState, AgentGrant, TokenRow, TokensState, TutorKeyState } from "@tutor/ui/account/logic"
 import * as IosAccount from "@tutor/ui/account/native"
 import { ConnectedAgents, Tokens, TutorKey } from "@tutor/ui/account/web"
 import { Redacted } from "effect"
-import { defineExhibit, type RenderContext } from "../core/exhibit.ts"
-import { axis, pick, surfaces, to, variantOf } from "./cont-account-shared.exhibit.ts"
+import { axis, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 import { inTime, now } from "./samples.ts"
 
 /** Where the first row stands in each state: it's the one being revoked. */
@@ -35,39 +26,34 @@ const grants = (state: string): ReadonlyArray<AgentGrant> => [
 const confirmingIn = (state: string, key: string): string | null =>
   state === "confirming" || state === "revoking" || state === "failed" ? key : null
 
-const connected = <M>(ctx: RenderContext<M>): ConnectedAgentsOptions<M> => ({
-  key: `agents:${ctx.instance}`,
-  now,
-  grants: ctx.state === "empty" ? [] : grants(ctx.state),
-  confirming: confirmingIn(ctx.state, "claude"),
-  error: ctx.state === "failed" ? "Access wasn't revoked. Try again." : undefined,
-  onRevoke: () => to(ctx, "confirming"),
-  onConfirm: to(ctx, "revoking"),
-  onCancel: to(ctx, "list")
-})
-
 export const contAccountConnectedAgentsExhibit = defineExhibit({
   id: "cont-account-connected-agents",
   title: "ConnectedAgents",
   group: "Components",
-  kind: "component",
   summary:
-    "Each app let in, the host it was checked against, what it can do and when it last did. Revoking asks first.",
+    "Each app let in, the host it was checked against, what it can do and when it was last used. Revoking asks first.",
   code: ["ConnectedAgents(h, { key, now, grants, confirming, error, onRevoke, onConfirm, onCancel })"],
-  variants: [],
-  states: [
-    { id: "list", label: "Listed", description: "Every app, newest use first." },
-    { id: "confirming", label: "Confirming", description: "What the app would lose, before it does." },
-    { id: "revoking", label: "Revoking", description: "The dialog rests while access goes." },
-    { id: "failed", label: "Failed", description: "What went wrong, in the dialog." },
-    { id: "revoked", label: "Revoked", description: "The row says so, and has no button." },
-    { id: "empty", label: "None", description: "No app is let in yet." }
-  ],
-  surfaces,
+  states: {
+    list: ["Listed", "Every app, newest use first."],
+    confirming: ["Confirming", "What the app would lose, before it does."],
+    revoking: ["Revoking", "The dialog rests while access goes."],
+    failed: ["Failed", "What went wrong, in the dialog."],
+    revoked: ["Revoked", "The row says so, and has no button."],
+    empty: ["None", "No app is let in yet."]
+  },
+  mcp: false,
   defaultViewport: "tablet",
   coversPage: true,
-  renderWeb: (h, ctx) => ConnectedAgents(h, connected(ctx)),
-  renderNative: (h, ctx) => IosAccount.ConnectedAgents(h, connected(ctx))
+  ...drawn(ConnectedAgents<Sync>, IosAccount.ConnectedAgents, (ctx) => ({
+    key: ctx.key("agents"),
+    now,
+    grants: ctx.state === "empty" ? [] : grants(ctx.state),
+    confirming: confirmingIn(ctx.state, "claude"),
+    error: ctx.state === "failed" ? "Access wasn't revoked. Try again." : undefined,
+    onRevoke: () => ctx.to("confirming"),
+    onConfirm: ctx.to("revoking"),
+    onCancel: ctx.to("list")
+  }))
 })
 
 const shownOnce: TokensState = { _tag: "ShownOnce", secret: Redacted.make("tutor_9fz2Kq7LmP4xW8rT1vB6nY3h") }
@@ -94,88 +80,102 @@ const tokenRows = (state: string): ReadonlyArray<TokenRow> => [
   }
 ]
 
-const tokens = <M>(ctx: RenderContext<M>): TokensOptions<M> => ({
-  key: `tokens:${ctx.instance}`,
-  now,
-  state: tokenStates[ctx.state] ?? { _tag: "Idle" },
-  name: ctx.state === "idle" ? "" : "Course import",
-  scope: variantOf(ctx, "scope", ["read", "write"], "read"),
-  copied: ctx.state === "copied",
-  tokens: tokenRows(ctx.state),
-  confirming: confirmingIn(ctx.state, "laptop"),
-  onName: (name) => to(ctx, name.trim() === "" ? "idle" : "named"),
-  onScope: (scope) => pick(ctx, "scope", scope),
-  onCreate: to(ctx, "shown"),
-  onCopy: to(ctx, "copied"),
-  onDismiss: to(ctx, "named"),
-  onRevoke: () => to(ctx, "confirming"),
-  onConfirm: to(ctx, "revoked"),
-  onCancel: to(ctx, "named")
-})
+/** On the web the form is a dialog. The phone keeps it over the list, so these two look the same there. */
+const making = ["naming", "named", "creating"]
 
 export const contAccountTokensExhibit = defineExhibit({
   id: "cont-account-tokens",
   title: "Tokens",
   group: "Components",
-  kind: "component",
   summary:
-    "Tokens for scripts: named, able to read or also to change, shown once whole and after that by their last four.",
-  code: ["Tokens(h, { key, now, state, name, scope, copied, tokens, confirming, onCreate, onCopy, onDismiss, ... })"],
-  variants: [
-    axis("scope", "What it can do", [
-      ["read", "Read"],
-      ["write", "Read and change"]
-    ])
-  ],
-  states: [
-    { id: "idle", label: "Unnamed", description: "Making one waits for a name." },
-    { id: "named", label: "Named", description: "Ready to make." },
-    { id: "creating", label: "Making", description: "The form rests." },
-    { id: "shown", label: "Shown once", description: "The whole token, with a copy button, once." },
-    { id: "copied", label: "Copied", description: "The button says so." },
-    { id: "confirming", label: "Confirming", description: "What revoking stops, before it does." },
-    { id: "revoked", label: "Revoked", description: "The row says so, and has no button." }
-  ],
-  surfaces,
+    "Access tokens for scripts, a row each. A dialog makes one and shows it whole, once. After that it's its last four.",
+  code: ["Tokens(h, { key, now, making, state, name, scope, copied, tokens, confirming, onMake, onClose, ... })"],
+  variants: [axis("scope", "What it can do", { read: "Read", write: "Read and change" })],
+  states: {
+    idle: ["Listed", "Every token, and a button that makes one."],
+    naming: ["Unnamed", "Making one waits for a name."],
+    named: ["Named", "Ready to make."],
+    creating: ["Making", "The form rests."],
+    shown: ["Shown once", "The whole token, with a copy button, once."],
+    copied: ["Copied", "The button says so."],
+    confirming: ["Confirming", "What revoking stops, before it does."],
+    revoked: ["Revoked", "The row says so, and has no button."]
+  },
+  variantState: "named",
+  mcp: false,
   defaultViewport: "tablet",
   coversPage: true,
-  renderWeb: (h, ctx) => Tokens(h, tokens(ctx)),
-  renderNative: (h, ctx) => IosAccount.Tokens(h, tokens(ctx))
+  ...drawn(Tokens<Sync>, IosAccount.Tokens, (ctx) => ({
+    key: ctx.key("tokens"),
+    now,
+    making: making.includes(ctx.state),
+    state: tokenStates[ctx.state] ?? { _tag: "Idle" },
+    name: ctx.state === "idle" || ctx.state === "naming" ? "" : "Course import",
+    scope: ctx.option("scope", ["read", "write"]),
+    copied: ctx.state === "copied",
+    tokens: tokenRows(ctx.state),
+    confirming: confirmingIn(ctx.state, "laptop"),
+    onName: (name) => ctx.to(name.trim() === "" ? "naming" : "named"),
+    onScope: (scope) => ctx.pick("scope", scope),
+    onCreate: ctx.to("shown"),
+    onCopy: ctx.to("copied"),
+    onDismiss: ctx.to("idle"),
+    onMake: ctx.to("naming"),
+    onClose: ctx.to("idle"),
+    onRevoke: () => ctx.to("confirming"),
+    onConfirm: ctx.to("revoked"),
+    onCancel: ctx.to("idle")
+  }))
 })
 
 const keyStates: Record<string, TutorKeyState> = {
   saving: { _tag: "Saving" },
   saved: { _tag: "Saved", lastFour: "7f2c" },
+  removing: { _tag: "Saved", lastFour: "7f2c" },
   invalid: { _tag: "Invalid", reason: "Anthropic didn't accept this key. Check it was copied whole." }
 }
 
-const tutorKey = <M>(ctx: RenderContext<M>): TutorKeyOptions<M> => ({
-  key: `tutor-key:${ctx.instance}`,
-  state: keyStates[ctx.state] ?? { _tag: "None" },
-  value: Redacted.make(ctx.state === "none" || ctx.state === "saved" ? "" : "sk-ant-example-typed"),
-  onUpdate: (value) => (Redacted.value(value) === "" ? to(ctx, "none") : to(ctx, "typed")),
-  onSave: to(ctx, "saving"),
-  onReplace: to(ctx, "none"),
-  onRemove: to(ctx, "none")
-})
+const asking: Record<string, "key" | "remove"> = {
+  entering: "key",
+  typed: "key",
+  saving: "key",
+  invalid: "key",
+  removing: "remove"
+}
 
 export const contAccountTutorKeyExhibit = defineExhibit({
   id: "cont-account-tutor-key",
   title: "TutorKey",
   group: "Components",
-  kind: "component",
-  summary: "Your own key for the tutor's model. It's checked when saved, and after that only its last four are shown.",
-  code: ["TutorKey(h, { key, state, value, onUpdate, onSave, onReplace, onRemove })"],
-  variants: [],
-  states: [
-    { id: "none", label: "None", description: "The field, empty, and why you might want one." },
-    { id: "typed", label: "Typed", description: "Hidden as typed, with Save ready." },
-    { id: "saving", label: "Checking", description: "Asks the model once before keeping it." },
-    { id: "saved", label: "Saved", description: "Only the last four, with ways to replace or remove it." },
-    { id: "invalid", label: "Refused", description: "Why the key didn't work, under the field." }
+  summary:
+    "Your own Anthropic key, for sessions the tutor runs itself. A dialog takes it, and after that only its last four are shown.",
+  code: [
+    "TutorKey(h, { key, lastFour, open, state, value, onUpdate, onSave, onReplace, onAskRemove, onRemove, onClose })"
   ],
-  surfaces,
+  states: {
+    none: ["None", "What it's for, and a way to add one."],
+    entering: ["Adding", "The field, empty, and what happens to the key."],
+    typed: ["Typed", "Hidden as typed, with Save ready."],
+    saving: ["Checking", "Asks the model once before keeping it."],
+    saved: ["Saved", "Only the last four, with ways to replace or remove it."],
+    invalid: ["Refused", "Why the key didn't work, under the field."],
+    removing: ["Removing", "What stops with it, before it goes."]
+  },
+  mcp: false,
   defaultViewport: "tablet",
-  renderWeb: (h, ctx) => TutorKey(h, tutorKey(ctx)),
-  renderNative: (h, ctx) => IosAccount.TutorKey(h, tutorKey(ctx))
+  coversPage: true,
+  ...drawn(TutorKey<Sync>, IosAccount.TutorKey, (ctx) => ({
+    key: ctx.key("tutor-key"),
+    state: keyStates[ctx.state] ?? { _tag: "None" },
+    lastFour: ctx.state === "saved" || ctx.state === "removing" ? "7f2c" : null,
+    open: asking[ctx.state] ?? null,
+    removing: false,
+    value: Redacted.make(["typed", "saving", "invalid"].includes(ctx.state) ? "sk-ant-example-typed" : ""),
+    onUpdate: (value) => (Redacted.value(value) === "" ? ctx.to("entering") : ctx.to("typed")),
+    onSave: ctx.to("saving"),
+    onReplace: ctx.to("entering"),
+    onAskRemove: ctx.to("removing"),
+    onRemove: ctx.to("none"),
+    onClose: ctx.to("none")
+  }))
 })

@@ -6,16 +6,17 @@ import type { CourseView } from "@tutor/core/views"
 import type { DateTime } from "effect"
 import { agentNames } from "@tutor/ui/logic"
 import { KeyHints } from "@tutor/ui/session-stage/tui"
-import { AnswerBar, LiveDot, PageHeader, Section } from "@tutor/ui/tui"
+import { AnswerBar, PageHeader, Section } from "@tutor/ui/tui"
 import { BACK, HELP } from "../keys.ts"
-import type { LiveCourse } from "../live.ts"
-import { inWords } from "../views/skill.ts"
+import { toolWords } from "@tutor/client/session"
+import { inWords } from "@tutor/client/skill"
 import { SessionMessage as Message, type SessionModel, type Turn } from "./definition.ts"
 import { Final } from "./ended.ts"
 import type { FinalStage } from "./final.ts"
 import { Sources, SOURCES_KEY, sourcesKey } from "./sources.ts"
-import { BEGIN, isGoing, isHere, toolWords } from "./talk.ts"
+import { BEGIN, isGoing, isHere } from "./talk.ts"
 import { ANSWER } from "./update.ts"
+import { type LiveCourse } from "@tutor/client/stage"
 
 type H = OpenTui.H<Message>
 
@@ -51,7 +52,7 @@ const Exchange = (h: H, { id, reply, said, state, tool }: Turn) => {
     .children(
       said !== BEGIN && Text(h, { tone: "quiet" }).children(`You said: ${said}`),
       reply !== "" && Text(h).children(reply),
-      waiting !== undefined && LiveDot(h, { words: waiting, connecting: true })
+      waiting !== undefined && Text(h, { tone: "quiet" }).children(waiting)
     )
 }
 
@@ -71,8 +72,7 @@ export const Overview = (
       Shortcuts(h, "keys", [...(here ? [{ ...ANSWER_KEY, onPress: Message.PressedAnswer() }] : []), sourcesKey(model)]),
       PageHeader(h, { title: course.title }),
       // With nobody teaching there is nothing live to show, but a socket on its way back still says so.
-      (!connected || !here) &&
-        Row(h).children(LiveDot(h, { words: connected ? "Live" : "Connecting", connecting: !connected })),
+      (!connected || !here) && Row(h).children(Text(h, { tone: "quiet" }).children(connected ? "Live" : "Connecting")),
       talk.length === 0 &&
         Text(h, { tone: "quiet" }).attr("role", "status").style({ flexShrink: 0 }).children(standing(activeAgent)),
       talk.length === 0 && Final(h, model, { ...ready, course }),

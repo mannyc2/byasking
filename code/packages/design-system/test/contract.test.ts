@@ -5,7 +5,7 @@ import * as native from "../src/native/index.ts"
 import * as web from "../src/web/index.ts"
 
 /** Decorators that only make sense over HTML elements: iOS gets `Grid`, `Text` and each primitive's `signal` option. */
-const webOnly = ["grid", "signal", "text"]
+const webOnly = ["decorator", "grid", "signal", "text"]
 
 /**
  * iOS does these with parts only the system has: pickers, the slider,

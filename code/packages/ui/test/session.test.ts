@@ -1,11 +1,11 @@
 import { Native } from "@effect/ui-native"
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { HtmlPlay } from "effect/ui/html/testing"
+import { Locator, Play } from "effect/ui/testing"
 import {
   answerBar,
   canSend,
@@ -23,6 +23,7 @@ import {
 import * as native from "../src/native.ts"
 import { StatedGuessComponent } from "../src/web.ts"
 import * as web from "../src/web.ts"
+import { button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
 
 describe("Caption", () => {
   const says = ["It rests on ", { text: "the first premise", signal: { link: "link1" } }, ", you see."] as const
@@ -77,22 +78,22 @@ describe("StatedGuess", () => {
     ]
   }
   const choosing: StatedGuessModel = { choosing: true, before: null }
-  const send = (model: StatedGuessModel, message: typeof StatedGuessMessage.Type, value = "half") => {
+  const after = (model: StatedGuessModel, message: typeof StatedGuessMessage.Type, value = "half") => {
     const next = StatedGuessComponent.update(model, message, { ...props, value })
     return { model: next.model, changed: next.events.map((event) => event.value) }
   }
 
   it("tells the page about a change, and takes it back with Undo", () => {
-    const picked = send(choosing, StatedGuessMessage.PickedReading({ value: "knowing" }))
+    const picked = after(choosing, StatedGuessMessage.PickedReading({ value: "knowing" }))
     expect(picked).toEqual({ model: { choosing: false, before: "half" }, changed: ["knowing"] })
     expect(isCorrected(picked.model, { ...props, value: "knowing" })).toBe(true)
-    const undone = send(picked.model, StatedGuessMessage.PressedUndo(), "knowing")
+    const undone = after(picked.model, StatedGuessMessage.PressedUndo(), "knowing")
     expect(undone).toEqual({ model: { choosing: false, before: null, undone: true }, changed: ["half"] })
   })
 
   it("has nothing to undo once the page has put the old reading back", () => {
     // The page couldn't save "knowing", so the reading is "half" again while `before` still says "half".
-    expect(send({ choosing: false, before: "half" }, StatedGuessMessage.PressedUndo(), "half")).toEqual({
+    expect(after({ choosing: false, before: "half" }, StatedGuessMessage.PressedUndo(), "half")).toEqual({
       model: { choosing: false, before: "half" },
       changed: []
     })
@@ -100,8 +101,8 @@ describe("StatedGuess", () => {
 
   it("changes nothing for the reading it already has, or for Cancel", () => {
     const stated = { model: { choosing: false, before: null }, changed: [] }
-    expect(send(choosing, StatedGuessMessage.PickedReading({ value: "half" }))).toEqual(stated)
-    expect(send(choosing, StatedGuessMessage.PressedCancel())).toEqual(stated)
+    expect(after(choosing, StatedGuessMessage.PickedReading({ value: "half" }))).toEqual(stated)
+    expect(after(choosing, StatedGuessMessage.PressedCancel())).toEqual(stated)
   })
 
   it("isn't the learner's own when the page couldn't save it and put the old reading back", () => {
@@ -148,7 +149,7 @@ describe("the rest of the session's pieces", () => {
     ])
     expect(
       answerBar({ key: "a", label: "", placeholder: "", value: " ", onUpdate: () => 0, onSubmit: 1 }).send
-    ).toEqual({ label: "Send", emphasis: "plain", disabled: true })
+    ).toEqual({ label: "Send", icon: "send", emphasis: "plain", disabled: true })
     expect(bar("Because", true).clear).toMatchObject({ label: "Leave it out", disabled: true })
     expect(bar("Because", true).clear?.onPress).toBeUndefined()
     expect(bar("Because", false).clear?.onPress).toBe("cleared")
@@ -175,71 +176,42 @@ describe("the rest of the session's pieces", () => {
   })
 })
 
-const Bar = UiSchema.TaggedEnum({ Typed: { value: Schema.String }, Sent: {}, Cleared: {} })
-type Bar = typeof Bar.Type
-const barPage = {
-  name: "Page",
-  props: Schema.Struct({ value: Schema.String, sending: Schema.Boolean }),
-  model: Schema.Array(Bar),
-  message: Bar
-}
 const barOptions = ({ sending, value }: { readonly value: string; readonly sending: boolean }) => ({
   key: "answer",
   label: "Your answer",
   placeholder: "Say why",
   value,
   sending,
-  selection: { text: "Premise 3", onClear: Bar.Cleared() },
-  onUpdate: (typed: string) => Bar.Typed({ value: typed }),
-  onSubmit: Bar.Sent()
+  selection: { text: "Premise 3", onClear: send("cleared") },
+  onUpdate: (typed: string) => send(typed),
+  onSubmit: send("sent")
 })
 
 describe("AnswerBar on the web", () => {
-  const WebBar = Html.component(barPage).make({
-    init: () => [],
-    update: ($, message) => [...$.model, message],
-    view: (h) => web.AnswerBar(h, barOptions(h.props))
+  itOnWeb("has Send pressable only with something to send", function* () {
+    const empty = yield* onWeb((h) => web.AnswerBar(h, barOptions({ value: "", sending: false })))
+    // A part was pressed, which is an answer by itself.
+    yield* empty.expect(button("Send")).toHaveAttributes({ "aria-disabled": false })
+    const play = yield* onWeb((h) => web.AnswerBar(h, barOptions({ value: "Because", sending: false })))
+    yield* play.click(button("Send"))
+    expect(play.root.model()).toEqual(["sent"])
   })
-  const button = (name: string) => HtmlLocator.role("button", { name })
 
-  it.effect("has Send pressable only with something to send", () =>
-    Effect.gen(function* () {
-      const empty = yield* HtmlPlay.make(WebBar, { value: "", sending: false })
-      // A part was pressed, which is an answer by itself.
-      yield* empty.expect(button("Send")).toHaveAttributes({ "aria-disabled": false })
-      const play = yield* HtmlPlay.make(WebBar, { value: "Because", sending: false })
-      yield* play.click(button("Send"))
-      expect(play.root.model()).toEqual([Bar.Sent()])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
-
-  it.effect("locks Send and what was pressed while it sends", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebBar, { value: "Because", sending: true })
-      yield* play.expect(button("Sending")).toHaveAttributes({ "aria-disabled": "true" })
-      yield* play.expect(button("Leave it out")).toHaveAttributes({ "aria-disabled": "true" })
-      expect(play.root.model()).toEqual([])
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("locks Send and what was pressed while it sends", function* () {
+    const play = yield* onWeb((h) => web.AnswerBar(h, barOptions({ value: "Because", sending: true })))
+    yield* play.expect(button("Sending")).toHaveAttributes({ "aria-disabled": "true" })
+    yield* play.expect(button("Leave it out")).toHaveAttributes({ "aria-disabled": "true" })
+    expect(play.root.model()).toEqual([])
+  })
 })
 
 describe("AnswerBar on iOS", () => {
-  const IosBar = Native.component(barPage).make({
-    init: () => [],
-    update: ($, message) => [...$.model, message],
-    view: (h) => native.AnswerBar(h, { ...barOptions(h.props), selection: undefined })
-  })
-  const named = (name: string) =>
-    Locator.make(`view named ${name}`, (root) =>
-      Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
+  itOnPhone("has Send disabled with nothing typed", function* () {
+    const play = yield* onPhone((h) =>
+      native.AnswerBar(h, { ...barOptions({ value: "  ", sending: false }), selection: undefined })
     )
-
-  it.effect("has Send disabled with nothing typed", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(IosBar, { value: "  ", sending: false })
-      expect(play.root.get(named("Send")).props?.["accessibilityState"]).toMatchObject({ disabled: true })
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios"))))
-  )
+    expect(play.root.get(named("Send")).props?.["accessibilityState"]).toMatchObject({ disabled: true })
+  })
 })
 
 const Guess = UiSchema.TaggedEnum({ Changed: { value: Schema.String } })
@@ -263,19 +235,17 @@ describe("StatedGuess on the web", () => {
   })
   const said = Locator.className("p-sr")
 
-  it.effect("keeps the sentence while choosing, and says the reading Undo went back to", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebGuess, {})
-      yield* play.expect(said).toHaveText("")
-      yield* play.click("Change")
-      yield* play.expect(Locator.text("I read your example as half knowing.")).toExist()
-      yield* play.click("Knowing")
-      yield* play.expect(said).toHaveText("I read your example as knowing.")
-      yield* play.click("Undo")
-      yield* play.expect(said).toHaveText("I read your example as half knowing.")
-      yield* play.expect(Locator.text("Undo")).toHaveCount(0)
-    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
-  )
+  itOnWeb("keeps the sentence while choosing, and says the reading Undo went back to", function* () {
+    const play = yield* HtmlPlay.make(WebGuess, {})
+    yield* play.expect(said).toHaveText("")
+    yield* play.click("Change")
+    yield* play.expect(Locator.text("I read your example as half knowing.")).toExist()
+    yield* play.click("Knowing")
+    yield* play.expect(said).toHaveText("I read your example as knowing.")
+    yield* play.click("Undo")
+    yield* play.expect(said).toHaveText("I read your example as half knowing.")
+    yield* play.expect(Locator.text("Undo")).toHaveCount(0)
+  })
 })
 
 describe("StatedGuess on iOS", () => {
@@ -284,23 +254,16 @@ describe("StatedGuess on iOS", () => {
     update: (_, { value }) => value,
     view: (h, value) => h.view.children(native.StatedGuess(h, guessOptions(value)))
   })
-  const named = (name: string) =>
-    Locator.make(`view named ${name}`, (root) =>
-      Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-    )
-  const press = { x: 0, y: 0 }
 
-  it.effect("has VoiceOver say the reading Undo went back to", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const play = yield* Play.make(IosGuess, {})
-      yield* play.fire(named("Change"), "press", press)
-      yield* play.fire(named("Knowing"), "press", press)
-      yield* play.fire(named("Undo"), "press", press)
-      expect(device.log()).toEqual([
-        { _tag: "Announce", announcement: "I read your example as knowing." },
-        { _tag: "Announce", announcement: "I read your example as half knowing." }
-      ])
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios"))))
-  )
+  itOnPhone("has VoiceOver say the reading Undo went back to", function* () {
+    const device = yield* TestDevice.TestDevice
+    const play = yield* Play.make(IosGuess, {})
+    yield* play.fire(named("Change"), "press", touch)
+    yield* play.fire(named("Knowing"), "press", touch)
+    yield* play.fire(named("Undo"), "press", touch)
+    expect(device.log()).toEqual([
+      { _tag: "Announce", announcement: "I read your example as knowing." },
+      { _tag: "Announce", announcement: "I read your example as half knowing." }
+    ])
+  })
 })

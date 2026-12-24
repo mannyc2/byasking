@@ -142,7 +142,7 @@ On the main line:
 
 - **Session:** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar.
 - **Every screen:** PageHeader, Section, EmptyState, ErrorState, DataList, LevelMeter, MissingEvidence, Due, Provenance, Citation, WhyPanel and ConfirmDialog.
-- **Today:** TodayScreen, AgentActivity with LiveDot, and ConnectAgent. The web app's page and the gallery draw the same TodayScreen. LiveDot and TodayScreen aren't in the plan's 90.
+- **Today:** TodayScreen, AgentActivity and ConnectAgent. The web app's page and the gallery draw the same TodayScreen. TodayScreen isn't in the plan's 90.
 
 Wave 2 adds four sets. Each has its own barrels (`@tutor/ui/<set>/{logic,web,native}`) and stylesheet, so the four could be built side by side. Wave 3 merges the branches, lists their exhibits in the gallery and puts the components on screens.
 
@@ -180,7 +180,7 @@ Not built, and why:
 | ConfirmDialog | Root, Title, Body, Confirm, Cancel | weight: plain, destructive (the words say what is lost) | Open, Working, Failed | `overlay` (dialog), kit AlertDialog, `Pressable`, `text` |
 | Notice | Root, Message, Action, Close | kind: info, undo | Entering, Shown, Leaving | `overlay` (toast), kit Toast, `Announce`, `Pressable` |
 | StepUpPrompt | Root, Message, Send, Sent | form: dialog, page | Idle, Sending, Sent, Failed | `overlay`, `text`, `Pressable`, `Announce` |
-| FilterBar | Root, Filter, Clear | layout: row, sheet (phone) | None active, Active | `row` (wrap), `SelectField`, `ChoiceGroup`, `Pressable` (bare) |
+| FilterBar | Root, Filter, Clear | none; on iOS and in the terminal a filter is segments when it has up to four short choices, else a list | None active, Active | `row` (wrap), `SelectField`, `ChoiceGroup`, `Pressable` (bare) |
 | DataList | Root, Row, Group, Empty, Loading, More | density: comfortable, compact; virtual: on, off | Loading, Empty, Ready, LoadingMore | `scroll`, `stack`, `Divider`, `skeleton` |
 | KeyHints | Root, Hint | form: inline, footer (terminal), sheet (help) | none | `shortcut`, `Kbd`, `text` (muted) |
 | CopyField | Root, Value, Copy | value: code, link | Idle, Copied | `text` (code role), `Pressable`, `Icon`, `Announce` |
@@ -291,14 +291,14 @@ The home screen: what's due, what's in progress, and what an agent is doing righ
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
-| DueReviews | Root, Summary, List, Item, Start | size: full, compact (widget and terminal) | Loading, NoneDue, Due, Overdue | `stack`, `text`, DataList, Due, LevelMeter, `Pressable` (primary), `NavLink` |
+| DueReviews | Root, Summary, List, Item, Review | size: full, compact (widget and terminal) | Loading, NoneDue, Due, Overdue | `stack`, `text`, DataList (its `go` slot), Due, LevelMeter |
 | CourseProgress | Root, Title, NextSkill, Progress, Resume | layout: row, tile | InProgress, AwaitingRetentionCheck, Mastered | `box`, `stack`, `Meter`, `text`, `Pressable`, `NavLink` |
 | AgentActivity | Root, Agent, Course, Watch | none | Active, Idle | `row`, AgentMark, `text`, `NavLink`, `Announce` |
 | ReviewForecast | Root, Plot, DayLabel, Table | span: twoWeeks, month | Empty, Ready | `Plot` (cells), `Time`, `text`, `ScreenReaderOnly` (the same numbers as a table) |
 
 ```ts
-TodayScreen(h, { now, teaching, reviews, courses, agent, onStart: PressedStart, onConnect: PressedConnect })
-// who is teaching, how many reviews are due with the oldest three, one main button, then the courses (decision 33)
+TodayScreen(h, { now, teaching, reviews, courses, agent, all, onShowAll: ShowedAll, onConnect: PressedConnect })
+// who is teaching, the reviews that are due, each with its own Review, then the courses (decision 33)
 
 AgentActivity(h, { agent: "claude_code", course: "Meno's paradox", href: sessionHref })
 // "Claude Code is teaching Meno's paradox", and a link to follow along
@@ -459,16 +459,16 @@ EvidenceList's Outcome uses the signal forms: a correct check carries `agree` (s
 
 ## History
 
-One component lists every check and session across courses, grouped by day and filtered in the URL. It reuses EvidenceList's Check part, SessionSummary's short size and FilterBar.
+One component lists every past session across courses, grouped by day and filtered in the URL. A session is a card: the course, who taught it and for how long, then a row for each skill checked, with how its answers were graded. The row links to the skill's page, which is where a grade can be changed. What counts as a session, and what a filter keeps, is worked out once in `@tutor/core` (`learner/history.ts`).
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
-| HistoryList | Root, Day, Check, Session, Replay | none | Loading, Empty, Ready, LoadingMore | `scroll` (virtual list), `Time`, `text`, DataList, EvidenceList's Check, SessionSummary (short) |
+| HistoryList | Root, Day, Session, Skill | none | Loading, Empty (filtered or not), Ready | `Time`, `text`, `NavLink`, DataList, Emblem, EvidenceList's GradeBadge, EmptyState |
 
 ```ts
 FilterBar(h, { key: "filters", label: "Show", filters: [courseFilter, kindFilter], onClear: ClearedFilters })   // kept in the route's search
-HistoryList(h, { label: "History", state, now, more, ...checkControls })
-// days as headings, with EvidenceList's rows and the short SessionSummary under them
+HistoryList(h, { label: "Your history", state, now, more, onClearFilters: ClearedFilters })
+// days as headings, with a card for each session under them
 ```
 
 Reviews have no screen of their own: DueReviews on Today starts a session focused on them, and the agent grades each answer as it does now.

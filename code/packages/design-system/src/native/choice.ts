@@ -1,5 +1,4 @@
 import type { Native } from "@effect/ui-native"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import { Segmented } from "@effect/ui-native/kit/Segmented"
 import { Switch as KitSwitch } from "@effect/ui-native/kit/Switch"
 import type { CheckboxOptions, Choice, ChoiceGroupOptions, SwitchOptions } from "../options/choice.ts"
@@ -7,7 +6,8 @@ import { layout, opacity, radius, space } from "../tokens.ts"
 import { FieldFrame } from "./field.ts"
 import { glyph } from "./icon.ts"
 import { Text } from "./text.ts"
-import { color, kitHelper, pressedStyle } from "./theme.ts"
+import { press } from "./press.ts"
+import { color, kitHelper } from "./theme.ts"
 
 /** A label and what it means, as one thing to VoiceOver, which hears both from the control. */
 const words = <M>(
@@ -25,15 +25,9 @@ const words = <M>(
 const ChoiceRow = <M, V extends string>(h: Native.Tags<M>, o: ChoiceGroupOptions<M, V>, choice: Choice<V>) => {
   const picked = choice.value === o.value
   const disabled = o.disabled === true || choice.disabled === true
-  return KitPressable(h, { onPress: o.onPick(choice.value), props: { disabled, pressedStyle } })
-    .key(choice.value)
-    .props({
-      role: "radio",
-      accessible: true,
-      accessibilityLabel: choice.label,
-      accessibilityHint: choice.detail,
-      accessibilityState: { checked: picked, disabled }
-    })
+  const { detail: hint, label, value } = choice
+  return press(h, { role: "radio", label, hint, onPress: o.onPick(value), state: { checked: picked }, disabled })
+    .key(value)
     .style({
       minHeight: layout.touchTarget,
       justifyContent: "center",
@@ -46,7 +40,13 @@ const ChoiceRow = <M, V extends string>(h: Native.Tags<M>, o: ChoiceGroupOptions
       paddingVertical: picked ? 9 : 10,
       opacity: disabled ? opacity.disabled : 1
     })
-    .children(words(h, choice, "label"))
+    .children(
+      choice.icon === undefined
+        ? words(h, choice, "label")
+        : h.view
+            .style({ flexDirection: "row", alignItems: "center", gap: space[3] })
+            .children(glyph(h, choice.icon, color.text, "label"), words(h, choice, "label"))
+    )
 }
 
 /**
@@ -106,15 +106,15 @@ export const Switch = <M>(h: Native.Tags<M>, o: SwitchOptions<M>) =>
 
 /** Agreeing to something that is saved with the rest of a form. iOS has no checkbox of its own, so this is ours. */
 export const Checkbox = <M>(h: Native.Tags<M>, o: CheckboxOptions<M>) =>
-  KitPressable(h, { onPress: o.onToggle(!o.checked), props: { disabled: o.disabled ?? false, pressedStyle } })
+  press(h, {
+    role: "checkbox",
+    label: o.label,
+    hint: o.detail,
+    onPress: o.onToggle(!o.checked),
+    state: { checked: o.checked },
+    disabled: o.disabled ?? false
+  })
     .key(o.key)
-    .props({
-      role: "checkbox",
-      accessible: true,
-      accessibilityLabel: o.label,
-      accessibilityHint: o.detail,
-      accessibilityState: { checked: o.checked, disabled: o.disabled ?? false }
-    })
     .style({
       flexDirection: "row",
       gap: space[3],

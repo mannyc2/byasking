@@ -3,7 +3,7 @@ import { NavLink, Notice, Row, Span, Stack } from "@tutor/design-system/native"
 import { color } from "@tutor/design-system/native/theme"
 import { space } from "@tutor/design-system/tokens"
 import { Nav } from "../nav/nav.native.ts"
-import { type AppShellOptions, OFFLINE_DETAIL, OFFLINE_WORDS, shellParts } from "./app-shell.logic.ts"
+import { type AppShellOptions, BRAND, OFFLINE_DETAIL, OFFLINE_WORDS, shellParts } from "./app-shell.logic.ts"
 
 /** What the shell holds: the page, and what sits beside the nav. */
 export interface AppShellSlots<M, R = never> {
@@ -36,16 +36,22 @@ export const AppShell = <M, R = never>(h: Native.Tags<M>, o: AppShellOptions<M>,
         borderBottomColor: color.line
       })
       .children(
-        parts.signIn === undefined ? slots.status : Span(h, { role: "label" }).children("Socratic tutor"),
-        parts.signIn === undefined ? slots.account : NavLink(h, { ...parts.signIn, emphasis: "plain" })
+        parts.signIn === undefined ? slots.status : Span(h, { role: "label" }).children(BRAND),
+        parts.signIn === undefined ? slots.account : NavLink(h, { ...parts.signIn, emphasis: "primary", size: "small" })
       )
   if (parts.nav && !tabs) {
     return Row(h, { align: "start" })
       .style({ flexGrow: 1 })
       .children(
         Stack(h, { gap: 6 })
-          .style({ width: 240, padding: space[4], borderRightWidth: 1, borderRightColor: color.line })
-          .children(nav, slots.account, parts.status && slots.status),
+          .style({ width: 264, padding: space[4], borderRightWidth: 1, borderRightColor: color.line })
+          .children(
+            Span(h, { role: "label" }).style({ paddingHorizontal: space[3] }).children(BRAND),
+            nav,
+            o.courses !== undefined && o.courses.items.length > 0 && Nav(h, { ...o.courses, quiet: true }),
+            parts.status && slots.status,
+            slots.account
+          ),
         main
       )
   }

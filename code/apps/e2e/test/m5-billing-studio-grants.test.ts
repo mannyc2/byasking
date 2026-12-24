@@ -185,7 +185,7 @@ describe("M5: billing, from the free plan to a deleted account", () => {
   it("exports everything about the learner after a fresh sign-in, signed, with no secret in it", async () => {
     await stack.advance("11 minutes")
     const stale = await stack.page("ada", "/api/account/export.json")
-    expect(stale).toMatchObject({ status: 403, json: { error: "step_up_required", reason: "manage" } })
+    expect(stale).toMatchObject({ status: 403, json: { _tag: "StepUpRequired", reason: "manage" } })
     await stack.signIn("ada")
     const res = await stack.call("/api/account/export.json", {
       headers: { cookie: "test_session=ada", origin: ORIGIN, "sec-fetch-site": "same-origin" }
@@ -204,7 +204,8 @@ describe("M5: billing, from the free plan to a deleted account", () => {
   })
 
   it("deletes the account a week on, and its billing with it, so a late Stripe event writes nothing back", async () => {
-    expect(await stack.run(billingOf(learnerId))).toEqual({ subscription: true, usage: 1, attestation: true })
+    // Two sources spent: the tutor's own replies, and the drawing asked for after each.
+    expect(await stack.run(billingOf(learnerId))).toEqual({ subscription: true, usage: 2, attestation: true })
     const asked = await stack.page("ada", "/api/account/delete", { method: "POST" })
     expect(asked).toMatchObject({ status: 200, json: { status: "deleting" } })
     await stack.advance("7 days")
@@ -248,7 +249,7 @@ describe("M5: connected agents in Settings", () => {
     // Bob can't tell Ada's grant from one that isn't there, and it goes on working.
     expect(await stack.page("bob", `/api/grants/${grantId}`, { method: "DELETE" })).toMatchObject({
       status: 404,
-      json: { error: "not_found" }
+      json: { _tag: "UnknownGrant" }
     })
     expect((await agent.rpc(access_token, "tools/list")).status).toBe(200)
 
@@ -324,7 +325,7 @@ describe("M5: the course studio", () => {
     expect(stack.outside.uploads.has(uploadKey)).toBe(false)
     const sources = (await stack.page("ada", "/api/courses/logic/sources")).json as any
     expect(sources.sources.map((source: any) => source.title).toSorted()).toEqual(["Meno", "Notes"])
-    const found = (await stack.page("ada", "/api/courses/logic/corpus/search?q=every%20way")).json as any
+    const found = (await stack.page("ada", "/api/courses/logic/corpus/search?query=every%20way")).json as any
     expect(found.passages[0]).toMatchObject({ title: "Notes" })
 
     // Bob's upload to Ada's course is refused before a byte is kept.

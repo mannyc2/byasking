@@ -1,7 +1,7 @@
 /** Billing on an in-memory database, with a Stripe that answers from a function and remembers what it was asked. */
-import { DateTime, Effect, Layer, Option, Redacted } from "effect"
+import { fakeHttp } from "../../../domain/test/fakeHttp.ts"
+import { DateTime, Layer, Option, Redacted } from "effect"
 import { Mac, SecureRandom } from "effect/crypto"
-import { HttpClient, HttpClientResponse } from "effect/http"
 import { LearnerId } from "@tutor/domain"
 import { BillingDbMemory } from "../../src/db/memory.ts"
 import { BillingRepo } from "../../src/db/repo.ts"
@@ -57,24 +57,8 @@ export const subscribe = (next: Subscription, eventId = `evt_${next.learnerId}_$
     )
   )
 
-export interface Asked {
-  readonly url: string
-  readonly headers: Headers
-  readonly form: URLSearchParams
-}
-
 export const fakeStripe = (answer: (attempt: number) => Response, config: Layer.Layer<StripeConfig>) => {
-  const asked: Array<Asked> = []
-  const http = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request, url) =>
-      Effect.sync(() => {
-        const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
-        asked.push({ url: url.toString(), headers: new Headers(request.headers), form: new URLSearchParams(body) })
-        return HttpClientResponse.fromWeb(request, answer(asked.length))
-      })
-    )
-  )
-  const layer = Stripe.layer.pipe(Layer.provide(Layer.mergeAll(http, config, SecureRandom.layerWebCrypto)))
-  return { layer, asked }
+  const http = fakeHttp((_, attempt) => answer(attempt))
+  const layer = Stripe.layer.pipe(Layer.provide(Layer.mergeAll(http.layer, config, SecureRandom.layerWebCrypto)))
+  return { layer, asked: http.requests }
 }

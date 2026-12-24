@@ -1,12 +1,6 @@
 /** What the plan and the month's spend come to in words. Nothing here draws, so the words are tested on their own. */
-import {
-  MICRO_CENTS_PER_CENT,
-  type PlanSummary,
-  type SourceUsage,
-  type SpendSnapshot,
-  type SpendSource,
-  WARN_PERCENT
-} from "./billingApi.ts"
+import type { PlanSummary, SourceUsage, SpendSnapshot, SpendSource } from "@tutor/core/capabilities/billing"
+import { MICRO_CENTS_PER_CENT, WARN_PERCENT } from "./billingApi.ts"
 
 /** The plans by what the page calls them. "Hosted Pro" pays for the tutor's model; Free runs on the learner's key. */
 export const planName = (plan: PlanSummary["plan"]) => (plan === "pro" ? "Hosted Pro" : "Free")

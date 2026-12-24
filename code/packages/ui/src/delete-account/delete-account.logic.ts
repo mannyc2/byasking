@@ -26,6 +26,10 @@ export interface DeleteAccountOptions<M> {
   readonly email: string
   /** Days between confirming and the account being gone. */
   readonly graceDays?: number
+  /** While the server takes the answer, so it isn't given twice. */
+  readonly working?: boolean
+  /** Why confirming it didn't work. */
+  readonly error?: string | undefined
   /** Opens the confirmation. */
   readonly onDelete: M
   readonly onConfirm: M
@@ -36,15 +40,17 @@ export interface DeleteAccountOptions<M> {
 
 export const GRACE_DAYS = 30
 
-/** What goes with the account, a line each, in the dialog and on the page. */
+/** What goes with the account, a line each, in the dialog that asks. */
 export const consequences: ReadonlyArray<string> = [
   "Your courses, and the sources in them",
   "Your levels, reviews and sessions",
   "Every agent's access, and your tokens"
 ]
 
+export const deleteTitle = "Delete your account"
+
 export const deleteIntro = (graceDays: number = GRACE_DAYS): string =>
-  `It's deleted ${graceDays} days after you confirm. Until then you can cancel, and everything stays as it is.`
+  `Everything goes ${graceDays} days after you confirm. Until then you can cancel.`
 
 export const deleteConfirm = <M>(o: DeleteAccountOptions<M>): ConfirmDialogOptions<M> => {
   const lastDay = DateTime.add(o.now, { days: o.graceDays ?? GRACE_DAYS })
@@ -55,6 +61,8 @@ export const deleteConfirm = <M>(o: DeleteAccountOptions<M>): ConfirmDialogOptio
     losses: consequences,
     recovery: `You can cancel until ${timeWords({ at: lastDay, now: o.now, form: "date" })}. After that it can't be undone.`,
     confirm: "Delete account",
+    working: o.working === true ? "Deleting" : undefined,
+    error: o.error,
     onConfirm: o.onConfirm,
     onClose: o.onCancel
   }
@@ -86,6 +94,10 @@ export const undoButton = <M>(o: DeleteAccountOptions<M>): PressableOptions<M> =
 
 export const undoneWords = "Deletion cancelled. Your account stays as it is."
 
+export const scheduledHead = {
+  title: "Deletion is on its way",
+  detail: "Until then, everything stays as it is."
+} as const
 export const scheduledWords = "Your account will be deleted on"
 
 /** What a screen reader hears once it's scheduled or cancelled. */

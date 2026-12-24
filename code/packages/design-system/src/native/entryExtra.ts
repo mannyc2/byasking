@@ -17,6 +17,7 @@ import { layout, opacity, radius, space } from "../tokens.ts"
 import { Pressable } from "./action.ts"
 import { FieldFrame, inputHint, inputLook } from "./field.ts"
 import { glyph } from "./icon.ts"
+import { press } from "./press.ts"
 import { Text } from "./text.ts"
 import { color, kitHelper, pressedStyle, textStyle } from "./theme.ts"
 
@@ -149,10 +150,9 @@ const ChoiceRows = <M, V extends string>(h: Native.Tags<M>, o: NativeSelectField
   h.view.props({ role: "radiogroup", accessibilityLabel: o.label }).children(
     o.choices.map(({ label, value }) => {
       const picked = value === o.value
-      const named = { role: "radio", accessible: true, accessibilityLabel: label } as const
-      return KitPressable(h, { onPress: o.onPick(value), props: { disabled: o.disabled ?? false, pressedStyle } })
+      const disabled = o.disabled ?? false
+      return press(h, { role: "radio", label, onPress: o.onPick(value), state: { checked: picked }, disabled })
         .key(value)
-        .props({ ...named, accessibilityState: { checked: picked } })
         .style({ ...choiceRow, ...(picked ? pickedLook : choiceLook) })
         .children(Text(h, { role: picked ? "label" : "body" }).children(label), picked && glyph(h, "check", color.text))
     })
@@ -180,11 +180,11 @@ export const SelectField = <M, V extends string>(h: Native.Tags<M>, o: NativeSel
   if (o.onToggle === undefined) return FieldFrame(h, o, ChoiceRows(h, o))
   const current = o.choices.find(({ value }) => value === o.value)?.label ?? "None"
   const disabled = o.disabled ?? false
-  const about = { accessibilityValue: { text: current }, accessibilityHint: inputHint(o) ?? "Opens the list" }
+  const hint = inputHint(o) ?? "Opens the list"
   const shown = h.view.style(badge).children(Text(h, { role: "label", nowrap: true }).children(current))
-  const opener = KitPressable(h, { onPress: o.onToggle(true), props: { disabled, pressedStyle } })
-    .props({ role: "button", accessible: true, accessibilityLabel: o.label, ...about })
-    .props({ accessibilityState: { expanded: o.open === true, disabled } })
+  const state = { expanded: o.open === true }
+  const opener = press(h, { label: o.label, hint, onPress: o.onToggle(true), state, disabled })
+    .prop("accessibilityValue", { text: current })
     .style({ ...inputLook(o), ...row, justifyContent: "space-between", gap: space[2] })
     .children(shown, glyph(h, "down", color.textQuiet, "small"))
   return FieldFrame(h, o, h.view.children(opener, o.open === true && ListSheet(h, o, o.onToggle(false))))
@@ -295,10 +295,9 @@ const frame: Style = { gap: space[3], padding: space[4], borderWidth: 1, borderR
 export const FileDrop = <M, P extends PickedFile>(h: Native.Tags<M>, o: NativeFileDropOptions<M, P>) => {
   const disabled = o.disabled === true
   const takes = takesWords(o)
-  const named = { role: "button", accessible: true, accessibilityLabel: "Choose a file" } as const
-  const choose = KitPressable(h, { onPress: o.onChoose, props: { disabled, pressedStyle } })
+  const hint = inputHint(o) ?? takes
+  const choose = press(h, { label: "Choose a file", hint, onPress: o.onChoose, disabled })
     .key("choose")
-    .props({ ...named, accessibilityHint: inputHint(o) ?? takes, accessibilityState: { disabled } })
     .style({ ...inputLook(o), ...row, justifyContent: "center", gap: space[2] })
     .children(symbol(h, "doc.badge.plus", 17, color.text), Text(h, { role: "label" }).children("Choose a file"))
   const limits = takes !== undefined && Text(h, { role: "small", tone: "muted" }).children(takes)

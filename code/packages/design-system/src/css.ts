@@ -21,6 +21,7 @@ import {
   layout,
   motion,
   opacity,
+  pigments,
   radius,
   space,
   type Theme,
@@ -49,8 +50,13 @@ const themeVars = (theme: Theme): string =>
       Object.entries(hue as Record<string, string>).map(([part, v]) => `--sig-${kebab(k)}-${part}: ${v};`)
     ),
     ...Object.entries(elevation[theme.name]).map(([k, v]) => `--sh-${k}: ${v};`),
-    `--wash: ${washAt(theme, theme.name === "light" ? 0.05 : 0.07)};`,
-    `--wash-strong: ${washAt(theme, theme.name === "light" ? 0.1 : 0.12)};`,
+    `--wash: ${washAt(theme, theme.name === "light" ? 0.04 : 0.06)};`,
+    `--wash-strong: ${washAt(theme, theme.name === "light" ? 0.08 : 0.12)};`,
+    // The action's tint, and what is written on it: a soft button, and the place in a list you're on.
+    `--soft: ${theme.signal.own.fill};`,
+    `--on-soft: ${theme.signal.own.text};`,
+    // The edge of a control that its own words already make out. A field has only its edge, so it keeps the 3:1 one.
+    `--edge: color-mix(in srgb, ${theme.neutral.lineStrong} 45%, ${theme.neutral.line});`,
     `color-scheme: ${theme.name};`
   ].join("\n  ")
 
@@ -65,15 +71,16 @@ const staticVars = (): string =>
     ...Object.entries(opacity).map(([k, v]) => `--o-${k}: ${v};`),
     ...Object.entries(motion.duration).map(([k, v]) => `--d-${k}: ${v}ms;`),
     `--ease: ${motion.ease};`,
-    // How far a thing rises under the pointer. None where nothing hovers, or with less motion.
+    // How far a thing rises under the pointer, and how it sinks under a press. None with less motion.
     `--lift: 0px;`,
+    `--press: scale(0.98);`,
     `--measure: ${layout.measure}em;`,
     `--page-max: ${layout.pageMax}px;`,
     `--touch: ${layout.touchTarget}px;`
   ].join("\n  ")
 
 /** The token layer. Light by default; dark on request, or by the system's setting under `data-theme="system"` (decision 4). */
-export const tokensCss = (): string => `/* Socratic tutor tokens v0.3. Generated from src/tokens.ts; do not edit. */
+export const tokensCss = (): string => `/* Socratic tutor tokens v0.4. Generated from src/tokens.ts; do not edit. */
 :root, [data-theme="light"] {
   ${themeVars(themes.light)}
 }
@@ -92,10 +99,11 @@ export const tokensCss = (): string => `/* Socratic tutor tokens v0.3. Generated
   :root { --lift: -1px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --d-quick: 0ms; --d-base: 0ms; --d-reveal: 0ms; --d-scene: 0ms; --lift: 0px; }
+  :root { --d-quick: 0ms; --d-base: 0ms; --d-reveal: 0ms; --d-scene: 0ms; --lift: 0px; --press: none; }
 }
 /* The app's own motion setting, on <html> or a frame, wins over the system's. */
-[data-motion="reduce"] { --lift: 0px; }
+[data-motion="reduce"] { --lift: 0px; --press: none; }
+[data-motion="full"] { --press: scale(0.98); }
 @media (hover: hover) {
   [data-motion="full"] { --lift: -1px; }
 }
@@ -108,6 +116,14 @@ const hueSelectors = signalKinds
   .map(
     (k) =>
       `[data-link="${k}"], [data-state="${k}"] { --hue-fill: var(--sig-${k}-fill); --hue-line: var(--sig-${k}-line); --hue-text: var(--sig-${k}-text); }`
+  )
+  .join("\n")
+
+/** Maps a course's pigment onto the three properties its cover reads. The same in both themes. */
+const pigmentSelectors = Object.entries(pigments)
+  .map(
+    ([k, p]) =>
+      `[data-pigment="${k}"] { --pig-field: ${p.field}; --pig-figure: ${p.figure}; --pig-between: ${p.between}; }`
   )
   .join("\n")
 
@@ -132,17 +148,18 @@ const optionSelectors = [
   ...[2, 3, 4].map((n) => `[data-cols="${n}"] { --cols: ${n}; }`)
 ].join("\n")
 
-/** The serif headings set tighter, each by its own amount. */
+/** The headings set tighter, each by its own amount. */
 const trackingSelectors = Object.entries(tracking)
   .map(([k, v]) => `.p-text[data-role="${k}"] { letter-spacing: ${v}em; text-wrap: balance; }`)
   .join("\n")
 
-export const primitivesCss = `/* Socratic tutor primitives v0.3 */
+export const primitivesCss = `/* Socratic tutor primitives v0.4 */
 /* Custom properties inherit, so a primitive clears its own options first. Otherwise a row inside another takes that one's. */
 .p-stack, .p-row, .p-grid { --gap: initial; --align: initial; --justify: initial; --min: initial; }
 .p-box { --pad: initial; --radius: initial; }
 .p-divider { --space: initial; }
 ${optionSelectors}
+${pigmentSelectors}
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--n-ground); color: var(--n-text); font: var(--t-body); font-kerning: normal; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 ::selection { background: color-mix(in srgb, var(--n-focus) 24%, transparent); }
@@ -161,9 +178,7 @@ body { margin: 0; background: var(--n-ground); color: var(--n-text); font: var(-
 .p-box[data-surface="sunken"] { background: var(--n-sunken); }
 .p-box[data-surface="ground"] { background: var(--n-ground); }
 .p-box[data-line] { border: 1px solid var(--n-line); }
-/* A panel on the page stands off it a little, so it reads as a sheet of paper and not an outline. */
-.p-box[data-surface="surface"][data-line] { box-shadow: var(--sh-edge), var(--sh-xs); }
-.p-box[data-surface="sunken"][data-line] { box-shadow: var(--sh-inset); }
+.p-box[data-surface="surface"][data-line] { box-shadow: var(--sh-xs); }
 .p-box[data-measure] { max-width: var(--measure); }
 .p-divider { border: 0; border-top: 1px solid var(--n-line); margin: var(--space, 0) 0; width: 100%; }
 .p-divider[data-axis="vertical"] { border-top: 0; border-left: 1px solid var(--n-line); margin: 0 var(--space, 0); width: auto; align-self: stretch; }

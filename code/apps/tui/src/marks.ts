@@ -1,15 +1,8 @@
 /** What the learner marked in a course's texts. This machine keeps it. It isn't sent anywhere. */
+import { Marks, NO_MARKS } from "@tutor/client/marks"
 import { Effect, Schema } from "effect"
 import { Command, Query } from "effect/ui"
 import { KeptFiles, keptJson, NotKept } from "./config.ts"
-
-export const Marks = Schema.Struct({
-  highlights: Schema.Array(Schema.Struct({ ref: Schema.String, start: Schema.Int, end: Schema.Int })),
-  notes: Schema.Array(Schema.Struct({ ref: Schema.String, text: Schema.String }))
-})
-export type Marks = typeof Marks.Type
-
-export const NO_MARKS: Marks = { highlights: [], notes: [] }
 
 const marksFile = keptJson("marks.json", Schema.Record(Schema.String, Marks), {})
 const of = { courseId: Schema.String, sourceId: Schema.String }
@@ -47,12 +40,3 @@ export class KeepMarks extends Command.Service<KeepMarks>()("tutor/tui/KeepMarks
     )
   )
 }
-
-/** A note on a unit, or a change to one: there's one note a unit, and an empty one is none. */
-export const withNote = (marks: Marks, ref: string, text: string): Marks => ({
-  ...marks,
-  notes: [
-    ...marks.notes.filter((note) => note.ref !== ref),
-    ...(text.trim() === "" ? [] : [{ ref, text: text.trim() }])
-  ]
-})

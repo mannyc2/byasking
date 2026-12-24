@@ -279,7 +279,7 @@ describe("the landing page", () => {
     Effect.gen(function* () {
       const play = yield* start
       yield* play.type(answer, "the diagonal")
-      yield* play.submit(answer)
+      yield* play.keydown(answer, "Enter")
       yield* play.expect(inRecord(Locator.text("Good, at the first try"))).toExist()
       yield* play.expect(inRecord(Locator.text("in 3 days"))).toExist()
       yield* play
@@ -292,14 +292,14 @@ describe("the landing page", () => {
     Effect.gen(function* () {
       const play = yield* start
       yield* play.type(answer, "a banana")
-      yield* play.submit(answer)
+      yield* play.keydown(answer, "Enter")
       yield* play.expect(inLesson(Locator.text("a banana", { exact: false }))).toExist()
       yield* play.expect(HtmlLocator.role("img", { name: "A square with sides of 2" })).toExist()
       yield* play.type(answer, "twice as long")
-      yield* play.submit(answer)
+      yield* play.keydown(answer, "Enter")
       yield* play.expect(HtmlLocator.role("img", { name: "Your square with sides of 4" })).toExist()
       yield* play.type(answer, "2.83")
-      yield* play.submit(answer)
+      yield* play.keydown(answer, "Enter")
       yield* play.expect(inRecord(heading("What the tutor would keep"))).toExist()
     }).pipe(Effect.provide(signedOut()))
   )

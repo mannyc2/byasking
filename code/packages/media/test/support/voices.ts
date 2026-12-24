@@ -2,33 +2,8 @@ import { createHash } from "node:crypto"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { Base64 } from "effect/encoding"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import { HttpClient } from "effect/http"
 import { NarrationCache, type Narrator } from "../../src/index.ts"
-
-export interface Sent {
-  readonly url: string
-  readonly headers: Headers
-  readonly body: unknown
-}
-
-/** An HttpClient that answers from a function and remembers what it was asked. */
-export const fakeHttp = (answer: (tries: number) => Response | Effect.Effect<Response>) => {
-  const requests: Array<Sent> = []
-  const layer = Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make((request, url) =>
-      Effect.suspend(() => {
-        const body = request.body._tag === "Uint8Array" ? JSON.parse(new TextDecoder().decode(request.body.body)) : null
-        requests.push({ url: url.toString(), headers: new Headers(request.headers), body })
-        const said = answer(requests.length)
-        return Effect.map(Effect.isEffect(said) ? said : Effect.succeed(said), (response) =>
-          HttpClientResponse.fromWeb(request, response)
-        )
-      })
-    )
-  )
-  return { layer, requests }
-}
 
 /** An MP3 of so many frames, each 1152 samples at 44.1 kHz and 128 kbit/s: 417 bytes and 26.12 ms. */
 export const mp3 = (frames: number, { tag = 0 }: { readonly tag?: number } = {}): Uint8Array<ArrayBuffer> => {

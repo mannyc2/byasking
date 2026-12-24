@@ -82,9 +82,6 @@ export const sourceOf = (surface: SurfaceId): SurfaceSource => {
   return surface === "terminal" ? "mockup" : "live"
 }
 
-/** Names an exhibit's shape, so its render functions get their types. `test/exhibits.test.ts` checks the rest. */
-export const defineExhibit = (exhibit: Exhibit): Exhibit => exhibit
-
 export const defaultVariants = (exhibit: ExhibitMeta): VariantValues =>
   Object.fromEntries(exhibit.variants.map((axis) => [axis.key, axis.defaultValue]))
 
@@ -104,6 +101,3 @@ export const resolveState = (exhibit: ExhibitMeta, candidate: string | undefined
   if (candidate !== undefined && exhibit.states.some((s) => s.id === candidate)) return candidate
   return defaultState(exhibit)
 }
-
-export const variantValue = (variants: VariantValues, key: string, fallback: string): string =>
-  variants[key] ?? fallback

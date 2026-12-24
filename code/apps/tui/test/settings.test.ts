@@ -40,10 +40,10 @@ describe("The look", () => {
     Effect.gen(function* () {
       const look = yield* CurrentLook
       expect((yield* look.get).theme).toBe("dark")
-      yield* look.set({ ...(yield* look.get), wpm: 300 })
-      expect(yield* keptLook).toMatchObject({ theme: "light", wpm: 300 })
+      yield* look.set({ ...(yield* look.get), motion: "reduce" })
+      expect(yield* keptLook).toMatchObject({ theme: "light", motion: "reduce" })
       yield* look.set({ ...(yield* look.get), theme: "system" })
-      expect(yield* keptLook).toMatchObject({ theme: "system", wpm: 300 })
+      expect(yield* keptLook).toMatchObject({ theme: "system", motion: "reduce" })
     }).pipe(Effect.provide(CurrentLook.layerWith("dark").pipe(Layer.provideMerge(KeptFiles.layerMemory()))))
   )
 
@@ -83,7 +83,7 @@ describe("Plan and billing", () => {
   it.effect("goes to the website's plan settings when no page is made, and shows it to copy with no browser", () => {
     const { layer, tutor } = on("/settings?tab=plan", {
       "GET /api/billing/plan": () => ({ ...wire.plan, plan: "free", status: null, manageable: false }),
-      "POST /api/billing/checkout": () => refused(403, { error: "cross_origin" })
+      "POST /api/billing/checkout": () => refused(403, { _tag: "ScopeMissing", needed: "tutor:manage" })
     })
     tutor.computer.screen = false
     return Effect.gen(function* () {
@@ -101,20 +101,19 @@ describe("Plan and billing", () => {
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 
-  it.effect.each([404, 503])(
-    "says billing isn't here when the server answers %d, and points to the website",
-    (status) => {
-      const { layer, tutor } = on("/settings?tab=plan", { "GET /api/billing/plan": () => refused(status) })
-      return Effect.gen(function* () {
-        const play = yield* open
-        expect(play.root.text()).toContain("Plans and billing aren't available from this server yet.")
-        yield* play.click("Open the website")
-        yield* pass("1 second")
-        expect(tutor.browsed).toEqual(["https://tutor.test/settings?tab=billing"])
-        expect(tutor.asked.filter(({ method }) => method === "POST")).toEqual([])
-      }).pipe(Effect.provide(layer), Effect.scoped)
-    }
-  )
+  it.effect("says billing is off when the server has it switched off, and points to the website", () => {
+    const { layer, tutor } = on("/settings?tab=plan", {
+      "GET /api/billing/plan": () => refused(503, { _tag: "BillingUnavailable" })
+    })
+    return Effect.gen(function* () {
+      const play = yield* open
+      expect(play.root.text()).toContain("Plans and billing aren't available from this server yet.")
+      yield* play.click("Open the website")
+      yield* pass("1 second")
+      expect(tutor.browsed).toEqual(["https://tutor.test/settings?tab=billing"])
+      expect(tutor.asked.filter(({ method }) => method === "POST")).toEqual([])
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
 
   it.effect("says when the learner's own key runs the tutor, and when the budget is nearly spent", () => {
     const own = on("/settings?tab=plan", {
@@ -139,7 +138,10 @@ describe("Plan and billing", () => {
 })
 
 describe("Connected agents", () => {
-  const listed = { "GET /api/grants": () => ({ grants: [wire.grant] }) }
+  const listed = {
+    "GET /api/whoami": () => wire.manager,
+    "GET /api/grants": () => ({ grants: [wire.grant] })
+  }
 
   it.effect("lists grants with tokens, and revokes a grant once its dialog is confirmed", () => {
     const { layer, tutor } = on("/settings?tab=agents", {
@@ -177,8 +179,10 @@ describe("Connected agents", () => {
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 
-  it.effect("revokes a token by its own route, and lists only tokens where the server has no grants", () => {
+  it.effect("revokes a token by its own route, and lists only tokens when no grant was given", () => {
     const { layer, tutor } = on("/settings?tab=agents", {
+      ...listed,
+      "GET /api/grants": () => ({ grants: [] }),
       "DELETE /api/tokens/token-1": () => new Response(null, { status: 204 })
     })
     return Effect.gen(function* () {
@@ -198,7 +202,54 @@ describe("Deleting the account", () => {
   it.effect("says the account goes 7 days after it's confirmed, as the server keeps it", () =>
     Effect.gen(function* () {
       const play = yield* open
-      expect(play.root.text()).toContain("It's deleted 7 days after you confirm.")
-    }).pipe(Effect.provide(on("/settings?tab=delete").layer), Effect.scoped)
+      expect(play.root.text()).toContain("Everything goes 7 days after you confirm.")
+    }).pipe(Effect.provide(on("/settings?tab=delete", { "GET /api/whoami": () => wire.manager }).layer), Effect.scoped)
   )
+})
+
+describe("What this terminal's sign-in may not do", () => {
+  const mayNot = () => refused(403, { _tag: "ScopeMissing", needed: "tutor:manage" })
+
+  it.effect.each([
+    ["agents", "connections", "Agents are let in and disconnected on the website."],
+    ["tokens", "connections", "Tokens are made and revoked on the website."],
+    ["key", "connections", "Your Anthropic key is saved and removed on the website."],
+    ["notifications", "notifications", "Notifications are set on the website."],
+    ["nudges", "notifications", "Notifications are set on the website."],
+    ["export", "data", "Your data is exported on the website."],
+    ["delete", "data", "Your account is deleted on the website."]
+  ])("sends %s to the website, with no form that would be refused", ([tab, webTab, says]) => {
+    const { layer, tutor } = on(`/settings?tab=${tab}`)
+    return Effect.gen(function* () {
+      const play = yield* open
+      expect(play.root.text()).toContain(says)
+      yield* play.click("Open the website")
+      yield* pass("1 second")
+      expect(tutor.browsed).toEqual([`https://tutor.test/settings?tab=${webTab}`])
+      expect(tutor.to("GET", "/api/tokens")).toEqual([])
+      expect(tutor.asked.filter(({ method }) => method !== "GET")).toEqual([])
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+
+  it.effect("sends the whole history to the website, and shows the address when no browser here can open it", () => {
+    const { layer, tutor } = on("/history", { "GET /api/export": mayNot })
+    tutor.computer.screen = false
+    return Effect.gen(function* () {
+      const play = yield* open
+      expect(play.root.text()).toContain("Your whole history is on the website.")
+      yield* play.click("Open the website")
+      yield* pass("1 second")
+      expect(play.root.text()).toContain("https://tutor.test/history")
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+
+  it.effect("says where a time zone is changed when the server refuses it here", () => {
+    const { layer } = on("/settings", { "PATCH /api/settings": mayNot })
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.click("UTC")
+      yield* pass("1 second")
+      expect(play.root.text()).toContain("https://tutor.test/settings?tab=profile")
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
 })

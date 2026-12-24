@@ -1,12 +1,13 @@
-/* The components' own styles. Most of a component is primitives, so there's little here. */
+@import "./kit.css";
+
+/* The components' own styles. Most of a component is the kit and the primitives, so there's little here. */
 /* The tutor's words: set like a book's, a touch tighter than the reading text, with the serif's optical sizes on. */
 .c-caption {
-  margin: 0 auto;
+  margin: 0;
   max-width: var(--measure);
-  text-align: center;
   font: var(--t-reading);
-  font-size: 23px;
-  line-height: 1.5;
+  font-size: 22px;
+  line-height: 1.45;
   font-optical-sizing: auto;
   font-feature-settings:
     "kern" 1,
@@ -55,85 +56,46 @@
   opacity: 1;
 }
 
+/* A strip of short bars, one per beat: done, the one on the stage, and still to come. Each is taller to press than it looks. */
 .c-dots {
-  position: relative;
   display: flex;
+  gap: 4px;
   width: 100%;
-  max-width: 360px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* A rail runs through the dots, filled in the action's ink as far as the step on the stage. */
-.c-dots::before {
-  content: "";
-  position: absolute;
-  inset: calc(50% - 1.5px) calc(50% / var(--steps)) auto;
-  height: 3px;
-  border-radius: 1.5px;
-  background: var(--ink-empty);
 }
 .c-dots > li {
-  position: relative;
   flex: 1 1 0;
   min-width: 0;
 }
-/* Each step draws the rail from the step before it, filled once it's been reached. */
-.c-dots > li + li::before {
-  content: "";
-  position: absolute;
-  top: calc(50% - 1.5px);
-  left: -50%;
-  width: 100%;
-  height: 3px;
-  background: var(--n-action);
-  transition: opacity var(--d-base) var(--ease);
-}
-.c-dots > li:has(> [data-step="later"])::before {
-  opacity: 0;
-}
 .c-dot {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
   width: 100%;
-  height: var(--touch);
+  height: 32px;
   padding: 0;
   background: none;
   border: 0;
+  border-radius: var(--r-1);
   cursor: pointer;
 }
 .c-dot::before {
   content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--n-action);
-  border: 2px solid var(--n-action);
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--n-action) 42%, var(--n-surface));
   transition:
-    width var(--d-quick) var(--ease),
     height var(--d-quick) var(--ease),
-    box-shadow var(--d-base) var(--ease),
-    border-color var(--d-quick) var(--ease);
+    background-color var(--d-base) var(--ease);
 }
-/* The step on the stage: larger, with a ring of light round it. */
 .c-dot[data-step="current"]::before {
-  width: 16px;
-  height: 16px;
-  background: var(--n-surface);
-  border-width: 4px;
-  box-shadow:
-    0 0 0 4px var(--wash-strong),
-    var(--sh-xs);
+  height: 8px;
+  background: var(--n-action);
 }
 .c-dot[data-step="later"]::before {
-  background: var(--n-surface);
-  border-color: var(--n-line-strong);
+  background: color-mix(in srgb, var(--n-text) 14%, transparent);
 }
 .c-dot:hover::before {
-  border-color: var(--n-text);
-  box-shadow: 0 0 0 4px var(--wash);
+  height: 10px;
 }
 
 /* A bare button has room around its words for the finger. Here they line up with the sentence, also when they wrap. */
@@ -141,69 +103,126 @@
   margin-left: calc(-1 * var(--sp-2));
 }
 
+/* One box: the words, and the button that sends them in its corner. It grows with the words, and the button stays put. */
 .c-answer {
   width: 100%;
-  max-width: 760px;
+}
+.c-answer-box {
+  position: relative;
+}
+.c-answer-box .p-input {
+  min-height: 56px;
+  padding: 15px 60px 15px 18px;
+  border-radius: 18px;
+}
+.c-answer-box > .p-press {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+}
+.c-answer-picked {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 0 0 var(--sp-3);
+  background: var(--n-sunken);
+  border-radius: 10px;
 }
 
+/* ---- what frames a screen ---- */
+.c-page-back {
+  margin-left: -10px;
+}
 .c-page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-5);
   width: 100%;
+}
+.c-page-heading {
+  flex: 1 1 320px;
+}
+.c-page-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
 }
 .c-page-words {
   max-width: var(--measure);
 }
+.c-page-section {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
 .c-page-action {
   margin-top: var(--sp-3);
 }
+/* Nothing here, or nothing that would load: the panel the thing would have filled, with the way on in it. */
+.c-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: var(--sp-6);
+}
+.c-empty > .c-tile {
+  margin-bottom: var(--sp-2);
+}
 
-/* A list is a sheet of paper on the page, ruled between its rows. A row that opens something answers the pointer. */
+/* ---- a list of things: what leads each, its words, and what ends it, in columns that line up ---- */
 .c-list {
   width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-xs);
 }
 .c-list > li {
-  position: relative;
   display: grid;
   align-content: center;
   align-items: center;
-  min-height: 60px;
-  padding: var(--sp-3) var(--sp-4);
-  border-top: 1px solid var(--n-line);
-  transition: background-color var(--d-quick) var(--ease);
-}
-.c-list > li:first-child {
-  border-top: 0;
-  border-top-left-radius: calc(var(--r-3) - 1px);
-  border-top-right-radius: calc(var(--r-3) - 1px);
-}
-.c-list > li:last-child {
-  border-bottom-left-radius: calc(var(--r-3) - 1px);
-  border-bottom-right-radius: calc(var(--r-3) - 1px);
+  min-height: 72px;
 }
 .c-list > li:has(> .c-list-words > .c-list-link):hover {
   background: var(--wash);
 }
 .c-list[data-compact] > li {
-  min-height: 40px;
-  padding: var(--sp-2) var(--sp-4);
+  min-height: 48px;
+  padding-block: var(--sp-2);
+}
+/* The columns it has: what leads, the words, one for each end, and what can be done. */
+.c-list {
+  --lead: ;
+  --tail: ;
+  --act: ;
+}
+.c-list[data-lead] {
+  --lead: auto;
 }
 .c-list[data-ends] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(var(--ends), auto);
+  --tail: repeat(var(--ends), auto);
 }
-.c-list[data-ends] > li {
+.c-list[data-act] {
+  --act: [act] auto;
+}
+.c-list:is([data-ends], [data-lead], [data-act]) {
+  display: grid;
+  grid-template-columns: var(--lead) minmax(0, 1fr) var(--tail) var(--act);
+}
+.c-list:is([data-ends], [data-lead], [data-act]) > li {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  column-gap: var(--sp-5);
+  column-gap: var(--sp-4);
+}
+.c-list-lead {
+  display: grid;
 }
 .c-list-words {
   min-width: 0;
+}
+.c-list-meta {
+  padding-top: var(--sp-1);
 }
 .c-list[data-compact] .c-list-words {
   flex-direction: row;
@@ -214,6 +233,13 @@
 .c-list-end {
   white-space: nowrap;
 }
+/* A time stands alone here, so it starts like a sentence: "Yesterday". */
+.c-list-end time {
+  display: inline-block;
+}
+.c-list-end time::first-letter {
+  text-transform: uppercase;
+}
 .c-list-end:last-child {
   justify-self: end;
 }
@@ -221,26 +247,96 @@
 .c-list[data-ends] > li > .c-list-end {
   grid-column: var(--at, auto);
 }
+/* Over the row's link, so it's pressed on its own. */
+.c-list-act {
+  position: relative;
+  z-index: 1;
+  grid-column: act;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-right: calc(-1 * var(--sp-2));
+}
+/* A filled button shows its own edge, so that lines up with the row's. */
+.c-list-act:has(> [data-emphasis="soft"]:last-child) {
+  margin-right: 0;
+}
+/* The row's one button takes a press anywhere on the row. It can't sink, or it would shrink from under the pointer. */
+.c-list-act:has(> .c-list-go) {
+  position: static;
+}
+/* It's the last thing before the button, so it ends where the button starts. */
+.c-list[data-go] > li > .c-list-end {
+  justify-self: end;
+}
+.c-list-go::after,
+.c-list-link::after,
+.c-roster-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.c-list-go:active:not([data-disabled]) {
+  transform: none;
+}
+.c-list > li:has(.c-list-go):hover {
+  background: var(--wash);
+}
 /* The link covers its row, so all of it can be pressed. */
 .c-list-link {
   font: var(--t-label);
   text-decoration-color: transparent;
 }
-.c-list-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
 .c-list-link:hover {
   text-decoration-color: currentColor;
+}
+
+/* A list lays itself out by its own width, so it works in a side panel as it does on a phone. */
+.c-list-box {
+  container: list / inline-size;
+  width: 100%;
+}
+@container list (max-width: 540px) {
+  /* The ends stack on the right, one under the other, beside the words. */
+  .c-list[data-ends] {
+    --tail: [end] auto;
+  }
+  .c-list[data-ends] :is(.c-list-lead, .c-list-words, .c-list-act) {
+    grid-row: 1 / span var(--ends, 1);
+  }
+  .c-list[data-ends] > li > .c-list-end {
+    grid-column: end;
+    justify-self: end;
+  }
+  /* With a button, the words have the whole width. What ends the row and the button share the line under them. */
+  .c-list[data-go] > li > .c-list-lead {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .c-list[data-go] > li > .c-list-words {
+    grid-row: 1;
+    grid-column: 2 / -1;
+  }
+  .c-list[data-go] > li > .c-list-end {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
+  .c-list[data-go] > li > .c-list-act {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin-top: var(--sp-3);
+  }
+  .c-list[data-go][data-ends] > li > .c-list-act {
+    justify-self: end;
+    margin-top: var(--sp-1);
+  }
 }
 
 .c-evidence {
   display: grid;
   gap: var(--sp-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .c-evidence > li {
   display: flex;
@@ -273,194 +369,116 @@
 .c-quote blockquote {
   margin: 0;
 }
-.c-losses {
-  display: grid;
-  gap: var(--sp-1);
-  margin: 0;
-  padding-left: 1.2em;
-}
 
-/* Decision 22: a 6 px ink dot with a 1.2 s pulse, hollow while there is nothing to follow yet. */
-.c-live-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--n-action);
-  animation: live-pulse 1.2s ease-in-out infinite;
+/* ---- the learner's courses: how far along each one is, or a quiet line for one not begun ---- */
+.c-standing {
+  --cols: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
+  container: standing / inline-size;
 }
-.c-live[data-connecting] .c-live-dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--n-text-muted);
-  animation: none;
-}
-@keyframes live-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .c-live-dot {
-    animation: none;
-  }
-}
-
-/* ---- Today: the plate with the one thing to do, and the desk of reviews beside it ---- */
-.c-today {
-  container: today / inline-size;
-}
-.c-today-focus {
+.c-standing-heads,
+.c-standing-row {
   display: grid;
-  gap: var(--sp-5);
-  align-items: stretch;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: var(--sp-8);
 }
-/* The plate stands off the page: it holds the one main button, so it's lifted higher than the sheets around it. */
-.c-today-plate {
-  justify-content: space-between;
-  min-width: 0;
-  padding: var(--sp-6);
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-md);
+.c-standing-heads {
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--n-line);
 }
-.c-today-focus:not([data-desk]) > .c-today-plate {
-  max-width: 560px;
+/* The heads are over the words in each column, so they start past the cover and the play mark. */
+.c-standing-heads > :first-child {
+  padding-left: calc(48px + var(--sp-4));
 }
-.c-today-start {
-  align-self: flex-start;
+.c-standing-heads > :last-child {
+  padding-left: calc(32px + var(--sp-3));
 }
-/* The desk is one sheet: its tabs or its title ruled off at the top, and the rows on the same paper. */
-.c-today-desk {
-  min-width: 0;
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-xs);
+.c-standing > .c-rows > .c-standing-row:first-child {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
-.c-today-desk > .p-tabs {
-  gap: 0;
+.c-standing-row:hover,
+.c-roster-line:hover {
+  background: var(--wash);
 }
-.c-today-desk .p-tab-list {
-  padding: var(--sp-1) var(--sp-3) 0;
-}
-.c-today-desk-title {
+.c-standing-course,
+.c-roster-line {
   display: flex;
   align-items: center;
-  min-height: var(--touch);
-  margin: 0;
-  padding: var(--sp-1) var(--sp-5) 0;
-  border-bottom: 1px solid var(--n-line);
-}
-.c-today-desk .c-list {
-  background: none;
-  border: 0;
-  border-radius: 0 0 calc(var(--r-3) - 1px) calc(var(--r-3) - 1px);
-  box-shadow: none;
-}
-.c-today-desk .c-list > li {
-  padding-inline: var(--sp-5);
-}
-@container today (min-width: 720px) {
-  .c-today-focus[data-desk] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  }
-}
-
-/* ---- the course roster: one ruled sheet, its columns named once at the head ---- */
-.c-roster {
-  container: roster / inline-size;
-  width: 100%;
-}
-.c-roster-sheet {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.45fr) minmax(5.5rem, 0.55fr) auto;
-  column-gap: var(--sp-5);
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-xs);
-}
-.c-roster-head,
-.c-roster-rows,
-.c-roster-row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-.c-roster-head {
-  min-height: 40px;
-  padding: 0 var(--sp-5);
-  background: color-mix(in srgb, var(--n-sunken) 40%, var(--n-surface));
-  border-bottom: 1px solid var(--n-line);
-  border-radius: calc(var(--r-3) - 1px) calc(var(--r-3) - 1px) 0 0;
-}
-.c-roster-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.c-roster-row {
-  min-height: 76px;
-  padding: var(--sp-4) var(--sp-5);
-  border-top: 1px solid var(--n-line);
-}
-.c-roster-row:first-child {
-  border-top: 0;
-}
-.c-roster-course,
-.c-roster-next {
+  gap: var(--sp-4);
   min-width: 0;
 }
+.c-standing-progress {
+  display: grid;
+  gap: var(--sp-2);
+}
+/* The title's link is all of the row. The way into the session is over it. */
 .c-roster-title {
-  font: var(--t-label);
-  font-size: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--t-subheading);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   text-decoration-color: transparent;
 }
 .c-roster-title:hover {
-  text-decoration-color: currentColor;
+  color: var(--n-text);
+  text-decoration-color: transparent;
 }
-.c-roster-actions {
-  justify-content: flex-end;
+.c-standing-next {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: var(--touch);
+  font: var(--t-small);
+  color: var(--n-text);
+  text-decoration: none;
+  border-radius: var(--r-2);
 }
-/* One width for Review, Resume and Play, so each row's Map sits in the same place. */
-.c-roster-go {
-  min-width: 7.25rem;
-  justify-content: center;
+.c-standing-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--on-soft);
+  background: var(--soft);
+  border-radius: 50%;
+  transition:
+    color var(--d-quick) var(--ease),
+    background-color var(--d-quick) var(--ease);
 }
-/* A phone, or a narrow column: each course stacks, its reviews beside its name and its ways in along the foot. */
-@container roster (max-width: 600px) {
-  .c-roster-sheet,
-  .c-roster-rows {
-    display: block;
-  }
-  .c-roster-head {
+.c-standing-play .p-text {
+  color: inherit;
+}
+.c-standing-play .p-icon {
+  width: 16px;
+  height: 16px;
+}
+.c-standing-next:hover > .c-standing-play {
+  color: var(--n-on-action);
+  background: var(--n-action);
+}
+.c-standing-skill {
+  min-width: 0;
+}
+.c-roster-start {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+/* Too narrow for columns, a row stacks, and the play mark says what the head would. */
+@container standing (max-width: 720px) {
+  .c-standing-heads {
     display: none;
   }
-  .c-roster-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "course due"
-      "next next"
-      "actions actions";
-    gap: var(--sp-3) var(--sp-4);
-    align-items: start;
-  }
-  .c-roster-course {
-    grid-area: course;
-  }
-  .c-roster-next {
-    grid-area: next;
-  }
-  .c-roster-due {
-    grid-area: due;
-    justify-self: end;
-  }
-  .c-roster-actions {
-    grid-area: actions;
-    justify-content: flex-start;
-    margin-left: calc(-1 * var(--sp-2));
+  .c-standing-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-3);
   }
 }
 
@@ -477,20 +495,11 @@
   .c-caption {
     font-size: 17px;
   }
-  .c-dots {
-    max-width: none;
+  .c-rows > li {
+    padding-inline: var(--sp-4);
   }
-  .c-list[data-ends] {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .c-list[data-ends] .c-list-words {
-    grid-row: 1 / span var(--ends, 1);
-  }
-  .c-list[data-ends] > li > .c-list-end {
-    grid-column: 2;
-    justify-self: end;
-  }
-  .c-today-start {
-    align-self: stretch;
+  .c-rows > li + li::before {
+    right: var(--sp-4);
+    left: var(--sp-4);
   }
 }

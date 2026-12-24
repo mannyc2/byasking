@@ -20,11 +20,11 @@ export const eventId = (n: number) => `0196f1a4-0000-7000-8000-00000000000${n}`
 const part = (id: string, text: string, over: Record<string, unknown> = {}) => ({ id, text, madeBy: "source", ...over })
 
 /** Geometry, taught by Cursor, or by nobody but the hosted tutor. */
-export const geometry = (activeAgent: string | null, level = 3) => ({
+export const geometry = (activeAgent: string | null, level = 3, dueAt: string | null = null) => ({
   courseId: "geometry",
   title: "Geometry",
   version: 1,
-  skills: [{ skillId: "area", name: "Area", prerequisites: [], level, dueAt: null, misconceptions: [] }],
+  skills: [{ skillId: "area", name: "Area", prerequisites: [], level, dueAt, misconceptions: [] }],
   nextSkill: null,
   activeAgent
 })
@@ -73,11 +73,12 @@ export const guess = {
 
 /** The hosted tutor's reply as the API streams it. */
 export const sse = (events: ReadonlyArray<Record<string, unknown> & { readonly _tag: string }>) =>
-  events.map((event) => `event: ${event._tag}\ndata: ${JSON.stringify(event)}\n\n`).join("")
+  events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")
 
 const json = <A, I>(schema: Schema.Codec<A, I>, value: A) => Response.json(Schema.encodeSync(schema)(value))
+/** A write's body. The session it's for is in its path. */
 const read = <A, I>(schema: Schema.Codec<A, I>, body: string | undefined) =>
-  Schema.decodeEffect(Schema.fromJsonString(schema))(body ?? "")
+  Schema.decodeUnknownEffect(schema)({ ...JSON.parse(body ?? "{}"), sessionId })
 
 type Reply = Response | Effect.Effect<Response>
 
@@ -104,13 +105,13 @@ export const tutorApi = Effect.gen(function* () {
         return Response.json({ dueNow: [], dueLaterToday: [], nextDueAt: null })
       case "/api/courses/geometry":
         return Response.json(state.course)
-      case "/api/sessions/geometry/stage":
+      case "/api/courses/geometry/stage":
         return stage
-      case "/api/sessions/geometry/answers":
+      case "/api/sessions/session-1/answers":
         return Effect.map(Effect.orDie(Effect.flatMap(read(SubmitAnswer, body), store.submitAnswer)), (sent) =>
           json(AnswerSubmitted, sent)
         )
-      case "/api/sessions/geometry/steer":
+      case "/api/sessions/session-1/steer":
         return Effect.map(Effect.orDie(Effect.flatMap(read(SteerSession, body), store.steerSession)), (steer) =>
           json(StageSteer, steer)
         )
@@ -118,7 +119,7 @@ export const tutorApi = Effect.gen(function* () {
         state.turns.push(body ?? "")
         return new Response(state.turn, { headers: { "content-type": "text/event-stream" } })
       default:
-        return Response.json({ error: "missing" }, { status: 404 })
+        return new Response(null, { status: 404 })
     }
   }
   const layer = Layer.succeed(
@@ -163,6 +164,9 @@ export const onPhone = (http: Layer.Layer<HttpClient.HttpClient>, dialled?: (soc
 }
 
 export const openSession = Play.make(SessionScreen, { courseId })
+
+/** The same, from the review of Geometry's area on Today. */
+export const openReview = Play.make(SessionScreen, { courseId, review: SkillId.make("area") })
 
 /** Word from the server that the course or its stage moved. */
 export const moved = { _tag: "ProjectionChanged", courseId: "geometry", seq: 2 }

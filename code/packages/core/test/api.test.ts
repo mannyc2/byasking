@@ -1,53 +1,13 @@
 import { describe, expect, it, layer } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
-import { HttpClientRequest, HttpRouter, HttpServer, HttpServerRequest } from "effect/http"
-import { HttpApiBuilder, HttpApiTest, OpenApi } from "effect/http-api"
+import { Effect, Schema } from "effect"
+import { HttpApiTest, OpenApi } from "effect/http-api"
 import { Tool } from "effect/ai"
 import * as JsonSchema from "effect/JsonSchema"
 import { SkillId } from "@tutor/domain"
-import {
-  apiContracts,
-  ClientInteraction,
-  HttpCapabilities,
-  type Principal,
-  toolContracts,
-  TutorApi,
-  TutorApiHandlers,
-  TutorTools
-} from "../src/index.ts"
-import { AppServices, course, everything, newCourse, principal, requestServices, uuid } from "./world.ts"
+import { apiContracts, toolContracts, TutorApi, TutorTools } from "../src/index.ts"
+import { course, everything, newCourse, principal, send, serverFor, uuid } from "./world.ts"
 
-/** The real handlers behind the real router, as one signed-in caller. */
-const serverFor = (caller: Principal) => {
-  const PerRequest = HttpRouter.middleware<{
-    provides: Layer.Success<ReturnType<typeof requestServices>> | ClientInteraction
-  }>()(
-    Effect.map(
-      Layer.build(Layer.merge(requestServices(caller), ClientInteraction.firstParty)),
-      (services) => (answer) => Effect.provideContext(answer, services)
-    )
-  )
-  return TutorApiHandlers.pipe(
-    Layer.provide(HttpCapabilities),
-    Layer.provide(AppServices),
-    Layer.provideMerge(PerRequest.layer),
-    Layer.provideMerge(HttpServer.layerServices)
-  )
-}
-const makeClient = HttpApiTest.groups(TutorApi, ["read", "write", "manage", "jobs", "transcripts"])
-
-/** One raw request, for what the typed client can't send. */
-const send = (method: "GET" | "POST", path: string, body?: unknown) =>
-  Effect.gen(function* () {
-    const app = yield* HttpRouter.toHttpEffect(HttpApiBuilder.layer(TutorApi))
-    const request = HttpClientRequest.make(method)(`http://localhost${path}`)
-    const sent = body === undefined ? request : yield* HttpClientRequest.bodyJson(request, body)
-    const response = yield* app.pipe(
-      Effect.provideService(HttpServerRequest.HttpServerRequest, HttpServerRequest.fromClientRequest(sent))
-    )
-    const text = response.body._tag === "Uint8Array" ? new TextDecoder().decode(response.body.body) : "null"
-    return { status: response.status, body: JSON.parse(text) }
-  }).pipe(Effect.scoped)
+const makeClient = HttpApiTest.groups(TutorApi, ["open", "read", "write", "manage", "jobs", "transcripts"])
 
 describe("the wire", () => {
   it("is the same OpenAPI as before", () => {
@@ -78,32 +38,51 @@ describe("the wire", () => {
     expect(schemaOf("create_course")).toContain("^[a-z0-9][a-z0-9-]{0,63}$")
     expect(schemaOf("record_check")).toContain("^[a-z][a-z0-9_]{0,39}$")
   })
-  it("keeps the HTTP-only capabilities away from models, and the key setup away from HTTP", () => {
+  it("keeps the learner's own calls away from models, and what an agent asks for away from HTTP", () => {
     const tools = toolContracts.map((c): string => c.contractName)
     const endpoints = Object.values(apiContracts).flatMap((group) => group.map((c): string => c.contractName))
     expect(endpoints.filter((name) => !tools.includes(name))).toEqual([
+      "get_me",
+      "get_shared_course",
+      "list_sources",
+      "read_source",
+      "get_account_status",
+      "get_key_status",
+      "get_plan",
+      "get_usage",
+      "list_agents",
+      "check_beat",
+      "get_course_learners",
       "list_beats",
+      "get_stage",
       "submit_answer",
+      "steer_session",
+      "remove_own_node",
+      "take_turn",
+      "propose_map_changes",
+      "describe_text",
+      "attest_age",
+      "sign_out",
+      "show_on_course",
       "correct_grade",
+      "update_settings",
+      "list_tokens",
+      "create_token",
+      "revoke_token",
+      "list_grants",
+      "revoke_grant",
+      "look_up_device",
+      "approve_device",
+      "save_key",
+      "delete_key",
+      "start_checkout",
+      "open_billing_portal",
+      "delete_account",
+      "undo_account_deletion",
       "submit_import",
       "ingest_turns"
     ])
-    expect(tools.filter((name) => !endpoints.includes(name))).toEqual([
-      "get_settings",
-      "edit_skill_map",
-      "import_session",
-      "update_stage",
-      "browse_courses",
-      "copy_course",
-      "search_corpus",
-      "get_passage",
-      "find_beats",
-      "add_source",
-      "publish_course",
-      "get_course_counts",
-      "report_course",
-      "configure_byo_key"
-    ])
+    expect(tools.filter((name) => !endpoints.includes(name))).toEqual(["import_session", "configure_byo_key"])
   })
 })
 

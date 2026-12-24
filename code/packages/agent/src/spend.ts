@@ -5,7 +5,7 @@
 import { DateTime, Effect, Option, Ref, Stream } from "effect"
 import { periodAt, type SpendSnapshot } from "@tutor/billing/schema"
 import type { BudgetExhausted } from "./errors.ts"
-import type { AgentStreamEvent, SpendLevel } from "./events.ts"
+import type { AgentStreamEvent, SpendLevel } from "@tutor/core/hosted/events"
 import type { ModelGrant } from "./modelAccess.ts"
 import type { UsageMeterShape } from "./usage.ts"
 

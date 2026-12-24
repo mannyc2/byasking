@@ -1,10 +1,10 @@
 import type { Native } from "@effect/ui-native"
-import { Pressable as KitPressable } from "@effect/ui-native/kit/Pressable"
 import type { DisclosureOptions } from "../options/disclosure.ts"
 import { layout, space } from "../tokens.ts"
 import { glyph } from "./icon.ts"
 import { Text } from "./text.ts"
-import { color, pressedStyle } from "./theme.ts"
+import { press } from "./press.ts"
+import { color } from "./theme.ts"
 
 /** Shows more in place. */
 export const Disclosure = <M, R = never>(
@@ -13,13 +13,7 @@ export const Disclosure = <M, R = never>(
   content: Native.NoTextInput<M, R>
 ) =>
   h.view.key(o.key).children(
-    KitPressable(h, { onPress: o.onToggle(!o.open), props: { pressedStyle } })
-      .props({
-        role: "button",
-        accessible: true,
-        accessibilityLabel: o.label,
-        accessibilityState: { expanded: o.open }
-      })
+    press(h, { label: o.label, onPress: o.onToggle(!o.open), state: { expanded: o.open } })
       .style({ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: layout.touchTarget })
       .children(
         glyph(h, o.open ? "down" : "forward", color.textMuted, "small"),

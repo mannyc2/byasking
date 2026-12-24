@@ -1,7 +1,7 @@
-import { Stack } from "@tutor/design-system/tui"
+import { tookLong, wordClock } from "@tutor/client/sessionModel"
+import { Stack, Text } from "@tutor/design-system/tui"
 import { PageScroll } from "@tutor/ui/dashboard/tui"
-import { LiveDot } from "@tutor/ui/tui"
-import { DateTime, Duration, Effect, Option, Schedule, Stream } from "effect"
+import { DateTime, Effect, Option, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Subscription } from "effect/ui"
 import { freshModel, SessionDefinition, SessionMessage as Message, type Turn } from "../session/definition.ts"
@@ -13,23 +13,17 @@ import { liveNow, showing } from "../session/showing.ts"
 import { update } from "../session/update.ts"
 import { LessonView } from "../session/view.ts"
 import { HostedTutor } from "../turn.ts"
-import { Failure, isBroken, Screen } from "./parts.ts"
-
-/** The text clock: a word at a time, at the pace the learner set. */
-const words = (wpm: number) =>
-  Subscription.make("words", [wpm], ([pace]) =>
-    Stream.fromEffectSchedule(Effect.succeed(Message.SaidWord()), Schedule.spaced(Duration.millis(60_000 / pace)))
-  )
-
-/** After this long without a word from the tutor, the screen says it's taking a while. */
-const tookLong = Subscription.make("slow", Stream.fromEffect(Effect.as(Effect.sleep("20 seconds"), Message.TookLong())))
+import { isBroken } from "@tutor/client/failures"
+import { Failure, Screen } from "./parts.ts"
 
 /** A turn runs for as long as the screen holds it as going. Leaving the screen stops it. */
 const turn = (courseId: typeof SessionDefinition.props.Type.courseId, { id, said, sessionId }: Turn) =>
   Subscription.make("turn", [id, courseId, sessionId, said], () =>
-    Stream.unwrap(Effect.map(HostedTutor, (tutor) => tutor.turn({ courseId, sessionId, message: said }))).pipe(
-      Stream.map((event) => Message.TurnMoved({ event }))
-    )
+    Stream.unwrap(
+      Effect.map(HostedTutor, (tutor) =>
+        tutor.turn({ courseId, message: said, ...(sessionId === null ? {} : { sessionId }) })
+      )
+    ).pipe(Stream.map((event) => Message.TurnMoved({ event })))
   )
 
 /**
@@ -37,7 +31,7 @@ const turn = (courseId: typeof SessionDefinition.props.Type.courseId, { id, said
  * answers on it and looks back through it. Otherwise it's the course's skills, and the way to start.
  */
 export const SessionScreen = SessionDefinition.make({
-  init: () => freshModel,
+  init: ({ props: { review } }) => (review === undefined ? freshModel : { ...freshModel, opening: review }),
   update,
   subscriptions: ({ model, props, queries: { live } }) => {
     const last = model.talk.at(-1)
@@ -45,8 +39,8 @@ export const SessionScreen = SessionDefinition.make({
     const shown = now === undefined ? undefined : showing(model, now)
     return [
       last?.state === "going" && turn(props.courseId, last),
-      shown?.standing === "Playing" && shown.revealed !== undefined && words(props.wpm),
-      shown?.standing === "AwaitingTutor" && !model.slow && tookLong
+      shown?.standing === "Playing" && shown.revealed !== undefined && Subscription.make("words", wordClock),
+      shown?.standing === "AwaitingTutor" && !model.slow && Subscription.make("slow", tookLong)
     ]
   },
   view: (h, model) => {
@@ -60,7 +54,7 @@ export const SessionScreen = SessionDefinition.make({
     }
     const now = liveNow(live)
     if (now === undefined) {
-      return root.children(Screen(h, "Session", LiveDot(h, { words: "Connecting", connecting: true })))
+      return root.children(Screen(h, "Session", Text(h, { tone: "quiet" }).children("Connecting")))
     }
     // Without the learner's record there's no knowing where the final check stands, so it's left out until it comes.
     const events = Option.getOrElse(AsyncResult.value(h.queries.history), () => [])

@@ -1,57 +1,16 @@
 /* The dashboard's own styles: the shell, a course's map, a skill's page and the history. Most of each is primitives. */
 
-/* ---- lists drawn as rows: a sheet of paper, ruled between, each row answering the pointer ---- */
-.c-nav-list,
-.c-skill-rows,
-.c-checks,
-.c-misconceptions,
-.c-history-entries,
 .c-misconception-quote,
 .c-misconception-quote blockquote {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
-.c-skill-rows,
-.c-checks,
-.c-misconceptions,
-.c-history-entries {
-  background: var(--n-surface);
-  border: 1px solid var(--n-line);
-  border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--sh-xs);
-}
-.c-skill-rows > li,
-.c-check,
-.c-misconceptions > li,
-.c-history-session {
-  padding: var(--sp-3) var(--sp-4);
-  border-top: 1px solid var(--n-line);
-  transition: background-color var(--d-quick) var(--ease);
-}
-:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:first-child {
-  border-top: 0;
-  border-top-left-radius: calc(var(--r-3) - 1px);
-  border-top-right-radius: calc(var(--r-3) - 1px);
-}
-:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:last-child {
-  border-bottom-left-radius: calc(var(--r-3) - 1px);
-  border-bottom-right-radius: calc(var(--r-3) - 1px);
-}
-:is(.c-skill-rows, .c-checks, .c-misconceptions, .c-history-entries) > li:hover {
-  background: var(--wash);
-}
-.c-filters,
-.c-skill-map,
 .c-history,
-.c-history-day,
-.c-retention,
-.c-account-email {
+.c-history-day {
   width: 100%;
   overflow-wrap: anywhere;
 }
 
-/* ---- the shell: the nav down the side on a wide window, a tab bar at the foot of a phone ---- */
+/* ---- the shell: a sidebar on the page's own ground, or a tab bar at the foot of a phone ---- */
 .c-shell {
   position: relative;
   display: flex;
@@ -60,7 +19,7 @@
 }
 .c-shell[data-layout="web"]:not([data-signed-out]) {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   align-items: start;
 }
 /* Out of sight until the keyboard reaches it. */
@@ -78,55 +37,93 @@
 .c-shell-skip:focus-visible {
   transform: none;
 }
-/* The nav is a panel of its own, a shade brighter than the page, casting a soft shadow onto it. */
 .c-shell-side {
   position: sticky;
   top: 0;
   z-index: 1;
-  min-height: 100vh;
-  padding: var(--sp-6) var(--sp-4);
-  background: var(--n-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  height: 100vh;
+  padding: var(--sp-5) var(--sp-3) var(--sp-3);
   border-right: 1px solid var(--n-line);
-  box-shadow:
-    var(--sh-edge),
-    8px 0 24px -20px color-mix(in srgb, var(--n-text) 45%, transparent);
+}
+/* The courses scroll on their own, so the account is always at the foot. */
+.c-shell-places {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.c-shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--sp-2);
+  font: 700 17px/1.2 var(--font-ui);
+  letter-spacing: -0.015em;
+  color: var(--n-text);
 }
 .c-shell-top {
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--n-surface);
-  border-bottom: 1px solid var(--n-line);
-  box-shadow: var(--sh-xs);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 60px;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--n-ground);
+}
+.c-shell-top > .c-shell-brand {
+  padding: 0;
 }
 .c-shell-main {
   flex: 1 1 auto;
+  width: 100%;
+  max-width: calc(var(--page-max) + 2 * var(--sp-10));
   min-width: 0;
-  padding: var(--sp-8) var(--sp-6);
+  margin: 0 auto;
+  padding: var(--sp-10) var(--sp-10) var(--sp-16);
   outline: none;
 }
 .c-shell[data-layout="phone"] .c-shell-main {
-  padding: var(--sp-5) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4) var(--sp-10);
 }
 .c-shell[data-layout="session"] .c-shell-main {
+  max-width: none;
   padding: 0;
 }
 .c-shell-bar {
   position: sticky;
   bottom: 0;
-  padding: var(--sp-1) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  padding: 6px var(--sp-2) calc(6px + env(safe-area-inset-bottom, 0px));
   background: var(--n-surface);
   border-top: 1px solid var(--n-line);
-  box-shadow: 0 -8px 24px -18px color-mix(in srgb, var(--n-text) 45%, transparent);
 }
 
 /* ---- nav ---- */
-.c-nav-list {
+.c-nav {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
 }
+.c-nav-title {
+  margin: 0;
+  padding: 0 var(--sp-3) var(--sp-1);
+  font: var(--t-small);
+  font-weight: 600;
+  color: var(--n-text-muted);
+}
+.c-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .c-nav[data-orientation="horizontal"] .c-nav-list {
   flex-flow: row wrap;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
 }
 .c-nav[data-orientation="tabBar"] .c-nav-list {
   flex-direction: row;
@@ -140,7 +137,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   width: 100%;
   min-height: var(--touch);
   padding: 0 var(--sp-3);
@@ -156,28 +153,25 @@
     color var(--d-quick) var(--ease),
     background-color var(--d-quick) var(--ease);
 }
-.c-nav-link:hover {
-  color: var(--n-text);
-  background: var(--wash);
+.c-nav-link .p-text {
+  color: inherit;
 }
-/* Where you are: a cobalt bar at the start, the row washed in the same ink, and its icon in it. */
-.c-nav-link[aria-current="page"] {
-  font-weight: 600;
+.c-nav-link .p-icon {
+  width: 20px;
+  height: 20px;
+}
+.c-nav-link:hover {
   color: var(--n-text);
   background: var(--wash-strong);
 }
-.c-nav-link[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--n-action);
+/* Where you are: the action's tint, with the words and the icon in its ink. */
+.c-nav-link[aria-current="page"] {
+  color: var(--on-soft);
+  background: var(--soft);
 }
-.c-nav-link[aria-current="page"] > .p-icon {
-  color: var(--n-action);
+.c-nav-link:has(> .c-emblem) {
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  font-weight: 500;
 }
 .c-nav-label {
   flex: 1 1 auto;
@@ -191,30 +185,32 @@
   flex: none;
   min-width: 22px;
   height: 22px;
-  padding: 0 7px;
-  font: var(--t-small);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 22px;
+  padding: 0 6px;
+  font: 700 12px/22px var(--font-ui);
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--n-on-action);
   background: var(--n-action);
   border-radius: 11px;
-  box-shadow: var(--sh-shine), var(--sh-xs);
+}
+.c-nav[data-quiet] .c-nav-count {
+  color: var(--sig-attention-text);
+  background: var(--sig-attention-fill);
 }
 .c-nav[data-orientation="tabBar"] .c-nav-link {
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: var(--sp-1) 0;
-  font: var(--t-small);
+  gap: 3px;
+  min-height: 50px;
+  padding: 0;
+  font: 600 12px/1.2 var(--font-ui);
+  color: var(--n-text-muted);
   text-align: center;
   background: none;
 }
-/* In a tab bar or a row of links there's no bar: the wash says which is current, and in a tab bar its ink too. */
-.c-nav:is([data-orientation="tabBar"], [data-orientation="horizontal"]) .c-nav-link[aria-current="page"]::before {
-  content: none;
+.c-nav[data-orientation="tabBar"] .p-icon {
+  width: 24px;
+  height: 24px;
 }
 .c-nav[data-orientation="tabBar"] .c-nav-link[aria-current="page"] {
   color: var(--n-action);
@@ -225,139 +221,486 @@
 }
 .c-nav[data-orientation="tabBar"] .c-nav-count {
   position: absolute;
-  top: 2px;
-  left: calc(50% + var(--sp-2));
+  top: 0;
+  left: calc(50% + 4px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--n-surface);
 }
+
+/* ---- who is signed in ---- */
+.c-account {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.c-shell-side > .c-account {
+  padding: var(--sp-3) var(--sp-1) 0 var(--sp-2);
+  border-top: 1px solid var(--n-line);
+}
+.c-account-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.c-account-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* On a phone the initials say who, and the menu beside them has the rest. */
+.c-shell-top .c-account-words {
+  display: none;
+}
+.c-account .p-press[data-emphasis="plain"] {
+  --rise: 0 0 #0000;
+  background: none;
+  border-color: transparent;
+}
+/* A filter is as wide as what's picked, and tinted while it hides anything. */
 .c-filter {
-  flex: 1 1 160px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
+}
+.c-filter .p-input {
+  field-sizing: content;
+  width: auto;
   max-width: 100%;
+  font: var(--t-label);
+  border-color: var(--n-line);
+}
+.c-filter[data-on] .p-input {
+  color: var(--on-soft);
+  background-color: var(--soft);
+  border-color: transparent;
+}
+
+/* ---- a course in one line ---- */
+.c-strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+}
+.c-strip-tiles {
+  display: flex;
+  gap: 4px;
+}
+.c-strip-tile {
+  flex: 1 1 0;
+  height: 12px;
+  background: var(--ink-empty);
+  border-radius: 4px;
+  transition: background-color var(--d-scene) var(--ease);
+}
+.c-strip-tile[data-fill="reached"] {
+  background: var(--n-action);
+}
+.c-strip-tile[data-fill="started"] {
+  background: color-mix(in srgb, var(--n-action) 38%, var(--n-surface));
+}
+.c-strip-tile[data-fill="due"] {
+  background: var(--sig-attention-fill);
+  box-shadow: inset 0 0 0 2px var(--sig-attention-line);
+}
+.c-strip-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-5);
+  font: var(--t-small);
+  color: var(--n-text-quiet);
+}
+.c-strip-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.c-strip-count > .c-strip-tile {
+  flex: none;
+  width: 12px;
+}
+.c-strip-count b {
+  font-weight: 700;
+  color: var(--n-text);
 }
 
 /* ---- the skill map ---- */
-/* Each skill is a card at the centre of its place in the graph, so the lines between them meet it. */
-.c-skill-map .p-graph-cell {
-  justify-content: center;
-}
-.c-skill-map .p-graph-cell > :is(.c-skill, .c-item) {
-  flex: 0 1 320px;
-}
-/* A card that opens its skill rises under the pointer, and all of it is the link. */
-.c-skill {
-  --rise: var(--sh-sm);
-  position: relative;
+/* One surface: the key and the controls along the top, and under them the map on dotted paper, or rows. */
+.c-map {
+  width: 100%;
   min-width: 0;
-  padding: var(--sp-3) var(--sp-4);
+  overflow: hidden;
   background: var(--n-surface);
-  border: 1px solid var(--n-line-strong);
+  border: 1px solid var(--n-line);
   border-radius: var(--r-3);
-  box-shadow: var(--sh-edge), var(--rise);
-  transition:
-    box-shadow var(--d-base) var(--ease),
-    transform var(--d-base) var(--ease),
-    border-color var(--d-quick) var(--ease);
+  box-shadow: var(--sh-xs);
 }
-.c-skill > .p-link::after {
+.c-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--n-line);
+}
+.c-map-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-left: calc(-1 * var(--sp-2));
+}
+.c-map-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  font: var(--t-small);
+  color: var(--n-text-quiet);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.c-map-state b {
+  font-weight: 700;
+  color: var(--n-text);
+}
+.c-map-state:hover {
+  background: var(--wash);
+}
+.c-map-state[aria-pressed="true"] {
+  color: var(--n-text);
+  background: var(--soft);
+}
+.c-map-swatch {
+  width: 12px;
+  height: 12px;
+  background: var(--ink-empty);
+  border-radius: 50%;
+}
+.c-map-swatch[data-group="learned"] {
+  background: var(--sig-agree-line);
+}
+.c-map-swatch[data-group="learning"] {
+  background: var(--n-action);
+}
+.c-map-swatch[data-group="due"] {
+  background: var(--sig-attention-fill);
+  box-shadow: inset 0 0 0 2px var(--sig-attention-line);
+}
+.c-map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+.c-map-note {
+  max-width: none;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--n-line);
+}
+.c-map-scroll {
+  container-type: inline-size;
+  --dot: color-mix(in srgb, var(--n-line-strong) 42%, transparent);
+  padding: var(--sp-4);
+  overflow-x: auto;
+  background: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px) 0 0 / 20px 20px var(--n-ground);
+}
+/* A map wider than its frame shrinks to fit while its words can still be read, and scrolls beyond that. The angle and
+   its tangent divide one length by the other, which not every browser does with a plain "/" yet. */
+.c-map-plane {
+  position: relative;
+  margin-inline: auto;
+  zoom: clamp(0.72, tan(atan2(100cqw, var(--map-width))), 1);
+}
+.c-map-lines {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.c-map-line {
+  fill: none;
+  stroke: var(--n-line-strong);
+  stroke-width: 1.5;
+  transition:
+    stroke var(--d-quick) var(--ease),
+    opacity var(--d-base) var(--ease);
+}
+.c-map-head {
+  fill: var(--n-line-strong);
+  stroke: none;
+}
+.c-map-line[data-lit] {
+  stroke: var(--n-action);
+  stroke-width: 2.5;
+}
+.c-map-line[data-lit] > .c-map-head {
+  fill: var(--n-action);
+}
+.c-map-line[data-dim] {
+  opacity: var(--o-dimmed);
+}
+/* A map that changes moves its cards to their new places. */
+.c-map-place {
+  position: absolute;
+  transition:
+    left var(--d-scene) var(--ease),
+    top var(--d-scene) var(--ease),
+    opacity var(--d-base) var(--ease);
+}
+.c-map-place[data-dim] {
+  opacity: var(--o-dimmed);
+}
+.c-map-place > :is(.c-skill, .c-item) {
+  height: 100%;
+}
+.c-map .c-skill-rows > li {
+  padding-inline: var(--sp-4);
+}
+/* A card that opens its skill lifts under the pointer, and all of it is the link. */
+.c-skill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-3);
+  background: var(--n-surface);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: var(--sh-xs);
+}
+.c-skill-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.c-skill-words > :is(.p-link, .p-text:first-child, .c-skill-edit) {
+  font: var(--t-label);
+  line-height: 19px;
+  text-decoration-color: transparent;
+}
+.c-skill-edit {
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.c-skill-words > :is(.p-link, .c-skill-edit)::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
-.c-skill:has(> .p-link):hover {
-  --rise: var(--sh-md);
+/* The next skill to learn, and where the main button goes. */
+.c-skill[data-next] {
+  border-color: var(--n-action);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+.c-skill .c-badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  min-height: 22px;
+  padding: 0 8px 0 6px;
+  font-size: 12.5px;
+}
+.c-skill-medal {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+}
+/* Its place in the order, where whoever is making the course would otherwise see their own level. */
+.c-skill-order {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font: var(--t-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text-quiet);
+  background: var(--n-sunken);
+  border-radius: 50%;
+}
+/* Mastered: agree's check on the ring's shoulder. */
+.c-skill-check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--n-surface);
+  background: var(--sig-agree-line);
+  border: 2px solid var(--n-surface);
+  border-radius: 50%;
+}
+.c-skill-check > .p-text {
+  color: inherit;
+}
+.c-skill-check .p-icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 4;
+}
+.c-skill:has(.p-link, .c-skill-edit):hover {
+  border-color: var(--n-line-strong);
+  box-shadow: var(--sh-md);
   transform: translateY(var(--lift));
 }
-.c-skill:not([data-state]):has(> .p-link):hover {
-  border-color: var(--n-text-quiet);
-}
+/* Due: the highlighter's edge, and its badge. The card itself stays white, so a course with much due isn't all yellow. */
 .c-skill[data-state="attention"] {
-  background: var(--sig-attention-fill);
-  border-color: color-mix(in srgb, var(--sig-attention-line) 55%, var(--n-line-strong));
+  border-color: var(--sig-attention-line);
+  box-shadow: 0 0 0 3px var(--sig-attention-fill);
 }
-.c-skill[data-state="agree"],
+/* The learner's own: dashed, and never filled. */
 .c-skill[data-state="own"] {
-  padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px);
-  border: 2px solid var(--sig-agree-line);
-}
-.c-skill[data-state="agree"] {
-  box-shadow:
-    0 0 0 3px var(--sig-agree-fill),
-    var(--rise);
-}
-/* The learner's own: dashed, and never filled. It's pencil on the page, so it casts no shadow. */
-.c-skill[data-state="own"] {
-  --rise: 0 0 #0000;
   background: var(--n-surface);
   border: 2px dashed var(--sig-own-line);
+  box-shadow: none;
 }
-/* Locked is muted text, never dashed, and pressed into the page rather than standing on it. */
+/* Locked is muted, never dashed, and set into the page rather than standing on it. */
 .c-skill[data-locked] {
-  color: var(--n-text-muted);
-  background: color-mix(in srgb, var(--n-sunken) 55%, var(--n-ground));
+  background: var(--n-ground);
   border-color: var(--n-line);
   box-shadow: none;
 }
-/*
- * Tracing a skill: it rises, what it builds on and what it opens stay as they are, and the rest steps back, with the
- * lines between them. The transition only runs on the way in, so moving from card to card doesn't flicker.
- */
-.c-skill-trace {
-  min-height: 1.5em;
-}
-.c-skill-map .c-skill,
-.c-skill-map :is(.p-graph-gap, .p-edge-through) {
+/* Tracing a skill: what it builds on and what it opens stay as they are, and the rest steps back with its lines. */
+.c-skill {
   transition:
     box-shadow var(--d-base) var(--ease),
     transform var(--d-base) var(--ease),
-    border-color var(--d-quick) var(--ease),
-    opacity var(--d-base) var(--ease);
-}
-.c-skill-map[data-tracing] .c-skill[data-trace="apart"] {
-  opacity: var(--o-dimmed);
-}
-.c-skill-map[data-tracing] :is(.p-graph-gap, .p-edge-through) {
-  opacity: 0.5;
+    border-color var(--d-quick) var(--ease);
 }
 .c-skill[data-trace="active"] {
-  --rise: var(--sh-md);
+  box-shadow: var(--sh-md);
   transform: translateY(var(--lift));
 }
-.c-skill-map[data-tracing]
-  .c-skill:not([data-state], [data-locked]):is(
+.c-skill:not([data-state], [data-locked]):is(
     [data-trace="active"],
     [data-trace="upstream"],
     [data-trace="downstream"]
   ) {
-  border-color: var(--n-text-quiet);
+  border-color: var(--n-action);
+}
+.c-skill-rows {
+  width: 100%;
 }
 .c-skill-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--sp-4);
-  flex-wrap: wrap;
-  min-height: 56px;
+}
+.c-skill-ends {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.c-skill-rows > li:has(.p-link):hover {
+  background: var(--wash);
 }
 /* Room for the menu in the corner. */
-[data-mode="editing"] .c-skill,
+[data-mode="editing"] .c-item > .c-skill,
 .c-misconception {
   padding-right: calc(var(--sp-4) + 36px);
 }
-[data-mode="editing"] .c-skill-row {
+[data-mode="editing"] .c-item > .c-skill-row {
   padding-right: calc(var(--sp-2) + 36px);
 }
 
 /* ---- a skill's page ---- */
+/* The levels on a rail, top first, filled as far as the learner has come. */
 .c-ladder {
-  gap: var(--sp-5);
+  display: flex;
+  flex-direction: column;
 }
-.c-ladder[data-size="compact"] {
-  gap: var(--sp-3);
+.c-rung {
+  position: relative;
+  display: flex;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-5);
 }
-.c-ladder-missing {
-  margin-top: var(--sp-2);
+.c-rung:last-child {
+  padding-bottom: 0;
+}
+.c-ladder[data-size="compact"] > .c-rung:not(:last-child) {
+  padding-bottom: var(--sp-3);
+}
+.c-rung:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 32px;
+  bottom: 0;
+  left: 14.5px;
+  width: 3px;
+  background: var(--ink-empty);
+}
+.c-rung[data-reached]:not(:last-child)::before {
+  background: var(--n-action);
+}
+.c-rung-mark {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font: 700 14px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-text-muted);
+  background: var(--n-surface);
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+}
+.c-rung[data-reached] > .c-rung-mark {
+  color: var(--n-on-action);
+  background: var(--n-action);
+  border-color: var(--n-action);
+}
+.c-rung[data-current] > .c-rung-mark {
+  box-shadow: 0 0 0 4px var(--soft);
+}
+.c-rung-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 5px;
+}
+.c-rung-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+.c-rung-missing {
+  margin-top: var(--sp-3);
 }
 .c-retention {
-  max-width: 560px;
+  width: 100%;
 }
 .c-retention[data-size="spark"] {
   max-width: 160px;
@@ -367,25 +710,84 @@
 }
 /* A bare button has room round its words for the finger. Here the words line up with the sentence above. */
 .c-grade-change {
-  margin-left: calc(-1 * var(--sp-2));
+  margin-left: -10px;
 }
 
 /* ---- checks, misconceptions and sessions ---- */
+.c-checks,
+.c-misconceptions {
+  width: 100%;
+}
 .c-check-main {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
+}
+.c-check-words,
+.c-history-words {
+  flex: 1 1 auto;
 }
 .c-check[data-voided] {
   color: var(--n-text-muted);
 }
+/* A session is one card: the course and who taught it, then a line for each skill, under the course's name. */
+.c-history-sessions,
+.c-history-skills {
+  display: grid;
+}
+.c-history-sessions {
+  gap: var(--sp-4);
+}
 .c-history-session {
+  --inset: var(--sp-5);
+  overflow: hidden;
+}
+.c-history-head {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--inset);
+}
+.c-history-skill {
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-2) var(--sp-4);
+  gap: var(--sp-1) var(--sp-4);
+  min-height: 48px;
+  padding: var(--sp-2) var(--inset) var(--sp-2) calc(var(--inset) + 48px + var(--sp-4));
+}
+.c-history-skill::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--inset);
+  left: calc(var(--inset) + 48px + var(--sp-4));
+  border-top: 1px solid var(--n-line);
+}
+.c-history-skill:hover {
+  background: var(--wash);
+}
+.c-history-skill > .c-list-link {
+  font: var(--t-body);
+}
+.c-history-time {
+  flex: none;
+  white-space: nowrap;
+}
+.c-history-grades {
+  display: flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+@media (max-width: 640px) {
+  .c-history-session {
+    --inset: var(--sp-4);
+  }
+  .c-history-skill {
+    flex-wrap: wrap;
+    padding-block: var(--sp-3);
+  }
 }
 .c-history-more {
   align-self: flex-start;

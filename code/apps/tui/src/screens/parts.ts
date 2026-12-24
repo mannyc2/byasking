@@ -3,10 +3,9 @@ import type { OpenTui } from "@effect/ui-opentui"
 import { NavLink, Row, Skeleton, Stack, Text } from "@tutor/design-system/tui"
 import type { LoadFailure, PageHeaderOptions } from "@tutor/ui/logic"
 import { EmptyState, ErrorState, Page } from "@tutor/ui/tui"
-import { Cause, Option } from "effect"
-import { AsyncResult } from "effect/reactivity"
-import { ApiFailed } from "../http.ts"
+import type { Cause } from "effect"
 import { TuiRoute } from "../routes.ts"
+import { statusOf } from "@tutor/client/failures"
 
 /** A screen: its header, then what it shows. */
 export const Screen = <M, R = never>(
@@ -14,12 +13,6 @@ export const Screen = <M, R = never>(
   header: PageHeaderOptions | string,
   content: OpenTui.NoTextInput<M, R>
 ) => Page(h, typeof header === "string" ? { title: header } : header, Stack(h, { gap: 6 }).children(content))
-
-/** The status of the call that failed, or 0 when no answer came back. */
-export const statusOf = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.squash(cause)
-  return error instanceof ApiFailed ? error.status : 0
-}
 
 interface FailureOptions<M> {
   readonly cause: Cause.Cause<unknown>
@@ -56,7 +49,3 @@ export const Loading = <M>(h: OpenTui.Tags<M>, what: string, lines = 3) =>
 /** A change that didn't go through, in words. */
 export const Problem = <M>(h: OpenTui.Tags<M>, words: string | null) =>
   words !== null && Text(h).attr("role", "alert").children(words)
-
-/** A failure with nothing to show past it: nothing came before it, or the sign-in ran out. */
-export const isBroken = <A, E>(result: AsyncResult.AsyncResult<A, E>): result is AsyncResult.Failure<A, E> =>
-  AsyncResult.isFailure(result) && (Option.isNone(result.previousSuccess) || statusOf(result.cause) === 401)

@@ -40,6 +40,9 @@ export const hue: { readonly [K in keyof Signals]: NativeHue } = Record.map(ligh
   Record.map(parts, (value, part) => PlatformColor.dynamic({ light: value, dark: dark.signal[kind][part] }))
 )
 
+/** The tint behind what asks for a look without shouting, and the words on it. */
+export const soft = { fill: hue.own.fill, text: hue.own.text }
+
 /** How much tighter a role is set, in ems, if it is: the serif headings. */
 const tracked: Partial<Record<TypeRole, number>> = tracking
 

@@ -2,7 +2,8 @@ import { jumpTo, PassageNoteState, type ReaderOptions, ReaderState, splitByHeadi
 import * as IosCorpus from "@tutor/ui/corpus/native"
 import { Reader } from "@tutor/ui/corpus/web"
 import { Result } from "effect"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
+import { drawn } from "../core/draw.ts"
 import { menoDetails, menoHighlights, menoPhrases, menoUnits } from "./cont-corpus-passage.exhibit.ts"
 
 const GUIDE = `
@@ -22,16 +23,16 @@ A layer used in two places is built once, so both places get the same service.
 `
 const guideUnits = splitByHeading(GUIDE)
 
-const reader = <M>(ctx: RenderContext<M>): ReaderOptions<M> => {
-  const stay = ctx.onSync({ state: ctx.state })
-  const meno = variantValue(ctx.variants, "text", "stephanus") === "stephanus"
+const reader = (ctx: Ctx): ReaderOptions<Sync> => {
+  const stay = ctx.to(ctx.state)
+  const meno = ctx.variants["text"] === "stephanus"
   const units = meno ? menoUnits : guideUnits
   const typed = ctx.state === "missing" ? "99z" : ""
   const missing = jumpTo(units, typed)
   const marked = meno && ctx.state !== "fresh"
   return {
-    key: `reader:${ctx.instance}`,
-    layout: variantValue(ctx.variants, "layout", "full") === "beside" ? "beside" : "full",
+    key: ctx.key("reader"),
+    layout: ctx.option("layout", ["full", "beside"]),
     state:
       ctx.state === "loading"
         ? ReaderState.Loading()
@@ -61,14 +62,14 @@ const reader = <M>(ctx: RenderContext<M>): ReaderOptions<M> => {
     },
     hrefOf: (ref) => `#reader-${ref}`,
     contents: {
-      open: variantValue(ctx.variants, "contents", "folded") === "out",
-      onToggle: (open) => ctx.onSync({ variants: { ...ctx.variants, contents: open ? "out" : "folded" } })
+      open: ctx.variants["contents"] === "out",
+      onToggle: (open) => ctx.pick("contents", open ? "out" : "folded")
     },
     jump: {
       value: typed,
       ...(ctx.state === "missing" && Result.isFailure(missing) ? { error: missing.failure } : {}),
       onUpdate: () => stay,
-      onSubmit: ctx.onSync({ state: "at" })
+      onSubmit: ctx.to("at")
     }
   }
 }
@@ -77,50 +78,24 @@ export const readerExhibit = defineExhibit({
   id: "reader",
   title: "Reader",
   group: "Screens",
-  kind: "screen",
   summary: "A whole text, with its contents, a jump to any reference, and the learner's notes in it.",
   code: [
     "Reader(h, { key, layout, state, title, details, text, hrefOf, contents, jump })",
     "jumpTo(units, typed) // the reference, or why there isn't one"
   ],
   variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "full",
-      options: [
-        { value: "full", label: "Full" },
-        { value: "beside", label: "Beside the stage" }
-      ]
-    },
-    {
-      key: "text",
-      label: "Text",
-      defaultValue: "stephanus",
-      options: [
-        { value: "stephanus", label: "Stephanus pages" },
-        { value: "headings", label: "Headings" }
-      ]
-    },
-    {
-      key: "contents",
-      label: "Contents",
-      defaultValue: "folded",
-      options: [
-        { value: "folded", label: "Folded" },
-        { value: "out", label: "Out" }
-      ]
-    }
+    axis("layout", "Layout", { full: "Full", beside: "Beside the stage" }),
+    axis("text", "Text", { stephanus: "Stephanus pages", headings: "Headings" }),
+    axis("contents", "Contents", { folded: "Folded", out: "Out" })
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "The text with the learner's marks in it." },
-    { id: "at", label: "At a reference", description: "Its reference is in ink, and it's brought into view." },
-    { id: "missing", label: "No such reference", description: "Says where the text starts and ends." },
-    { id: "fresh", label: "No notes", description: "Says how to add the first one." },
-    { id: "loading", label: "Loading", description: "The title is known before the text is." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  states: {
+    ready: ["Ready", "The text with the learner's marks in it."],
+    at: ["At a reference", "Its reference is in ink, and it's brought into view."],
+    missing: ["No such reference", "Says where the text starts and ends."],
+    fresh: ["No notes", "Says how to add the first one."],
+    loading: ["Loading", "The title is known before the text is."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => Reader(h, reader(ctx)),
-  renderNative: (h, ctx) => IosCorpus.Reader(h, reader(ctx))
+  ...drawn(Reader<Sync>, IosCorpus.Reader, reader)
 })

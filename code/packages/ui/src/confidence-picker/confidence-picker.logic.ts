@@ -29,6 +29,4 @@ export const confidenceChoices = <M>({
 
 /** There's nothing to skip once it's answered. */
 export const skipButton = <M>({ onSkip, state }: ConfidencePickerOptions<M>): PressableOptions<M> | undefined =>
-  onSkip === undefined || state._tag === "Picked"
-    ? undefined
-    : { label: "Skip", emphasis: "bare", size: "small", onPress: onSkip }
+  onSkip === undefined || state._tag === "Picked" ? undefined : { label: "Skip", emphasis: "bare", onPress: onSkip }

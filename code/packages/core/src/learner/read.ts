@@ -98,6 +98,9 @@ const byLastTaught = Order.combine(
   Order.mapInput(Order.String, ({ course }: Listed) => course.courseId)
 )
 
+/** A skill begins with its first check, right or wrong. */
+const isBegun = ({ lastEvidenceAt, level }: SkillState) => level > 0 || lastEvidenceAt !== null
+
 /** Every course, the last one taught first. */
 export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): CourseList => ({
   courses: Arr.sort(
@@ -112,6 +115,8 @@ export const listCourses = (snapshot: LearnerSnapshot, rules: MasteryRules): Cou
     version,
     skills: skills.length,
     due: skills.filter((skill) => isDue(skill, snapshot.now)).length,
+    started: skills.some(isBegun),
+    learned: skills.filter(({ level }) => level >= rules.readyLevel).length,
     nextSkill: nextToTeach(snapshot, courseId, rules),
     activeAgent: activeAgent(snapshot, courseId)
   }))

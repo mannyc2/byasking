@@ -1,4 +1,5 @@
-import { Context, Effect, ErrorReporter, Layer, Option, Ref, Schema } from "effect"
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
+import { Refusal } from "@tutor/domain"
 import type { CourseId, CourseVersion, LearnerId, SkillId, UnknownCourse } from "@tutor/domain"
 import type { SavedBeat } from "@tutor/core/capabilities/corpus"
 import type { NotCourseOwner } from "@tutor/core/ports/CorpusSearch"
@@ -20,15 +21,14 @@ import {
 import { type ReuseRateReport, reuseRateReport, type ServeOutcome } from "./reuseReport.ts"
 
 /** A beat that isn't one the stage could show: too long a caption, too many parts and the like. */
-export class BeatRefused extends Schema.TaggedError<BeatRefused, { readonly brand: unique symbol }>()("BeatRefused", {
-  title: Schema.String,
-  reason: Schema.String
-}) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `"${this.title}" can't be saved: ${this.reason}`
-  }
-}
+export class BeatRefused extends Refusal<BeatRefused, { readonly brand: unique symbol }>()(
+  "BeatRefused",
+  {
+    title: Schema.String,
+    reason: Schema.String
+  },
+  ({ reason, title }) => `"${title}" can't be saved: ${reason}`
+) {}
 
 export interface IndexedBeat {
   readonly beat: SavedBeat

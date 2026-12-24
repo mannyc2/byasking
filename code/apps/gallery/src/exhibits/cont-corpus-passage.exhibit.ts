@@ -16,7 +16,7 @@ import { Passage } from "@tutor/ui/corpus/web"
 import { Schema } from "effect"
 import { Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit } from "../core/define.ts"
 
 /** Jowett's Meno with its Stephanus marks, as it comes from the catalogue. */
 const MENO = `
@@ -136,20 +136,17 @@ const IosDemo = Native.component(PassageDemoLogic).make({
   view: (h, state) => IosCorpus.Passage(h, demo(h.props, state))
 })
 
-const startedAt = {
-  reading: PassageState.Reading(),
+const startedAt: Readonly<Record<string, PassageState>> = {
   selecting: PassageState.Selecting(),
   selected: PassageState.Selected({ startRef: "82c", endRef: "82c" }),
   range: PassageState.Selected({ startRef: "82b", endRef: "82d" })
 }
-const isStart = (state: string): state is keyof typeof startedAt => state in startedAt
-
-const shown = <M>(ctx: RenderContext<M>) => ({
+const shown = (ctx: Ctx) => ({
   key: `passage:${ctx.instance}:${ctx.state}`,
   props: {
-    from: isStart(ctx.state) ? startedAt[ctx.state] : startedAt.reading,
-    full: variantValue(ctx.variants, "extent", "excerpt") === "full",
-    marked: variantValue(ctx.variants, "marks", "both") === "both"
+    from: startedAt[ctx.state] ?? PassageState.Reading(),
+    full: ctx.variants["extent"] === "full",
+    marked: ctx.variants["marks"] === "both"
   }
 })
 
@@ -157,39 +154,22 @@ export const passageExhibit = defineExhibit({
   id: "passage",
   title: "Passage",
   group: "Components",
-  kind: "component",
   summary: "Words from a source, set to be read. Press a reference to pick a unit, and another to pick up to there.",
   code: [
     "Passage(h, { key, source, units, extent, state, phrases, highlights, notes, onPress, actions })",
     "onPress: (ref) => PressedUnit({ ref }) // and in update: pressUnit(state, ref, units)"
   ],
   variants: [
-    {
-      key: "extent",
-      label: "Extent",
-      defaultValue: "excerpt",
-      options: [
-        { value: "excerpt", label: "Excerpt" },
-        { value: "full", label: "Full" }
-      ]
-    },
-    {
-      key: "marks",
-      label: "Marks",
-      defaultValue: "both",
-      options: [
-        { value: "both", label: "Tutor and learner" },
-        { value: "tutor", label: "Tutor only" }
-      ]
-    }
+    axis("extent", "Extent", { excerpt: "Excerpt", full: "Full" }),
+    axis("marks", "Marks", { both: "Tutor and learner", tutor: "Tutor only" })
   ],
-  states: [
-    { id: "reading", label: "Reading", description: "The tutor's mark is filled. The learner's is dashed." },
-    { id: "selecting", label: "Selecting", description: "A press anywhere in a unit picks it." },
-    { id: "selected", label: "Selected", description: "An ink ring, and what can be done with it." },
-    { id: "range", label: "Several selected", description: "One ring around all of them." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  states: {
+    reading: ["Reading", "The tutor's mark is filled. The learner's is dashed."],
+    selecting: ["Selecting", "A press anywhere in a unit picks it."],
+    selected: ["Selected", "An ink ring, and what can be done with it."],
+    range: ["Several selected", "One ring around all of them."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => WebDemo(h, shown(ctx)),
   renderNative: (h, ctx) => IosDemo(kitHelper(h), shown(ctx))

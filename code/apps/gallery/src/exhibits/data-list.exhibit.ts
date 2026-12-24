@@ -1,69 +1,56 @@
-import type { DataListOptions } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { DataList, Due, LevelMeter } from "@tutor/ui/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 import { inTime, now, skills } from "./samples.ts"
-
-const list = <M>(ctx: RenderContext<M>): DataListOptions<M> => ({
-  label: "Skills",
-  compact: variantValue(ctx.variants, "density", "comfortable") === "compact",
-  loading: ctx.state === "loading",
-  more:
-    ctx.state === "ready"
-      ? undefined
-      : { count: 20, loading: ctx.state === "loading-more", onMore: ctx.onSync({ state: "loading-more" }) }
-})
-
-const rows = skills.map(({ detail, due, key, level, title }) => ({
-  row: { key, title, detail, href: `#${key}` },
-  level: { skill: title, level },
-  due: { at: inTime(due), now }
-}))
 
 export const dataListExhibit = defineExhibit({
   id: "data-list",
   title: "DataList",
   group: "Components",
-  kind: "component",
-  summary: "Rows between hairlines. A row can be a link, and what ends it lines up with the rows above and below.",
+  summary:
+    "Rows between hairlines. A row can be a link and still have a button of its own, and what ends it lines up with the rows above and below.",
   code: [
-    'DataList(h, { label: "Skills", more }, [{ key, title, detail, href, ends: [LevelMeter(h, { skill, level })] }])'
+    'DataList(h, { label: "Skills", more }, [{ key, title, detail, href, ends: [LevelMeter(h, { skill, level })], act }])'
   ],
   variants: [
-    {
-      key: "density",
-      label: "Row height",
-      defaultValue: "comfortable",
-      options: [
-        { value: "comfortable", label: "Two lines" },
-        { value: "compact", label: "One line" }
-      ]
-    }
+    axis("density", "Row height", { comfortable: "Two lines", compact: "One line" }),
+    axis("act", "What a row can do", { open: "Open", resume: "Open, and a button of its own" })
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "All of them are here." },
-    { id: "more", label: "More", description: "The rest come when asked for, so the page has an end." },
-    { id: "loading-more", label: "Loading more", description: "What's here stays." },
-    { id: "loading", label: "Loading", description: "Holds the space of three rows, and stays still." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "web-phone", "ios"],
+  states: {
+    ready: ["Ready", "All of them are here."],
+    more: ["More", "The rest come when asked for, so the page has an end."],
+    "loading-more": ["Loading more", "What's here stays."],
+    loading: ["Loading", "Holds the space of three rows, and stays still."]
+  },
   defaultViewport: "tablet",
-  renderWeb: (h, ctx) =>
-    DataList(
-      h,
-      list(ctx),
-      rows.map(({ due, level, row }) => ({
-        ...row,
-        ends: [LevelMeter(h, level), Due(h, due)]
-      }))
-    ),
-  renderNative: (h, ctx) =>
-    IosUi.DataList(
-      h,
-      list(ctx),
-      rows.map(({ due, level, row }) => ({
-        ...row,
-        ends: [IosUi.LevelMeter(h, level), IosUi.Due(h, due)]
+  ...composed(({ draw, Pressable }, ctx) =>
+    draw(
+      DataList<Sync>,
+      IosUi.DataList,
+      {
+        label: "Skills",
+        compact: ctx.variants["density"] === "compact",
+        loading: ctx.state === "loading",
+        more:
+          ctx.state === "ready"
+            ? undefined
+            : { count: 20, loading: ctx.state === "loading-more", onMore: ctx.to("loading-more") }
+      },
+      skills.map(({ detail, due, key, level, title }) => ({
+        key,
+        title,
+        detail,
+        href: `#${key}`,
+        ends: [
+          draw(LevelMeter<Sync>, IosUi.LevelMeter, { skill: title, level }),
+          draw(Due<Sync>, IosUi.Due, { at: inTime(due), now })
+        ],
+        // A row's own button. It stays pressable where the row is a link.
+        ...(ctx.variants["act"] === "resume"
+          ? { act: Pressable({ label: "Review", emphasis: "soft", size: "small", onPress: ctx.to(ctx.state) }) }
+          : {})
       }))
     )
+  )
 })

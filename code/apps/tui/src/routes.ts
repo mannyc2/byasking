@@ -1,12 +1,15 @@
 /** The app's screens, as addresses. A link is one of these, and so is what `byasking start` opens. */
-import { Effect, Schema } from "effect"
+import type { CourseLinks } from "@tutor/client/courseCards"
+import { HistoryKind } from "@tutor/core/learner/history"
+import { SourceId } from "@tutor/core/ports/CorpusSearch"
+import { Effect, Schema, SchemaTransformation } from "effect"
 import { Route } from "effect/ui"
 import { CourseId, SkillId } from "@tutor/domain"
 
 /** A course id as it appears in a path. Anything else is a screen that doesn't exist. */
 const CourseParam = CourseId.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,63}$/))
 const SkillParam = SkillId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/))
-const SourceParam = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/))
+const SourceParam = SourceId.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/))
 
 const orElse = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
   schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)))
@@ -18,16 +21,23 @@ export const SettingsTab = Schema.Literals([
   "tokens",
   "key",
   "plan",
-  "nudges",
+  "notifications",
   "appearance",
   "export",
   "delete"
 ])
 export type SettingsTab = typeof SettingsTab.Type
 
-/** What History shows: everything, only sessions, or only checks with one grade. */
-export const HistoryKind = Schema.Literals(["all", "sessions", "correct", "partial", "wrong"])
-export type HistoryKind = typeof HistoryKind.Type
+/** A tab as an address has it. Notifications was once called Nudges, and that still opens it. */
+const SettingsTabParam = Schema.Literals([...SettingsTab.literals, "nudges"]).pipe(
+  Schema.decodeTo(
+    SettingsTab,
+    SchemaTransformation.transform({
+      decode: (tab): SettingsTab => (tab === "nudges" ? "notifications" : tab),
+      encode: (tab) => tab
+    })
+  )
+)
 
 export const TuiRoute = Route.union({
   Today: Route.make("/"),
@@ -37,7 +47,11 @@ export const TuiRoute = Route.union({
   }),
   Course: Route.make("/courses/:courseId", { params: { courseId: CourseParam } }),
   Skill: Route.make("/courses/:courseId/skills/:skillId", { params: { courseId: CourseParam, skillId: SkillParam } }),
-  Session: Route.make("/sessions/:courseId", { params: { courseId: CourseParam } }),
+  /** `review` is the skill the learner came to review, which our own tutor begins with. */
+  Session: Route.make("/sessions/:courseId", {
+    params: { courseId: CourseParam },
+    search: { review: Schema.optional(SkillParam) }
+  }),
   History: Route.make("/history", {
     search: { course: Schema.optional(CourseParam), kind: orElse(HistoryKind, "all") }
   }),
@@ -45,7 +59,7 @@ export const TuiRoute = Route.union({
     params: { courseId: CourseParam, sourceId: SourceParam },
     search: { ref: Schema.optional(Schema.String) }
   }),
-  Settings: Route.make("/settings", { search: { tab: orElse(SettingsTab, "profile") } }),
+  Settings: Route.make("/settings", { search: { tab: orElse(SettingsTabParam, "profile") } }),
   Login: Route.make("/login")
 })
 export type TuiRoute = typeof TuiRoute.Type
@@ -78,4 +92,13 @@ export const sectionRoute: Record<Section, TuiRoute> = {
   courses: TuiRoute.Courses({ search: {} }),
   history: TuiRoute.History({ search: { kind: "all" } }),
   settings: TuiRoute.Settings({ search: { tab: "profile" } })
+}
+
+/** Where a course's screens are, for the parts every app shares. */
+export const courseLinks: CourseLinks = {
+  course: (courseId) => TuiRoute.Course.href({ params: { courseId } }),
+  session: (courseId, review) =>
+    TuiRoute.Session.href({ params: { courseId }, ...(review === undefined ? {} : { search: { review } }) }),
+  skill: (params) => TuiRoute.Skill.href({ params }),
+  start: (start) => TuiRoute.Courses.href({ search: { start } })
 }

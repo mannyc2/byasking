@@ -119,7 +119,7 @@ describe("M3: a shared course and the hosted tutor", () => {
   })
 
   it("lets another learner find it, copy it, and reuse its saved beat with no model call", async () => {
-    const browsed = await stack.call("/api/catalogue?q=meno")
+    const browsed = await stack.call("/api/catalogue?query=meno")
     expect(browsed.status).toBe(200)
     expect(((await browsed.json()) as any).courses).toEqual([
       expect.objectContaining({ courseId: shared, version: 1, skills: 1, sources: 1 })

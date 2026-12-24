@@ -1,8 +1,9 @@
-import { Effect, ErrorReporter, Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { Refusal } from "@tutor/domain"
 import { Digest } from "effect/crypto"
 import { normalise } from "../ingest.ts"
 import { htmlToText } from "./html.ts"
-import { markdownAsHeadingText, splitMarkdown } from "./markdown.ts"
+import { markdownAsHeadingText, splitMarkdown } from "@tutor/core/corpus/markdown"
 
 /**
  * A book that comes in parts: a JSON corpus with its chapters, or an EPUB's package read out as JSON (its metadata,
@@ -56,15 +57,11 @@ export const MAX_PARAGRAPH = 20_000
 /** The most a whole source may hold, as `add_source` takes it. */
 export const MAX_SOURCE = 1_000_000
 
-export class ManifestRejected extends Schema.TaggedError<ManifestRejected, { readonly brand: unique symbol }>()(
+export class ManifestRejected extends Refusal<ManifestRejected, { readonly brand: unique symbol }>()(
   "ManifestRejected",
-  { problems: Schema.NonEmptyArray(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The book couldn't be taken in. ${this.problems.join(" ")}`
-  }
-}
+  { problems: Schema.NonEmptyArray(Schema.String) },
+  ({ problems }) => `The book couldn't be taken in. ${problems.join(" ")}`
+) {}
 
 export interface ImportedChapter {
   readonly id: string

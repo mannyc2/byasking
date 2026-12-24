@@ -1,3 +1,4 @@
+import { JsonPatch } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import type { LearnerId } from "@tutor/domain"
 import { makeStack, ORIGIN, type Stack } from "../src/harness.ts"
@@ -28,20 +29,6 @@ const DOUBLED = {
     { id: "q", label: "Recollect" }
   ],
   edges: []
-}
-
-/** RFC 6902 on plain JSON with index paths, as a client applies a fix the check sent. */
-const applyFix = (doc: any, ops: ReadonlyArray<{ op: string; path: string; value?: unknown }>) => {
-  const copy = structuredClone(doc)
-  for (const { op, path, value } of ops) {
-    const keys = path.split("/").slice(1)
-    const last = keys.pop()!
-    const parent = keys.reduce((at, key) => at[key], copy)
-    if (op !== "remove") parent[last] = value
-    else if (Array.isArray(parent)) parent.splice(Number(last), 1)
-    else delete parent[last]
-  }
-  return copy
 }
 
 /**
@@ -80,9 +67,9 @@ describe("M2: the stage and its diagrams, between an agent and the learner's pag
     expect(shown).toMatchObject({ seq: 1, url: `${ORIGIN}/session/meno` })
     expect(heard()).toContainEqual({ _tag: "DiagramChanged", diagramId: beatId, courseId: "meno", revision: 1 })
 
-    const stage = await stack.page("ada", "/api/sessions/meno/stage")
+    const stage = await stack.page("ada", "/api/courses/meno/stage")
     expect(stage.json).toMatchObject({ sessionId, beats: [{ beatId, seq: 1, scene: { _tag: "ArgumentMap" } }] })
-    const answered = await stack.page("ada", "/api/sessions/meno/answers", {
+    const answered = await stack.page("ada", `/api/sessions/${sessionId}/answers`, {
       method: "POST",
       body: { eventId: ev(11), sessionId, beatId, pickedNodeId: "p2", text: "You can half know it", confidence: "high" }
     })
@@ -101,7 +88,7 @@ describe("M2: the stage and its diagrams, between an agent and the learner's pag
     const report = await agent.ok(token, "check_diagram", { source })
     expect(report).toMatchObject({ ok: false, type: "flowchart" })
     const duplicate = report.problems.find((p: any) => p.code === "duplicate-id")
-    const fixed = { ...source, model: applyFix(DOUBLED, duplicate.fix) }
+    const fixed = { ...source, model: JsonPatch.apply(duplicate.fix, DOUBLED) }
     expect(await agent.ok(token, "check_diagram", { source: fixed })).toMatchObject({ ok: true })
 
     // An agent that skips the check is refused at show time, with the same fix in words.
@@ -157,16 +144,10 @@ describe("M2: the stage and its diagrams, between an agent and the learner's pag
     expect(acted.json).toEqual({ eventId: ev(24), diagramId, revision: 2, picked: ["nodes/q"] })
     expect(await agent.ok(token, "get_diagram", { diagramId })).toMatchObject({ diagramId, revision: 2 })
 
-    // The picture itself: SVG the page can show, under a policy that runs nothing.
-    const drawn = await stack.call(`/api/diagrams/${diagramId}?format=svg`, {
-      headers: { cookie: "test_session=ada", origin: ORIGIN, "sec-fetch-site": "same-origin" }
-    })
+    // The picture itself, for a page to show.
+    const drawn = await stack.page("ada", `/api/diagrams/${diagramId}?format=svg`)
     expect(drawn.status).toBe(200)
-    expect(drawn.headers.get("content-type")).toContain("image/svg+xml")
-    const policy = drawn.headers.get("content-security-policy") ?? ""
-    expect(policy).toContain("default-src 'none'")
-    expect(policy).not.toMatch(/script-src/)
-    const svg = await drawn.text()
+    const { svg } = drawn.json as { readonly svg: string }
     expect(svg).toMatch(/^<svg/)
     expect(svg).not.toMatch(/<script/i)
     expect(svg).toContain("Ask what virtue is, again")
@@ -190,7 +171,7 @@ describe("M2: the stage and its diagrams, between an agent and the learner's pag
     expect(history.checks.map((c: any) => c.checkId)).toEqual([ev(30)])
 
     // Another learner sees none of it.
-    const other = await stack.page("bob", "/api/sessions/meno/stage")
+    const other = await stack.page("bob", "/api/courses/meno/stage")
     expect(other.json).toMatchObject({ sessionId: null, beats: [] })
     expect((await stack.page("bob", `/api/diagrams/dgm_${ev(21)}`)).status).toBe(404)
   })

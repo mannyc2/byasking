@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   resolve: {
     alias: {
-      "cloudflare:workers": fileURLToPath(new URL("./test/support/cloudflareWorkersStub.ts", import.meta.url))
+      "cloudflare:workers": fileURLToPath(new URL("../api/test/cloudflareWorkersStub.ts", import.meta.url))
     }
   },
   test: { server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } } }

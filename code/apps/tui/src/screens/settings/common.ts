@@ -3,9 +3,12 @@ import type { OpenTui } from "@effect/ui-opentui"
 import { Stack } from "@tutor/design-system/tui"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import type { ApiFailed } from "../../http.ts"
+import type { SettingsHost } from "@tutor/client/settingsHost"
+import { needsFreshSignIn } from "@tutor/core/client"
 import { type SettingsTab, TuiRoute } from "../../routes.ts"
-import { Failure, isBroken, Loading } from "../parts.ts"
+import { isBroken } from "@tutor/client/failures"
+import { Failure, Loading } from "../parts.ts"
+import { cannotManage } from "@tutor/client/api"
 
 /** A tab's read: loading, failed, or what it read. */
 export const Loaded = <M, A, E, R = never>(
@@ -30,20 +33,34 @@ export const Loaded = <M, A, E, R = never>(
   )
 }
 
-interface Change {
-  /** What was being changed, to start a sentence: "The key". */
-  readonly what: string
-  readonly tab: SettingsTab
-  /** The website's address. */
-  readonly site: AsyncResult.AsyncResult<string, unknown>
+/** The website's own tab for each: it keeps agents, tokens and the key on one, and exporting and deleting on another. */
+const webTabs: Record<SettingsTab, string> = {
+  profile: "profile",
+  agents: "connections",
+  tokens: "connections",
+  key: "connections",
+  plan: "billing",
+  notifications: "notifications",
+  appearance: "appearance",
+  export: "data",
+  delete: "data"
 }
+export const webSettings = (tab: SettingsTab) => `/settings?tab=${webTabs[tab]}`
 
-/** Why a change didn't go through. Some need a sign-in from the last few minutes, which only the website can ask for. */
-export const failedWords = ({ status }: ApiFailed, { site, tab, what }: Change) => {
-  if (status !== 403) return `${what} didn't save. Try again.`
-  const place = Option.match(AsyncResult.value(site), {
-    onNone: () => "the website's settings",
-    onSome: (origin) => `${origin}/settings?tab=${tab}`
-  })
-  return `This needs a fresh sign-in in your browser, so it's done at ${place}`
+/**
+ * How the terminal words a change that failed. Some need a sign-in from the last few minutes, which only the website
+ * can ask for.
+ */
+export const host: SettingsHost = {
+  failed: (error, { said, site, tab, what }) => {
+    const fresh = needsFreshSignIn(error)
+    if (!fresh && !cannotManage(error)) {
+      return what === undefined ? (said ?? "That didn't save. Try again.") : `${what} didn't save. Try again.`
+    }
+    const place = site === undefined ? "the website's settings" : `${site}/settings?tab=${tab}`
+    return fresh
+      ? `This needs a fresh sign-in in your browser, so it's done at ${place}`
+      : `This terminal's sign-in can't change it, so it's done at ${place}`
+  },
+  stale: () => false
 }

@@ -1,4 +1,4 @@
-import type { MenuOptions } from "@tutor/design-system/options"
+import type { IconName, MenuOptions } from "@tutor/design-system/options"
 
 const actionWords = {
   why: "Why the tutor thinks this",
@@ -9,6 +9,14 @@ const actionWords = {
 } as const
 
 export type ItemAction = keyof typeof actionWords
+
+const actionIcons = {
+  why: "eye",
+  "not-meant": "close",
+  edit: "studio",
+  passage: "courses",
+  remove: "trash"
+} as const satisfies Record<ItemAction, IconName>
 
 /** What can be done to a thing depends on who put it there. */
 const actionsFor = {
@@ -35,7 +43,8 @@ export const itemMenu = <M>(o: ItemMenuOptions<M>): MenuOptions<M, ItemAction> =
   key: o.key,
   label: `Actions for ${o.name}`,
   open: o.open,
-  items: actionsFor[o.made].map((value) => ({ value, label: actionWords[value] })),
+  items: actionsFor[o.made].map((value) => ({ value, label: actionWords[value], icon: actionIcons[value] })),
+  trigger: { icon: "more", emphasis: "bare" },
   onToggle: o.onToggle,
   onPick: o.onPick
 })

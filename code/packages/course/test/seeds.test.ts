@@ -13,6 +13,7 @@ import { STARTER_LIBRARY } from "../src/seeds/library/index.ts"
 import type { StarterCourse } from "../src/seeds/library/types.ts"
 import { checkedWords, decodeDraft, draftOf } from "../src/studio/beatPayload.ts"
 import { catalogue } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const drawn = (source: DiagramSource) => checkDiagram(source).pipe(Effect.provide(agentLayer()))
 const seed = (options: SeedOptions = {}) =>
@@ -38,6 +39,8 @@ const unordered = (skills: ReadonlyArray<SkillSeed>): ReadonlyArray<string> => {
 }
 
 const everyBeat = STARTER_LIBRARY.flatMap((course) => course.beats.map((beat) => ({ course, beat })))
+
+const test = testOver(catalogue())
 
 describe("the starter library", () => {
   it("has its courses each on a clean acyclic skill map", () => {
@@ -94,126 +97,114 @@ describe("the starter library", () => {
 })
 
 describe("seedStarterCatalogue", () => {
-  it.effect("publishes every course, and every beat passes BeatCheck with exact quotations", () =>
-    Effect.gen(function* () {
-      const report = yield* seed()
-      expect(report.unchanged).toBe(false)
-      const store = yield* CourseStore
-      const { courses } = yield* store.listPublicCourses({ query: "", limit: 50 })
-      expect(courses.map(({ courseId }) => courseId).toSorted()).toEqual(
-        STARTER_LIBRARY.map(({ courseId }) => courseId).toSorted()
+  test("publishes every course, and every beat passes BeatCheck with exact quotations", function* () {
+    const report = yield* seed()
+    expect(report.unchanged).toBe(false)
+    const store = yield* CourseStore
+    const { courses } = yield* store.listPublicCourses({ query: "", limit: 50 })
+    expect(courses.map(({ courseId }) => courseId).toSorted()).toEqual(
+      STARTER_LIBRARY.map(({ courseId }) => courseId).toSorted()
+    )
+    const check = yield* BeatCheck
+    for (const { beat, course } of everyBeat) {
+      // Anyone may check it now: the course is public, so `viewer: null` sees what a visitor sees.
+      const refs = yield* check.check({ courseId: course.courseId, viewer: null, text: checkedWords(beat) })
+      expect(refs.length, beat.title).toBeGreaterThan(0)
+    }
+    for (const { beats, courseId } of STARTER_LIBRARY) {
+      expect((yield* store.findBeats({ courseId, viewer: null })).length, courseId).toBe(beats.length)
+    }
+  })
+
+  test("shows each Passage scene's units word for word from the text", function* () {
+    yield* seed()
+    const store = yield* CourseStore
+    for (const { beat, course } of everyBeat) {
+      if (beat.scene._tag !== "Passage") continue
+      const [source] = (yield* store.listSources({ courseId: course.courseId, viewer: null })).filter(
+        ({ title }) => title === (beat.scene._tag === "Passage" ? beat.scene.source : "")
       )
-      const check = yield* BeatCheck
-      for (const { beat, course } of everyBeat) {
-        // Anyone may check it now: the course is public, so `viewer: null` sees what a visitor sees.
-        const refs = yield* check.check({ courseId: course.courseId, viewer: null, text: checkedWords(beat) })
-        expect(refs.length, beat.title).toBeGreaterThan(0)
+      expect(source, beat.title).toBeDefined()
+      if (source === undefined) continue
+      const { sourceId } = source
+      for (const { ref, text } of beat.scene.units) {
+        const passage = yield* store.getPassage({
+          courseId: course.courseId,
+          viewer: null,
+          sourceId,
+          from: ref,
+          to: ref
+        })
+        const whole = passage.units.map((unit) => unit.text).join(" ")
+        expect(` ${comparable(whole)} `, `${beat.title} ${ref}`).toContain(` ${comparable(text)} `)
       }
-      for (const { beats, courseId } of STARTER_LIBRARY) {
-        expect((yield* store.findBeats({ courseId, viewer: null })).length, courseId).toBe(beats.length)
-      }
-    }).pipe(Effect.provide(catalogue()))
-  )
+    }
+  })
 
-  it.effect("shows each Passage scene's units word for word from the text", () =>
-    Effect.gen(function* () {
-      yield* seed()
-      const store = yield* CourseStore
-      for (const { beat, course } of everyBeat) {
-        if (beat.scene._tag !== "Passage") continue
-        const [source] = (yield* store.listSources({ courseId: course.courseId, viewer: null })).filter(
-          ({ title }) => title === (beat.scene._tag === "Passage" ? beat.scene.source : "")
-        )
-        expect(source, beat.title).toBeDefined()
-        if (source === undefined) continue
-        const { sourceId } = source
-        for (const { ref, text } of beat.scene.units) {
-          const passage = yield* store.getPassage({
-            courseId: course.courseId,
-            viewer: null,
-            sourceId,
-            from: ref,
-            to: ref
-          })
-          const whole = passage.units.map((unit) => unit.text).join(" ")
-          expect(` ${comparable(whole)} `, `${beat.title} ${ref}`).toContain(` ${comparable(text)} `)
+  test("indexes every text, so a search finds each source's own words", function* () {
+    const { courses } = yield* seed()
+    const search = yield* CorpusSearch
+    const probes: Record<string, string> = {
+      "plato-meno-70-86": "all enquiry and all learning is but recollection",
+      "plato-republic-cave": "the shadows of the images",
+      "euclid-elements-1": "square on the side subtending the right angle",
+      "aristotle-ethics-1": "one swallow does not make a summer",
+      "programs-and-processes": "linear iterative process state variables",
+      "federalist-10-51": "ambition must be made to counteract ambition"
+    }
+    for (const { courseId } of courses) {
+      const query = probes[courseId]
+      if (query === undefined) continue
+      expect((yield* search.search({ courseId, query, limit: 3 })).length, courseId).toBeGreaterThan(0)
+    }
+  })
+
+  test("changes nothing when run again", function* () {
+    const first = yield* seed()
+    const second = yield* seed()
+    expect(second.unchanged).toBe(true)
+    expect(second.courses.map(({ version }) => version)).toEqual(first.courses.map(({ version }) => version))
+    expect(
+      second.courses.every(({ beatsAdded, sources }) => beatsAdded === 0 && sources.every(({ reused }) => reused))
+    ).toBe(true)
+    const store = yield* CourseStore
+    for (const { beats, courseId } of STARTER_LIBRARY) {
+      expect((yield* store.findBeats({ courseId, viewer: LIBRARY_OWNER })).length, courseId).toBe(beats.length)
+      expect((yield* store.listSources({ courseId, viewer: null })).length, courseId).toBeGreaterThan(0)
+      expect((yield* store.listCourseVersions({ courseId, viewer: null })).length, courseId).toBe(1)
+    }
+  })
+
+  test("refuses a course whose beat misquotes its text, or whose drawing has errors, and publishes none of it", function* () {
+    const [first] = euclid.beats
+    expect(first).toBeDefined()
+    if (first === undefined) return
+    const misquoted: StarterCourse = {
+      ...euclid,
+      beats: [
+        {
+          ...first,
+          says: [{ text: "Euclid says “A point is that which has many parts.”", cite: "Elements sec-1.1" }]
         }
-      }
-    }).pipe(Effect.provide(catalogue()))
-  )
-
-  it.effect("indexes every text, so a search finds each source's own words", () =>
-    Effect.gen(function* () {
-      const { courses } = yield* seed()
-      const search = yield* CorpusSearch
-      const probes: Record<string, string> = {
-        "plato-meno-70-86": "all enquiry and all learning is but recollection",
-        "plato-republic-cave": "the shadows of the images",
-        "euclid-elements-1": "square on the side subtending the right angle",
-        "aristotle-ethics-1": "one swallow does not make a summer",
-        "programs-and-processes": "linear iterative process state variables",
-        "federalist-10-51": "ambition must be made to counteract ambition"
-      }
-      for (const { courseId } of courses) {
-        const query = probes[courseId]
-        if (query === undefined) continue
-        expect((yield* search.search({ courseId, query, limit: 3 })).length, courseId).toBeGreaterThan(0)
-      }
-    }).pipe(Effect.provide(catalogue()))
-  )
-
-  it.effect("changes nothing when run again", () =>
-    Effect.gen(function* () {
-      const first = yield* seed()
-      const second = yield* seed()
-      expect(second.unchanged).toBe(true)
-      expect(second.courses.map(({ version }) => version)).toEqual(first.courses.map(({ version }) => version))
-      expect(
-        second.courses.every(({ beatsAdded, sources }) => beatsAdded === 0 && sources.every(({ reused }) => reused))
-      ).toBe(true)
-      const store = yield* CourseStore
-      for (const { beats, courseId } of STARTER_LIBRARY) {
-        expect((yield* store.findBeats({ courseId, viewer: LIBRARY_OWNER })).length, courseId).toBe(beats.length)
-        expect((yield* store.listSources({ courseId, viewer: null })).length, courseId).toBeGreaterThan(0)
-        expect((yield* store.listCourseVersions({ courseId, viewer: null })).length, courseId).toBe(1)
-      }
-    }).pipe(Effect.provide(catalogue()))
-  )
-
-  it.effect(
-    "refuses a course whose beat misquotes its text, or whose drawing has errors, and publishes none of it",
-    () =>
-      Effect.gen(function* () {
-        const [first] = euclid.beats
-        expect(first).toBeDefined()
-        if (first === undefined) return
-        const misquoted: StarterCourse = {
-          ...euclid,
-          beats: [
-            {
-              ...first,
-              says: [{ text: "Euclid says “A point is that which has many parts.”", cite: "Elements sec-1.1" }]
-            }
-          ]
+      ]
+    }
+    const refused = yield* Effect.flip(seed({ library: [misquoted] }))
+    expect(refused._tag).toBe("StarterRejected")
+    expect(refused.message).toMatch(/isn't in Elements sec-1\.1/)
+    const badDrawing: StarterCourse = {
+      ...ethics,
+      diagrams: [
+        {
+          id: "broken",
+          skillId: ethics.skills[0]?.id ?? first.skillId,
+          title: "Broken",
+          source: { _tag: "Mermaid", text: "flowchart TD\n  A -->" }
         }
-        const refused = yield* Effect.flip(seed({ library: [misquoted] }))
-        expect(refused._tag).toBe("StarterRejected")
-        expect(refused.message).toMatch(/isn't in Elements sec-1\.1/)
-        const badDrawing: StarterCourse = {
-          ...ethics,
-          diagrams: [
-            {
-              id: "broken",
-              skillId: ethics.skills[0]?.id ?? first.skillId,
-              title: "Broken",
-              source: { _tag: "Mermaid", text: "flowchart TD\n  A -->" }
-            }
-          ]
-        }
-        const drawing = yield* Effect.flip(seed({ library: [badDrawing] }))
-        expect(drawing.problems.join(" ")).toMatch(/Diagram broken/)
-        const store = yield* CourseStore
-        expect((yield* store.listPublicCourses({ query: "", limit: 50 })).courses).toEqual([])
-      }).pipe(Effect.provide(catalogue()))
-  )
+      ]
+    }
+    const drawing = yield* Effect.flip(seed({ library: [badDrawing] }))
+    expect(drawing.problems.join(" ")).toMatch(/Diagram broken/)
+    const store = yield* CourseStore
+    expect((yield* store.listPublicCourses({ query: "", limit: 50 })).courses).toEqual([])
+  })
 })

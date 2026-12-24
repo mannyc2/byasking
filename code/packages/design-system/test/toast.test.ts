@@ -1,15 +1,16 @@
 import { Native } from "@effect/ui-native"
 import { TestDevice } from "@effect/ui-native/testing"
-import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { describe, expect } from "@effect/vitest"
+import { Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { HtmlPlay } from "effect/ui/html/testing"
-import { Locator, Play, TestHost } from "effect/ui/testing"
+import { Locator, Play } from "effect/ui/testing"
 import type { ToastOptions } from "../src/options/index.ts"
 import * as native from "../src/native/index.ts"
 import * as web from "../src/web/index.ts"
+import { itOnPhone, itOnWeb } from "./support/hosts.ts"
 
 const Sent = UiSchema.TaggedEnum({ Removed: { course: Schema.String }, Undone: {}, Closed: {} })
 type Sent = typeof Sent.Type
@@ -69,7 +70,6 @@ const IosPage = Native.component(page).make({
 })
 
 describe("Toast on the web", () => {
-  const inBrowser = Effect.provide(TestHost.layer())
   /** The toast whose second line is `course`. */
   const toast = (course: string) =>
     Locator.make(`toast about ${course}`, (root) =>
@@ -80,69 +80,60 @@ describe("Toast on the web", () => {
 
   const undoIn = (course: string) => Locator.tag("button").pipe(Locator.inside(toast(course)))
 
-  it.effect("shows one at a time, and goes back with Undo", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebPage, {})
-      yield* play.click("Remove Meno")
-      yield* play.expect(toast("Meno")).toExist()
-      yield* play.click("Remove Euclid")
-      yield* play.expect(toast("Euclid")).toExist()
-      // The simulated page has no transitions, so the first stays on its way out.
-      yield* play.expect(toast("Meno")).toHaveAttributes({ "data-ending-style": "" })
-      yield* play.click(undoIn("Euclid"))
-      yield* play.expect(Locator.text("undone")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("shows one at a time, and goes back with Undo", function* () {
+    const play = yield* HtmlPlay.make(WebPage, {})
+    yield* play.click("Remove Meno")
+    yield* play.expect(toast("Meno")).toExist()
+    yield* play.click("Remove Euclid")
+    yield* play.expect(toast("Euclid")).toExist()
+    // The simulated page has no transitions, so the first stays on its way out.
+    yield* play.expect(toast("Meno")).toHaveAttributes({ "data-ending-style": "" })
+    yield* play.click(undoIn("Euclid"))
+    yield* play.expect(Locator.text("undone")).toExist()
+  })
 
-  it.effect("tells the page when its time is up", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(WebPage, {})
-      yield* play.click("Remove Meno")
-      yield* TestClock.adjust("9 seconds")
-      yield* play.expect(Locator.text("removed")).toExist()
-      yield* TestClock.adjust("2 seconds")
-      yield* play.expect(Locator.text("closed")).toExist()
-    }).pipe(Effect.scoped, inBrowser)
-  )
+  itOnWeb("tells the page when its time is up", function* () {
+    const play = yield* HtmlPlay.make(WebPage, {})
+    yield* play.click("Remove Meno")
+    yield* TestClock.adjust("9 seconds")
+    yield* play.expect(Locator.text("removed")).toExist()
+    yield* TestClock.adjust("2 seconds")
+    yield* play.expect(Locator.text("closed")).toExist()
+  })
 })
 
 describe("Toast on iOS", () => {
-  const onPhone = Effect.provide(Layer.merge(TestHost.layer(), TestDevice.layer("ios")))
   const named = (name: string) =>
     Locator.make(`view named ${name}`, (root) =>
       Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
     )
   const press = { x: 0, y: 0 }
 
-  it.effect("has VoiceOver say it, and goes back with Undo", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const play = yield* Play.make(IosPage, {})
-      yield* play.fire(named("Remove Meno"), "press", press)
-      expect(device.log()).toEqual([{ _tag: "Announce", announcement: "Removed from your courses. Meno" }])
-      yield* play.fire(named("Undo"), "press", press)
-      yield* play.expect(Locator.text("undone")).toExist()
-    }).pipe(Effect.scoped, onPhone)
-  )
+  itOnPhone("has VoiceOver say it, and goes back with Undo", function* () {
+    const device = yield* TestDevice.TestDevice
+    const play = yield* Play.make(IosPage, {})
+    yield* play.fire(named("Remove Meno"), "press", press)
+    expect(device.log()).toEqual([{ _tag: "Announce", announcement: "Removed from your courses. Meno" }])
+    yield* play.fire(named("Undo"), "press", press)
+    yield* play.expect(Locator.text("undone")).toExist()
+  })
 
-  it.effect("gives each toast its own time, and more of it with VoiceOver on", () =>
-    Effect.gen(function* () {
-      const device = yield* TestDevice.TestDevice
-      const play = yield* Play.make(IosPage, {})
-      yield* play.fire(named("Remove Meno"), "press", press)
-      yield* TestClock.adjust("9 seconds")
-      yield* play.fire(named("Remove Euclid"), "press", press)
-      yield* TestClock.adjust("9 seconds")
-      yield* play.expect(Locator.text("removed")).toExist()
-      yield* TestClock.adjust("2 seconds")
-      yield* play.expect(Locator.text("closed")).toExist()
+  itOnPhone("gives each toast its own time, and more of it with VoiceOver on", function* () {
+    const device = yield* TestDevice.TestDevice
+    const play = yield* Play.make(IosPage, {})
+    yield* play.fire(named("Remove Meno"), "press", press)
+    yield* TestClock.adjust("9 seconds")
+    yield* play.fire(named("Remove Euclid"), "press", press)
+    yield* TestClock.adjust("9 seconds")
+    yield* play.expect(Locator.text("removed")).toExist()
+    yield* TestClock.adjust("2 seconds")
+    yield* play.expect(Locator.text("closed")).toExist()
 
-      device.setAccessibility("screenReader", true)
-      yield* play.fire(named("Remove Meno"), "press", press)
-      yield* TestClock.adjust("29 seconds")
-      yield* play.expect(Locator.text("removed")).toExist()
-      yield* TestClock.adjust("2 seconds")
-      yield* play.expect(Locator.text("closed")).toExist()
-    }).pipe(Effect.scoped, onPhone)
-  )
+    device.setAccessibility("screenReader", true)
+    yield* play.fire(named("Remove Meno"), "press", press)
+    yield* TestClock.adjust("29 seconds")
+    yield* play.expect(Locator.text("removed")).toExist()
+    yield* TestClock.adjust("2 seconds")
+    yield* play.expect(Locator.text("closed")).toExist()
+  })
 })

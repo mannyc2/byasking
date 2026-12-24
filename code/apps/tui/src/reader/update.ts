@@ -1,10 +1,12 @@
 /** What each thing that happens on the reader screen changes. */
 import { focusField } from "@tutor/design-system/tui"
+import type { SourceId } from "@tutor/core/ports/CorpusSearch"
 import type { CourseId } from "@tutor/domain"
-import { PassageState, pressUnit, selectedRange, unitsIn, wholeUnit } from "@tutor/ui/corpus/logic"
+import { PassageState, pressUnit, selectedRange } from "@tutor/ui/corpus/logic"
 import { Effect } from "effect"
 import { Command, Component, Router } from "effect/ui"
-import { KeepMarks, type Marks, withNote } from "../marks.ts"
+import { type Marks, noteOn, picked, withHighlights, withNote } from "@tutor/client/marks"
+import { KeepMarks } from "../marks.ts"
 import { ListSources, ReadPassage } from "../queries.ts"
 import { TuiRoute } from "../routes.ts"
 import { typedRef } from "../views/reader.ts"
@@ -14,7 +16,7 @@ const ReadAgain = Command.make("ReadTextAgain", {}, () =>
   Effect.as(Effect.all([ListSources.invalidate(), ReadPassage.invalidate()]), Component.noop)
 )
 
-const keep = ({ courseId, sourceId }: { readonly courseId: CourseId; readonly sourceId: string }, marks: Marks) =>
+const keep = ({ courseId, sourceId }: { readonly courseId: CourseId; readonly sourceId: SourceId }, marks: Marks) =>
   KeepMarks.make({ courseId, sourceId, marks }).pipe(
     Command.match({ onSuccess: () => Component.noop, onFailure: () => Message.FailedKeep() })
   )
@@ -37,18 +39,15 @@ export const update = ReaderDefinition.update({
   ToggledContents: ($, { open }) => $.evolve({ contents: open }),
   PressedUnit: ($, { ref }) => $.evolve({ passage: pressUnit($.model.passage, ref, unitsNow($.queries)) }),
   PressedHighlight: ($) => {
-    const range = selectedRange($.model.passage)
-    if (range === undefined) return $.model
-    const before = marksNow($.model.marks, $.queries)
-    const spans = unitsIn(unitsNow($.queries), range).map(wholeUnit)
-    const others = before.highlights.filter(({ ref }) => !spans.some((span) => span.ref === ref))
-    const marks = { ...before, highlights: [...others, ...spans] }
+    if (selectedRange($.model.passage) === undefined) return $.model
+    const units = picked($.model.passage, unitsNow($.queries))
+    const marks = withHighlights(marksNow($.model.marks, $.queries), units)
     return $.evolve({ marks, passage: PassageState.Reading() }).run(keep($.props, marks))
   },
   PressedNote: ($) => {
     const ref = selectedRange($.model.passage)?.to
     if (ref === undefined) return $.model
-    const draft = marksNow($.model.marks, $.queries).notes.find((note) => note.ref === ref)?.text ?? ""
+    const draft = noteOn(marksNow($.model.marks, $.queries), ref)
     return $.evolve({ editing: { ref, draft }, passage: PassageState.Reading() })
   },
   TypedNote: ($, { draft }) =>
@@ -67,8 +66,7 @@ export const update = ReaderDefinition.update({
       const marks = withNote(before, ref, "")
       return $.evolve({ noteMenu: null, marks }).run(keep($.props, marks))
     }
-    const draft = before.notes.find((note) => note.ref === ref)?.text ?? ""
-    return $.evolve({ noteMenu: null, editing: { ref, draft } })
+    return $.evolve({ noteMenu: null, editing: { ref, draft: noteOn(before, ref) } })
   },
   FailedKeep: ($) => $.evolve({ unkept: true }),
   PressedRetry: ($) => $.run(ReadAgain.make())

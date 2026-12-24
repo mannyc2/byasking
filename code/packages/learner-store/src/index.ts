@@ -1,4 +1,3 @@
-export * from "./boardPorts.ts"
 export * from "./boardRpc.ts"
 export * from "./client.ts"
 export * from "./commands.ts"

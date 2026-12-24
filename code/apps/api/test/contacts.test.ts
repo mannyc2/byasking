@@ -5,7 +5,8 @@ import { AccountDirectory, AuthDb } from "@tutor/auth"
 import { LearnerId } from "@tutor/domain"
 import { learnerContactsOver } from "../src/contacts.ts"
 import { LearnerContacts } from "../src/services.ts"
-import { CryptoTest, directoryD1 } from "./support/harness.ts"
+import { CryptoLive } from "../src/testing/bindings.ts"
+import { directoryD1 } from "./support/harness.ts"
 
 describe("LearnerContacts", () => {
   it.effect("finds a learner's address through their account, and none once it's gone", () => {
@@ -16,7 +17,7 @@ describe("LearnerContacts", () => {
     const Directory = AccountDirectory.layer.pipe(
       Layer.provide(AuthDb.layer),
       Layer.provide(D1Client.layer({ db: d1 })),
-      Layer.provide(CryptoTest)
+      Layer.provide(CryptoLive)
     )
     return Effect.gen(function* () {
       const { learnerId } = yield* (yield* AccountDirectory).ensureLearner({ userId: "user_1", jurisdiction: "g" })

@@ -24,9 +24,6 @@ export interface EvidenceCheck {
   readonly by: Agent
   readonly at: DateTime.DateTime
   readonly status: CheckStatus
-  /** Only in History, where every skill's checks sit together. */
-  readonly skill?: string
-  readonly course?: string
 }
 
 export type CheckAction = "change" | "remove"
@@ -57,8 +54,6 @@ export interface ConfirmVoid<M> {
 export interface EvidenceListOptions<M> extends CheckControls<M> {
   /** What it lists, for screen readers: "Checks of Recollection". */
   readonly label: string
-  /** `history` adds each check's skill and course. */
-  readonly scope?: "skill" | "history"
   readonly checks: ReadonlyArray<EvidenceCheck>
   readonly loading?: boolean
   readonly confirming?: ConfirmVoid<M> | undefined
@@ -80,11 +75,17 @@ export interface CheckLook {
   readonly menu: boolean
 }
 
+/** A grade in words, with its signal. */
+export const gradeLook = (outcome: Outcome): CheckLook["grade"] => ({
+  words: said[outcome],
+  signal: outcomeSignal(outcome)
+})
+
 export const checkLook = ({ by, outcome, status }: Pick<EvidenceCheck, "by" | "outcome" | "status">): CheckLook => {
   switch (status._tag) {
     case "Recorded":
       return {
-        grade: { words: said[outcome], signal: outcomeSignal(outcome) },
+        grade: gradeLook(outcome),
         original: undefined,
         voided: undefined,
         menu: true

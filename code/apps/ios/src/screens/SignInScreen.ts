@@ -5,15 +5,13 @@
  * here. Once the bearer is kept, the root opens the screen sign-in was for.
  */
 import { Native } from "@effect/ui-native"
-import { Share } from "@effect/ui-native/kit"
 import { checkAge } from "@tutor/ui/account/logic"
 import { DateTime, Redacted, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component } from "effect/ui"
 import { AgeGateLive, GetAgeAnswer, KeepAgeAnswer } from "../services/ageGate.ts"
-import { PlayHaptic } from "../services/haptics.ts"
-import { PollDeviceCode, RequestLink, SignInLive, StartDeviceCode, UseToken } from "../services/signIn.ts"
-import type { DeviceGrant, LinkOutcome } from "../services/signIn.ts"
+import { felt, PlayHaptic } from "../services/haptics.ts"
+import { type LinkOutcome, RequestLink, UseToken } from "../services/signIn.ts"
 import { MIN_AGE, RETRY_MINUTES, SignInMessage, SignInModel } from "./signIn/model.ts"
 import { SignInView } from "./signIn/view.ts"
 
@@ -27,26 +25,10 @@ const started = (): SignInModel => ({
   email: "",
   link: { _tag: "Idle" },
   waiting: { _tag: "Waiting" },
-  device: { grant: null, state: "Starting", copied: false },
   token: Redacted.make(""),
   tokenProblem: null,
   checkingToken: false
 })
-
-const poll = (grant: DeviceGrant, interval: number) =>
-  PollDeviceCode.make({ deviceCode: grant.device_code, interval }).pipe(
-    Command.map((answer) => SignInMessage.Polled({ poll: answer }))
-  )
-
-const startDevice = () =>
-  StartDeviceCode.make().pipe(
-    Command.match({
-      onSuccess: (grant) => SignInMessage.DeviceStarted({ grant }),
-      onFailure: () => SignInMessage.DeviceRefused()
-    })
-  )
-
-const felt = (kind: "success" | "warning" | "error") => PlayHaptic.make({ kind }).pipe(Command.asNoop)
 
 export const SignInScreen = Native.component({
   name: "SignInScreen",
@@ -114,35 +96,7 @@ export const SignInScreen = Native.component({
           )
         ),
       PressedChangeEmail: ($) => $.evolve({ step: "email", link: { _tag: "Idle" } }),
-      PressedDevice: ($) =>
-        $.evolve({ step: "device", device: { grant: null, state: "Starting", copied: false } }).run(startDevice()),
-      PressedRestart: ($) => $.evolve({ device: { grant: null, state: "Starting", copied: false } }).run(startDevice()),
-      DeviceStarted: ($, { grant }) => {
-        return $.evolve({ device: { grant, state: "Waiting", copied: false } }).run(poll(grant, grant.interval))
-      },
-      DeviceRefused: ($) => $.evolve({ device: { ...$.model.device, state: "Failed" } }),
-      Polled: ($, { poll: answer }) => {
-        const device = $.model.device
-        switch (answer._tag) {
-          case "Pending":
-            return device.grant === null ? $ : $.run(poll(device.grant, answer.interval))
-          case "Approved":
-            // The root sees the bearer arrive and opens the screen sign-in was for.
-            return $.evolve({ device: { ...device, state: "Approved" } }).run(felt("success"))
-          case "Expired":
-            return $.evolve({ device: { ...device, state: "Expired" } })
-          case "Failed":
-            return $.evolve({ device: { ...device, state: "Failed" } })
-        }
-      },
-      PressedShare: ($) => {
-        const grant = $.model.device.grant
-        if (grant === null) return $
-        const url = grant.verification_uri_complete ?? grant.verification_uri
-        return $.evolve({ device: { ...$.model.device, copied: true } }).run(
-          Share.Share.make({ url, message: `Sign in By Asking with ${grant.user_code}` }).pipe(Command.asNoop)
-        )
-      },
+      PressedDevice: ($) => $.evolve({ step: "device" }),
       PressedToken: ($) => $.evolve({ step: "token", tokenProblem: null }),
       TypedToken: ($, { token }) => $.evolve({ token, tokenProblem: null }),
       PressedUseToken: ($) =>
@@ -159,7 +113,7 @@ export const SignInScreen = Native.component({
     },
     view: (h, model) => SignInView(h, model, h.props)
   })
-  .pipe(Component.provide([SignInLive, PlayHaptic.layer, AgeGateLive]))
+  .pipe(Component.provide([RequestLink.layer, UseToken.layer, PlayHaptic.layer, AgeGateLive]))
 
 const linkAfter = (outcome: LinkOutcome, retryAt: DateTime.Utc): SignInModel["link"] => {
   switch (outcome._tag) {

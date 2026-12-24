@@ -1,20 +1,17 @@
 /** The stage's parts, and the words on the text clock. */
 export const stageCss = `/* ---- stage ----------------------------------------------------------- */
-/*
- * The stage is a drafting board: a folio that stands off the page, with a faint dot grid under the picture. The grid
- * fades in below the title and out towards the foot, so the title and the tutor's words sit on clean paper.
- */
-.p-scene { position: relative; background-color: var(--n-surface); background-image: linear-gradient(to bottom, var(--n-surface) 0, transparent 96px, transparent 35%, var(--n-surface) 88%), radial-gradient(circle, color-mix(in srgb, var(--n-text) 9%, transparent) 1px, transparent 1.25px); background-size: 100% 100%, 20px 20px; background-position: 0 0, 9px 9px; border: 1px solid var(--n-line); border-radius: var(--r-3); box-shadow: var(--sh-edge), var(--sh-stage); padding: var(--sp-8); min-height: 320px; display: flex; flex-direction: column; gap: var(--sp-6); }
-.p-scene[data-size="compact"] { min-height: 0; padding: var(--sp-5); box-shadow: var(--sh-edge), var(--sh-sm); }
+/* The stage: one white panel with a faint dot grid under the picture, faded out at both ends so words sit on clean white. */
+.p-scene { position: relative; background-color: var(--n-surface); background-image: linear-gradient(to bottom, var(--n-surface) 0, transparent 96px, transparent 35%, var(--n-surface) 88%), radial-gradient(circle, color-mix(in srgb, var(--n-text) 11%, transparent) 1px, transparent 1.25px); background-size: 100% 100%, 20px 20px; background-position: 0 0, 9px 9px; border: 1px solid var(--n-line); border-radius: var(--r-3); box-shadow: var(--sh-stage); padding: var(--sp-8); min-height: 320px; display: flex; flex-direction: column; gap: var(--sp-6); }
+.p-scene[data-size="compact"] { min-height: 0; padding: var(--sp-5); box-shadow: var(--sh-xs); }
 .p-scene-bar { display: flex; align-items: center; gap: var(--sp-3); font: var(--t-small); color: var(--n-text-muted); }
-/* The folio's title block: a hairline under it, on clean paper. */
-.p-scene > .p-scene-bar:first-child { min-height: 32px; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--n-line); }
+/* What the picture is of. */
+.p-scene > .p-scene-bar:first-child { min-height: 32px; font: var(--t-label); color: var(--n-text); }
 .p-scene-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-5); }
 /*
  * A node is a card on the board. Its shadow is two layers: the outline its signal draws (\`--halo\` and the ring of
  * what's selected) and \`--rise\`, how far it stands off the board, so one can change without undoing the other.
  */
-.p-node { --halo: var(--n-surface); --rise: var(--sh-xs); display: block; width: 100%; text-align: left; font: 400 17px/1.4 var(--font-ui); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); padding: var(--sp-3) var(--sp-4); box-shadow: var(--rise); transition: opacity var(--d-reveal) var(--ease), color var(--d-reveal) var(--ease), border-color var(--d-reveal) var(--ease), background-color var(--d-reveal) var(--ease), box-shadow var(--d-base) var(--ease), transform var(--d-base) var(--ease); }
+.p-node { --halo: var(--n-surface); --rise: var(--sh-xs); display: block; width: 100%; text-align: left; font: 500 17px/1.4 var(--font-ui); color: var(--n-text); background: var(--n-surface); border: 1px solid var(--edge); border-radius: var(--r-2); padding: var(--sp-3) var(--sp-4); box-shadow: var(--rise); transition: opacity var(--d-reveal) var(--ease), color var(--d-reveal) var(--ease), border-color var(--d-reveal) var(--ease), background-color var(--d-reveal) var(--ease), box-shadow var(--d-base) var(--ease), transform var(--d-base) var(--ease); }
 .p-node[data-role="reading"] { font: var(--t-reading); font-size: 18px; }
 .p-node[data-link] { background: var(--hue-fill); border: 2px solid var(--hue-line); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
 .p-node[data-state="agree"] { --halo: var(--sig-agree-fill); position: relative; border: 2px solid var(--sig-agree-line); box-shadow: 0 0 0 3px var(--halo), var(--rise); padding: calc(var(--sp-3) - 1px) calc(var(--sp-4) - 1px); }
@@ -45,7 +42,7 @@ button.p-node:active { --rise: var(--sh-xs); transform: none; transition-duratio
 .p-point[data-link]::before, .p-point[data-state]::before { background: var(--hue-fill); border-color: var(--hue-line); }
 .p-point[data-state="own"]::before { background: var(--n-surface); border-style: dashed; }
 /* A recessed well. The line numbers sit in a gutter of their own, ruled off; the rule scrolls with the code. */
-.p-code { --gutter: calc(var(--sp-3) + 2px + 4ch); margin: 0; font: var(--t-code); background: linear-gradient(var(--n-line), var(--n-line)) var(--gutter) 0 / 1px 100% no-repeat local, linear-gradient(var(--ink-grid), var(--ink-grid)) 0 0 / var(--gutter) 100% no-repeat local, var(--n-sunken); border: 1px solid var(--n-line); border-radius: var(--r-2); box-shadow: var(--sh-inset); padding: var(--sp-4) 0; overflow-x: auto; }
+.p-code { --gutter: calc(var(--sp-3) + 2px + 4ch); margin: 0; font: var(--t-code); background: linear-gradient(var(--n-line), var(--n-line)) var(--gutter) 0 / 1px 100% no-repeat local, linear-gradient(var(--ink-grid), var(--ink-grid)) 0 0 / var(--gutter) 100% no-repeat local, var(--n-sunken); border: 1px solid var(--n-line); border-radius: 16px; padding: var(--sp-4) 0; overflow-x: auto; }
 .p-code-line { display: block; font: inherit; padding: 0 var(--sp-4) 0 calc(var(--sp-5) + 4.5ch); position: relative; white-space: pre; transition: background-color var(--d-reveal) var(--ease), opacity var(--d-reveal) var(--ease); }
 .p-code-line::before { content: attr(data-number); position: absolute; left: var(--sp-3); width: 3.5ch; text-align: right; color: var(--n-text-muted); }
 .p-code-line[data-link], .p-code-line[data-state] { background: var(--hue-fill); box-shadow: inset 4px 0 0 var(--hue-line); }
@@ -66,7 +63,7 @@ button.p-node:active { --rise: var(--sh-xs); transform: none; transition-duratio
 .p-selectable-unit[data-first] { padding-top: var(--sp-2); border-top: 2px solid var(--n-text); border-top-left-radius: var(--r-2); border-top-right-radius: var(--r-2); }
 .p-selectable-unit[data-last] { padding-bottom: var(--sp-2); border-bottom: 2px solid var(--n-text); border-bottom-left-radius: var(--r-2); border-bottom-right-radius: var(--r-2); }
 .p-selectable[data-disabled] .p-selectable-unit { background: none; cursor: auto; user-select: auto; }
-.p-drop { min-height: calc(var(--touch) + 2 * var(--sp-2)); padding: var(--sp-2); background: var(--n-sunken); border: 1px solid var(--n-line-strong); border-radius: var(--r-2); box-shadow: var(--sh-inset); transition: border-color var(--d-quick) var(--ease), background-color var(--d-quick) var(--ease); }
+.p-drop { min-height: calc(var(--touch) + 2 * var(--sp-2)); padding: var(--sp-2); background: var(--n-sunken); border: 1px solid var(--edge); border-radius: 16px; transition: border-color var(--d-quick) var(--ease), background-color var(--d-quick) var(--ease); }
 .p-drop[data-over] { background: var(--wash); border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
 /* The pointer holds it by any part, so a finger on it moves it, not the page. */
 .p-drag { position: relative; cursor: grab; user-select: none; touch-action: none; }

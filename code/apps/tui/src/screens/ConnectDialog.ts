@@ -5,7 +5,7 @@ import { ConnectAgent } from "@tutor/ui/tui"
 import { Effect, Option, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Subscription, UiSchema } from "effect/ui"
-import { GetAgents } from "../queries.ts"
+import { GetAgents } from "@tutor/client/reads"
 
 const Message = UiSchema.TaggedEnum({
   PickedWay: { way: ConnectWay },

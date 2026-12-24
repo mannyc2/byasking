@@ -23,18 +23,25 @@ export const ChoiceGroup = <M, V extends string>(h: Html.H<M>, o: ChoiceGroupOpt
         }
       },
       view: (group) =>
-        group
-          .root(field.group(h.div.class("p-choices").attr("data-layout", o.layout)))
-          .children(
-            o.choices.map((choice) =>
-              group
-                .radio({ element: field.member(h.button.class("p-choice").key(choice.value)), value: choice.value })
-                .children(
-                  h.span.class("p-choice-label").children(choice.label),
-                  !segmented && choice.detail !== undefined && h.span.class("p-choice-detail").children(choice.detail)
-                )
-            )
+        group.root(field.group(h.div.class("p-choices").attr("data-layout", o.layout))).children(
+          o.choices.map((choice) =>
+            group
+              .radio({
+                element: field.member(
+                  h.button
+                    .class("p-choice")
+                    .key(choice.value)
+                    .attr("data-icon", choice.icon === undefined ? undefined : "")
+                ),
+                value: choice.value
+              })
+              .children(
+                choice.icon !== undefined && glyph(h, choice.icon),
+                h.span.class("p-choice-label").children(choice.label),
+                !segmented && choice.detail !== undefined && h.span.class("p-choice-detail").children(choice.detail)
+              )
           )
+        )
     })
   )
 }

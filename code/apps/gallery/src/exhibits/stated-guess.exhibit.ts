@@ -4,21 +4,21 @@ import { Node, Stack } from "@tutor/design-system/web"
 import { asLabel, guessSentence, isCorrected, type StatedGuessModel, type StatedGuessProps } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { StatedGuessComponent } from "@tutor/ui/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { type Ctx, defineExhibit } from "../core/define.ts"
 import { startedFrom } from "../frame/startedFrom.ts"
 import { EXAMPLES, READINGS, toReading } from "./session-stage.beats.ts"
 
 const WebGuess = startedFrom(StatedGuessComponent)
 const IosGuess = startedFrom(IosUi.StatedGuessComponent)
 
-const readingOf = <M>(ctx: RenderContext<M>) => toReading(variantValue(ctx.variants, "reading", "half"))
+const readingOf = (ctx: Ctx) => toReading(ctx.variants["reading"] ?? "half")
 
-const example = <M>(ctx: RenderContext<M>) => ({
+const example = (ctx: Ctx) => ({
   label: EXAMPLES[readingOf(ctx)],
   signal: { state: "own" as const }
 })
 
-const guess = <M>(ctx: RenderContext<M>) => {
+const guess = (ctx: Ctx) => {
   const reading = readingOf(ctx)
   const props: StatedGuessProps = {
     lead: "I read your example as",
@@ -37,13 +37,12 @@ const guess = <M>(ctx: RenderContext<M>) => {
   }
 }
 
-const change = <M>(ctx: RenderContext<M>, reading: string) => ctx.onSync({ variants: { ...ctx.variants, reading } })
+const change = (ctx: Ctx, reading: string) => ctx.pick("reading", reading)
 
 export const statedGuessExhibit = defineExhibit({
   id: "stated-guess",
   title: "StatedGuess",
   group: "Session",
-  kind: "component",
   summary: "The tutor says how it read something instead of asking, and the learner can change it right there.",
   code: ['StatedGuess(h, { key, lead: "I read your example as", value, readings, onChange })'],
   variants: [
@@ -54,13 +53,12 @@ export const statedGuessExhibit = defineExhibit({
       options: READINGS.map(({ value, words }) => ({ value, label: asLabel(words) }))
     }
   ],
-  states: [
-    { id: "stated", label: "Stated", description: "A sentence, and one way to change it." },
-    { id: "choosing", label: "Choosing", description: "The readings take the sentence's place. Escape goes back." },
-    { id: "changed", label: "Changed", description: "The words are the learner's own now, and Undo stays." },
-    { id: "error", label: "Not saved", description: "The old reading is back, and the line under it says why." }
-  ],
-  surfaces: ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+  states: {
+    stated: ["Stated", "A sentence, and one way to change it."],
+    choosing: ["Choosing", "The readings take the sentence's place. Escape goes back."],
+    changed: ["Changed", "The words are the learner's own now, and Undo stays."],
+    error: ["Not saved", "The old reading is back, and the line under it says why."]
+  },
   defaultViewport: "tablet",
   renderWeb: (h, ctx) => Stack(h, { gap: 2 }).children(Node(h, example(ctx)), WebGuess(h, guess(ctx))),
   renderTerminal: (h, ctx) => {
@@ -86,10 +84,10 @@ export const statedGuessExhibit = defineExhibit({
         .class("g-tui-footer")
         .children(
           from.choosing
-            ? key("esc back", ctx.onSync({ state: "stated" }))
+            ? key("esc back", ctx.to("stated"))
             : h.span.children(
-                key("c change", ctx.onSync({ state: "choosing" })),
-                isCorrected(from, props) && key("u undo", ctx.onSync({ state: "stated" }))
+                key("c change", ctx.to("choosing")),
+                isCorrected(from, props) && key("u undo", ctx.to("stated"))
               )
         )
     )

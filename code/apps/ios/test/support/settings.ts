@@ -2,23 +2,28 @@ import { TestDevice } from "@effect/ui-native/testing"
 import { Effect } from "effect"
 import { Locator } from "effect/ui/testing"
 import { IosRoute, type SettingsTab } from "../../src/routes.ts"
-import { type Answer, button, openApp, phone, tab, TOKEN } from "./phone.ts"
+import { type Answer, type Answers, button, openApp, phone, signedOut, tab, TOKEN } from "./phone.ts"
 
 export const EMAIL = "ada@example.com"
 
 /** A minted token's secret, as the server shows it once. */
 export const SECRET = "stp_live_abcdefghijklmnopqrstuvwxyz0123"
 
+/** The token an approved code gives the phone in place of `TOKEN`. */
+export const RENEWED = "stp_renewed_0123456789abcdefghij"
+
+/** What a token may do: everything, everything but what takes a sign-in from the last ten minutes, or only read and record. */
+type Power = "fresh" | "stale" | "pasted"
+
 type ServerOptions = {
-  /** Whether the server lists grants yet. Without, `/api/grants` answers 404. */
-  readonly grants?: boolean
-  /** Writes that need a fresh sign-in answer 403 until this is true. */
-  readonly freshSignIn?: boolean
-  /** What `/api/billing/plan` and `/api/billing/usage` answer: a plan, or a status when billing isn't there. */
-  readonly billing?: Record<string, unknown> | number
+  /** What the token the phone starts with may do. */
+  readonly signIn?: Power
+  /** Whose account lets the phone in with a code. Ada's own, when not given. */
+  readonly approvedBy?: "ada" | "bob"
+  readonly billing?: Record<string, unknown>
 }
 
-const BUDGET = { usedMicroCents: 150_000_000, capMicroCents: 500_000_000, percentUsed: 30 }
+const BUDGET = { monthKey: "2026-12", usedMicroCents: 150_000_000, capMicroCents: 500_000_000, percentUsed: 30 }
 
 /** A Pro plan that renews, a third of its budget spent, on the server's own key. */
 export const proPlan = (spend: Record<string, unknown> = {}) => ({
@@ -42,10 +47,19 @@ const usageOf = (plan: Record<string, unknown>) => ({
   ]
 })
 
-/** The API Worker's settings routes, in their own shapes (`settingsRoutes.ts`), over state the test can read. */
-export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants = true }: ServerOptions = {}) => {
+/** What only the learner may do, and an app they let manage the account. */
+const MANAGED =
+  /^(\w+ \/api\/(tokens|grants|export)|(PUT|DELETE) \/api\/keys|POST \/api\/account|PATCH \/api\/settings)/
+
+/** The API Worker's account routes, as `@tutor/core` declares them, over state the test can read. */
+export const settingsServer = ({ approvedBy = "ada", billing = proPlan(), signIn = "fresh" }: ServerOptions = {}) => {
+  let approve = () => {}
+  const approval = new Promise<void>((resolve) => {
+    approve = resolve
+  })
   const state = {
     settings: {
+      name: null,
       timeZone: "Europe/Athens",
       nudgesEnabled: true,
       nudgeTime: "08:30",
@@ -75,9 +89,10 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
         lastUsedAt: null
       }
     ] as Array<Record<string, unknown>>,
-    freshSignIn,
-    /** Each sign-in link asked for, by address. */
-    links: [] as Array<string>
+    /** The tokens that still work, and whose they are. */
+    signedIn: new Map<string, { readonly learnerId: string; readonly power: Power }>([
+      [TOKEN, { learnerId: "lrn_ada", power: signIn }]
+    ])
   }
   const parse = (body: string | undefined): Record<string, unknown> =>
     body === undefined || body === "" ? {} : JSON.parse(body)
@@ -85,10 +100,44 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
     const value = parse(body)[name]
     return typeof value === "string" ? value : ""
   }
-  const stepUp = () => Response.json({ error: "step_up_required", reason: "token" }, { status: 403 })
-  const answer = (url: URL, method: string, body: string | undefined): Answer => {
+  const stepUp = (reason: string) =>
+    Response.json({ _tag: "StepUpRequired", reason, maxAgeSeconds: 600 }, { status: 403 })
+  const answer = (url: URL, method: string, body: string | undefined, bearer: string | undefined): Answer => {
     const route = `${method} ${url.pathname}`
+    if (route === "POST /oauth/device/code") {
+      return Response.json({
+        device_code: "dc-1",
+        user_code: "WDJB-MJHT",
+        verification_uri: "https://tutor.byasking.com/device",
+        verification_uri_complete: "https://tutor.byasking.com/device?user_code=WDJB-MJHT",
+        expires_in: 600,
+        interval: 0
+      })
+    }
+    if (route === "POST /oauth/device/token") {
+      return Effect.promise(async () => {
+        await approval
+        state.signedIn.set(RENEWED, { learnerId: `lrn_${approvedBy}`, power: "fresh" })
+        return Response.json({ access_token: RENEWED, token_type: "Bearer", expires_in: 7_776_000 })
+      })
+    }
+    const caller = state.signedIn.get(bearer ?? "")
+    if (bearer === undefined || caller === undefined) return signedOut()
+    if (caller.power === "pasted" && MANAGED.test(route)) {
+      return Response.json({ _tag: "ScopeMissing", needed: "tutor:manage" }, { status: 403 })
+    }
     switch (route) {
+      case "GET /api/whoami":
+        return Response.json({
+          learnerId: caller.learnerId,
+          client: "byasking",
+          agent: "other",
+          scopes: ["tutor:read", "tutor:write", ...(caller.power === "pasted" ? [] : ["tutor:manage"])],
+          timeZone: "Europe/Athens"
+        })
+      case "POST /api/sign-out":
+        state.signedIn.delete(bearer)
+        return new Response(null, { status: 204 })
       case "GET /api/me":
         return Response.json({ email: EMAIL })
       case "GET /api/reviews/due":
@@ -103,7 +152,7 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
       case "GET /api/tokens":
         return Response.json({ tokens: state.tokens })
       case "POST /api/tokens": {
-        if (!state.freshSignIn) return stepUp()
+        if (caller.power === "stale") return stepUp("token")
         const { name, scopes } = parse(body)
         const made = {
           tokenId: "tok_new",
@@ -120,20 +169,19 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
         return Response.json({ ...made, token: SECRET }, { status: 201 })
       }
       case "GET /api/grants":
-        return grants ? Response.json({ grants: state.grants }) : Response.json({ error: "not_found" }, { status: 404 })
+        return Response.json({ grants: state.grants })
       case "GET /api/billing/plan":
-        return typeof billing === "number"
-          ? Response.json({ error: "unavailable" }, { status: billing })
-          : Response.json(billing)
+        return Response.json(billing)
       case "GET /api/billing/usage":
-        return typeof billing === "number"
-          ? Response.json({ error: "unavailable" }, { status: billing })
-          : Response.json(usageOf(billing))
+        return Response.json(usageOf(billing))
       case "GET /api/keys/anthropic":
         return Response.json(state.key)
       case "PUT /api/keys/anthropic": {
         const key = field(body, "key")
-        if (!key.startsWith("sk-ant-")) return Response.json({ error: "invalid_key" }, { status: 422 })
+        if (caller.power === "stale") return stepUp("key")
+        if (!key.startsWith("sk-ant-")) {
+          return Response.json({ _tag: "TextRejected", field: "The key", reason: "it isn't a key" }, { status: 422 })
+        }
         state.key = { configured: true, lastFour: key.slice(-4), updatedAt: "2026-12-20T09:00:00.000Z" }
         return Response.json(state.key)
       }
@@ -143,17 +191,12 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
       case "GET /api/account/status":
         return Response.json(state.account)
       case "POST /api/account/delete":
-        if (!state.freshSignIn) return stepUp()
+        if (caller.power === "stale") return stepUp("delete")
         state.account = { status: "deleting", deleteAfter: "2026-12-27T09:00:00.000Z" }
         return Response.json(state.account)
       case "POST /api/account/delete/undo":
         state.account = { status: "active", deleteAfter: null }
         return Response.json(state.account)
-      case "POST /auth/sign-in":
-        state.links.push(field(body, "email"))
-        return Response.json({ status: true })
-      case "POST /auth/sign-out":
-        return Response.json({ success: true })
       case "GET /api/export":
         return Response.json({
           events: [],
@@ -170,9 +213,14 @@ export const settingsServer = ({ billing = proPlan(), freshSignIn = true, grants
       state.grants = state.grants.filter((grant) => grant["grantId"] !== id)
       return new Response(null, { status: 204 })
     }
-    return Effect.succeed(Response.json({ error: "not_found" }, { status: 404 }))
+    return new Response(null, { status: 404 })
   }
-  return { state, answer }
+  return {
+    state,
+    answer,
+    /** Types the code the phone shows on the site. The phone hears of it on its next ask. */
+    approve: () => approve()
+  }
 }
 
 /** Every node VoiceOver can reach: a covered screen in the stack hides its whole subtree. */
@@ -186,7 +234,7 @@ export const onTop = (locator: Locator.Locator) =>
     return locator.all(root).filter((node) => shown.has(node))
   })
 
-export type Server = Pick<ReturnType<typeof settingsServer>, "answer">
+export type Server = { readonly answer: Answers }
 export type Opened = {
   readonly play: Effect.Success<typeof openApp>
   readonly device: TestDevice.TestDevice

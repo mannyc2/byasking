@@ -3,7 +3,6 @@ import { Link as KitLink } from "@effect/ui-native/kit/Link"
 import {
   Announce,
   Disclosure,
-  Facts,
   Heading,
   NavLink,
   Scroll,
@@ -12,10 +11,11 @@ import {
   Text,
   TextField
 } from "@tutor/design-system/native"
-import { pressedStyle } from "@tutor/design-system/native/theme"
-import { layout, space } from "@tutor/design-system/tokens"
+import { pressedStyle, soft } from "@tutor/design-system/native/theme"
+import { layout, radius, space } from "@tutor/design-system/tokens"
+import { Meta } from "../meta/meta.native.ts"
 import { Passage } from "../passage/passage.native.ts"
-import { sourceFacts } from "../source-list/source-list.logic.ts"
+import { sourceMeta } from "../source-list/source-list.logic.ts"
 import {
   contentsOf,
   jumpField,
@@ -33,7 +33,7 @@ export const Reader = <M>(h: Native.Tags<M>, o: ReaderOptions<M>) => {
   const empty = noNotesWords(o)
   const head = Stack(h, { gap: 3 }).children(
     Heading(h, full ? 1 : 2, { role: full ? "title" : "subheading" }).children(o.title),
-    o.details !== undefined && Facts(h, { layout: "columns" }, sourceFacts(o.details))
+    o.details !== undefined && Meta(h, sourceMeta(o.details))
   )
   const reader = Stack(h, { gap: 5 }).key(o.key).style({ flexShrink: 1 })
   if (ReaderState.is("Loading")(o.state)) {
@@ -61,11 +61,14 @@ export const Reader = <M>(h: Native.Tags<M>, o: ReaderOptions<M>) => {
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: space[4],
-                minHeight: layout.touchTarget
+                minHeight: layout.touchTarget,
+                paddingHorizontal: space[3],
+                borderRadius: radius[2],
+                ...(current ? { backgroundColor: soft.fill } : {})
               })
               .children(
                 Text(h)
-                  .style(current ? { fontWeight: "600" } : {})
+                  .style(current ? { fontWeight: "600", color: soft.text } : {})
                   .children(label),
                 Text(h, { role: "small", tone: "muted", numeric: true, nowrap: true }).children(range)
               )

@@ -5,7 +5,8 @@ import type { SkillSeed } from "@tutor/domain"
 
 /**
  * The shared catalogue on D1: what is the same for everyone who takes a course. Nothing about a learner is here but who
- * owns a course: not who started one, who reported one, or how anyone is doing. Times are epoch milliseconds.
+ * owns a course, and `course_learners`, which only a learner's own choice writes: not who started a course, who reported
+ * one, or how anyone else is doing. Times are epoch milliseconds.
  *
  * A full-text index over `chunks`, `chunks_fts`, is written by hand in its own migration, since Drizzle has no virtual
  * tables. Triggers keep it in step.
@@ -94,6 +95,28 @@ export const courseCounts = sqliteTable("course_counts", {
   activeWeekCount: integer("active_week_count").notNull().default(0),
   finishedCount: integer("finished_count").notNull().default(0)
 })
+
+/**
+ * The learners who asked to be shown on a course, under the name they typed for it. A row is there from when they ask
+ * until they stop, or their account goes. Nobody else who learns the course is here.
+ */
+export const courseLearners = sqliteTable(
+  "course_learners",
+  {
+    courseId: courseId(),
+    learnerId: text("learner_id").notNull(),
+    name: text("name").notNull(),
+    /** The skill they're on. Null once there's nothing left to teach. */
+    skillId: text("skill_id"),
+    learnedCount: integer("learned_count").notNull(),
+    updatedAt: integer("updated_at").notNull()
+  },
+  (t) => [
+    primaryKey({ columns: [t.courseId, t.learnerId] }),
+    index("course_learners_moved").on(t.courseId, t.updatedAt),
+    index("course_learners_learner").on(t.learnerId)
+  ]
+)
 
 export const sharedBeats = sqliteTable(
   "shared_beats",

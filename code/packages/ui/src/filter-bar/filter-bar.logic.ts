@@ -23,7 +23,10 @@ export interface FilterBarOptions<M> {
   readonly key: string
   /** What's being filtered, for screen readers: "Filter your history". */
   readonly label: string
-  /** `row` sets the filters side by side. `sheet` puts them behind one button, for a phone. */
+  /**
+   * `row` sets the filters side by side. `sheet` puts them behind one button, for a small screen. On the web a filter is
+   * the browser's own menu, small enough that they always sit side by side.
+   */
   readonly layout?: "row" | "sheet"
   readonly filters: ReadonlyArray<Filter<M>>
   readonly onClear: M
@@ -31,11 +34,12 @@ export interface FilterBarOptions<M> {
   readonly sheet?: { readonly open: boolean; readonly onToggle: (open: boolean) => M } | undefined
 }
 
-/** A few short choices fit side by side. Past that, they wait in the browser's own menu. */
+/** A few short choices fit side by side. More of them, or longer ones such as courses' names, are a list. */
 const SIDE_BY_SIDE = 4
+const SHORT = 14
 
-export const filterControl = (filter: Pick<Filter<unknown>, "choices">): "choice" | "select" =>
-  filter.choices.length <= SIDE_BY_SIDE ? "choice" : "select"
+export const filterControl = ({ choices }: Pick<Filter<unknown>, "choices">): "choice" | "list" =>
+  choices.length <= SIDE_BY_SIDE && choices.every(({ label }) => label.length <= SHORT) ? "choice" : "list"
 
 const activeFilters = <M>(filters: ReadonlyArray<Filter<M>>): ReadonlyArray<Filter<M>> =>
   filters.filter((filter) => filter.value !== filter.all)

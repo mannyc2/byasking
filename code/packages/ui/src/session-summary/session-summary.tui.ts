@@ -1,10 +1,10 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Facts, Heading, NavLink, Pressable, Stack, Text } from "@tutor/design-system/tui"
 import { DataList } from "../data-list/data-list.tui.ts"
-import { Due } from "../due/due.tui.ts"
+import { Due } from "../due/due.view.ts"
 import { ItemMenu } from "../item-menu/item-menu.tui.ts"
 import { LevelMeter } from "../level/level.tui.ts"
-import { Provenance } from "../provenance/provenance.tui.ts"
+import { Provenance } from "../provenance/provenance.view.ts"
 import {
   levelsSentence,
   listed,
@@ -14,6 +14,7 @@ import {
   summarySentence,
   summaryTitles
 } from "./session-summary.logic.ts"
+import { tuiKit } from "../kit/kit.tui.ts"
 
 const Part = <M, R = never>(h: OpenTui.Tags<M>, part: keyof typeof summaryTitles, content: OpenTui.NoTextInput<M, R>) =>
   Stack(h).key(part).children(Heading(h, 3).children(summaryTitles[part]), content)
@@ -51,11 +52,15 @@ const Full = <M>(h: OpenTui.Tags<M>, { made, summary }: SessionSummaryOptions<M>
         DataList(
           h,
           { label: summaryTitles.reviews, compact: true },
-          summary.reviews.map(({ at, skill }) => ({ key: skill, title: skill, ends: [Due(h, { at, now: made.now })] }))
+          summary.reviews.map(({ at, skill }) => ({
+            key: skill,
+            title: skill,
+            ends: [Due(tuiKit(h), { at, now: made.now })]
+          }))
         )
       ),
     Facts(h, { layout: "columns" }, summaryFacts(summary)),
-    Provenance(h, made)
+    Provenance(tuiKit(h), made)
   )
 
 const Short = <M>(h: OpenTui.Tags<M>, o: Extract<SessionSummaryOptions<M>, { readonly size: "short" }>) => {

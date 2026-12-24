@@ -1,3 +1,5 @@
+import { nothingYet } from "../src/session/hosted.ts"
+import { emptyStage } from "./support/stage.ts"
 import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
 import { ShowBeat } from "@tutor/core/capabilities/stage"
@@ -9,25 +11,27 @@ import { CourseId, EventId, SessionHandle, SkillId } from "@tutor/domain"
 import { DateTime, Deferred, Effect, Exit, Layer, PubSub, Queue, Schema, Scope, Stream } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { TestClock } from "effect/testing"
+import { Router } from "effect/ui"
 import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing"
-import { Tabs } from "effect/ui/kit"
+import { Menu, RadioGroup } from "effect/ui/kit"
 import { Locator, TestHost } from "effect/ui/testing"
 import { sessionLayer, SessionPageNoDeps } from "../src/pages/Session.ts"
-import { ApiFailed } from "../src/services/apiClient.ts"
-import { HostedTurns, RunTurn, TurnEvent, TurnLost, type TurnRequest } from "../src/session/agentStream.ts"
-import { AnswerNotSent, SendAnswer } from "../src/session/commands.ts"
+import { AppRoute } from "../src/routes.ts"
+import { ApiFailed } from "@tutor/core/client"
+import { HostedTurns, RunTurn, TurnLost } from "../src/session/agentStream.ts"
+import type { TakeTurn } from "@tutor/core/capabilities/hosted"
+import { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { SessionMessage } from "../src/session/definition.ts"
 import { draw } from "../src/session/drawing.ts"
-import { nothingYet, settled } from "../src/session/hosted.ts"
-import { emptyStage, SessionFeed } from "../src/session/SessionFeed.ts"
-import type { LiveCourse } from "../src/session/SessionLive.ts"
+import { settled } from "../src/session/hosted.ts"
 import { logic } from "./support/api.ts"
 import { button, heading, link } from "./support/app.ts"
+import { AnswerNotSent, SendAnswer, SessionFeed, type LiveCourse } from "@tutor/client/stage"
 
 const courseId = CourseId.make("logic")
 const props = { courseId }
 const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(logic)
-const eventOf = Schema.decodeUnknownSync(TurnEvent)
+const eventOf = Schema.decodeUnknownSync(AgentStreamEvent)
 const decodeStage = Schema.decodeUnknownSync(CourseStage)
 
 const says = (text: string) => eventOf({ _tag: "TextDelta", text })
@@ -49,13 +53,19 @@ const map = {
   ],
   conclusion: part("c", "Nobody can inquire")
 }
+/** The same map as the tutor draws it: only a course's own texts can be the source's words, so none of it is. */
+const ours = {
+  ...map,
+  premises: map.premises.map((premise) => ({ ...premise, madeBy: "tutor" })),
+  conclusion: { ...map.conclusion, madeBy: "tutor" }
+}
 const drew = (over: Record<string, unknown> = {}) =>
   eventOf({
     _tag: "BeatReady",
     beat: {
       id: "b1",
       says: ["Here it is drawn."],
-      scene: map,
+      scene: ours,
       cues: [],
       ask: { _tag: "Stage", says: ["Which breaks?"] },
       ...over
@@ -104,7 +114,10 @@ const guess = {
 const what = HtmlLocator.role("textbox", { name: "What to work on" })
 const answer = HtmlLocator.role("textbox", { name: "Your answer" })
 const item = (name: string) => HtmlLocator.role("menuitem", { name })
-const tab = (name: string) => HtmlLocator.role("tab", { name })
+/** A step of the lesson, by its number. What it's called comes after. */
+const step = (n: number) => HtmlLocator.role("button", { name: new RegExp(`^Step ${n} of`) })
+/** Who teaches, picked in the lobby. */
+const teacher = (name: string) => HtmlLocator.role("radio", { name })
 const says$ = (text: string) => Locator.text(text, { exact: false })
 const clock = DateTime.makeZonedUnsafe("2026-12-19T09:30:00Z", { timeZone: "Europe/Athens" })
 
@@ -112,12 +125,13 @@ const argsOf = ({ command }: { readonly command: unknown }) => (command as { rea
 
 /** The page on our own tutor's side, before the first turn. */
 const here = (shown = live()) =>
-  Effect.map(HtmlScene.make(SessionPageNoDeps, props), (s) =>
-    s
-      .loaded("live", shown)
-      .childEmit(Tabs, "teacher", { _tag: "Selected", value: "here", activationDirection: "right" })
-      .subscription("now", SessionMessage.Ticked({ now: clock }))
-  )
+  Effect.map(HtmlScene.make(SessionPageNoDeps, props), (s) => {
+    s.loaded("live", shown)
+    // Before a lesson it's a choice on the page. During one it's a menu on the bar.
+    if (shown.stage.beats.length === 0) s.childEmit(RadioGroup, "teacher:choices", { _tag: "Picked", value: "here" })
+    else s.childEmit(Menu, "teacher", { _tag: "Picked", value: "here" })
+    return s.subscription("now", SessionMessage.Ticked({ now: clock }))
+  })
 /** The same, with the first turn asked for. */
 const asked = (shown = live()) => Effect.map(here(shown), (s) => s.click(button("Start the lesson")))
 
@@ -125,9 +139,9 @@ describe("a lesson with our own tutor", () => {
   it.effect("starts from a press, or from what the learner wants to work on", () =>
     Effect.gen(function* () {
       const s = yield* here()
-      s.expect(tab("Teach me here")).toHaveAttribute("aria-selected", "true")
+      s.expect(teacher("Teach me here")).toHaveAttribute("aria-checked", "true")
       s.expect(says$("nothing to install")).toExist()
-      s.type(what, "  Why is Meno wrong?  ").submit(what)
+      s.type(what, "  Why is Meno wrong?  ").keydown(what, "Enter")
       expect(s.pending.map(argsOf)).toEqual([{ courseId: "logic", sessionId: null, message: "Why is Meno wrong?" }])
       // What was asked holds the stage until there's a picture.
       s.expect(Locator.text("Why is Meno wrong?", { exact: false })).toExist()
@@ -172,7 +186,7 @@ describe("a lesson with our own tutor", () => {
       s.expect(Locator.text("Nobody can inquire")).toExist()
       s.next(RunTurn, done).end(RunTurn)
       // Both turns can be gone back to.
-      s.click(button("Step 1 of 2")).expect(says$("Viewing beat 1 of 2")).toExist().expect(answer).toBeAbsent()
+      s.click(step(1)).expect(says$("Viewing beat 1 of 2")).toExist().expect(answer).toBeAbsent()
       s.click(button("Return to now")).expect(answer).toExist()
     })
   )
@@ -287,12 +301,12 @@ describe("a turn that doesn't end well", () => {
   it.effect("is sent again after the connection drops, in place of the one that broke off", () =>
     Effect.gen(function* () {
       const s = yield* here()
-      s.type(what, "Meno").submit(what).next(RunTurn, says("He"))
+      s.type(what, "Meno").keydown(what, "Enter").next(RunTurn, says("He"))
       s.fail(RunTurn, new TurnLost({ status: 0 }))
       s.expect(button("Try again")).toExist().click(button("Try again"))
       expect(s.pending.map(argsOf)).toMatchObject([{ message: "Meno" }])
       s.next(RunTurn, says("Once more.")).next(RunTurn, done).end(RunTurn)
-      s.expect(says$("Once more.")).toExist().expect(button("Step 1 of 2")).toBeAbsent()
+      s.expect(says$("Once more.")).toExist().expect(step(1)).toBeAbsent()
     })
   )
 
@@ -301,7 +315,7 @@ describe("a turn that doesn't end well", () => {
       const s = yield* asked()
       s.next(RunTurn, failed("ByoKeyRejected", "Anthropic refused your key. Fix: check it in Settings.")).end(RunTurn)
       s.expect(says$("Anthropic refused your key. Check it in Settings.")).toExist()
-      s.expect(link("Open Settings")).toHaveAttribute("href", "/settings?tab=key")
+      s.expect(link("Open Settings")).toHaveAttribute("href", "/settings?tab=connections")
       s.expect(button("Send it again")).toExist()
     })
   )
@@ -310,11 +324,11 @@ describe("a turn that doesn't end well", () => {
     it.effect(`falls back to the connected agent when the server has no tutor (${status}), words kept`, () =>
       Effect.gen(function* () {
         const s = yield* here()
-        s.type(what, "Meno").submit(what).fail(RunTurn, new TurnLost({ status }))
+        s.type(what, "Meno").keydown(what, "Enter").fail(RunTurn, new TurnLost({ status }))
         s.expect(says$("This server has no tutor of its own yet.")).toExist().expect(what).toHaveValue("Meno")
         s.click(button("Watch connected agent"))
-          .expect(tab("Watch connected agent"))
-          .toHaveAttribute("aria-selected", "true")
+          .expect(teacher("Connected agent"))
+          .toHaveAttribute("aria-checked", "true")
         s.expect(
           Locator.text("No session right now. Ask your agent to teach this course, and it shows here.")
         ).toExist()
@@ -326,7 +340,7 @@ describe("a turn that doesn't end well", () => {
     Effect.gen(function* () {
       const s = yield* here()
       s.type(what, "Meno")
-        .submit(what)
+        .keydown(what, "Enter")
         .fail(RunTurn, new TurnLost({ status: 401 }))
       s.expect(says$("to be taught here. What you wrote is still in the box.")).toExist()
       s.expect(what).toHaveValue("Meno")
@@ -334,7 +348,16 @@ describe("a turn that doesn't end well", () => {
   )
 
   it("isn't sent by itself when the page is come back to, and the last 20 turns are kept", () => {
-    const turn = { said: "Meno", typed: "Meno", at: null, before: null, tool: null, picture: null, showed: false }
+    const turn = {
+      said: "Meno",
+      typed: "Meno",
+      reviews: null,
+      at: null,
+      before: null,
+      tool: null,
+      picture: null,
+      showed: false
+    }
     const ran = Array.from({ length: 30 }, (_, at) => ({ ...turn, words: `Turn ${at}`, end: at === 29 ? null : over }))
     const kept = settled({ ...nothingYet, turns: ran, viewing: 3 })
     expect(kept.turns).toHaveLength(20)
@@ -350,7 +373,7 @@ describe("the month's budget", () => {
       const s = yield* asked()
       const line = says$("You've used 83% of this month's budget for the hosted tutor.")
       s.next(RunTurn, spent("warning", 83)).expect(line).toExist()
-      s.expect(link("Use your own model key")).toHaveAttribute("href", "/settings?tab=key")
+      s.expect(link("Use your own model key")).toHaveAttribute("href", "/settings?tab=connections")
       s.expect(link("See your plan")).toHaveAttribute("href", "/settings?tab=billing")
       s.expect(Locator.text("1 January 2027")).toExist()
       s.click(button("Close")).expect(line).toBeAbsent()
@@ -392,12 +415,12 @@ const tutored = Effect.gen(function* () {
     course: () => Effect.succeed(course),
     stage: (id) => store.courseStage({ courseId: id }),
     changes: () => Stream.concat(Stream.succeed(undefined), Stream.fromPubSub(moves)),
-    answer: (_, sent) => tell(store.submitAnswer(sent)),
-    steer: (_, steer) => tell(store.steerSession(steer)),
-    removeOwnNode: (_, nodeId) => tell(store.removeOwnNode({ sessionId, nodeId }))
+    answer: (answer) => tell(store.submitAnswer(answer)),
+    steer: (steer) => tell(store.steerSession(steer)),
+    removeOwnNode: (node) => tell(store.removeOwnNode(node))
   })
-  const requests: Array<TurnRequest> = []
-  const events = yield* Queue.unbounded<TurnEvent>()
+  const requests: Array<TakeTurn> = []
+  const events = yield* Queue.unbounded<AgentStreamEvent>()
   const letGo = yield* Deferred.make<void>()
   const turns = Layer.succeed(HostedTurns, {
     turn: (request) => {
@@ -411,7 +434,7 @@ const tutored = Effect.gen(function* () {
   const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, turns, SecureRandom.layerWebCrypto])))
   const page = yield* Scope.make()
   const play = yield* HtmlPlay.make(SessionPageNoDeps, props).pipe(Effect.provide(services), Scope.provide(page))
-  yield* play.click(tab("Teach me here"))
+  yield* play.click(teacher("Teach me here"))
   return {
     play,
     store,
@@ -420,13 +443,14 @@ const tutored = Effect.gen(function* () {
     leave: Scope.close(page, Exit.void),
     shows: (beat: unknown) => tell(Effect.flatMap(Schema.decodeUnknownEffect(ShowBeat)(beat), store.showBeat)),
     /** The turn goes on with these, and the page has time to hear them. */
-    hears: (...told: ReadonlyArray<TurnEvent>) =>
+    hears: (...told: ReadonlyArray<AgentStreamEvent>) =>
       Effect.andThen(Queue.offerAll(events, told), TestClock.adjust("1 millis"))
   }
 })
 const onStage = Effect.provide(
   StageStore.inMemory([{ sessionId, courseId, skills: [skillId] }]).pipe(
     Layer.merge(TestHost.layer()),
+    Layer.merge(Router.memory({ routes: AppRoute })),
     Layer.merge(DateTime.layerCurrentZoneNamed("Europe/Athens"))
   )
 )
@@ -509,10 +533,11 @@ describe("the page as a turn runs", () => {
     Effect.gen(function* () {
       const { hears, play } = yield* tutored
       yield* play.click(button("Start the lesson"))
-      yield* play.click(tab("Watch connected agent"))
+      yield* play.click(button("Who teaches: Our tutor"))
+      yield* play.click(item("Watch connected agent"))
       yield* hears(says("While you were away."), done)
       yield* play.expect(says$("While you were away.")).toBeAbsent()
-      yield* play.click(tab("Teach me here"))
+      yield* play.click(teacher("Teach me here"))
       yield* play.expect(says$("While you were away.")).toExist()
     }).pipe(onStage)
   )

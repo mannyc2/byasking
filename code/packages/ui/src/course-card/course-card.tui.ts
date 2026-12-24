@@ -1,6 +1,6 @@
 import type { OpenTui } from "@effect/ui-opentui"
-import { Box, Divider, Facts, Heading, NavLink, Stack, Text } from "@tutor/design-system/tui"
-import { type CourseCardOptions, courseFacts } from "./course-card.logic.ts"
+import { Box, Divider, Heading, Icon, NavLink, Row, Stack, Text } from "@tutor/design-system/tui"
+import { type CourseCardOptions, courseMeta } from "./course-card.logic.ts"
 
 export interface TerminalCourseCardOptions extends CourseCardOptions {
   /** Which of a screen's lists the card is in, when one course can be in two. */
@@ -14,7 +14,16 @@ export const CourseCard = <M>(h: OpenTui.Tags<M>, o: TerminalCourseCardOptions) 
       Text(h, { tone: "quiet" }).children(o.description),
       o.progress !== undefined && Text(h).children(o.progress)
     ),
-    Facts(h, { layout: "columns" }, courseFacts(o)),
+    Row(h, { gap: 5, wrap: true }).children(
+      courseMeta(o).map(({ icon, words }) =>
+        Row(h, { gap: 2 })
+          .key(words)
+          .children(
+            icon !== undefined && Icon(h, { name: icon, tone: "muted" }),
+            Text(h, { tone: "quiet" }).children(words)
+          )
+      )
+    ),
     NavLink(h, { key: `${o.list ?? "open"}:${o.href}`, label: "Open", href: o.href, emphasis: "plain" })
   )
   return o.layout === "tile"

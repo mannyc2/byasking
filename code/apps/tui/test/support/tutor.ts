@@ -57,8 +57,7 @@ export class FakeSocket implements Socket.WebSocketLike {
 
 export const moved = { _tag: "ProjectionChanged", courseId: "meno", seq: 9 }
 
-export const refused = (status: number, body: object = { error: "refused", message: "No." }) =>
-  Response.json(body, { status })
+export const refused = (status: number, body: object = {}) => Response.json(body, { status })
 
 /** A turn's events as Server-Sent Events, all at once. */
 export const turnOf = (...events: ReadonlyArray<object>) =>
@@ -80,7 +79,8 @@ const usual: Readonly<Record<string, Answer>> = {
   "GET /api/catalogue": () => wire.shared,
   "GET /api/courses/meno/sources": () => ({ sources: [wire.source] }),
   "GET /api/courses/meno/sources/meno-text/passage": () => wire.passage,
-  "GET /api/sessions/meno/stage": () => wire.emptyStage("meno"),
+  "GET /api/courses/meno/stage": () => wire.emptyStage("meno"),
+  "GET /api/whoami": () => wire.whoami,
   "GET /api/settings": () => wire.settings,
   "GET /api/tokens": () => ({ tokens: [wire.token] }),
   "GET /api/keys/anthropic": () => ({ configured: false, lastFour: null, updatedAt: null }),

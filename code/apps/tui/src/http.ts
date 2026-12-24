@@ -1,30 +1,8 @@
-/** Calls to the tutor's API: the address, the token, and the one error the screens explain. */
-import { Effect, Layer, Option, Ref, Schema } from "effect"
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { UnknownCheck, UnknownCourse, UnknownSkill } from "@tutor/domain"
+/** How every call reaches the tutor's API: its address, the token, and how far the reads have got. */
+import { Effect, Layer, Option, Ref } from "effect"
+import { HttpClient, HttpClientRequest } from "effect/http"
 import { Auth } from "./auth.ts"
 import { APP_NAME, Server } from "./config.ts"
-
-/** A call that gave no answer to show. The status is 0 when no response came back at all. */
-export class ApiFailed extends Schema.TaggedError<ApiFailed, { readonly brand: unique symbol }>()("ApiFailed", {
-  status: Schema.Int
-}) {}
-
-/** A course, skill or check the learner doesn't have reads as a page that isn't there. */
-const isMissing = (error: unknown) =>
-  error instanceof UnknownCourse || error instanceof UnknownSkill || error instanceof UnknownCheck
-
-const statusOf = (error: unknown): number =>
-  isMissing(error) ? 404 : HttpClientError.isHttpClientError(error) ? (error.response?.status ?? 0) : 0
-
-export const asApiFailed = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<A, ApiFailed, R> =>
-  Effect.mapError(call, (error) => (error instanceof ApiFailed ? error : new ApiFailed({ status: statusOf(error) })))
-
-/** The server answers, but not this route. */
-export const notThereYet = (status: number) => status === 404 || status === 501
-
-/** A signed-out app or an unknown course won't fix itself by trying again. */
-export const isFinal = ({ status }: ApiFailed) => status === 401 || status === 403 || status === 404
 
 /** How far this app's view of the database has got, so a read after its own write never lands on an older copy. */
 const BOOKMARK_HEADER = "x-d1-bookmark"
@@ -60,26 +38,3 @@ export const layerTutorHttp = Layer.effect(
     )
   })
 )
-
-const call = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.flatMap(HttpClient.HttpClient, (client) => HttpClient.filterStatusOk(client).execute(request))
-
-type Call<A> = Effect.Effect<A, ApiFailed, HttpClient.HttpClient>
-
-/** A JSON answer, decoded. */
-export const jsonCall = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest): Call<A> =>
-  call(request).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)), asApiFailed)
-
-/** A call whose answer says nothing beyond its status. */
-export const voidCall = (request: HttpClientRequest.HttpClientRequest): Call<void> =>
-  call(request).pipe(Effect.asVoid, asApiFailed)
-
-export const get = (path: string) => HttpClientRequest.get(path)
-
-export const send = (method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) => {
-  const request = HttpClientRequest.make(method)(path)
-  return body === undefined ? request : HttpClientRequest.bodyJsonUnsafe(request, body)
-}
-
-/** One piece of an address, such as an id. */
-export const id = encodeURIComponent

@@ -60,7 +60,8 @@ const ownPath = (origin: string, url: string): Option.Option<string> =>
  * The platform's HttpClient, as the API's client: the origin before its
  * paths, the bearer and the bookmark on `/api/…` calls and nowhere else, the
  * bookmark it answers with kept, every answer or silence reported to the
- * network signal, and a 401 from `/api/…` signing the app out.
+ * network signal, and a 401 from `/api/…` signing the app out, unless the
+ * call went with another token than the app holds.
  */
 export const layerAuthenticatedHttp: Layer.Layer<
   HttpClient.HttpClient,
@@ -94,7 +95,10 @@ export const layerAuthenticatedHttp: Layer.Layer<
           if (Option.isNone(path) || !isApiPath(path.value)) return
           const value = response.headers[BOOKMARK_HEADER]
           if (value !== undefined) yield* bookmark.saw(value)
-          if (response.status === 401) yield* auth.expire
+          if (response.status !== 401) return
+          const held = yield* auth.bearer
+          const sent = response.request.headers["authorization"]
+          if (Option.exists(held, (token) => sent === `Bearer ${token}`)) yield* auth.expire
         })
       ),
       // No answer at all: the phone is offline, or the API is out of reach.

@@ -1,12 +1,15 @@
-/** What every settings section shares: its name and symbol, how a load ends, and how a failed write reads. */
+/** What every settings section shares: its name and symbol, how a load ends, how a failed write reads, and signing in again. */
+import type { SettingsHost } from "@tutor/client/settingsHost"
 import type { Native } from "@effect/ui-native"
-import { Text } from "@tutor/design-system/native"
-import type { Cause } from "effect"
+import { type ApiFailed, needsFreshSignIn } from "@tutor/core/client"
+import { Notice, Pressable, Stack } from "@tutor/design-system/native"
 import { AsyncResult } from "effect/reactivity"
 import type { View } from "effect/ui"
 import { IosRoute, type SettingsTab } from "../../routes.ts"
-import { notThereYet } from "../../services/api.ts"
-import { Failure, Loading, statusOf } from "../parts.ts"
+import { isOffline } from "../../services/api.ts"
+import { Failure, Loading, SIGN_IN_WITH_CODE } from "../parts.ts"
+import { DeviceSignIn } from "../signIn/DeviceSignIn.ts"
+import { cannotManage } from "@tutor/client/api"
 
 export type SectionItem = {
   readonly tab: SettingsTab
@@ -22,15 +25,15 @@ export const GROUPS: ReadonlyArray<{ readonly title: string; readonly items: Rea
     items: [
       { tab: "profile", label: "Profile", symbol: "person.crop.circle" },
       { tab: "agents", label: "Connected agents", symbol: "link" },
-      { tab: "tokens", label: "Tokens", symbol: "key.horizontal" },
-      { tab: "key", label: "Tutor key", symbol: "key.viewfinder" },
+      { tab: "tokens", label: "Access tokens", symbol: "key.horizontal" },
+      { tab: "key", label: "Anthropic key", symbol: "key.viewfinder" },
       { tab: "plan", label: "Plan and usage", symbol: "creditcard" }
     ]
   },
   {
-    title: "Reminders and look",
+    title: "Notifications and look",
     items: [
-      { tab: "nudges", label: "Nudges", symbol: "bell.badge" },
+      { tab: "notifications", label: "Notifications", symbol: "bell.badge" },
       { tab: "appearance", label: "Appearance", symbol: "circle.lefthalf.filled" }
     ]
   },
@@ -46,33 +49,41 @@ export const GROUPS: ReadonlyArray<{ readonly title: string; readonly items: Rea
 export const titleOf = (tab: SettingsTab): string =>
   GROUPS.flatMap(({ items }) => items).find((item) => item.tab === tab)?.label ?? "Settings"
 
-/** The server doesn't have the route yet: another lane adds it. */
-export const isNotThereYet = (cause: Cause.Cause<unknown>) => notThereYet(statusOf(cause))
+/** The change needs a sign-in the phone doesn't have: a newer one, or one that may manage the account. */
+export const needsNewSignIn = (error: ApiFailed) => needsFreshSignIn(error) || cannotManage(error)
 
-/** Said in place of a section whose route the server doesn't have yet. */
-export const NotYet = <M>(h: Native.Tags<M>, what: string) =>
-  Text(h, { tone: "quiet" }).prop("role", "status").children(`${what} can't be changed here yet.`)
-
-/** A sign-in older than a few minutes isn't enough for this: the server asks for a fresh one. */
-export const needsFreshSignIn = (status: number) => status === 403
-
-/** A write that failed, in words the learner can act on. */
-export const failedWords = (status: number, what: string): string => {
-  if (status === 0) return "The tutor can't be reached. Check your connection and try again."
-  if (needsFreshSignIn(status)) return "This needs a recent sign-in. Sign out, sign in again, then try once more."
-  return notThereYet(status) ? `${what} can't be changed here yet.` : `${what} didn't save. Try again.`
+/** How the phone words a change that failed. One its sign-in can't make starts with a code to sign in again. */
+export const host: SettingsHost = {
+  failed: (error, { said, what }) => {
+    if (isOffline(error)) return "The tutor can't be reached. Check your connection and try again."
+    if (cannotManage(error)) return `This phone's token can't change that. ${SIGN_IN_WITH_CODE}`
+    return what === undefined ? (said ?? "That didn't save. Try again.") : `${what} didn't save. Try again.`
+  },
+  stale: needsNewSignIn
 }
+
+/** A code to sign in again with, in place of the section that needs it. It keeps what the learner typed. */
+export const FreshSignIn = <M>(
+  h: Native.H<M>,
+  o: { readonly doing: string; readonly onSignedIn: M; readonly onCancel: M }
+) =>
+  Stack(h, { gap: 5 }).children(
+    Notice(h, {
+      text: `${o.doing} needs a sign-in from the last ten minutes.`,
+      detail: "Sign this phone in again, and you'll come back here to finish."
+    }),
+    DeviceSignIn(h, { key: "fresh-sign-in", props: { renew: true }, onEmit: { SignedIn: () => o.onSignedIn } }),
+    Pressable(h, { label: "Not now", emphasis: "bare", onPress: o.onCancel })
+  )
 
 export type LoadedOptions<M> = {
   /** What's loading, mid-sentence: "your tokens". */
   readonly what: string
   readonly tab: SettingsTab
   readonly onRetry: M
-  /** What can't be changed here yet, at the start of a sentence: "Tokens". */
-  readonly missing: string
 }
 
-/** A section's read: loading, failed, not on the server yet, or what it read. */
+/** A section's read: loading, failed, or what it read. */
 export const Loaded = <M, A, E, C extends View.Content<M, unknown>>(
   h: Native.Tags<M>,
   result: AsyncResult.AsyncResult<A, E>,
@@ -81,7 +92,6 @@ export const Loaded = <M, A, E, C extends View.Content<M, unknown>>(
 ) => {
   if (AsyncResult.isSuccess(result)) return ready(result.value)
   if (AsyncResult.isInitial(result)) return Loading(h, `Loading ${o.what}.`)
-  if (isNotThereYet(result.cause)) return NotYet(h, o.missing)
   return Failure(h, {
     cause: result.cause,
     what: o.what,

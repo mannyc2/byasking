@@ -13,6 +13,7 @@
   "dependencies": {
     "@effect/ui-native": "4.2.1",
     "@tutor/capability": "workspace:*",
+    "@tutor/client": "workspace:*",
     "@tutor/core": "workspace:*",
     "@tutor/design-system": "workspace:*",
     "@tutor/diagram": "workspace:*",

@@ -1,11 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { safeReturn } from "../src/auth/signInRoutes.ts"
-import { makeTestApp, ORIGIN } from "./support/harness.ts"
+import { appForTest, ORIGIN, signedInAs, type TestAppOptions } from "./support/harness.ts"
 
-const open: Array<ReturnType<typeof makeTestApp>> = []
-const setup = (options: Parameters<typeof makeTestApp>[0] = {}) => {
-  const app = makeTestApp(options)
-  open.push(app)
+const setup = (options: TestAppOptions = {}) => {
+  const app = appForTest(options)
   const post = (fields: Record<string, string> = {}, headers: Record<string, string> = { origin: ORIGIN }, at = "") =>
     app.call(`${at}/sign-in`, {
       method: "POST",
@@ -14,8 +12,6 @@ const setup = (options: Parameters<typeof makeTestApp>[0] = {}) => {
     })
   return { ...app, post }
 }
-afterEach(() => Promise.all(open.splice(0).map((app) => app.dispose())))
-
 describe("safeReturn", () => {
   it.each([
     "/\t/evil.example",
@@ -99,6 +95,45 @@ describe("the sign-in form", () => {
     expect((await byInbox.post({ email: " Ada@Example.com " }, from)).status).toBe(429)
     expect(byInbox.seen.limited).toEqual(["sign-in:203.0.113.9", "mail:ada@example.com"])
     expect(byInbox.seen.links).toEqual([])
+  })
+})
+
+describe("asking for the EU at sign-in", () => {
+  /** Where the learner's object is, as the live socket is sent to it. */
+  const placeOf = async ({ call, seen }: ReturnType<typeof setup>, user: string) => {
+    await call("/api/live?course=meno", {
+      headers: { cookie: signedInAs(user), upgrade: "websocket", origin: ORIGIN }
+    })
+    return seen.live.at(-1)!.learner.jurisdiction
+  }
+
+  it("makes a new learner's store there before any page reads it, then goes on to the page", async () => {
+    const app = setup()
+    const page = await (await app.call("/sign-in?return_to=%2Fcourses&jurisdiction=e")).text()
+    expect(page).toContain('name="jurisdiction" value="e"')
+    expect(page).toContain("kept in the EU")
+    await app.post({ return_to: "/courses?tab=mine", jurisdiction: "e" })
+    const landing = app.seen.links[0]!.callbackPath
+    const landed = await app.call(landing, { headers: { cookie: signedInAs("ada") }, redirect: "manual" })
+    expect(landed.status).toBe(303)
+    expect(landed.headers.get("location")).toBe("/courses?tab=mine")
+    expect(await placeOf(app, "ada")).toBe("e")
+  })
+
+  it("leaves everyone else, and a store already made, where they are", async () => {
+    const app = setup()
+    const page = await (await app.call("/sign-in")).text()
+    expect(page).not.toContain("jurisdiction")
+    expect(await placeOf(app, "bob")).toBe("g")
+    await app.post({ jurisdiction: "e" })
+    await app.call(app.seen.links[0]!.callbackPath, { headers: { cookie: signedInAs("bob") }, redirect: "manual" })
+    expect(await placeOf(app, "bob")).toBe("g")
+  })
+
+  it("sends nobody to another site", async () => {
+    const { call } = setup()
+    const landed = await call("/api/sign-in/region?return_to=https%3A%2F%2Fevil.example%2F", { redirect: "manual" })
+    expect(landed.headers.get("location")).toBe("/")
   })
 })
 

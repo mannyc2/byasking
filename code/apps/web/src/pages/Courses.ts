@@ -1,35 +1,37 @@
-import { Pressable } from "@tutor/design-system/web"
+import { Row } from "@tutor/design-system/web"
 import { CourseId } from "@tutor/domain"
-import { type CourseResult, StartCourseState } from "@tutor/ui/corpus/logic"
-import { CourseBrowser, StartCourse } from "@tutor/ui/corpus/web"
+import { StartCourseState } from "@tutor/ui/corpus/logic"
+import { CourseBrowser, CourseSearch, StartCourse } from "@tutor/ui/corpus/web"
+import { byBegun } from "@tutor/ui/logic"
 import { CourseRoster, Section } from "@tutor/ui/web"
-import { Effect, Layer, Schema } from "effect"
+import { type Cause, Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AppRoute } from "../routes.ts"
-import { BrowseCatalogue, CopyCourse, GetSharedCourse, StartOwnCourse } from "../services/catalogue.ts"
-import { ListCourses, ReadsLive } from "../services/queries.ts"
-import { Failure, Loading, Screen } from "./parts.ts"
-import { browserState, ownRoster, results, sharedCard } from "../services/coursesView.ts"
-import { notThereYet } from "../services/http.ts"
+import { AppRoute, courseLinks } from "../routes.ts"
+import { browserState, ownMatching, ownRoster, results, sharedCard } from "@tutor/client/courseCards"
+import { Failure, Loading, NewCourseLink, Screen } from "./parts.ts"
+import { ListCourses } from "@tutor/client/reads"
+import { ReadsLive } from "../services/live.ts"
+import { BrowseCatalogue, CopyCourse, GetSharedCourse } from "@tutor/client/courses"
 
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
-  PressedStartOwn: {},
-  TypedGoal: { goal: Schema.String },
+  PressedNew: {},
   PressedStart: {},
   Started: { courseId: CourseId },
-  FailedStart: { reason: Schema.String },
+  FailedStart: {},
   PressedRetry: {}
 })
 
-const ReadAgain = Command.make("ReadCoursesAgain", {}, () => Effect.as(ListCourses.invalidate(), Component.noop))
+const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
+  Effect.as(Effect.all([ListCourses.invalidate(), GetSharedCourse.invalidate()]), Component.noop)
+)
 
 const CoursesDefinition = Html.component({
   name: "CoursesPage",
   props: Schema.Struct({ q: Schema.optional(Schema.String), start: Schema.optional(CourseId) }),
-  model: Schema.Struct({ goal: Schema.String, state: StartCourseState, own: Schema.Boolean }),
+  model: Schema.Struct({ state: StartCourseState }),
   message: CoursesMessage,
   queries: {
     mine: { query: ListCourses, args: () => ({}) },
@@ -41,109 +43,107 @@ const CoursesDefinition = Html.component({
   }
 })
 
-const failedWords = (status: number) =>
-  notThereYet(status)
-    ? "Courses can't be started here yet. Ask your agent to make one with you."
-    : "The course didn't start. Try again."
-
-/** The learner's courses, the shared ones anyone can start, and a way to start one of their own. */
+/** The learner's courses and the shared ones they could start, or the one shared course a link offers. */
 export const CoursesPage = CoursesDefinition.make({
-  init: () => ({ goal: "", state: StartCourseState.Empty(), own: false }),
+  init: () => ({ state: StartCourseState.Empty() }),
   update: {
     TypedQuery: ($, { query }) => {
       const search = query === "" ? {} : { q: query }
       return $.run(Router.replace(AppRoute, AppRoute.Courses({ search })).pipe(Command.asNoop))
     },
-    PressedStartOwn: ($) => $.evolve({ own: true }),
-    TypedGoal: ($, { goal }) =>
-      $.evolve({ goal, state: goal.trim() === "" ? StartCourseState.Empty() : StartCourseState.Guessed() }),
+    PressedNew: ($) => $.run(Router.push(AppRoute, AppRoute.NewCourse()).pipe(Command.asNoop)),
     PressedStart: ($) => {
-      if ($.model.state._tag === "Creating") return $.model
       const { start } = $.props
-      const goal = $.model.goal.trim()
-      if (start === undefined && goal === "") return $.model
-      const started = Command.match({
-        onSuccess: ({ courseId }: { readonly courseId: CourseId }) => CoursesMessage.Started({ courseId }),
-        onFailure: ({ status }: { readonly status: number }) =>
-          CoursesMessage.FailedStart({ reason: failedWords(status) })
-      })
+      if ($.model.state._tag === "Creating" || start === undefined) return $.model
       return $.evolve({ state: StartCourseState.Creating() }).run(
-        start === undefined
-          ? StartOwnCourse.make({ goal }).pipe(started)
-          : CopyCourse.make({ courseId: start }).pipe(started)
+        CopyCourse.make({ courseId: start }).pipe(
+          Command.match({
+            onSuccess: ({ courseId }) => CoursesMessage.Started({ courseId }),
+            onFailure: () => CoursesMessage.FailedStart()
+          })
+        )
       )
     },
     Started: ($, { courseId }) =>
-      $.evolve({ goal: "", state: StartCourseState.Empty(), own: false }).run(
+      $.evolve({ state: StartCourseState.Empty() }).run(
         Router.push(AppRoute, AppRoute.Course({ params: { courseId } })).pipe(Command.asNoop)
       ),
-    FailedStart: ($, { reason }) => $.evolve({ state: StartCourseState.Failed({ reason }) }),
+    FailedStart: ($) => $.evolve({ state: StartCourseState.Failed({ reason: "Try again." }) }),
     PressedRetry: ($) => $.run(ReadAgain.make())
   },
-  head: () => [Head.title("Courses")],
+  head: ({ props }) => [Head.title(props.start === undefined ? "Courses" : "Start this course")],
   view: (h, model) => {
     const { q = "", start } = h.props
     const { catalogue, mine, shared } = h.queries
+    const failure = (cause: Cause.Cause<unknown>, what: string, retrying: boolean) =>
+      Failure(h, {
+        cause,
+        what,
+        retrying,
+        returnTo: AppRoute.Courses.href({ search: { q, start } }),
+        onRetry: CoursesMessage.PressedRetry()
+      })
     if (AsyncResult.isFailure(mine)) {
-      const { cause, waiting } = mine
-      return Screen(
-        h,
-        "Courses"
-      )(
-        Failure(h, {
-          cause,
-          what: "your courses",
-          returnTo: AppRoute.Courses.href({ search: { q } }),
-          onRetry: CoursesMessage.PressedRetry(),
-          retrying: waiting
-        })
-      )
+      return Screen(h, "Courses")(failure(mine.cause, "your courses", mine.waiting))
     }
     if (!AsyncResult.isSuccess(mine)) return Screen(h, "Courses")(Loading(h, "Loading your courses.", 6))
     const own = mine.value.courses
-    const offered = start === undefined ? undefined : sharedCard(shared, own, start)
-    const startForm = (source: "blank" | "fromSharedLink") =>
-      StartCourse(h, {
-        key: `start:${source}`,
-        source,
-        state: model.state,
-        goal: model.goal,
-        ...(offered === undefined ? {} : { shared: offered }),
-        onGoal: (goal) => CoursesMessage.TypedGoal({ goal }),
-        onStart: CoursesMessage.PressedStart()
-      })
-    const found: ReadonlyArray<CourseResult> = results(catalogue, own, q)
-    return Screen(h, "Courses")(
-      offered !== undefined && Section(h, { title: "Start this course" }, startForm("fromSharedLink")),
-      own.length > 0 &&
-        Section(h, { title: "Your courses" }, CourseRoster(h, { label: "Your courses", courses: ownRoster(own) })),
-      Section(
-        h,
-        { title: "Courses to start" },
-        CourseBrowser(h, {
-          key: "browser",
-          state: browserState(catalogue, found),
-          query: q,
-          count: found.length,
-          courses: found,
-          onQuery: (query) => CoursesMessage.TypedQuery({ query }),
-          start: { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() }
-        })
-      ),
-      // Someone with no course yet sees the form at once; anyone else opens it.
-      Section(
-        h,
-        { title: "Start your own" },
-        model.own || own.length === 0
-          ? startForm("blank")
-          : Pressable(h, { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() })
+    // One course to decide on has the page to itself.
+    if (start !== undefined) {
+      const back = { label: "Courses", href: AppRoute.Courses.href() }
+      const offered = sharedCard(courseLinks, shared, own, start)
+      return Screen(h, { title: "Start this course", back })(
+        offered !== undefined
+          ? StartCourse(h, {
+              key: "start",
+              source: "fromSharedLink",
+              state: model.state,
+              goal: "",
+              shared: offered,
+              // A shared course has nothing to ask, so this is never sent.
+              onGoal: () => CoursesMessage.PressedRetry(),
+              onStart: CoursesMessage.PressedStart()
+            })
+          : AsyncResult.isFailure(shared)
+            ? failure(shared.cause, "this course", shared.waiting)
+            : Loading(h, "Loading this course.", 6)
       )
+    }
+    const matching = ownMatching(own, q)
+    const { begun, fresh } = byBegun(ownRoster(courseLinks, matching))
+    const found = results(courseLinks, catalogue, own, { hideOwn: true })
+    const state = browserState(catalogue, found)
+    // Nothing more to start is only worth saying when nothing of the learner's own matched either.
+    const shows = state !== "empty" || matching.length === 0
+    const search = { key: "browser", query: q, onQuery: (query: string) => CoursesMessage.TypedQuery({ query }) }
+    const tools = Row(h, { gap: 2, wrap: true }).children(CourseSearch(h, search), NewCourseLink(h))
+    return Screen(
+      h,
+      "Courses",
+      tools
+    )(
+      matching.length > 0 &&
+        Section(
+          h,
+          { title: "Your courses" },
+          CourseRoster(h, { label: "Your courses", layout: "progress", courses: [...begun, ...fresh] })
+        ),
+      shows &&
+        Section(
+          h,
+          { title: "Courses to start" },
+          CourseBrowser(h, {
+            ...search,
+            state,
+            count: found.length,
+            courses: found,
+            start: { label: "New course", onPress: CoursesMessage.PressedNew() }
+          })
+        )
     )
   }
 }).pipe(
   Component.provide(
-    Layer.mergeAll(BrowseCatalogue.layer, GetSharedCourse.layer, StartOwnCourse.layer, CopyCourse.layer).pipe(
-      Layer.provideMerge(ReadsLive)
-    )
+    Layer.mergeAll(BrowseCatalogue.layer, GetSharedCourse.layer, CopyCourse.layer).pipe(Layer.provideMerge(ReadsLive))
   )
 )

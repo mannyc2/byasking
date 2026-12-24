@@ -9,9 +9,7 @@ import { diagramSceneExhibit } from "../src/exhibits/cont-session-pictures.exhib
 import { effectDiagramExhibit } from "../src/exhibits/effect-diagram-v3.exhibit.ts"
 import { EXHIBITS } from "../src/exhibits/registry.ts"
 import { FramePage } from "../src/frame/FramePage.ts"
-
-/** Decision 14: two values never share a line with a mark between them. */
-const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
+import { combinations, SEPARATOR } from "./support.ts"
 
 const inFrame = Effect.provide(
   GalleryBridge.layerTest.pipe(Layer.provideMerge(Layer.merge(TestHost.layer(), TestAnimationFrames.layer)))
@@ -32,13 +30,6 @@ const configOf = (exhibit: Exhibit, shown: Partial<FrameConfig> = {}): FrameConf
 
 const draw = (exhibit: Exhibit, shown?: Partial<FrameConfig>) =>
   HtmlPlay.make(FramePage, { hash: encodeFrameHash(configOf(exhibit, shown)) })
-
-/** Every way to pick one option from each variant. */
-const combinations = ({ variants }: Exhibit) =>
-  variants.reduce<ReadonlyArray<Readonly<Record<string, string>>>>(
-    (all, { key, options }) => all.flatMap((picked) => options.map(({ value }) => ({ ...picked, [key]: value }))),
-    [{}]
-  )
 
 /** A board answers on a fiber of its own, so a page can settle before the answer is in. This settles until it is. */
 const settledUntil = (answered: () => boolean) =>

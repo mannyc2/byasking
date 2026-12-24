@@ -23,8 +23,9 @@ import { stageKind, unknownStage } from "./src/stages.ts"
  * learners' secrets are sealed under (each an `Alchemy.Random`), the Turnstile widget, D1 for the directory and for the
  * shared catalogue (both with read replicas), the R2 buckets for analytics facts and for uploaded texts, the analytics
  * and notification queues with their dead-letter queues, the hourly Cron Trigger (`0 * * * *`) that sweeps alarms and
- * starts deletions, and the DeleteAccount and CorpusIngest workflows. Stages that keep data (prod and dev) refuse any
- * plan that would delete or replace a database or bucket.
+ * starts deletions, and the DeleteAccount, CorpusIngest and StarterLibrary workflows; the last fills the shared
+ * catalogue within an hour of the first deploy, or of one that changes the library. Stages that keep data (prod and
+ * dev) refuse any plan that would delete or replace a database or bucket.
  */
 export default Alchemy.Stack(
   "SocraticTutor",

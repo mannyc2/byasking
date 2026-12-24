@@ -6,6 +6,7 @@ import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { cosine, fuse, VectorIndex, VectorIndexFailed, type VectorizeBinding } from "../src/index.ts"
 import { MENO_COURSE, seedMeno } from "../src/seeds/meno.ts"
 import { ada, catalogue, courseId, embedBy, newCourse, newSource, query } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 /** Squares and sides, dying and being born, and not knowing: what the passage is about, whatever words it uses. */
 const meaning = embedBy(
@@ -21,6 +22,8 @@ const refsFor = (text: string, limit = 5) =>
     return hits.map(({ ref }) => ref)
   })
 
+const test = testOver(catalogue())
+
 describe("fuse", () => {
   it("puts what both rankings have above what only one has at its top", () => {
     const fused = fuse([
@@ -33,18 +36,16 @@ describe("fuse", () => {
 })
 
 describe("CorpusSearch over Jowett's Meno", () => {
-  it.effect("finds a passage by its words, stemmed, with a snippet around them", () =>
-    Effect.gen(function* () {
-      const { course, source } = yield* seedMeno(ada)
-      const search = yield* CorpusSearch
-      const [first] = yield* search.search({ courseId: course.courseId, query: "Persephone's penalties", limit: 3 })
-      expect(first).toMatchObject({ sourceId: source.sourceId, ref: "81b" })
-      expect(first?.snippet).toContain("Persephone")
-      expect(first?.score).toBeGreaterThan(0)
-      // Asked in words the translation doesn't have, words alone find nothing.
-      expect(yield* search.search({ courseId: course.courseId, query: "reincarnation", limit: 3 })).toEqual([])
-    }).pipe(Effect.provide(catalogue()))
-  )
+  test("finds a passage by its words, stemmed, with a snippet around them", function* () {
+    const { course, source } = yield* seedMeno(ada)
+    const search = yield* CorpusSearch
+    const [first] = yield* search.search({ courseId: course.courseId, query: "Persephone's penalties", limit: 3 })
+    expect(first).toMatchObject({ sourceId: source.sourceId, ref: "81b" })
+    expect(first?.snippet).toContain("Persephone")
+    expect(first?.score).toBeGreaterThan(0)
+    // Asked in words the translation doesn't have, words alone find nothing.
+    expect(yield* search.search({ courseId: course.courseId, query: "reincarnation", limit: 3 })).toEqual([])
+  })
 
   it.effect("finds it by its meaning when the words aren't there", () =>
     Effect.gen(function* () {
@@ -73,56 +74,50 @@ describe("CorpusSearch over Jowett's Meno", () => {
     )
   )
 
-  it.effect("takes a question's punctuation for words, never for a query of its own", () =>
-    Effect.gen(function* () {
-      for (const odd of ['"', "NEAR(soul, 2)", "soul* OR text_key:x", "-soul", "(", "'; DROP TABLE chunks"]) {
-        expect(Array.isArray(yield* refsFor(odd))).toBe(true)
-      }
-      expect((yield* refsFor('"soul" AND'))[0]).toMatch(/^81/)
-    }).pipe(Effect.provide(catalogue()))
-  )
+  test("takes a question's punctuation for words, never for a query of its own", function* () {
+    for (const odd of ['"', "NEAR(soul, 2)", "soul* OR text_key:x", "-soul", "(", "'; DROP TABLE chunks"]) {
+      expect(Array.isArray(yield* refsFor(odd))).toBe(true)
+    }
+    expect((yield* refsFor('"soul" AND'))[0]).toMatch(/^81/)
+  })
 })
 
 describe("CorpusSearch", () => {
-  it.effect("keeps to one course, and to the sources it is given", () =>
-    Effect.gen(function* () {
-      const [store, search] = [yield* CourseStore, yield* CorpusSearch]
-      const other = CourseId.make("other")
-      yield* store.createSharedCourse(newCourse)
-      yield* store.createSharedCourse({ ...newCourse, courseId: other })
-      const one = yield* store.addSource(newSource())
-      const two = yield* store.addSource(newSource({ title: "Reply", text: "[80a] Virtue is a gift." }))
-      yield* store.addSource(newSource({ courseId: other, text: "[80a] Virtue is nothing." }))
-      const hits = yield* search.search({ courseId, query: "virtue", limit: 10 })
-      expect(hits.map(({ sourceId }) => sourceId).toSorted()).toEqual(
-        [one.source.sourceId, two.source.sourceId].toSorted()
-      )
-      const only = yield* search.search({ courseId, query: "virtue", limit: 10, sourceIds: [two.source.sourceId] })
-      expect(only.map(({ sourceId }) => sourceId)).toEqual([two.source.sourceId])
-      expect(yield* search.search({ courseId, query: "virtue", limit: 10, sourceIds: [] })).toEqual([])
-    }).pipe(Effect.provide(catalogue()))
-  )
+  test("keeps to one course, and to the sources it is given", function* () {
+    const [store, search] = [yield* CourseStore, yield* CorpusSearch]
+    const other = CourseId.make("other")
+    yield* store.createSharedCourse(newCourse)
+    yield* store.createSharedCourse({ ...newCourse, courseId: other })
+    const one = yield* store.addSource(newSource())
+    const two = yield* store.addSource(newSource({ title: "Reply", text: "[80a] Virtue is a gift." }))
+    yield* store.addSource(newSource({ courseId: other, text: "[80a] Virtue is nothing." }))
+    const hits = yield* search.search({ courseId, query: "virtue", limit: 10 })
+    expect(hits.map(({ sourceId }) => sourceId).toSorted()).toEqual(
+      [one.source.sourceId, two.source.sourceId].toSorted()
+    )
+    const only = yield* search.search({ courseId, query: "virtue", limit: 10, sourceIds: [two.source.sourceId] })
+    expect(only.map(({ sourceId }) => sourceId)).toEqual([two.source.sourceId])
+    expect(yield* search.search({ courseId, query: "virtue", limit: 10, sourceIds: [] })).toEqual([])
+  })
 
-  it.effect("ranks a long unit once, however many pieces it is stored in", () =>
-    Effect.gen(function* () {
-      const [store, search] = [yield* CourseStore, yield* CorpusSearch]
-      yield* store.createSharedCourse(newCourse)
-      const long = Array.from({ length: 900 }, (_, i) => `courage ${i}`).join(" ")
-      const { source } = yield* store.addSource(newSource({ text: `[80a] ${long} [80b] Courage again.` }))
-      const [stored] = yield* query<{ n: number }>("SELECT count(*) AS n FROM chunks")
-      expect(stored?.n).toBeGreaterThan(3)
-      const hits = yield* search.search({ courseId, query: "courage", limit: 10 })
-      expect(hits.map(({ ref }) => ref).toSorted()).toEqual(["80a", "80b"])
-      const { units } = yield* store.getPassage({
-        courseId,
-        viewer: ada,
-        sourceId: source.sourceId,
-        from: "80a",
-        to: "80a"
-      })
-      expect(units).toEqual([{ ref: "80a", text: long, original: null }])
-    }).pipe(Effect.provide(catalogue()))
-  )
+  test("ranks a long unit once, however many pieces it is stored in", function* () {
+    const [store, search] = [yield* CourseStore, yield* CorpusSearch]
+    yield* store.createSharedCourse(newCourse)
+    const long = Array.from({ length: 900 }, (_, i) => `courage ${i}`).join(" ")
+    const { source } = yield* store.addSource(newSource({ text: `[80a] ${long} [80b] Courage again.` }))
+    const [stored] = yield* query<{ n: number }>("SELECT count(*) AS n FROM chunks")
+    expect(stored?.n).toBeGreaterThan(3)
+    const hits = yield* search.search({ courseId, query: "courage", limit: 10 })
+    expect(hits.map(({ ref }) => ref).toSorted()).toEqual(["80a", "80b"])
+    const { units } = yield* store.getPassage({
+      courseId,
+      viewer: ada,
+      sourceId: source.sourceId,
+      from: "80a",
+      to: "80a"
+    })
+    expect(units).toEqual([{ ref: "80a", text: long, original: null }])
+  })
 })
 
 describe("VectorIndex.vectorize", () => {

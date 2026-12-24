@@ -1,11 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Result, Schema } from "effect"
-import { HostedBeat } from "../src/beat.ts"
+import { HostedBeat } from "@tutor/core/hosted/beat"
 import { beatProblems } from "../src/beatRules.ts"
 import { BeatWriter } from "../src/beatWriter.ts"
 import { BeatRejected } from "../src/errors.ts"
 import { json, type Reply, scripted } from "./support/scripted.ts"
 import type { Response } from "effect/ai"
+import { test } from "../../domain/test/effectTest.ts"
 
 const tutor = (id: string, text: string, extra: object = {}) => ({
   id,
@@ -159,26 +160,22 @@ describe("HostedBeat", () => {
 })
 
 describe("BeatWriter", () => {
-  it.effect("draws a beat that keeps the stage's rules", () =>
-    Effect.gen(function* () {
-      const beat = yield* write(json(argument))
-      expect(beat.scene._tag).toBe("ArgumentMap")
-    })
-  )
+  test("draws a beat that keeps the stage's rules", function* () {
+    const beat = yield* write(json(argument))
+    expect(beat.scene._tag).toBe("ArgumentMap")
+  })
 
-  it.effect("rejects a beat that breaks them, a refusal, a cut-off reply and one that isn't a beat", () =>
-    Effect.gen(function* () {
-      const twice = { ...argument, cues: [{ _tag: "Mark", word: 1, part: "c", signal: { link: "link2" } }] }
-      for (const reply of [
-        json(twice),
-        json(argument, "content-filter"),
-        json(argument, "length"),
-        json({ html: "<p>hi</p>" })
-      ]) {
-        const error = yield* Effect.flip(write(reply))
-        expect(error).toBeInstanceOf(BeatRejected)
-        expect(error.problems.length).toBeGreaterThan(0)
-      }
-    })
-  )
+  test("rejects a beat that breaks them, a refusal, a cut-off reply and one that isn't a beat", function* () {
+    const twice = { ...argument, cues: [{ _tag: "Mark", word: 1, part: "c", signal: { link: "link2" } }] }
+    for (const reply of [
+      json(twice),
+      json(argument, "content-filter"),
+      json(argument, "length"),
+      json({ html: "<p>hi</p>" })
+    ]) {
+      const error = yield* Effect.flip(write(reply))
+      expect(error).toBeInstanceOf(BeatRejected)
+      expect(error.problems.length).toBeGreaterThan(0)
+    }
+  })
 })

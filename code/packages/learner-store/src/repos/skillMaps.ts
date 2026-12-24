@@ -1,26 +1,17 @@
 import { Context, Effect, HashMap, Layer, Option, Schema } from "effect"
 import { and, eq, inArray } from "drizzle-orm"
-import {
-  findSkill,
-  IdempotencyConflict,
-  type LearnerProjection,
-  Level,
-  QuotaExceeded,
-  RateLimited,
-  type TutorEvent,
-  WriteRefused
-} from "@tutor/domain"
+import { findSkill, type LearnerProjection, Level, type TutorEvent, WriteRefused } from "@tutor/domain"
 import {
   currentSkillMap,
   decideEditSkillMap,
   type EditSkillMapError,
   type SkillMapEdited
 } from "@tutor/domain/deciders/skillMapEdit"
-import { CurrentPrincipal, type Principal } from "@tutor/core"
-import { EditSkillMap, SkillMapEditor, SkillMapView, toSkillMapEdit } from "@tutor/core/capabilities/skillMap"
-import { dieOnDbError, LearnerDb } from "../db/client.ts"
+import { type Principal } from "@tutor/core"
+import { EditSkillMap, SkillMapView, toSkillMapEdit } from "@tutor/core/capabilities/skillMap"
+import { LearnerDb } from "../db/client.ts"
 import { skillState } from "../db/schema.ts"
-import { LearnerTx } from "../tx.ts"
+import { LearnerTx, refusing } from "../tx.ts"
 
 /**
  * An edit as the log keeps it: the course enrolled again at the next version with its whole new map, and each part of
@@ -44,11 +35,6 @@ const eventsFor = (projection: LearnerProjection, edited: SkillMapEdited): Reado
   })
   return [{ _tag: "Enrolled", courseId, title, version: edited.version, skills: edited.skills }, ...placed]
 }
-
-const refusing = <E>(error: E | IdempotencyConflict | RateLimited | QuotaExceeded): E | WriteRefused =>
-  error instanceof IdempotencyConflict || error instanceof RateLimited || error instanceof QuotaExceeded
-    ? new WriteRefused({ reason: error })
-    : error
 
 const encodeArgs = (input: EditSkillMap) => Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(EditSkillMap))(input))
 
@@ -104,23 +90,11 @@ export class SkillMapsRepo extends Context.Service<
               return { events: eventsFor(projection, edited), respond: () => view }
             })
           )
-          .pipe(Effect.mapError(refusing), dieOnDbError)
+          .pipe(refusing)
         return { map: result.output, seq: result.seq, replayed: result.replayed || result.appended.length === 0 }
       })
 
       return SkillMapsRepo.of({ edit })
     })
   )
-
-  /** The caller's `SkillMapEditor`, over this learner's repo. */
-  static readonly asEditor = Layer.effect(
-    SkillMapEditor,
-    Effect.gen(function* () {
-      return skillMapEditorFor(yield* SkillMapsRepo, yield* CurrentPrincipal)
-    })
-  )
 }
-
-/** The repo bound to one caller, as `SkillMapEditor` has it. */
-export const skillMapEditorFor = (repo: SkillMapsRepo["Service"], principal: Principal): SkillMapEditor["Service"] =>
-  SkillMapEditor.of({ edit: (input) => Effect.map(repo.edit(principal, input), ({ map }) => map) })

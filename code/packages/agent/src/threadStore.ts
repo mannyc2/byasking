@@ -1,6 +1,7 @@
 /**
- * Where a hosted tutor's conversation is kept between turns: one thread per learner and course. It is a port: the
- * Worker keeps threads in the learner's own object, tests and local runs keep them in memory.
+ * Where a hosted tutor's conversation is kept between turns: one thread per learner and course. It is a port with one
+ * implementation, in memory: we keep codes and not conversations, so a thread lasts as long as the isolate that holds
+ * it. Storing them for longer is a change to what learners are promised, not only to this file.
  */
 import { Context, Effect, HashMap, Layer, Option, Ref } from "effect"
 import type { CourseId, LearnerId } from "@tutor/domain"
@@ -21,7 +22,7 @@ export class ChatThreadStore extends Context.Service<
     readonly save: (key: ThreadKey, thread: string) => Effect.Effect<void>
   }
 >()("@tutor/agent/threadStore/ChatThreadStore") {
-  /** Threads in memory, for tests and local runs. */
+  /** Threads in memory. */
   static readonly memory = Layer.effect(
     ChatThreadStore,
     Effect.gen(function* () {

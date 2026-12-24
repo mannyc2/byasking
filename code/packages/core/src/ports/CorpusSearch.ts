@@ -1,5 +1,5 @@
-import { Context, DateTime, Effect, ErrorReporter, Layer, Option, Ref, Schema } from "effect"
-import { CourseId, type LearnerId } from "@tutor/domain"
+import { Context, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
+import { CourseId, type LearnerId, Refusal } from "@tutor/domain"
 import { Instant } from "../views.ts"
 
 export const SourceId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)).pipe(
@@ -91,11 +91,12 @@ export interface NewSource {
   readonly originalText: string | null
 }
 
-export interface SourceAdded {
-  readonly source: SourceView
+export const SourceAdded = Schema.Struct({
+  source: SourceView,
   /** This text was stored already, so nothing had to be taken in. */
-  readonly reused: boolean
-}
+  reused: Schema.Boolean
+})
+export type SourceAdded = typeof SourceAdded.Type
 
 export const PassageUnit = Schema.Struct({
   ref: Schema.String,
@@ -206,53 +207,56 @@ export class CorpusSearch extends Context.Service<
   )
 }
 
-export class UnknownSource extends Schema.TaggedError<UnknownSource, { readonly brand: unique symbol }>()(
+export class UnknownSource extends Refusal<UnknownSource, { readonly brand: unique symbol }>()(
   "UnknownSource",
-  { sourceId: Schema.String }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `No source "${this.sourceId}" in this course. Source ids come from the course's own texts. Fix: call search_corpus and use a sourceId it returns.`
-  }
-}
+  { sourceId: Schema.String },
+  ({ sourceId }) =>
+    `No source "${sourceId}" in this course. Source ids come from the course's own texts. Fix: call search_corpus and use a sourceId it returns.`
+) {}
 
-export class UnknownPassage extends Schema.TaggedError<UnknownPassage, { readonly brand: unique symbol }>()(
+export class UnknownPassage extends Refusal<UnknownPassage, { readonly brand: unique symbol }>()(
   "UnknownPassage",
-  { sourceId: SourceId, ref: Schema.String }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `There is no ${this.ref} in this source. References follow the text's own numbering, such as 80d or 80d-82b. Fix: call search_corpus and use a ref it returns.`
+  { sourceId: SourceId, ref: Schema.String },
+  ({ ref }) =>
+    `There is no ${ref} in this source. References follow the text's own numbering, such as 80d or 80d-82b. Fix: call search_corpus and use a ref it returns.`
+) {}
+
+/** One thing a beat says about a text that the text doesn't bear out. */
+export const CitationProblem = Schema.Struct({
+  kind: Schema.Literals(["malformed", "unknown-work", "unknown-passage", "misquoted"]),
+  /** The citation or the quotation, as the beat has it. */
+  written: Schema.String,
+  message: Schema.String
+})
+export type CitationProblem = typeof CitationProblem.Type
+
+export class CitationRejected extends Refusal<CitationRejected, { readonly brand: unique symbol }>()(
+  "CitationRejected",
+  { problems: Schema.NonEmptyArray(CitationProblem) },
+  (refused) => {
+    const said = refused.problems.map(({ message }) => message).join(" ")
+    return `${said} Every citation has to be in the course's texts, and every quotation word for word. Fix: look the passage up with search_corpus and get_passage, then quote what it says or take the quotation marks off.`
   }
-}
+) {}
 
 /** The text can't be split, so nothing in it could be cited. */
-export class SourceUnreadable extends Schema.TaggedError<SourceUnreadable, { readonly brand: unique symbol }>()(
+export class SourceUnreadable extends Refusal<SourceUnreadable, { readonly brand: unique symbol }>()(
   "SourceUnreadable",
-  { field: Schema.Literals(["text", "originalText"]), scheme: ReferenceScheme }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `${this.field} has no ${this.scheme} references in it. A source is split where its references stand, so passages can be cited. Fix: send a text with its marks in brackets, such as [80d] or [1094a1], or use the heading scheme.`
-  }
-}
+  { field: Schema.Literals(["text", "originalText"]), scheme: ReferenceScheme },
+  ({ field, scheme }) =>
+    `${field} has no ${scheme} references in it. A source is split where its references stand, so passages can be cited. Fix: send a text with its marks in brackets, such as [80d] or [1094a1], or use the heading scheme.`
+) {}
 
-export class NotCourseOwner extends Schema.TaggedError<NotCourseOwner, { readonly brand: unique symbol }>()(
+export class NotCourseOwner extends Refusal<NotCourseOwner, { readonly brand: unique symbol }>()(
   "NotCourseOwner",
-  { courseId: CourseId }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `Course "${this.courseId}" belongs to someone else. Only its owner can change it or see its counts. Fix: make a course of your own with create_course.`
-  }
-}
+  { courseId: CourseId },
+  ({ courseId }) =>
+    `Course "${courseId}" belongs to someone else. Only its owner can change it or see its counts. Fix: make a course of your own with create_course.`
+) {}
 
-export class RightsNotConfirmed extends Schema.TaggedError<RightsNotConfirmed, { readonly brand: unique symbol }>()(
+export class RightsNotConfirmed extends Refusal<RightsNotConfirmed, { readonly brand: unique symbol }>()(
   "RightsNotConfirmed",
-  { courseId: CourseId }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `Course "${this.courseId}" wasn't made public. Its owner has to say they may share every text in it. Fix: ask the learner, and send rightsConfirmed only if they say yes; or share it by link.`
-  }
-}
+  { courseId: CourseId },
+  ({ courseId }) =>
+    `Course "${courseId}" wasn't made public. Its owner has to say they may share every text in it. Fix: ask the learner, and send rightsConfirmed only if they say yes; or share it by link.`
+) {}

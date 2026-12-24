@@ -10,9 +10,10 @@ import { LOADERS } from "../src/exhibits/loaders.ts"
 import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
 import { statedGuessExhibit } from "../src/exhibits/stated-guess.exhibit.ts"
 import { FramePage } from "../src/frame/FramePage.ts"
+import { byId, expectDeclared, proseOf, SEPARATOR } from "./support.ts"
 
 const loaded = await Promise.all(Object.values(LOADERS).map((load) => load()))
-const each = loaded.map((exhibit) => [exhibit.id, exhibit] as const)
+const each = byId(loaded)
 
 const TestLive = GalleryBridge.layerTest.pipe(Layer.provideMerge(TestHost.layer()))
 
@@ -46,15 +47,8 @@ const alone = Effect.provide(TestLive)
 
 const attrOf = (node: Locator.Node, name: string) => node.attrs?.[name]
 
-/** What someone reads, without code and the terminal's own drawings. */
-const prose = (node: Locator.Node): string => {
-  if (node.text !== undefined) return node.text
-  if (node.tag === "code" || node.tag === "pre" || node.attrs?.["class"]?.split(" ").includes("g-tui") === true)
-    return ""
-  return (node.children ?? []).map(prose).join("")
-}
-/** Decision 14: the layout sets things apart, and not a mark between them. */
-const joined = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
+/** The terminal's own drawings aren't prose. */
+const isTerminal = (node: Locator.Node) => attrOf(node, "class")?.split(" ").includes("g-tui") === true
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8")
 const filesIn = (dir: string) => readdirSync(new URL(`../src/${dir}`, import.meta.url)).map((name) => `${dir}/${name}`)
@@ -73,11 +67,8 @@ describe("the gallery's standard", () => {
   })
 
   it.each(each)("%s declares what it draws", (_, exhibit) => {
-    const states = exhibit.states.map(({ id }) => id)
-    expect(states.length).toBeGreaterThan(0)
-    expect(new Set(states).size).toBe(states.length)
-    expect(states).toContain(exhibit.variantState ?? defaultState(exhibit))
-    for (const axis of exhibit.variants) expect(axis.options.map(({ value }) => value)).toContain(axis.defaultValue)
+    expectDeclared(exhibit)
+    expect(exhibit.states.map(({ id }) => id)).toContain(exhibit.variantState ?? defaultState(exhibit))
     expect(exhibit.surfaces.includes("terminal")).toBe(exhibit.renderTerminal !== undefined)
     expect(exhibit.surfaces.includes("ios")).toBe(exhibit.renderNative !== undefined)
   })
@@ -94,7 +85,7 @@ describe("the gallery's standard", () => {
               expect(text).not.toContain(missing)
             }
             expect(attrOf(root.get(Locator.className("g-frame")), "data-theme")).toBe(theme)
-            expect(prose(root.container)).not.toMatch(joined)
+            expect(proseOf(root.container, isTerminal)).not.toMatch(SEPARATOR)
           }).pipe(Effect.scoped, alone),
         { discard: true }
       )

@@ -1,4 +1,5 @@
-import { Context, type Effect, ErrorReporter, Schema } from "effect"
+import { Context, type Effect, Schema } from "effect"
+import { Refusal } from "@tutor/domain"
 import { VectorIndexFailed } from "../vectorIndex.ts"
 
 export { VectorIndexFailed }
@@ -6,15 +7,11 @@ export { VectorIndexFailed }
 export type Vector = ReadonlyArray<number>
 
 /** The model didn't answer, or answered with something that isn't one vector per text. */
-export class EmbedderError extends Schema.TaggedError<EmbedderError, { readonly brand: unique symbol }>()(
+export class EmbedderError extends Refusal<EmbedderError, { readonly brand: unique symbol }>()(
   "EmbedderError",
-  { model: Schema.String, reason: Schema.String, cause: Schema.optional(Schema.Defect()) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `${this.model} gave no vectors: ${this.reason}`
-  }
-}
+  { model: Schema.String, reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+  ({ model, reason }) => `${model} gave no vectors: ${reason}`
+) {}
 
 /** Turns texts into vectors that point the same way when the texts mean the same thing. */
 export class Embedder extends Context.Service<

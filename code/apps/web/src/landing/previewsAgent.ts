@@ -3,10 +3,10 @@
  * connector, and a session in a browser tab. Each is one image to a screen reader, named for what it shows; the words
  * inside are what the real screen would say.
  */
-import { Kbd } from "@tutor/design-system/web"
-import { LiveDot } from "@tutor/ui/web"
+import { Kbd, Span } from "@tutor/design-system/web"
+import { BrandMark } from "@tutor/ui/web"
 import type { Html } from "effect/ui/html"
-import { BrandMark, Glyph } from "./glyphs.ts"
+import { Glyph } from "./glyphs.ts"
 
 /** A picture of a screen: one image, named for what it shows. */
 export const Frame = <M>(h: Html.H<M>, kind: string, label: string) =>
@@ -39,7 +39,9 @@ const StageBadge = <M>(h: Html.H<M>, caption: string) =>
     .class("l-badge")
     .children(
       MiniFigure(h),
-      h.div.class("l-badge-words").children(LiveDot(h, { words: "On the stage" }), h.span.children(caption))
+      h.div
+        .class("l-badge-words")
+        .children(Span(h, { role: "small", tone: "quiet" }).children("On the stage"), h.span.children(caption))
     )
 
 /** A tool call as Claude Code prints it, and what came back. */

@@ -1,4 +1,5 @@
 import { Heading, Pressable, Row, row, Span, Stack, stack, Text } from "@tutor/design-system/web"
+import { BrandMark } from "@tutor/ui/web"
 import type { Html } from "effect/ui/html"
 import type { ExhibitMeta } from "../core/exhibit.ts"
 import { hrefFor } from "../core/routes.ts"
@@ -17,17 +18,6 @@ const MODES: ReadonlyArray<readonly [GalleryMode, string]> = [
 ]
 
 const current = (is: boolean) => (is ? "page" : undefined)
-
-/** The tutor's mark: a square, the square on its diagonal, and the diagonal. */
-const BrandMark = (h: H) =>
-  h.svg
-    .class("s-brand-mark")
-    .attrs({ viewBox: "0 0 32 32", "aria-hidden": "true" })
-    .children(
-      h.rect.class("s-brand-first").attrs({ x: "4", y: "4", width: "24", height: "24", rx: "2" }),
-      h.polygon.class("s-brand-tilted").attr("points", "16,4 28,16 16,28 4,16"),
-      h.path.class("s-brand-diagonal").attr("d", "M4 16 16 4")
-    )
 
 /** Every exhibit by group, and a box to find one. */
 export const Sidebar = (h: H, model: GalleryModel, mode: GalleryMode, shown: ExhibitMeta | undefined) => {
@@ -133,7 +123,7 @@ export const Controls = (h: H, model: GalleryModel, mode: GalleryMode, exhibit: 
       Text(h, { tone: "quiet" }).children(exhibit.summary)
     ),
     Row(h, { gap: 4, justify: "between", wrap: true }).children(
-      row(h.nav.class("s-tabs").attr("aria-label", "Ways of looking at it"), { gap: 4 }).children(
+      row(h.nav.class("s-tabs").attr("aria-label", "Ways of looking at it"), { gap: 0 }).children(
         MODES.map(([id, label]) =>
           h.a
             .key(id)

@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { CourseStage } from "@tutor/core/ports/StageStore"
 import { sceneAt } from "@tutor/ui/session-stage/logic"
-import { onStage } from "../src/session/beats.ts"
+import { onStage } from "@tutor/client/sessionStage"
 
 const part = (id: string, text: string, madeBy = "source") => ({
   id,

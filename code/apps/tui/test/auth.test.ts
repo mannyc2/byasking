@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import { ConfigProvider, Effect, Exit, Fiber, FileSystem, Layer, Option, Redacted } from "effect"
 import { TestClock } from "effect/testing"
-import { TutorTuiApi } from "../src/api.ts"
+import { ApiClient, asApiFailed } from "@tutor/core/client"
 import { Auth, CredentialStore } from "../src/auth.ts"
 import { KeptFiles, Server } from "../src/config.ts"
 import { ApiLive } from "../src/layers.ts"
@@ -105,7 +105,7 @@ describe("Signing in with a device code", () => {
 describe("The token on each call", () => {
   it.effect("is the kept one, or the environment's before it", () => {
     const tutor = fakeTutor()
-    const me = Effect.flatMap(TutorTuiApi, (api) => api.me)
+    const me = Effect.flatMap(ApiClient, ({ open }) => asApiFailed(open.get_me()))
     const other = "stp_fromtheenvironment00"
     return Effect.gen(function* () {
       yield* Effect.provide(me, over(tutor, signedIn))
@@ -126,7 +126,7 @@ describe("The token on each call", () => {
       Layer.provide(platform(tutor, signedIn))
     )
     return Effect.gen(function* () {
-      yield* Effect.flatMap(TutorTuiApi, (api) => api.me)
+      yield* Effect.flatMap(ApiClient, ({ open }) => asApiFailed(open.get_me()))
       expect(tutor.to("GET", "/api/me")[0]?.authorization).toBeUndefined()
     }).pipe(Effect.provide(elsewhere))
   })

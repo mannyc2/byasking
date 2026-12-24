@@ -1,5 +1,6 @@
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
+import { APP_CALLBACK, EMAIL_LINK_PATH, EMAIL_TOKEN_PATH } from "@tutor/core/emailLink"
 import { CourseId } from "@tutor/domain"
 import { Effect, Option } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
@@ -7,10 +8,9 @@ import { IosRoute } from "../src/routes.ts"
 import { AGE_GATE_KEY } from "../src/services/ageGate.ts"
 import { Auth } from "../src/services/auth.ts"
 import { BOOKMARK_HEADER } from "../src/services/authHttp.ts"
-import { AUTH_CALLBACK } from "../src/routes.ts"
-import { callbackFor, DEVICE_GRANT_TYPE } from "../src/services/signIn.ts"
+import { clientAs, DEVICE_GRANT_TYPE, PHONE_SCOPES } from "../src/services/signIn.ts"
 import { Preferences } from "../src/services/storage.ts"
-import { type Answer, BOOKMARK, goTo, named, openApp, phone, TOKEN, unreachable } from "./support/phone.ts"
+import { type Answer, BOOKMARK, goTo, named, openApp, phone, signedOut, TOKEN, unreachable } from "./support/phone.ts"
 
 const press = (label: string) => (play: Effect.Success<typeof openApp>) =>
   play.fire(named(label), "press", { x: 0, y: 0 })
@@ -32,11 +32,10 @@ const api =
         return Response.json(empty, { headers: { [BOOKMARK_HEADER]: BOOKMARK } })
       case "/api/courses":
         return Response.json({ courses: [] })
-      case "/auth/sign-in":
-      case "/auth/sign-out":
-        return Response.json({ status: true })
+      case EMAIL_LINK_PATH:
+        return Response.json({ request: "r3quest", expires_in: 600 })
       default:
-        return Response.json({ error: "missing" }, { status: 404 })
+        return new Response(null, { status: 404 })
     }
   }
 
@@ -74,8 +73,7 @@ describe("signing in", () => {
   })
 
   it.live("opens sign-in on a 401, and keeps the screen it was on to come back to", () => {
-    const expired = () => Response.json({ error: "expired" }, { status: 401 })
-    const { layer } = phone({ answer: api({ "/api/courses/logic": expired }), token: TOKEN })
+    const { layer } = phone({ answer: api({ "/api/courses/logic": signedOut }), token: TOKEN })
     return Effect.gen(function* () {
       const play = yield* openApp
       yield* play.expect(Locator.text("Today")).toExist()
@@ -89,8 +87,25 @@ describe("signing in", () => {
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
-  it.live("takes the token a magic link brings back and opens the screen it was asked from", () => {
-    const { api: fake, layer } = phone({ answer: api() })
+  it.live("stays signed in when the server turns away a token the phone doesn't hold", () => {
+    const { api: fake, layer } = phone({ answer: api({ "/api/whoami": signedOut }), token: TOKEN })
+    return Effect.gen(function* () {
+      const play = yield* openApp
+      yield* play.expect(Locator.text("Today")).toExist()
+      // As when the phone renews its sign-in, and a call with the old token comes back late.
+      const old = yield* clientAs("stp_old_0123456789abcdefghijkl")
+      yield* Effect.exit(old.read.whoami())
+      expect(fake.sent("/api/whoami")[0]?.headers["authorization"]).toBe("Bearer stp_old_0123456789abcdefghijkl")
+      yield* TestHost.settle
+      expect(topOf(play)._tag).toBe("Today")
+      expect(yield* Effect.flatMap(Auth, (auth) => auth.bearer)).toEqual(Option.some(TOKEN))
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
+
+  it.live("trades the code a mailed link brings back for a token and opens the screen it was asked from", () => {
+    const { api: fake, layer } = phone({
+      answer: api({ [EMAIL_TOKEN_PATH]: () => Response.json({ access_token: TOKEN, token_type: "Bearer" }) })
+    })
     return Effect.gen(function* () {
       const device = yield* TestDevice.TestDevice
       const play = yield* openApp
@@ -99,14 +114,39 @@ describe("signing in", () => {
       yield* type("Email", "ada@example.com")(play)
       yield* press("Email me a link")(play)
       yield* play.expect(Locator.text("Check your email")).toExist()
-      const sent = fake.sent("/auth/sign-in")
-      expect(JSON.parse(sent[0]!.body!)).toEqual({ email: "ada@example.com", callbackURL: AUTH_CALLBACK })
-      expect(sent[0]!.headers["authorization"]).toBeUndefined()
-      device.receiveURL(`${callbackFor("/courses")}&token=${TOKEN}`)
+      const [asked] = fake.sent(EMAIL_LINK_PATH)
+      expect(Object.fromEntries(new URLSearchParams(asked!.body))).toEqual({
+        client_id: "byasking",
+        scope: PHONE_SCOPES,
+        email: "ada@example.com",
+        return_to: "/"
+      })
+      expect(asked!.headers["authorization"]).toBeUndefined()
+      device.receiveURL(`${APP_CALLBACK}?code=c0de&return_to=%2Fcourses`)
       yield* play.expect(named("Find a course")).toExist()
+      expect(Object.fromEntries(new URLSearchParams(fake.sent(EMAIL_TOKEN_PATH)[0]!.body))).toEqual({
+        client_id: "byasking",
+        request: "r3quest",
+        code: "c0de"
+      })
       expect(topOf(play)._tag).toBe("Courses")
       expect(play.root.model()!.stack).toHaveLength(1)
       expect(yield* Effect.flatMap(Auth, (auth) => auth.bearer)).toEqual(Option.some(TOKEN))
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
+
+  it.live("signs nobody in from a link this phone never asked for", () => {
+    const { api: fake, layer } = phone({
+      answer: api({ [EMAIL_TOKEN_PATH]: () => Response.json({ access_token: TOKEN, token_type: "Bearer" }) })
+    })
+    return Effect.gen(function* () {
+      const device = yield* TestDevice.TestDevice
+      const play = yield* openApp
+      yield* play.expect(Locator.text("When were you born?")).toExist()
+      device.receiveURL(`${APP_CALLBACK}?code=someone-elses`)
+      yield* play.expect(named("Send a new link")).toExist()
+      expect(fake.sent(EMAIL_TOKEN_PATH)).toEqual([])
+      expect(Option.isNone(yield* Effect.flatMap(Auth, (auth) => auth.bearer))).toBe(true)
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
@@ -134,9 +174,9 @@ describe("signing in", () => {
       polls.push(body)
       return polls.length < 2
         ? Response.json({ error: "authorization_pending" }, { status: 400 })
-        : Response.json({ access_token: TOKEN, token_type: "Bearer", scope: "tutor" })
+        : Response.json({ access_token: TOKEN, token_type: "Bearer", expires_in: 7_776_000 })
     }
-    const { layer } = phone({
+    const { api: fake, layer } = phone({
       answer: api({ "/oauth/device/code": () => Response.json(grant), "/oauth/device/token": token })
     })
     return Effect.gen(function* () {
@@ -145,13 +185,19 @@ describe("signing in", () => {
       yield* press("Show a code")(play)
       yield* play.expect(Locator.text("Today")).toExist()
       expect(topOf(play)._tag).toBe("Today")
-      expect(polls[0]).toBe(`grant_type=${encodeURIComponent(DEVICE_GRANT_TYPE)}&device_code=dc-1`)
+      const asked = new URLSearchParams(fake.sent("/oauth/device/code")[0]?.body)
+      expect(Object.fromEntries(asked)).toEqual({ client_id: "byasking", scope: PHONE_SCOPES })
+      expect(Object.fromEntries(new URLSearchParams(polls[0]))).toEqual({
+        grant_type: DEVICE_GRANT_TYPE,
+        device_code: "dc-1",
+        client_id: "byasking"
+      })
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
 
   it.live("signs in with a pasted personal token, and says why a bad one is refused", () => {
     let accepted = false
-    const me = () => (accepted ? Response.json({ email: "ada@example.com" }) : Response.json({}, { status: 401 }))
+    const me = () => (accepted ? Response.json({ email: "ada@example.com" }) : signedOut())
     const { layer } = phone({ answer: api({ "/api/me": me }) })
     return Effect.gen(function* () {
       const play = yield* openApp

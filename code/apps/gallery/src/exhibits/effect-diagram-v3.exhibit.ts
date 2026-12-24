@@ -16,8 +16,7 @@ import { Effect, Result, Schema } from "effect"
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { Component, UiAtom, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defineExhibit, type RenderContext, type VariantAxis, variantValue } from "../core/exhibit.ts"
-import { SESSION_SURFACES } from "./cont-session-samples.exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 
 const Type = Schema.Literals(["flowchart", "sequence", "timeline", "mindmap", "xychart"])
 type Type = typeof Type.Type
@@ -217,39 +216,32 @@ const LiveDiagram = Html.component({
 
 /* ---- the exhibit ---- */
 
-const diagramIn = ({ state, variants }: RenderContext<unknown>): DiagramModel => {
-  const asked = variantValue(variants, "type", "flowchart")
+const diagramIn = ({ state, variants }: Ctx): DiagramModel => {
+  const asked = variants["type"] ?? "flowchart"
   const { diagram, mermaid } = SAMPLES[Schema.is(Type)(asked) ? asked : "flowchart"]
   // Its parts have Mermaid's own ids, so our signals have nothing to be on.
   return state === "mermaid" ? { ...diagram, signals: {}, spec: { _tag: "Mermaid", text: mermaid } } : diagram
 }
 
-const sceneOf = <M>(ctx: RenderContext<M>): DiagramSceneOptions<M> => {
+const sceneOf = (ctx: Ctx): DiagramSceneOptions<Sync> => {
   const diagram = diagramIn(ctx)
   const failed = { _tag: "CheckFailed", diagram: { ...diagram, problems: PROBLEMS } } as const
   return {
-    key: `effect-diagram:${ctx.instance}`,
+    key: ctx.key("effect-diagram"),
     label: diagram.label,
     diagram: ctx.state === "check-failed" ? failed : { _tag: "Ready", diagram },
-    outlineOpen: variantValue(ctx.variants, "outline", "closed") === "open",
-    onToggleOutline: (open) => ctx.onSync({ variants: { ...ctx.variants, outline: open ? "open" : "closed" } })
+    outlineOpen: ctx.variants["outline"] === "open",
+    onToggleOutline: (open) => ctx.pick("outline", open ? "open" : "closed")
   }
 }
 
-const isLive = ({ state, variants }: RenderContext<unknown>) =>
-  state === "interactive" || (state !== "check-failed" && variantValue(variants, "mode", "once") === "live")
-
-/** A variant with its options in order. The first is the default. */
-const axis = (key: string, label: string, names: Readonly<Record<string, string>>): VariantAxis => {
-  const options = Object.entries(names).map(([value, name]) => ({ value, label: name }))
-  return { key, label, options, defaultValue: options[0]?.value ?? "" }
-}
+const isLive = ({ state, variants }: Ctx) =>
+  state === "interactive" || (state !== "check-failed" && variants["mode"] === "live")
 
 export const effectDiagramExhibit = defineExhibit({
   id: "effect-diagram-v3",
   title: "Effect Diagram v3",
   group: "Session",
-  kind: "component",
   summary: "Any of effect-diagram's types in our look, drawn once or on a live board the learner can press and zoom.",
   code: [
     "const board = yield* Board.make(Flowchart, model, { look: tutorLook, pin: true })",
@@ -266,13 +258,12 @@ export const effectDiagramExhibit = defineExhibit({
     axis("mode", "Drawn", { once: "Once, as an SVG", live: "On a live board" }),
     axis("outline", "In words", { closed: "Closed", open: "Open" })
   ],
-  states: [
-    { id: "ready", label: "Ready", description: "In our look, with the tutor's signals on its parts." },
-    { id: "interactive", label: "Interactive", description: "A live board: press a part, walk the parts, and zoom." },
-    { id: "mermaid", label: "From Mermaid", description: "The same kind of diagram, read from Mermaid as it's shown." },
-    { id: "check-failed", label: "Check failed", description: "What's wrong with it, then the same thing in words." }
-  ],
-  surfaces: SESSION_SURFACES,
+  states: {
+    ready: ["Ready", "In our look, with the tutor's signals on its parts."],
+    interactive: ["Interactive", "A live board: press a part, walk the parts, and zoom."],
+    mermaid: ["From Mermaid", "The same kind of diagram, read from Mermaid as it's shown."],
+    "check-failed": ["Check failed", "What's wrong with it, then the same thing in words."]
+  },
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const scene = sceneOf(ctx)

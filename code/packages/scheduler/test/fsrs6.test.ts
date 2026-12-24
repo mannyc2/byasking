@@ -30,6 +30,7 @@ import {
   retrievability,
   ReviewScheduler
 } from "../src/index.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 const t0 = DateTime.makeUnsafe("2026-12-01T09:00:00Z")
 const Hours = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 24 * 120 }))
@@ -238,22 +239,16 @@ describe("ReviewScheduler", () => {
       Effect.provide(ReviewScheduler.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env)))))
     )
 
-  it.effect("defaults to the ladder", () =>
-    Effect.gen(function* () {
-      expect(yield* kindWith({})).toBe("ladder")
-    })
-  )
+  test("defaults to the ladder", function* () {
+    expect(yield* kindWith({})).toBe("ladder")
+  })
 
-  it.effect("picks FSRS-6 when SCHEDULER says so", () =>
-    Effect.gen(function* () {
-      expect(yield* kindWith({ SCHEDULER: "fsrs6" })).toBe("fsrs6")
-    })
-  )
+  test("picks FSRS-6 when SCHEDULER says so", function* () {
+    expect(yield* kindWith({ SCHEDULER: "fsrs6" })).toBe("fsrs6")
+  })
 
-  it.effect("refuses a schedule it doesn't know", () =>
-    Effect.gen(function* () {
-      const result = yield* Effect.result(kindWith({ SCHEDULER: "sm2" }))
-      expect(result._tag).toBe("Failure")
-    })
-  )
+  test("refuses a schedule it doesn't know", function* () {
+    const result = yield* Effect.result(kindWith({ SCHEDULER: "sm2" }))
+    expect(result._tag).toBe("Failure")
+  })
 })

@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Schema } from "effect"
 import * as McpSchema from "effect/ai/McpSchema"
 import * as Prompt from "effect/ai/Prompt"
-import { type EndpointOf, endpointOf, type HttpRoute, inputPart, type InputSchema } from "./endpoint.ts"
+import { type EndpointOf, endpointOf, type HttpRoute, type InputSchema, type NamesInput } from "./endpoint.ts"
 import { implement } from "./implement.ts"
 import type { Scope } from "./scope.ts"
 import { toolOf } from "./tool.ts"
@@ -71,11 +71,11 @@ export interface CapabilityId<Name extends string> {
 /** `InputRequired`, for a contract that may stop to ask the learner something. */
 type Paused<Elicits extends boolean> = Elicits extends true ? McpSchema.InputRequired : never
 
-/** Where an HTTP request carries a contract's input: in the one part its route reads. */
+/** Where an HTTP request carries a contract's input: what its path names, and the rest in its body or query string. */
 export interface HttpRequestInput<A> {
-  readonly payload?: A | undefined
-  readonly params?: A | undefined
-  readonly query?: A | undefined
+  readonly params?: Partial<A> | undefined
+  readonly payload?: Partial<A> | undefined
+  readonly query?: Partial<A> | undefined
 }
 
 /** A contract answering its HTTP endpoint. */
@@ -85,24 +85,22 @@ export type HttpAnswer<In, A, E, R> = (request: HttpRequestInput<In>) => Effect.
 const pausedOverHttp = (name: string) => new Error(`${name} paused for input, which HTTP has no way to answer`)
 const isInputRequired = Schema.is(McpSchema.InputRequired)
 
-// The signature says what a route carries; the body reads it. A route that reads no input carries none, which is
-// NoInput's empty record, and every other route carries the input in the part `inputPart` names.
-function inputOf<In>(request: HttpRequestInput<In>, part: ReturnType<typeof inputPart>): In
-function inputOf(request: HttpRequestInput<unknown>, part: ReturnType<typeof inputPart>) {
-  return request[part] ?? {}
+// The signature says what a route carries; the body reads it. The path's part and the rest never share a field, and a
+// route that reads nothing carries nothing, which is NoInput's empty record.
+function inputOf<In>(request: HttpRequestInput<In>): In
+function inputOf({ params, payload, query }: HttpRequestInput<unknown>) {
+  const rest = payload ?? query
+  return params === undefined ? (rest ?? {}) : { ...rest, ...params }
 }
 
 /** Runs a capability for its endpoint. A pause for input is a bug there: HTTP has no one to ask. */
 const answerOverHttp =
   <In, A, E, R>(
     name: string,
-    http: HttpRoute | undefined,
     run: (input: In) => Effect.Effect<A, E | McpSchema.InputRequired, R>
   ): HttpAnswer<In, A, E, R> =>
   (request) =>
-    run(inputOf(request, http === undefined ? "payload" : inputPart(http))).pipe(
-      Effect.catchIf(isInputRequired, () => Effect.die(pausedOverHttp(name)))
-    )
+    run(inputOf(request)).pipe(Effect.catchIf(isInputRequired, () => Effect.die(pausedOverHttp(name))))
 
 /**
  * One capability: a service whose value runs it, with the one schema source every surface is projected from as
@@ -120,7 +118,9 @@ export const defineContract = <
   Surface = unknown
 >(
   name: Name,
-  spec: ContractSpec<I, O, E, D, Http, Exposed, Elicits, Surface>
+  spec: ContractSpec<I, O, E, D, Http, Exposed, Elicits, Surface> & {
+    readonly http?: NamesInput<NoInfer<I>, NoInfer<Http>> | undefined
+  }
 ) => {
   type Dependencies = Context.Service.Identifier<D[number]>
   type Run = (input: I["Type"]) => Effect.Effect<O["Type"], E[number]["Type"] | Paused<Elicits>, Dependencies>
@@ -137,7 +137,7 @@ export const defineContract = <
       never,
       CapabilityId<Name>
     > = Effect.map(this.service, (run) =>
-      answerOverHttp<I["Type"], O["Type"], E[number]["Type"], Dependencies>(name, spec.http, run)
+      answerOverHttp<I["Type"], O["Type"], E[number]["Type"], Dependencies>(name, run)
     )
     /** Implements the capability. Every call runs watched, whatever surface it came through. */
     static readonly layer = <EX = never, RX = never>(

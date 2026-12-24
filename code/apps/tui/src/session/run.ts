@@ -3,13 +3,12 @@
  * all that's left to say what it came to.
  */
 import type { CourseView } from "@tutor/core/views"
-import { Level, SessionHandle, SkillId } from "@tutor/domain"
+import { SessionHandle, SkillId } from "@tutor/domain"
 import type { SessionSummaryContent } from "@tutor/ui/session-stage/logic"
-import { DateTime, Schema } from "effect"
-import type { LiveCourse } from "../live.ts"
-
-export const Levels = Schema.Record(SkillId, Level)
-export type Levels = typeof Levels.Type
+import { Schema } from "effect"
+import { levelsOf, summaryOf as summed } from "@tutor/client/session"
+import { Levels } from "@tutor/client/sessionModel"
+import { type LiveCourse } from "@tutor/client/stage"
 
 export const SessionRun = Schema.Struct({
   sessionId: SessionHandle,
@@ -25,9 +24,6 @@ export const SessionRun = Schema.Struct({
   before: Levels
 })
 export type SessionRun = typeof SessionRun.Type
-
-export const levelsOf = ({ skills }: CourseView): Levels =>
-  Object.fromEntries(skills.map(({ level, skillId }) => [skillId, level]))
 
 /** The run as the stage stands now. A closed session's run stays as it was last seen. */
 export const runOf = (run: SessionRun | null, levels: Levels, { course, stage }: LiveCourse): SessionRun | null => {
@@ -51,23 +47,6 @@ export const runOf = (run: SessionRun | null, levels: Levels, { course, stage }:
 export const hasEnded = (run: SessionRun | null, { stage }: LiveCourse): run is SessionRun =>
   run !== null && stage.sessionId === null
 
-const minutesBetween = (from: DateTime.DateTime, to: DateTime.DateTime) =>
-  Math.max(1, Math.round((DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 60_000))
-
 /** What the session came to, from what the screen saw of it and the course as it is now. */
-export const summaryOf = (run: SessionRun, course: CourseView): SessionSummaryContent => {
-  const worked = new Set(run.skills)
-  const covered = course.skills.filter(({ skillId }) => worked.has(skillId))
-  return {
-    covered: covered.map(({ name }) => name),
-    struggled: covered.filter(({ misconceptions }) => misconceptions.length > 0).map(({ name }) => name),
-    next: course.nextSkill === null ? undefined : `Next time starts with ${course.nextSkill.name}.`,
-    reviews: covered.flatMap(({ dueAt, name }) => (dueAt === null ? [] : [{ skill: name, at: dueAt }])),
-    levels: course.skills.flatMap(({ level, name, skillId }) => {
-      const from = run.before[skillId]
-      return from === undefined || from === level ? [] : [{ skill: name, from, to: level }]
-    }),
-    checks: run.asked + (run.answered ? 1 : 0),
-    minutes: run.startedAt === null || run.lastAt === null ? 0 : minutesBetween(run.startedAt, run.lastAt)
-  }
-}
+export const summaryOf = (run: SessionRun, course: CourseView): SessionSummaryContent =>
+  summed({ ...run, checks: run.asked + (run.answered ? 1 : 0), firstAt: run.startedAt }, course)

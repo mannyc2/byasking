@@ -1,4 +1,5 @@
-import { Context, Effect, ErrorReporter, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
+import { Refusal } from "@tutor/domain"
 import { Digest } from "effect/crypto"
 import type { UnknownCourse } from "@tutor/domain"
 import type { NewSource, NotCourseOwner, SourceAdded, SourceUnreadable } from "@tutor/core/ports/CorpusSearch"
@@ -7,15 +8,11 @@ import { type ImportedCorpus, importManifest, type ManifestRejected } from "./ma
 import { type IngestFormat, previewSplit, type SplitPreview, toStoredText } from "./splitters.ts"
 
 /** A text in a format whose references wouldn't come out right, such as Euclid with a proposition missing. */
-export class IngestRejected extends Schema.TaggedError<IngestRejected, { readonly brand: unique symbol }>()(
+export class IngestRejected extends Refusal<IngestRejected, { readonly brand: unique symbol }>()(
   "IngestRejected",
-  { format: Schema.String, problems: Schema.NonEmptyArray(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The ${this.format} text can't be cited as it stands. ${this.problems.join(" ")}`
-  }
-}
+  { format: Schema.String, problems: Schema.NonEmptyArray(Schema.String) },
+  ({ format, problems }) => `The ${format} text can't be cited as it stands. ${problems.join(" ")}`
+) {}
 
 /** A source to add, in whatever format it came. */
 export type FormattedSource = Omit<NewSource, "referenceScheme"> & { readonly format: IngestFormat }

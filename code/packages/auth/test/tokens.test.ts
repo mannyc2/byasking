@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, Exit, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { LearnerId } from "@tutor/domain"
 import { hashToken, TokenEdgeVerifier, TokenKeyRing } from "../src/index.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const learnerId = LearnerId.make("lrn_0123456789abcdef0123456789abcdef")
 const secret = (s: string) => Redacted.make(s)
@@ -35,58 +36,52 @@ const flip = (token: string, index: number) => {
   return token.slice(0, i) + (token[i] === "A" ? "B" : "A") + token.slice(i + 1)
 }
 
+const test = testOver(v1)
+
 describe("keyed HMAC personal tokens", () => {
-  it.effect("mints stp_<v>_<j>_<learnerId>_<random24>_<hmac16> and verifies it at the edge", () =>
-    Effect.gen(function* () {
-      const minted = yield* mint("e")
-      expect(minted.token).toMatch(/^stp_1_e_lrn_[0-9a-f]{32}_[A-Za-z0-9_-]{32}_[A-Za-z0-9_-]{22}$/)
-      expect(minted.prefix).toMatch(/^stp_1_e_[A-Za-z0-9_-]{4}$/)
-      expect(minted.lastFour).toBe(minted.token.slice(-4))
-      expect(minted.hash).toMatch(/^[0-9a-f]{64}$/)
-      expect(minted.hash).toBe(yield* hashToken(minted.token).pipe(Effect.provide(Digest.layerWebCrypto)))
-      expect(yield* verify(minted.token)).toEqual(Option.some({ version: 1, jurisdiction: "e", learnerId }))
-    }).pipe(Effect.provide(v1))
-  )
+  test("mints stp_<v>_<j>_<learnerId>_<random24>_<hmac16> and verifies it at the edge", function* () {
+    const minted = yield* mint("e")
+    expect(minted.token).toMatch(/^stp_1_e_lrn_[0-9a-f]{32}_[A-Za-z0-9_-]{32}_[A-Za-z0-9_-]{22}$/)
+    expect(minted.prefix).toMatch(/^stp_1_e_[A-Za-z0-9_-]{4}$/)
+    expect(minted.lastFour).toBe(minted.token.slice(-4))
+    expect(minted.hash).toMatch(/^[0-9a-f]{64}$/)
+    expect(minted.hash).toBe(yield* hashToken(minted.token).pipe(Effect.provide(Digest.layerWebCrypto)))
+    expect(yield* verify(minted.token)).toEqual(Option.some({ version: 1, jurisdiction: "e", learnerId }))
+  })
 
-  it.effect("mints a different token every time", () =>
-    Effect.gen(function* () {
-      const a = yield* mint()
-      const b = yield* mint()
-      expect(a.token).not.toBe(b.token)
-      expect(a.hash).not.toBe(b.hash)
-    }).pipe(Effect.provide(v1))
-  )
+  test("mints a different token every time", function* () {
+    const a = yield* mint()
+    const b = yield* mint()
+    expect(a.token).not.toBe(b.token)
+    expect(a.hash).not.toBe(b.hash)
+  })
 
-  it.effect("refuses any tampered character: random part, tag, learner, jurisdiction or version", () =>
-    Effect.gen(function* () {
-      const { token } = yield* mint()
-      const parts = token.split("_")
-      const tampered = [
-        flip(token, -30), // inside the random part
-        flip(token, -1), // the tag's last character, including its unused low bits
-        flip(token, -10), // inside the tag
-        token.replace("lrn_0123", "lrn_1123"),
-        token.replace("stp_1_g_", "stp_1_e_"),
-        token.replace("stp_1_", "stp_2_"),
-        `${parts.slice(0, -1).join("_")}_${"A".repeat(22)}`
-      ]
-      for (const t of tampered) expect(yield* verify(t)).toEqual(Option.none())
-    }).pipe(Effect.provide(v1))
-  )
+  test("refuses any tampered character: random part, tag, learner, jurisdiction or version", function* () {
+    const { token } = yield* mint()
+    const parts = token.split("_")
+    const tampered = [
+      flip(token, -30), // inside the random part
+      flip(token, -1), // the tag's last character, including its unused low bits
+      flip(token, -10), // inside the tag
+      token.replace("lrn_0123", "lrn_1123"),
+      token.replace("stp_1_g_", "stp_1_e_"),
+      token.replace("stp_1_", "stp_2_"),
+      `${parts.slice(0, -1).join("_")}_${"A".repeat(22)}`
+    ]
+    for (const t of tampered) expect(yield* verify(t)).toEqual(Option.none())
+  })
 
-  it.effect("refuses malformed tokens without looking anything up", () =>
-    Effect.gen(function* () {
-      for (const t of [
-        "",
-        "stp_",
-        "sta_1_g_lrn_x_a_b",
-        "stp_0_g_lrn_1_" + "A".repeat(32) + "_" + "A".repeat(22),
-        "Bearer xyz"
-      ]) {
-        expect(yield* verify(t)).toEqual(Option.none())
-      }
-    }).pipe(Effect.provide(v1))
-  )
+  test("refuses malformed tokens without looking anything up", function* () {
+    for (const t of [
+      "",
+      "stp_",
+      "sta_1_g_lrn_x_a_b",
+      "stp_0_g_lrn_1_" + "A".repeat(32) + "_" + "A".repeat(22),
+      "Bearer xyz"
+    ]) {
+      expect(yield* verify(t)).toEqual(Option.none())
+    }
+  })
 
   // The two rings are built one after the other: Layer memoizes the shared verifier layer within a scope, so nesting
   // one provide inside the other would sign both tokens with whichever ring was built first.

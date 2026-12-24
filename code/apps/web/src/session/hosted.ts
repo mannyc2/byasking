@@ -8,8 +8,8 @@ import { DiagramBody } from "@tutor/diagram/types"
 import { DiagramId } from "@tutor/domain"
 import { BeatId } from "@tutor/domain/beat"
 import { Beat } from "@tutor/ui/session-stage/logic"
-import { SpendLevel, type TurnEvent } from "./agentStream.ts"
-import { onStage } from "./beats.ts"
+import { type AgentStreamEvent, SpendLevel } from "@tutor/core/hosted/events"
+import { onStage } from "@tutor/client/sessionStage"
 
 /** Who teaches on this page: an agent of the learner's, watched as it goes, or our own tutor. */
 export const Teacher = Schema.Literals(["watch", "here"])
@@ -39,6 +39,8 @@ export const HostedTurn = Schema.Struct({
   said: Schema.String,
   /** The learner's own words in it. */
   typed: Schema.String,
+  /** The skill this turn began a review of, by name. `null` for any other. */
+  reviews: Schema.NullOr(Schema.String),
   at: Schema.NullOr(Schema.DateTimeZoned),
   /** The live stage's latest beat as the turn began, so a newer one is known for this turn's. */
   before: Schema.NullOr(BeatId),
@@ -88,11 +90,11 @@ export const ended = (hosted: Hosted, end: typeof Ending.Type): Hosted =>
 
 const spendAfter = (
   before: Spend | null,
-  { level, percentUsed, resetsAt }: Extract<TurnEvent, { readonly _tag: "SpendNotice" }>
+  { level, percentUsed, resetsAt }: Extract<AgentStreamEvent, { readonly _tag: "SpendNotice" }>
 ): Spend => ({ level, percentUsed, resetsAt, closed: before !== null && before.closed && before.level === level })
 
 /** The lesson after one more event of its running turn. */
-export const told = (hosted: Hosted, event: TurnEvent): Hosted => {
+export const told = (hosted: Hosted, event: AgentStreamEvent): Hosted => {
   switch (event._tag) {
     case "TextDelta":
       return withLast(hosted, (turn) => ({ ...turn, words: turn.words + event.text }))
@@ -144,31 +146,6 @@ const KEPT = 20
 export const settled = (hosted: Hosted): Hosted => {
   const { turns, viewing } = ended(hosted, { _tag: "Lost" })
   return turns.length <= KEPT ? { ...hosted, turns, viewing } : { ...hosted, turns: turns.slice(-KEPT), viewing: null }
-}
-
-/** What the tutor is doing, for the tools that take a while. The rest go by without a word. */
-export const toolWords = (name: string): string | undefined => {
-  switch (name) {
-    case "find_beats":
-      return "Looking for a step that fits"
-    case "search_corpus":
-    case "get_passage":
-      return "Reading the course's texts"
-    case "guide_diagram":
-    case "check_diagram":
-    case "show_diagram":
-    case "patch_diagram":
-      return "Drawing"
-    case "show_beat":
-    case "update_stage":
-      return "Setting the stage"
-    case "record_answer":
-      return "Looking at your answer"
-    case "start_session":
-      return "Starting the session"
-    default:
-      return undefined
-  }
 }
 
 /** A server's message says what to do after "Fix:", for agents. A learner just reads the next sentence. */

@@ -47,13 +47,18 @@ export const inputHint = (o: FieldOptions): string | undefined => o.error ?? o.h
 
 const keyboards = {
   text: {},
-  email: { keyboardType: "email-address", autoCapitalize: "none", autoCorrect: false },
+  email: {
+    keyboardType: "email-address",
+    autoCapitalize: "none",
+    autoCorrect: false
+  },
   url: { keyboardType: "url", autoCapitalize: "none", autoCorrect: false },
   search: { returnKeyType: "search" }
 } as const satisfies Record<TextKind, Native.InputProps>
 
 export const TextField = <M>(h: Native.Tags<M>, o: TextFieldOptions<M>) => {
-  // Return starts a new line in a long answer, so only a one-line field sends.
+  const wraps = o.multiline === true || o.grows === true
+  // Return starts a new line in a long answer, so only a field that starts as one line sends.
   const onSubmit = o.multiline === true ? undefined : o.onSubmit
   const input = h.input
     .value(o.value)
@@ -61,18 +66,25 @@ export const TextField = <M>(h: Native.Tags<M>, o: TextFieldOptions<M>) => {
     .on("input", ({ value }) => o.onUpdate(value))
     .props({
       ...keyboards[o.kind ?? "text"],
-      ...(onSubmit === undefined ? {} : { returnKeyType: "send" }),
+      ...(onSubmit === undefined ? {} : { returnKeyType: "send", submitBehavior: "submit" }),
       accessibilityLabel: o.label,
       accessibilityHint: inputHint(o),
       placeholderTextColor: color.textMuted,
       editable: o.disabled !== true,
-      multiline: o.multiline === true
+      multiline: wraps
     })
     .style({
       ...inputLook(o),
       ...(o.multiline === true
-        ? { minHeight: 94, paddingVertical: 10, lineHeight: textStyle.body.lineHeight, textAlignVertical: "top" }
-        : {})
+        ? {
+            minHeight: 94,
+            paddingVertical: 10,
+            lineHeight: textStyle.body.lineHeight,
+            textAlignVertical: "top"
+          }
+        : o.grows === true
+          ? { paddingVertical: 10, lineHeight: textStyle.body.lineHeight }
+          : {})
     })
   return FieldFrame(h, o, onSubmit === undefined ? input : input.on("submit", () => onSubmit()))
 }

@@ -3,6 +3,7 @@ import { Effect, Logger, References } from "effect"
 import { McpSchema } from "effect/ai"
 import { parseSurface } from "../src/index.ts"
 import { bothModes, connect, everything } from "./world.ts"
+import { test } from "../../domain/test/effectTest.ts"
 
 type Capabilities = ConstructorParameters<typeof McpSchema.ClientCapabilities>[0]
 const surfaceOf = (capabilities: Capabilities) =>
@@ -65,25 +66,23 @@ describe("parseSurface", () => {
 })
 
 describe("the surface probe", () => {
-  it.effect("is logged once per listing, and never on a call", () =>
-    Effect.gen(function* () {
-      const probes: Array<unknown> = []
-      const logger = Logger.make(({ fiber, message }) => {
-        if (String(message) === "mcp.surface.probe") probes.push(fiber.getRef(References.CurrentLogAnnotations))
+  test("is logged once per listing, and never on a call", function* () {
+    const probes: Array<unknown> = []
+    const logger = Logger.make(({ fiber, message }) => {
+      if (String(message) === "mcp.surface.probe") probes.push(fiber.getRef(References.CurrentLogAnnotations))
+    })
+    yield* Effect.gen(function* () {
+      const { call, client } = yield* connect({ caller: everything, capabilities: bothModes })
+      yield* call("whoami")
+      expect(probes).toEqual([])
+      yield* client.listTools()
+    }).pipe(Effect.provide(Logger.layer([logger])))
+    expect(probes).toEqual([
+      expect.objectContaining({
+        "mcp.client.name": "test-client",
+        "mcp.client.version": "1.2.3",
+        "mcp.surface.elicitation.url": true
       })
-      yield* Effect.gen(function* () {
-        const { call, client } = yield* connect({ caller: everything, capabilities: bothModes })
-        yield* call("whoami")
-        expect(probes).toEqual([])
-        yield* client.listTools()
-      }).pipe(Effect.provide(Logger.layer([logger])))
-      expect(probes).toEqual([
-        expect.objectContaining({
-          "mcp.client.name": "test-client",
-          "mcp.client.version": "1.2.3",
-          "mcp.surface.elicitation.url": true
-        })
-      ])
-    }).pipe(Effect.scoped)
-  )
+    ])
+  })
 })

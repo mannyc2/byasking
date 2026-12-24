@@ -2,31 +2,28 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option, Redacted } from "effect"
 import { LearnerId } from "@tutor/domain"
 import { errorCode, magicLinkMail, Mailer, reviewsDueMail, UnsubscribeTokens } from "../src/mail.ts"
+import { test } from "../../../packages/domain/test/effectTest.ts"
 
 const codedError = (code: string) => Object.assign(new Error("send failed"), { code })
 const mail = magicLinkMail("learner@example.org", "https://t.example/auth/x")
 
 describe("mail through the send_email binding", () => {
-  it.effect("sends one plain-text message from the sender to the learner with the link", () =>
-    Effect.gen(function* () {
-      const sent: Array<unknown> = []
-      const mailer = Mailer.make("tutor@mail.example.com", (message) => Effect.sync(() => sent.push(message)))
-      yield* mailer.send(mail)
-      expect(sent).toEqual([{ from: "tutor@mail.example.com", ...mail }])
-      expect(mail.text).toContain("https://t.example/auth/x")
-    })
-  )
+  test("sends one plain-text message from the sender to the learner with the link", function* () {
+    const sent: Array<unknown> = []
+    const mailer = Mailer.make("tutor@mail.example.com", (message) => Effect.sync(() => sent.push(message)))
+    yield* mailer.send(mail)
+    expect(sent).toEqual([{ from: "tutor@mail.example.com", ...mail }])
+    expect(mail.text).toContain("https://t.example/auth/x")
+  })
 
-  it.effect("fails with the binding's error code, not the address", () =>
-    Effect.gen(function* () {
-      const mailer = Mailer.make("tutor@mail.example.com", () =>
-        Effect.fail({ cause: codedError("E_RECIPIENT_PLAN_RESTRICTED") })
-      )
-      const error = yield* Effect.flip(mailer.send(mail))
-      expect(error.code).toBe("E_RECIPIENT_PLAN_RESTRICTED")
-      expect(JSON.stringify(error) + error.message).not.toContain("learner@example.org")
-    })
-  )
+  test("fails with the binding's error code, not the address", function* () {
+    const mailer = Mailer.make("tutor@mail.example.com", () =>
+      Effect.fail({ cause: codedError("E_RECIPIENT_PLAN_RESTRICTED") })
+    )
+    const error = yield* Effect.flip(mailer.send(mail))
+    expect(error.code).toBe("E_RECIPIENT_PLAN_RESTRICTED")
+    expect(JSON.stringify(error) + error.message).not.toContain("learner@example.org")
+  })
 
   it("names errors without a code", () => {
     expect(errorCode(new TypeError("no recipient"))).toBe("E_TYPE_ERROR")
@@ -94,15 +91,13 @@ describe("unsubscribe tokens", () => {
     }).pipe(Effect.provide(tokens("unsubscribe-test-secret")))
   )
 
-  it.effect("don't open under another secret", () =>
-    Effect.gen(function* () {
-      const token = yield* Effect.flatMap(UnsubscribeTokens, ({ sign }) => sign(ada)).pipe(
-        Effect.provide(tokens("one secret"))
-      )
-      const verified = yield* Effect.flatMap(UnsubscribeTokens, ({ verify }) => verify(token)).pipe(
-        Effect.provide(tokens("another secret"))
-      )
-      expect(verified).toEqual(Option.none())
-    })
-  )
+  test("don't open under another secret", function* () {
+    const token = yield* Effect.flatMap(UnsubscribeTokens, ({ sign }) => sign(ada)).pipe(
+      Effect.provide(tokens("one secret"))
+    )
+    const verified = yield* Effect.flatMap(UnsubscribeTokens, ({ verify }) => verify(token)).pipe(
+      Effect.provide(tokens("another secret"))
+    )
+    expect(verified).toEqual(Option.none())
+  })
 })

@@ -1,35 +1,33 @@
 /** A turn of our own tutor's as the stage shows it: its words as they come, over the last picture there is. */
 import { DateTime } from "effect"
-import type { DiagramBody } from "@tutor/diagram/types"
-import { type Beat, type DiagramModel, sceneAt } from "@tutor/ui/session-stage/logic"
-import { type OnStage, onStage, wordsIn } from "./beats.ts"
+import { type Beat, sceneAt } from "@tutor/ui/session-stage/logic"
+import { diagramScene, type OnStage, onStage, paced, type Standing, wordsIn } from "@tutor/client/sessionStage"
 import type { SessionModel } from "./definition.ts"
 import type { HostedTurn, Picture } from "./hosted.ts"
-import type { LiveCourse } from "./SessionLive.ts"
-import type { Showing, Standing } from "./showing.ts"
+import type { Showing } from "./showing.ts"
+import { type LiveCourse } from "@tutor/client/stage"
 
-/** A diagram of any type. Its parts are known once it's drawn, so it has no nodes of its own, only its words. */
-const diagramScene = ({ model, outline, signals = {}, title, type }: DiagramBody): DiagramModel => ({
-  _tag: "Diagram",
-  label: title.trim() === "" ? "The tutor's diagram" : title,
-  nodes: [],
-  edges: [],
-  outline,
-  signals,
-  diagramType: type,
-  spec: { _tag: "Model", type, model }
-})
+/** What the learner asked, on the stage until there's a picture. They only pressed a review, so that shows its skill. */
+const asked = ({ reviews, said }: HostedTurn): Beat["scene"] =>
+  reviews === null
+    ? {
+        _tag: "ArtifactBlocks",
+        label: "What you asked",
+        blocks: [{ _tag: "Quote", id: "asked", text: said, from: "You" }]
+      }
+    : {
+        _tag: "ArtifactBlocks",
+        label: "What you're reviewing",
+        blocks: [{ _tag: "Prose", id: "asked", says: [reviews] }]
+      }
 
-/** What the learner asked, on the stage until there's a picture. */
-const asked = ({ said }: HostedTurn): Beat["scene"] => ({
-  _tag: "ArtifactBlocks",
-  label: "What you asked",
-  blocks: [{ _tag: "Quote", id: "asked", text: said, from: "You" }]
-})
+/** The skill being reviewed names the lesson, until a picture of the tutor's has a name of its own. */
+const lessonName = (turns: ReadonlyArray<HostedTurn>, index: number, { course }: LiveCourse): string =>
+  turns.slice(0, index + 1).findLast(({ reviews }) => reviews !== null)?.reviews ?? course.title
 
 /** A turn's own picture as a beat, with the stored one's extras while the live stage still has it. */
-const pictured = (picture: Picture, index: number, { course, stage }: LiveCourse): Omit<OnStage, "at"> => {
-  const plain = { source: undefined, title: course.title, ownNodes: [], words: 0 }
+const pictured = (picture: Picture, index: number, title: string, { stage }: LiveCourse): Omit<OnStage, "at"> => {
+  const plain = { source: undefined, title, ownNodes: [], words: 0 }
   switch (picture._tag) {
     case "Drawn": {
       const { ask, says } = picture.beat
@@ -66,11 +64,12 @@ const turnOnStage = (turns: ReadonlyArray<HostedTurn>, index: number, live: Live
   const words = wordsIn(said)
   const says = said === "" ? [] : [said]
   const speaking = { source: undefined, ownNodes: [], words, at }
+  const name = lessonName(turns, index, live)
   const found = carriedTo(turns, index)
   if (found === undefined) {
-    return { ...speaking, title: live.course.title, beat: { id: `turn-${index}`, says, scene: asked(turn), cues: [] } }
+    return { ...speaking, title: name, beat: { id: `turn-${index}`, says, scene: asked(turn), cues: [] } }
   }
-  const on = pictured(found.picture, found.at, live)
+  const on = pictured(found.picture, found.at, name, live)
   const { beat, title } = on
   if (found.at !== index) {
     return { ...speaking, title, beat: { id: beat.id, says, scene: sceneAt(beat), cues: [] } }
@@ -108,8 +107,6 @@ export const taught = (model: SessionModel, live: LiveCourse): Showing | undefin
   if (turn === undefined || on === undefined) return undefined
   const standing = standingOf(model, live, turn, on)
   const streaming = viewing === null && turn.end === null
-  const speaking = !streaming && (standing === "Playing" || standing === "Paused")
-  const revealed = speaking && model.revealed < on.words ? model.revealed : undefined
   return {
     live,
     agent: "hosted",
@@ -119,7 +116,6 @@ export const taught = (model: SessionModel, live: LiveCourse): Showing | undefin
     standing,
     wait: turn.end?._tag === "Lost" ? "lost" : model.slow ? "slow" : "waiting",
     streaming,
-    revealed,
-    scene: sceneAt(on.beat, revealed)
+    ...paced(model, on, standing, !streaming)
   }
 }

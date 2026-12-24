@@ -1,6 +1,5 @@
 import type { Native } from "@effect/ui-native"
 import { Announce, ChoiceGroup, Node, Pressable, Stack, Text } from "@tutor/design-system/native"
-import { keyed } from "../stage/keyed.native.ts"
 import { type ChoiceAnswerOptions, choiceButton, choiceList, choiceNews, choiceNodes } from "./choice-answer.logic.ts"
 
 const Nodes = <M>(h: Native.Tags<M>, o: ChoiceAnswerOptions<M>) =>
@@ -18,6 +17,6 @@ export const ChoiceAnswer = <M>(h: Native.Tags<M>, o: ChoiceAnswerOptions<M>) =>
     .children(
       o.form === "list" && o.state._tag !== "Submitted" ? ChoiceGroup(h, choiceList(o)) : Nodes(h, o),
       send !== undefined && Pressable(h, send),
-      keyed(`${o.key}:news`, Announce(h, { text: choiceNews(o) }))
+      Announce(h, { key: `${o.key}:news`, text: choiceNews(o) })
     )
 }

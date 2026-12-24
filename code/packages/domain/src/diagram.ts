@@ -1,4 +1,5 @@
-import { ErrorReporter, Schema } from "effect"
+import { Schema } from "effect"
+import { Refusal } from "./refusal.ts"
 import { DiagramRevision } from "./events.ts"
 import { CourseId, DiagramId, type EventId, SkillId } from "./ids.ts"
 import { PlainText } from "./text.ts"
@@ -36,44 +37,32 @@ export type DiagramRecordSummary = typeof DiagramRecordSummary.Type
  */
 export const diagramIdFor = (eventId: EventId): DiagramId => DiagramId.make(`dgm_${eventId}`)
 
-export class DiagramRejected extends Schema.TaggedError<DiagramRejected, { readonly brand: unique symbol }>()(
+export class DiagramRejected extends Refusal<DiagramRejected, { readonly brand: unique symbol }>()(
   "DiagramRejected",
-  { problems: Schema.NonEmptyArray(Schema.String) }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The diagram wasn't stored: ${this.problems.join("; ")}. effect-diagram found errors that would draw it wrong. Fix: apply each problem's fix (check_diagram returns them as JSON Patches) and send it again.`
-  }
-}
+  { problems: Schema.NonEmptyArray(Schema.String) },
+  ({ problems }) =>
+    `The diagram wasn't stored: ${problems.join("; ")}. effect-diagram found errors that would draw it wrong. Fix: apply each problem's fix (check_diagram returns them as JSON Patches) and send it again.`
+) {}
 
-export class UnknownDiagram extends Schema.TaggedError<UnknownDiagram, { readonly brand: unique symbol }>()(
+export class UnknownDiagram extends Refusal<UnknownDiagram, { readonly brand: unique symbol }>()(
   "UnknownDiagram",
-  { diagramId: DiagramId }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `No diagram "${this.diagramId}" for this learner. Diagram ids come from show_diagram and list_diagrams. Fix: call list_diagrams for the course and use one of its diagramIds.`
-  }
-}
+  { diagramId: DiagramId },
+  ({ diagramId }) =>
+    `No diagram "${diagramId}" for this learner. Diagram ids come from show_diagram and list_diagrams. Fix: call list_diagrams for the course and use one of its diagramIds.`
+) {}
 
-export class StaleDiagramRevision extends Schema.TaggedError<StaleDiagramRevision, { readonly brand: unique symbol }>()(
+export class StaleDiagramRevision extends Refusal<StaleDiagramRevision, { readonly brand: unique symbol }>()(
   "StaleDiagramRevision",
-  { diagramId: DiagramId, expected: DiagramRevision, current: DiagramRevision }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `Diagram ${this.diagramId} is at revision ${this.current}, not ${this.expected}. It changed since you read it. Fix: call get_diagram, make the patch against revision ${this.current} and send expectedRevision ${this.current}.`
-  }
-}
+  { diagramId: DiagramId, expected: DiagramRevision, current: DiagramRevision },
+  ({ current, diagramId, expected }) =>
+    `Diagram ${diagramId} is at revision ${current}, not ${expected}. It changed since you read it. Fix: call get_diagram, make the patch against revision ${current} and send expectedRevision ${current}.`
+) {}
 
-export class InvalidBoardAction extends Schema.TaggedError<InvalidBoardAction, { readonly brand: unique symbol }>()(
+export class InvalidBoardAction extends Refusal<InvalidBoardAction, { readonly brand: unique symbol }>()(
   "InvalidBoardAction",
-  { reason: Schema.String }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    return `The board action was refused: ${this.reason}. An action names parts of a revision the learner was shown. Fix: send the part keys the learner picked, with the revision they were looking at.`
-  }
-}
+  { reason: Schema.String },
+  ({ reason }) =>
+    `The board action was refused: ${reason}. An action names parts of a revision the learner was shown. Fix: send the part keys the learner picked, with the revision they were looking at.`
+) {}
 
 export type DiagramError = DiagramRejected | UnknownDiagram | StaleDiagramRevision | InvalidBoardAction

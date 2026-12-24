@@ -2,6 +2,7 @@
 import type { GraphEdge, GraphOptions, Signal } from "@tutor/design-system/options"
 import type { Level } from "@tutor/domain"
 import type { DateTime } from "effect"
+import type { BadgeOptions } from "../badge/badge.logic.ts"
 import type { ItemAction, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 
 export type SkillState = "locked" | "in_progress" | "due" | "at_target" | "mastered" | "placing"
@@ -20,6 +21,27 @@ export interface MapSkill {
   /** The learner added it or changed it, so it's drawn as theirs. */
   readonly own?: boolean
 }
+
+/** What the map's key calls a state. Mastered and at target are both learned, so it counts them as one. */
+export type SkillGroup = "learned" | "due" | "learning" | "locked"
+
+const groups: Record<SkillState, SkillGroup> = {
+  mastered: "learned",
+  at_target: "learned",
+  due: "due",
+  in_progress: "learning",
+  placing: "learning",
+  locked: "locked"
+}
+export const skillGroup = (state: SkillState): SkillGroup => groups[state]
+
+/** How many skills are in each group, in the order a course moves through them. An empty one is left out. */
+export const skillCounts = (
+  skills: ReadonlyArray<Pick<MapSkill, "state">>
+): ReadonlyArray<{ readonly group: SkillGroup; readonly count: number }> =>
+  (["learned", "due", "learning", "locked"] as const)
+    .map((group) => ({ group, count: skills.filter(({ state }) => skillGroup(state) === group).length }))
+    .filter(({ count }) => count > 0)
 
 /** `from` comes first, and `to` builds on it. */
 export interface MapEdge {
@@ -52,6 +74,23 @@ export interface SkillMapOptions<M> {
   }
   /** Pointing at a skill on the graph lights what it builds on and what it opens. The page owns which one. */
   readonly trace?: SkillTrace<M>
+  /** The skill to learn next, marked on its card. */
+  readonly next?: string | undefined
+  /** The map's key, whose states pick out their skills when pressed. Only the web has it. */
+  readonly focus?: SkillFocus<M>
+  /**
+   * For a course's owner: pressing a skill opens its editor. Each skill shows its place in the order, since whoever
+   * makes a course isn't looking at how far they've got in it. Only the web's map takes presses.
+   */
+  readonly onEdit?: (skill: string) => M
+  /** The `own` skills are changes somebody proposed and nobody has saved, so none of them can be pressed yet. */
+  readonly proposed?: boolean
+}
+
+export interface SkillFocus<M> {
+  /** The state picked out. `null` with none. */
+  readonly on: SkillGroup | null
+  readonly onFocus: (on: SkillGroup | null) => M
 }
 
 export interface SkillTrace<M> {
@@ -74,6 +113,17 @@ const stateWords: Record<SkillState, string> = {
 }
 
 export const skillStateWords = (state: SkillState): string => stateWords[state]
+
+/** The same in a word or two, for a card on the map. */
+const shortWords: Record<SkillState, string> = {
+  locked: "Locked",
+  in_progress: "Learning",
+  due: "Due",
+  at_target: "At your target",
+  mastered: "Mastered",
+  placing: "Checking"
+}
+export const skillStateShort = (state: SkillState): string => shortWords[state]
 
 /**
  * The learner's own changes are dashed and never filled, so a skill of theirs that's due carries the highlighter on
@@ -120,6 +170,14 @@ const modeWords: Record<SkillMapMode, string | undefined> = {
 
 export const skillMapModeWords = (mode: SkillMapMode): string | undefined => modeWords[mode]
 
+/** The words over the web's map. Its owner's says what the dashes mean only while there are some. */
+export const mapNote = <M>(o: Pick<SkillMapOptions<M>, "mode" | "onEdit" | "proposed">): string | undefined =>
+  o.proposed === true
+    ? "Dashed skills are new or changed. Nothing is saved until you apply it."
+    : o.onEdit === undefined
+      ? skillMapModeWords(o.mode ?? "view")
+      : undefined
+
 /** A skill is a link only while nothing else is going on, and never while it's locked. */
 export const skillHref = (mode: SkillMapMode, skill: Pick<MapSkill, "href" | "state">): string | undefined =>
   mode === "view" && skill.state !== "locked" ? skill.href : undefined
@@ -138,8 +196,25 @@ export const skillMenu = <M>(o: SkillMapOptions<M>, skill: MapSkill): ItemMenuOp
   }
 }
 
+/** What needs a look now, or comes next. A card with neither says where the learner is with its ring alone. */
+export const cardBadge = <M>(o: SkillMapOptions<M>, skill: MapSkill): BadgeOptions | undefined => {
+  if (skill.state === "due") return { label: skillStateShort("due"), tone: "due" }
+  if (skill.state === "placing") return { label: skillStateShort("placing"), tone: "action" }
+  return o.next === skill.key ? { label: "Up next", tone: "action" } : undefined
+}
+
+/** What pressing a skill does while editing. */
+export const editWords = (name: string): string => `Edit ${name}`
+
 /** What the dashed outline means, for screen readers. */
 export const OWN_SKILL_WORDS = "Added or changed by you"
+const PROPOSED_WORDS = "Proposed, not saved yet"
+export const ownSkillWords = ({ proposed }: Pick<SkillMapOptions<unknown>, "proposed">): string =>
+  proposed === true ? PROPOSED_WORDS : OWN_SKILL_WORDS
+
+/** Whether the map is its owner's, numbered in teaching order, rather than a learner's with their levels. */
+export const showsOrder = <M>({ onEdit, proposed }: Pick<SkillMapOptions<M>, "onEdit" | "proposed">): boolean =>
+  onEdit !== undefined || proposed === true
 
 /** In a row of text the marks go on words: the learner's own and mastered on the name, the highlighter on "Due". */
 export const outlineMarks = (
@@ -197,12 +272,10 @@ export const traceRoles = <M>(o: SkillMapOptions<M>): ReadonlyMap<string, TraceR
 const namesOrCount = (o: Pick<SkillMapOptions<unknown>, "skills">, keys: ReadonlySet<string>): string =>
   keys.size <= 3 ? andList([...keys].map((key) => nameOf(o.skills, key))) : `${keys.size} skills`
 
-export const TRACE_HINT = "Point at a skill to see what it builds on and what it opens."
-
-/** The traced chain in words: "Validity builds on Truth tables. It opens Soundness." */
+/** The traced chain in words, for screen readers: "Validity builds on Truth tables. It opens Soundness." */
 export const traceWords = <M>(o: SkillMapOptions<M>): string => {
   const traced = tracedSkill(o)
-  if (traced === undefined) return TRACE_HINT
+  if (traced === undefined) return ""
   const { downstream, upstream } = chainOf(o.edges, traced.key)
   // Two sentences, since either list may have an "and" of its own.
   const opens = downstream.size > 0 ? `opens ${namesOrCount(o, downstream)}.` : undefined
@@ -210,3 +283,7 @@ export const traceWords = <M>(o: SkillMapOptions<M>): string => {
   const builds = `${traced.name} builds on ${namesOrCount(o, upstream)}.`
   return opens === undefined ? builds : `${builds} It ${opens}`
 }
+
+/** The skills in the state the key picks out, or every skill. */
+export const focusedSkills = <M>({ focus, skills }: Pick<SkillMapOptions<M>, "focus" | "skills">) =>
+  focus === undefined || focus.on === null ? skills : skills.filter(({ state }) => skillGroup(state) === focus.on)

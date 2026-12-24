@@ -10,7 +10,7 @@ import { exportIntro } from "@tutor/ui/account/logic"
 import { DateTime, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { PrepareExport, PreparedExport, SettingsLive } from "../../services/settings.ts"
-import { failedWords } from "./common.ts"
+import { host } from "./common.ts"
 
 const ExportMessage = UiSchema.TaggedEnum({
   PressedPrepare: {},
@@ -55,7 +55,8 @@ export const ExportSection = Native.component({
               PrepareExport.make().pipe(
                 Command.match({
                   onSuccess: (prepared) => ExportMessage.Prepared({ prepared }),
-                  onFailure: ({ status }) => ExportMessage.Failed({ message: failedWords(status, "The export") })
+                  onFailure: (error) =>
+                    ExportMessage.Failed({ message: host.failed(error, { tab: "data", what: "The export" }) })
                 })
               )
             ),
@@ -71,7 +72,7 @@ export const ExportSection = Native.component({
       const preparing = state._tag === "Preparing"
       return Stack(h, { gap: 4 }).children(
         Text(h, { tone: "quiet" }).children(exportIntro),
-        preparing && Text(h).children("Preparing your export. It can take a minute."),
+        preparing && Text(h).children("This can take a minute."),
         state._tag === "Ready" &&
           !stale &&
           Text(h).children(
@@ -79,7 +80,7 @@ export const ExportSection = Native.component({
             Time(h, { at: state.prepared.expiresAt, now }),
             "."
           ),
-        stale && Text(h).children("That copy is no longer offered. Prepare a new one to share it."),
+        stale && Text(h).children("That copy is an hour old, so it's no longer offered. Export again for a new one."),
         state._tag === "Failed" && Text(h).prop("role", "alert").children(state.message),
         ready
           ? Pressable<ExportMessage>(h, {
@@ -89,7 +90,7 @@ export const ExportSection = Native.component({
               onPress: ExportMessage.PressedShare()
             })
           : Pressable<ExportMessage>(h, {
-              label: preparing ? "Preparing" : stale ? "Prepare a new export" : "Prepare an export",
+              label: preparing ? "Exporting" : "Export",
               emphasis: "primary",
               disabled: preparing,
               onPress: ExportMessage.PressedPrepare()

@@ -9,20 +9,20 @@ import { Command, Component, Router, RouterStack, Subscription, UiSchema } from 
 import { APP_NAME } from "./config.ts"
 import { allKeys, footKeys } from "./keys.ts"
 import { DEFAULT_LOOK, GetLook } from "./look.ts"
-import { GetAgents, GetDueReviews, ListCourses } from "./queries.ts"
 import { sectionOf, sectionRoute, Section, TuiRoute } from "./routes.ts"
 import { CourseScreen } from "./screens/CourseScreen.ts"
 import { CoursesScreen } from "./screens/CoursesScreen.ts"
 import { Frame } from "./screens/Frame.ts"
 import { HistoryScreen } from "./screens/HistoryScreen.ts"
 import { LoginScreen } from "./screens/LoginScreen.ts"
-import { statusOf } from "./screens/parts.ts"
+import { statusOf } from "@tutor/client/failures"
 import { ReaderScreen } from "./screens/ReaderScreen.ts"
 import { SessionScreen } from "./screens/SessionScreen.ts"
 import { SettingsScreen } from "./screens/SettingsScreen.ts"
 import { SkillScreen } from "./screens/SkillScreen.ts"
 import { TodayScreen } from "./screens/TodayScreen.ts"
 import { GetSignIn } from "./signIn.ts"
+import { GetAgents, GetDueReviews, ListCourses } from "@tutor/client/reads"
 
 const Stack = RouterStack.Stack(TuiRoute)
 
@@ -97,7 +97,7 @@ export const App = OpenTui.component({
     const { due, look, signIn } = h.queries
     const route = stack[stack.length - 1]?.route ?? TuiRoute.Today()
     const columns = roomIn(wide)
-    const { motion, wpm } = AsyncResult.isSuccess(look) ? look.value : DEFAULT_LOOK
+    const { motion } = AsyncResult.isSuccess(look) ? look.value : DEFAULT_LOOK
     const count = due !== undefined && AsyncResult.isSuccess(due) ? due.value.dueNow.length : 0
     const unreached = due !== undefined && AsyncResult.isFailure(due) && statusOf(due.cause) === 0
     const signedOut = AsyncResult.isSuccess(signIn) && signIn.value === "none"
@@ -141,8 +141,11 @@ export const App = OpenTui.component({
                   Courses: ({ search }) => CoursesScreen(s, { key: "courses", props: search }),
                   Course: ({ params }) => CourseScreen(s, { key: "course", props: { ...params, now, columns } }),
                   Skill: ({ params }) => SkillScreen(s, { key: "skill", props: { ...params, now } }),
-                  Session: ({ params }) =>
-                    SessionScreen(s, { key: "session", props: { ...params, now, wpm, still: motion === "reduce" } }),
+                  Session: ({ params, search }) =>
+                    SessionScreen(s, {
+                      key: "session",
+                      props: { ...params, ...search, now, still: motion === "reduce" }
+                    }),
                   History: ({ search }) => HistoryScreen(s, { key: "history", props: { ...search, now } }),
                   Reader: ({ params, search }) => ReaderScreen(s, { key: "reader", props: { ...params, ...search } }),
                   Settings: ({ search }) => SettingsScreen(s, { key: "settings", props: { ...search, now, columns } }),

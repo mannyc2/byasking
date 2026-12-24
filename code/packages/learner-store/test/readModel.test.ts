@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect } from "@effect/vitest"
 import { DateTime, Duration, Effect, HashMap, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { CourseId, type EventId, HintCount, Level, PROJECTION_VERSION, SkillId } from "@tutor/domain"
@@ -6,6 +6,7 @@ import type { Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { EventJournal, LearnerObject, LearnerTx, ProjectionStore } from "../src/index.ts"
 import { ALGEBRA, client, EQS, key, LEARNER, principal, query, TestLearner, VARS } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const GEOMETRY = CourseId.make("geometry")
 const other: Principal = { ...principal, client: "cursor", agent: "cursor" }
@@ -105,132 +106,118 @@ const reads = Effect.all({
   due: client.getDueReviews({ principal, input: {} })
 })
 
+const test = testOver(TestLearner)
+
 describe("the saved projection", () => {
-  it.effect("is what replaying the log gives, after every kind of write", () =>
-    Effect.gen(function* () {
-      yield* aWeek
-      const saved = yield* loaded
-      expect(saved).toEqual(yield* replayed)
-      expect(saved.courses).toMatchObject({ algebra: { lastFocusNext: EQS, lastNextStep: "Solve one for x" } })
-      expect(Object.keys(saved.sessions)).toHaveLength(2)
-      yield* client.deleteCourse({ principal, input: { eventId: key(20), courseId: GEOMETRY } })
-      expect(yield* loaded).toEqual(yield* replayed)
-    }).pipe(Effect.provide(TestLearner))
-  )
+  test("is what replaying the log gives, after every kind of write", function* () {
+    yield* aWeek
+    const saved = yield* loaded
+    expect(saved).toEqual(yield* replayed)
+    expect(saved.courses).toMatchObject({ algebra: { lastFocusNext: EQS, lastNextStep: "Solve one for x" } })
+    expect(Object.keys(saved.sessions)).toHaveLength(2)
+    yield* client.deleteCourse({ principal, input: { eventId: key(20), courseId: GEOMETRY } })
+    expect(yield* loaded).toEqual(yield* replayed)
+  })
 
-  it.effect("answers the reads: none of them looks at the log", () =>
-    Effect.gen(function* () {
-      yield* aWeek
-      const before = yield* reads
-      expect(before.courses.courses.map((c) => [c.courseId, c.activeAgent])).toEqual([
-        ["geometry", "cursor"],
-        ["algebra", "claude_code"]
-      ])
-      yield* query("DELETE FROM events")
-      expect(yield* reads).toEqual(before)
-    }).pipe(Effect.provide(TestLearner))
-  )
+  test("answers the reads: none of them looks at the log", function* () {
+    yield* aWeek
+    const before = yield* reads
+    expect(before.courses.courses.map((c) => [c.courseId, c.activeAgent])).toEqual([
+      ["geometry", "cursor"],
+      ["algebra", "claude_code"]
+    ])
+    yield* query("DELETE FROM events")
+    expect(yield* reads).toEqual(before)
+  })
 
-  it.effect("refuses a read that looks at the log without having asked for it", () =>
-    Effect.gen(function* () {
-      const blind = yield* LearnerTx.use((tx) => tx.read(principal))
-      expect(() => blind.records).toThrow("given no events")
-      const asked = yield* LearnerTx.use((tx) => tx.read(principal, Effect.succeed([])))
-      expect(asked.records).toEqual([])
-    }).pipe(Effect.provide(TestLearner))
-  )
+  test("refuses a read that looks at the log without having asked for it", function* () {
+    const blind = yield* LearnerTx.use((tx) => tx.read(principal))
+    expect(() => blind.records).toThrow("given no events")
+    const asked = yield* LearnerTx.use((tx) => tx.read(principal, Effect.succeed([])))
+    expect(asked.records).toEqual([])
+  })
 
-  it.effect("is rebuilt when another version of the fold saved it, as the object wakes", () =>
-    Effect.gen(function* () {
-      yield* client.setNudges({ enabled: true })
-      yield* aWeek
-      const right = yield* loaded
-      const spoil = query(`UPDATE skill_state SET level = 4, due_at = 1, evidence = '[]'`).pipe(
-        Effect.andThen(query("DELETE FROM skill_state WHERE skill_id = 'eqs'")),
-        Effect.andThen(
-          query("INSERT INTO enrolments (course_id, title, version, enrolled_at) VALUES ('x', 'X', 1, 0)")
-        ),
-        Effect.andThen(query("UPDATE learner SET projection_version = -1"))
-      )
-      yield* spoil
-      // A read heals it.
-      yield* client.listCourses({ principal })
-      expect(yield* loaded).toEqual(right)
-      // So does waking, before any method or alarm has run.
-      yield* spoil
-      yield* Layer.build(Layer.fresh(LearnerObject.layer(LEARNER)))
-      expect(yield* loaded).toEqual(right)
-      expect(yield* query("SELECT projection_version v FROM learner")).toEqual([{ v: PROJECTION_VERSION }])
-      const [reminder] = yield* query<{ at: number }>(
-        "SELECT available_at at FROM outbox WHERE channel = 'notification' AND dispatched_at IS NULL"
-      )
-      const [due] = yield* query<{ at: number }>("SELECT min(due_at) at FROM skill_state")
-      expect(reminder).toEqual(due)
-    }).pipe(Effect.scoped, Effect.provide(TestLearner))
-  )
+  test("is rebuilt when another version of the fold saved it, as the object wakes", function* () {
+    yield* client.setNudges({ enabled: true })
+    yield* aWeek
+    const right = yield* loaded
+    const spoil = query(`UPDATE skill_state SET level = 4, due_at = 1, evidence = '[]'`).pipe(
+      Effect.andThen(query("DELETE FROM skill_state WHERE skill_id = 'eqs'")),
+      Effect.andThen(query("INSERT INTO enrolments (course_id, title, version, enrolled_at) VALUES ('x', 'X', 1, 0)")),
+      Effect.andThen(query("UPDATE learner SET projection_version = -1"))
+    )
+    yield* spoil
+    // A read heals it.
+    yield* client.listCourses({ principal })
+    expect(yield* loaded).toEqual(right)
+    // So does waking, before any method or alarm has run.
+    yield* spoil
+    yield* Layer.build(Layer.fresh(LearnerObject.layer(LEARNER)))
+    expect(yield* loaded).toEqual(right)
+    expect(yield* query("SELECT projection_version v FROM learner")).toEqual([{ v: PROJECTION_VERSION }])
+    const [reminder] = yield* query<{ at: number }>(
+      "SELECT available_at at FROM outbox WHERE channel = 'notification' AND dispatched_at IS NULL"
+    )
+    const [due] = yield* query<{ at: number }>("SELECT min(due_at) at FROM skill_state")
+    expect(reminder).toEqual(due)
+  })
 
-  it.effect("follows the learner's time zone, which decides the day a check counts for", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(Duration.toMillis("22 hours"))
-      yield* course(1, ALGEBRA)
-      const session = yield* start(2, ALGEBRA)
-      yield* check(3, session)
-      yield* TestClock.adjust(Duration.hours(1))
-      yield* check(4, session)
-      const utc = yield* loaded
-      // 22:00 and 23:00 UTC are one day in London, and two in Paris: midnight falls between them.
-      yield* client.setTimeZone({ timeZone: "Europe/Paris" })
-      const paris = yield* loaded
-      expect(paris).toEqual(yield* replayed)
-      expect(paris).not.toEqual(utc)
-    }).pipe(Effect.provide(TestLearner))
-  )
+  test("follows the learner's time zone, which decides the day a check counts for", function* () {
+    yield* TestClock.setTime(Duration.toMillis("22 hours"))
+    yield* course(1, ALGEBRA)
+    const session = yield* start(2, ALGEBRA)
+    yield* check(3, session)
+    yield* TestClock.adjust(Duration.hours(1))
+    yield* check(4, session)
+    const utc = yield* loaded
+    // 22:00 and 23:00 UTC are one day in London, and two in Paris: midnight falls between them.
+    yield* client.setTimeZone({ timeZone: "Europe/Paris" })
+    const paris = yield* loaded
+    expect(paris).toEqual(yield* replayed)
+    expect(paris).not.toEqual(utc)
+  })
 })
 
 describe("history and export", () => {
-  it.effect("read the log: a skill's own events, and every event a page at a time", () =>
-    Effect.gen(function* () {
-      yield* aWeek
-      const history = yield* client.getSkillHistory({ principal, input: { courseId: ALGEBRA, skillId: VARS } })
-      expect(history.checks.map((c) => [c.checkId, c.voided])).toEqual([
-        [key(10), false],
-        [key(6), true],
-        [key(5), false],
-        [key(4), false]
-      ])
-      expect(history.levelChanges).toHaveLength(1)
+  test("read the log: a skill's own events, and every event a page at a time", function* () {
+    yield* aWeek
+    const history = yield* client.getSkillHistory({ principal, input: { courseId: ALGEBRA, skillId: VARS } })
+    expect(history.checks.map((c) => [c.checkId, c.voided])).toEqual([
+      [key(10), false],
+      [key(6), true],
+      [key(5), false],
+      [key(4), false]
+    ])
+    expect(history.levelChanges).toHaveLength(1)
 
-      const all = yield* EventJournal.use((j) => j.readAll)
-      const pages: Array<EventId> = []
-      let afterSeq: number | null = 0
-      while (afterSeq !== null) {
-        const page: Effect.Success<ReturnType<typeof client.exportMyData>> = yield* client.exportMyData({
-          principal,
-          input: { afterSeq, limit: 4 }
-        })
-        expect(page.events.length).toBeLessThanOrEqual(4)
-        pages.push(...page.events.map((e) => e.eventId))
-        afterSeq = page.nextAfterSeq
-      }
-      expect(pages).toEqual(all.map((e) => e.eventId))
-      const whole = yield* client.exportMyData({ principal, input: {} })
-      expect(whole).toMatchObject({ nextAfterSeq: null })
-      expect(whole.events).toHaveLength(all.length)
-    }).pipe(Effect.provide(TestLearner))
-  )
+    const all = yield* EventJournal.use((j) => j.readAll)
+    const pages: Array<EventId> = []
+    let afterSeq: number | null = 0
+    while (afterSeq !== null) {
+      const page: Effect.Success<ReturnType<typeof client.exportMyData>> = yield* client.exportMyData({
+        principal,
+        input: { afterSeq, limit: 4 }
+      })
+      expect(page.events.length).toBeLessThanOrEqual(4)
+      pages.push(...page.events.map((e) => e.eventId))
+      afterSeq = page.nextAfterSeq
+    }
+    expect(pages).toEqual(all.map((e) => e.eventId))
+    const whole = yield* client.exportMyData({ principal, input: {} })
+    expect(whole).toMatchObject({ nextAfterSeq: null })
+    expect(whole.events).toHaveLength(all.length)
+  })
 })
 
 describe("a large course", () => {
-  it.effect("is saved and read whole, within what a Durable Object binds per statement", () =>
-    Effect.gen(function* () {
-      const skills = Array.from({ length: 120 }, (_, i) => ({
-        id: SkillId.make(`s${i}`),
-        name: `Skill ${i}`,
-        prerequisites: i === 0 ? [] : [SkillId.make(`s${i - 1}`)]
-      }))
-      yield* client.createCourse({ principal, input: { eventId: key(1), courseId: ALGEBRA, title: "Big", skills } })
-      const { skills: read } = yield* client.getCourse({ principal, input: { courseId: ALGEBRA } })
-      expect(read.map((s) => s.skillId)).toEqual(skills.map((s) => s.id))
-    }).pipe(Effect.provide(TestLearner))
-  )
+  test("is saved and read whole, within what a Durable Object binds per statement", function* () {
+    const skills = Array.from({ length: 120 }, (_, i) => ({
+      id: SkillId.make(`s${i}`),
+      name: `Skill ${i}`,
+      prerequisites: i === 0 ? [] : [SkillId.make(`s${i - 1}`)]
+    }))
+    yield* client.createCourse({ principal, input: { eventId: key(1), courseId: ALGEBRA, title: "Big", skills } })
+    const { skills: read } = yield* client.getCourse({ principal, input: { courseId: ALGEBRA } })
+    expect(read.map((s) => s.skillId)).toEqual(skills.map((s) => s.id))
+  })
 })

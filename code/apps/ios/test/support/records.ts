@@ -76,8 +76,28 @@ export const logicReviewed = {
 
 export const courses = {
   courses: [
-    { courseId: "logic", title: "Logic", version: 1, skills: 2, due: 0, nextSkill: null, activeAgent: null },
-    { courseId: "geometry", title: "Geometry", version: 1, skills: 1, due: 0, nextSkill: null, activeAgent: null }
+    {
+      courseId: "logic",
+      title: "Logic",
+      version: 1,
+      skills: 2,
+      due: 0,
+      started: false,
+      learned: 0,
+      nextSkill: null,
+      activeAgent: null
+    },
+    {
+      courseId: "geometry",
+      title: "Geometry",
+      version: 1,
+      skills: 1,
+      due: 0,
+      started: false,
+      learned: 0,
+      nextSkill: null,
+      activeAgent: null
+    }
   ]
 }
 
@@ -172,11 +192,21 @@ export const notEarned = {
 
 /** A dialogue of Plato's, as a course's source. */
 export const meno = {
-  source: { title: "Meno", edition: "Oxford, 1903", translator: "Benjamin Jowett", licence: "Public domain" },
+  source: {
+    sourceId: "meno",
+    title: "Meno",
+    edition: "Oxford, 1903",
+    translator: "Benjamin Jowett",
+    licence: "Public domain",
+    referenceScheme: "stephanus",
+    includesOriginal: false,
+    status: "ready",
+    createdAt: "2026-12-01T09:00:00.000Z"
+  },
   units: [
-    { ref: "82a", text: "And can you tell me whether virtue is acquired by teaching or by practice?" },
-    { ref: "82b", text: "Come hither, boy. He is Greek, and speaks Greek, does he not?" },
-    { ref: "82c", text: "Tell me, boy, do you know that a figure like this is a square?" }
+    { ref: "82a", text: "And can you tell me whether virtue is acquired by teaching or by practice?", original: null },
+    { ref: "82b", text: "Come hither, boy. He is Greek, and speaks Greek, does he not?", original: null },
+    { ref: "82c", text: "Tell me, boy, do you know that a figure like this is a square?", original: null }
   ]
 }
 export const MENO_PATH = "/api/courses/logic/sources/meno"
@@ -215,6 +245,26 @@ export const adasPhone = (answers: Answers = {}, saved: Record<string, string> =
   return { api, layer: Layer.merge(layer, athens) }
 }
 
+/** The API's checks of truth tables. As on the server, a correction takes the check out and records it under a new id. */
+export const gradeBook = () => {
+  const checks = truthTablesHistory.checks.map((check) => ({ ...check }))
+  const answers: Answers = { "/api/skills/history": () => Response.json({ ...truthTablesHistory, checks }) }
+  const takesCorrections = (check: (typeof checks)[number]) => {
+    answers[`/api/checks/${check.checkId}/correct`] = (_, body) => {
+      if (check.voided) return Response.json({ _tag: "UnknownCheck", checkId: check.checkId }, { status: 404 })
+      const { eventId, outcome } = JSON.parse(body ?? "{}")
+      const again = { ...check, checkId: eventId, outcome }
+      check.voided = true
+      checks.unshift(again)
+      takesCorrections(again)
+      const standing = { skillId: "truth-tables", level: 2, dueAt: null, misconceptions: [] }
+      return Response.json({ ...standing, checkId: eventId, from: check.outcome, to: outcome })
+    }
+  }
+  for (const check of checks) takesCorrections(check)
+  return { answers, checks }
+}
+
 /** Sets the clock to the morning, before the app reads the time. */
 export const atMorning = TestClock.setTime(morning)
 
@@ -228,15 +278,6 @@ type Fires = { readonly fire: (locator: Locator.Locator, event: string) => Effec
 
 /** A tap. */
 export const press = (locator: Locator.Locator) => (play: Fires) => play.fire(locator, "press")
-
-/** A view of `kind` whose label starts with `words`, as a grade's radio does: "Wrong. What you said wasn't right." */
-export const startingWith = (kind: string, words: string) =>
-  Locator.make(`${kind} starting ${JSON.stringify(words)}`, (root) =>
-    Locator.elements(root).filter((node) => {
-      const label: unknown = node.props?.["accessibilityLabel"]
-      return node.props?.["role"] === kind && typeof label === "string" && label.startsWith(words)
-    })
-  )
 
 /** What the phone played, in order. */
 export const felt = Effect.flatMap(HapticLog, Ref.get)

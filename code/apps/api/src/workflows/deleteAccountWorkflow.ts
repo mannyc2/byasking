@@ -2,14 +2,10 @@ import { Console, Context, DateTime, Effect, Option, Schema } from "effect"
 import { AccountDirectory } from "@tutor/auth"
 import { BillingRepo } from "@tutor/billing"
 import type { Jurisdiction } from "@tutor/core"
+import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { LearnerId } from "@tutor/domain"
-import {
-  AccountAccess,
-  auditLine,
-  type DeletionOutcome,
-  LearnerAccounts,
-  TOMBSTONE_RETENTION
-} from "../background/deleteAccount.ts"
+import { AccountAccess, auditLine, type DeletionOutcome, TOMBSTONE_RETENTION } from "../background/deleteAccount.ts"
+import { Learners } from "../services.ts"
 import { type StepOptions, WorkflowSteps } from "./steps.ts"
 
 /** What starts a deletion: the learner, by their pseudonymous id. Nothing else about them is in the instance. */
@@ -58,7 +54,8 @@ const nothing = { grantsRevoked: 0, sessionsEnded: 0, tablesWiped: 0, socketsClo
  * 2. Every OAuth grant the user gave an agent is revoked, and every web session ends.
  * 3. The learner's object deletes every row it has (personal tokens and keys among them), closes their live sockets
  *    and clears its alarm.
- * 4. Billing forgets their plan, their spend and their age answer. Then the directory forgets the learner and their alarm
+ * 4. The catalogue takes them off every course they were shown on. Billing forgets their plan, their spend and their age
+ *    answer. Then the directory forgets the learner and their alarm
  *    and keeps a tombstone, and the sign-in records that hold their address go. Billing is first: once the directory has
  *    let go, no later instance would come back for what was left.
  * 5. One audit line says what was done, with counts and the learner's pseudonymous id: never an address or a user id.
@@ -67,8 +64,9 @@ export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function
   const steps = yield* WorkflowSteps
   const directory = yield* AccountDirectory
   const access = yield* AccountAccess
-  const accounts = yield* LearnerAccounts
+  const accounts = yield* Learners
   const billing = yield* BillingRepo
+  const catalogue = yield* CourseStore
   const signIn = yield* SignInRecords
   const log = yield* Console.Console
 
@@ -102,6 +100,7 @@ export const deleteAccountWorkflow = Effect.fn("deleteAccountWorkflow")(function
   const forgotten = yield* steps.run(
     "forget directory entry",
     Effect.gen(function* () {
+      yield* catalogue.forgetLearner(learnerId)
       yield* billing.forget(learnerId)
       yield* directory.clearAlarm(learnerId)
       yield* directory.recordTombstone({ learnerId, jurisdiction, purgeAfter: TOMBSTONE_RETENTION })

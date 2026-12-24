@@ -1,22 +1,10 @@
-import { Context, DateTime, Effect, Equal, Layer, Ref, Result } from "effect"
+import { Context, DateTime, Effect, Equal, Layer, Ref } from "effect"
 import type { CourseId, LearnerId, SkillId, SkillSeed } from "@tutor/domain"
 import { CourseVersion, InvalidSkillMap, UnknownCourse, validateSkillMap } from "@tutor/domain"
 import type * as Catalogue from "../capabilities/catalogue.ts"
 import type { SavedBeat } from "../capabilities/corpus.ts"
 import * as Corpus from "./CorpusSearch.ts"
-
-/**
- * What the owner's totals count, and by how much each event moves them. An event says nothing about who did it. `active`
- * starts again every week, and a learner's own store sends it at most once in one.
- */
-export const COUNTED = {
-  enrolled: { of: "enrolled", by: 1 },
-  left: { of: "enrolled", by: -1 },
-  active: { of: "active", by: 1 },
-  finished: { of: "finished", by: 1 },
-  unfinished: { of: "finished", by: -1 }
-} as const
-export type CountEvent = keyof typeof COUNTED
+import { COUNTED, type CountEvent, decidePublish, weekOf } from "./courseRules.ts"
 
 /** Who is asking. Null is a visitor who isn't signed in, and sees what anyone with the link sees. */
 export type Viewer = LearnerId | null
@@ -35,11 +23,21 @@ interface Counted {
   readonly event: CountEvent
 }
 
+/** A learner who asked to be shown on a course, under the name they gave for it. */
+export interface ShownLearner {
+  readonly learnerId: LearnerId
+  readonly name: string
+  /** The skill they're on. Null once there's nothing left to teach. */
+  readonly skillId: SkillId | null
+  /** How many of its skills they have learned. */
+  readonly learned: number
+}
+
 type NotMine = UnknownCourse | Corpus.NotCourseOwner
 
 /**
- * The shared catalogue: courses, their versions, texts and saved beats. Nothing a learner does is in it. A course someone
- * may not see is `UnknownCourse`, the same as one that isn't there. Sources added since the last publish stay the
+ * The shared catalogue: courses, their versions, texts and saved beats. Nothing a learner does is in it, but for those
+ * who ask to be shown on a course: their row is there from when they ask until they stop. A course someone may not see is `UnknownCourse`, the same as one that isn't there. Sources added since the last publish stay the
  * owner's own until the next one, since that is when the owner says they may be shared.
  */
 export class CourseStore extends Context.Service<
@@ -70,6 +68,15 @@ export class CourseStore extends Context.Service<
     readonly reportCourse: (
       input: Seen & { readonly reason: Catalogue.ReportReason; readonly details: string }
     ) => Effect.Effect<void, UnknownCourse>
+    /** Who asked to be shown on a course: the viewer first, if they did, then the last to move. */
+    readonly listLearners: (
+      input: Seen & { readonly limit: number }
+    ) => Effect.Effect<ReadonlyArray<ShownLearner>, UnknownCourse>
+    /** Shows a learner on a course, or brings their row up to date. Only for one who asked. */
+    readonly showLearner: (input: ShownLearner & Pick<Seen, "courseId">) => Effect.Effect<void, UnknownCourse>
+    readonly hideLearner: (input: Pick<Seen, "courseId"> & Pick<ShownLearner, "learnerId">) => Effect.Effect<void>
+    /** Takes a learner off every course, for an account that is going. */
+    readonly forgetLearner: (learnerId: LearnerId) => Effect.Effect<void>
     readonly addSource: (
       input: Corpus.NewSource
     ) => Effect.Effect<Corpus.SourceAdded, NotMine | Corpus.SourceUnreadable>
@@ -77,6 +84,10 @@ export class CourseStore extends Context.Service<
     readonly getPassage: (
       input: Seen & Corpus.RefRange & { readonly sourceId: Corpus.SourceId }
     ) => Effect.Effect<Corpus.Passage, UnknownCourse | Corpus.UnknownSource | Corpus.UnknownPassage>
+    /** A source from its first unit to its last. One that isn't ready has none yet. */
+    readonly readSource: (
+      input: Seen & { readonly sourceId: Corpus.SourceId }
+    ) => Effect.Effect<Corpus.Passage, UnknownCourse | Corpus.UnknownSource>
     /** Saves a beat to the course's latest version. Check its citations first: the store takes `refs` as given. */
     readonly saveBeat: (
       input: Owned & Pick<SavedBeat, "skillId" | "title" | "refs" | "payload" | "pinned">
@@ -94,29 +105,6 @@ export class CourseStore extends Context.Service<
   )
 }
 
-/** Weeks start on Monday, UTC. The first of them began on Monday 29 December 1969. */
-export const weekOf = (now: DateTime.Utc): number => Math.floor((DateTime.toEpochMillis(now) / 86_400_000 + 3) / 7)
-
-/**
- * The version a publish leaves a course at. A draft is published as it stands. After that a change makes a new version,
- * and publishing the same thing again makes none, so learners are never offered an update with nothing in it.
- */
-export const decidePublish = (
-  latest: Catalogue.CourseEdition,
-  input: Catalogue.PublishInput,
-  { now, sourcesAdded }: { readonly now: DateTime.Utc; readonly sourcesAdded: boolean }
-): Result.Result<Catalogue.CourseEdition, Corpus.RightsNotConfirmed | InvalidSkillMap> => {
-  const { courseId, rightsConfirmed, skills = latest.skills, summary, title = latest.title, visibility } = input
-  if (visibility === "private") return Result.succeed(latest)
-  if (visibility === "public" && !rightsConfirmed) return Result.fail(new Corpus.RightsNotConfirmed({ courseId }))
-  const problems = validateSkillMap(skills)
-  if (problems.length > 0) return Result.fail(new InvalidSkillMap({ problems }))
-  const next = { title, skills, summary, publishedAt: now }
-  if (latest.publishedAt === null) return Result.succeed({ ...next, version: latest.version })
-  const same = !sourcesAdded && title === latest.title && Equal.equals(skills, latest.skills)
-  return Result.succeed(same ? latest : { ...next, version: CourseVersion.make(latest.version + 1) })
-}
-
 /** A course on the test layer's shelf. Its latest edition comes first. */
 interface Shelved extends Owned {
   readonly description: string
@@ -125,6 +113,8 @@ interface Shelved extends Owned {
   readonly counts: Catalogue.OwnerCounts & { readonly week: number }
   readonly sources: ReadonlyArray<Corpus.Passage>
   readonly beats: ReadonlyArray<SavedBeat>
+  /** The last to move first. */
+  readonly learners: ReadonlyArray<ShownLearner>
 }
 
 const viewOf = ({ editions: [latest], ...course }: Shelved, viewer: Viewer): Catalogue.SharedCourse => {
@@ -132,6 +122,8 @@ const viewOf = ({ editions: [latest], ...course }: Shelved, viewer: Viewer): Cat
   const { publishedAt, skills, title, version } = latest
   return { courseId, title, description, visibility, version, skills, publishedAt, mine: owner === viewer }
 }
+
+const without = ({ learners }: Shelved, gone: LearnerId) => learners.filter(({ learnerId }) => learnerId !== gone)
 
 const sourcesFor = ({ editions, owner, sources }: Shelved, viewer: Viewer) =>
   sources.filter(({ source }) => owner === viewer || Corpus.isShared(source, editions[0].publishedAt))
@@ -155,6 +147,11 @@ const makeInMemory = Effect.gen(function* () {
     return course.owner === owner ? course : yield* new Corpus.NotCourseOwner({ courseId })
   })
 
+  const findSource = Effect.fnUntraced(function* ({ sourceId, ...seen }: Seen & { sourceId: Corpus.SourceId }) {
+    const shown = sourcesFor(yield* open(seen), seen.viewer)
+    return shown.find(({ source }) => source.sourceId === sourceId) ?? (yield* new Corpus.UnknownSource({ sourceId }))
+  })
+
   return CourseStore.of({
     createSharedCourse: Effect.fnUntraced(function* ({ courseId, description, owner, skills, title }) {
       const problems = validateSkillMap(skills)
@@ -162,7 +159,7 @@ const makeInMemory = Effect.gen(function* () {
       if (!(yield* Ref.get(shelf)).has(courseId)) {
         const draft = { version: CourseVersion.make(1), title, skills, summary: "", publishedAt: null }
         const counts = { enrolled: 0, activeThisWeek: 0, finished: 0, week: 0 }
-        const empty = { visibility: "private", counts, sources: [], beats: [] } as const
+        const empty = { visibility: "private", counts, sources: [], beats: [], learners: [] } as const
         yield* put({ courseId, owner, description, editions: [draft], ...empty })
       }
       const course = yield* openOwn({ courseId, owner })
@@ -216,6 +213,24 @@ const makeInMemory = Effect.gen(function* () {
       const counts = { enrolled: step("enrolled", enrolled), finished: step("finished", finished) }
       yield* put({ ...course, counts: { ...counts, activeThisWeek, week: now } })
     }),
+    listLearners: ({ limit, ...seen }) =>
+      Effect.map(open(seen), (course) => {
+        const mine = course.learners.filter(({ learnerId }) => learnerId === seen.viewer)
+        return [...mine, ...(seen.viewer === null ? course.learners : without(course, seen.viewer))].slice(0, limit)
+      }),
+    showLearner: Effect.fnUntraced(function* ({ courseId, ...learner }) {
+      const course = yield* open({ courseId, viewer: learner.learnerId })
+      yield* put({ ...course, learners: [learner, ...without(course, learner.learnerId)] })
+    }),
+    hideLearner: Effect.fnUntraced(function* ({ courseId, learnerId }) {
+      const course = (yield* Ref.get(shelf)).get(courseId)
+      if (course !== undefined) yield* put({ ...course, learners: without(course, learnerId) })
+    }),
+    forgetLearner: (learnerId) =>
+      Ref.update(
+        shelf,
+        (all) => new Map(Array.from(all, ([id, course]) => [id, { ...course, learners: without(course, learnerId) }]))
+      ),
     reportCourse: (seen) => Effect.asVoid(open(seen)),
     addSource: Effect.fnUntraced(function* (input) {
       const { courseId, edition, licence, owner, referenceScheme, text, title, translator } = input
@@ -244,10 +259,10 @@ const makeInMemory = Effect.gen(function* () {
     }),
     listSources: (seen) =>
       Effect.map(open(seen), (course) => sourcesFor(course, seen.viewer).map(({ source }) => source)),
-    getPassage: Effect.fnUntraced(function* ({ from, sourceId, to, ...seen }) {
-      const shown = sourcesFor(yield* open(seen), seen.viewer)
-      const found = shown.find(({ source }) => source.sourceId === sourceId)
-      if (found === undefined) return yield* new Corpus.UnknownSource({ sourceId })
+    readSource: findSource,
+    getPassage: Effect.fnUntraced(function* ({ from, to, ...asked }) {
+      const { sourceId } = asked
+      const found = yield* findSource(asked)
       const units = Corpus.unitsIn(found.units, { from, to })
       return units.length > 0
         ? { ...found, units }

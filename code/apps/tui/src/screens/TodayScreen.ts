@@ -3,16 +3,17 @@ import { Stack } from "@tutor/design-system/tui"
 import { TodayScreen as TodayView } from "@tutor/ui/tui"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema } from "effect/ui"
-import { GetAgents, GetDueReviews, ListCourses } from "../queries.ts"
-import { TuiRoute } from "../routes.ts"
-import { screenOptions, startsOn } from "../views/today.ts"
+import { Command, Component, UiSchema } from "effect/ui"
+import { screenOptions } from "@tutor/client/today"
+import { courseLinks } from "../routes.ts"
 import { ConnectDialog } from "./ConnectDialog.ts"
-import { Failure, isBroken, Loading, Screen } from "./parts.ts"
+import { isBroken } from "@tutor/client/failures"
+import { Failure, Loading, Screen } from "./parts.ts"
+import { GetAgents, GetDueReviews, ListCourses } from "@tutor/client/reads"
 
 const Message = UiSchema.TaggedEnum({
   MinutePassed: {},
-  PressedStart: {},
+  ShowedAll: {},
   PressedConnect: {},
   ClosedConnect: {},
   PressedRetry: {}
@@ -23,11 +24,15 @@ const ReadAgain = Command.make("ReadTodayAgain", {}, () =>
   Effect.as(Effect.all([ListCourses.invalidate(), GetDueReviews.invalidate(), GetAgents.invalidate()]), Component.noop)
 )
 
-/** What's due, the one thing to press, and the learner's courses. Enter starts. */
+/** What's due, each with its own way to review it, and the learner's courses. Enter reviews the oldest. */
 export const TodayScreen = OpenTui.component({
   name: "TodayScreen",
   props: Schema.Struct({ now: Schema.DateTimeZoned, covered: Schema.Boolean }),
-  model: Schema.Struct({ connecting: Schema.Boolean }),
+  model: Schema.Struct({
+    /** Every review is listed, and not only the first few. */
+    all: Schema.Boolean,
+    connecting: Schema.Boolean
+  }),
   message: Message,
   queries: {
     courses: { query: ListCourses, args: () => ({}) },
@@ -35,20 +40,12 @@ export const TodayScreen = OpenTui.component({
     agents: { query: GetAgents, args: () => ({}) }
   }
 }).make({
-  init: () => ({ connecting: false }),
+  init: () => ({ all: false, connecting: false }),
   onPropsChange: ({ now }, before) => (now === before.now ? undefined : Message.MinutePassed()),
   update: {
     // An agent may have begun to teach, or a review come due. A screen under another one waits for its turn.
     MinutePassed: ($) => ($.props.covered ? $.model : $.run(ReadAgain.make())),
-    PressedStart: ($) => {
-      const { courses, due } = $.queries
-      const courseId = Option.all([AsyncResult.value(courses), AsyncResult.value(due)]).pipe(
-        Option.flatMapNullishOr(([list, reviews]) => startsOn(list, reviews))
-      )
-      return Option.isNone(courseId)
-        ? $.model
-        : $.run(Router.push(TuiRoute, TuiRoute.Session({ params: { courseId: courseId.value } })).pipe(Command.asNoop))
-    },
+    ShowedAll: ($) => $.evolve({ all: true }),
     PressedConnect: ($) => $.evolve({ connecting: true }),
     ClosedConnect: ($) => $.evolve({ connecting: false }),
     PressedRetry: ($) => $.run(ReadAgain.make())
@@ -67,18 +64,16 @@ export const TodayScreen = OpenTui.component({
       TodayView(
         h,
         screenOptions<typeof Message.Type>(
+          courseLinks,
           { ...read.value, now: h.props.now, agents: Option.getOrUndefined(AsyncResult.value(agents)) },
-          { onStart: Message.PressedStart(), onConnect: Message.PressedConnect() }
+          { all: model.all, onShowAll: Message.ShowedAll(), onConnect: Message.PressedConnect() }
         )
       ),
       ConnectDialog(h, {
         key: "connect",
         props: {
           open: model.connecting,
-          next:
-            read.value.courses.courses.length === 0
-              ? "Tell it what you want to learn. The course shows here once it's made."
-              : "Open the session, then ask your agent to begin. This screen follows along."
+          next: "Tell it what you want to learn. The course shows here once it's made."
         },
         onEmit: { Closed: () => Message.ClosedConnect() }
       })

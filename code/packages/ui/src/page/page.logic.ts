@@ -1,5 +1,5 @@
 /** What frames a screen: its header, its sections, and what stands in for a section with nothing to show. */
-import type { NoticeAction, PressableOptions } from "@tutor/design-system/options"
+import type { IconName, NoticeAction, PressableOptions } from "@tutor/design-system/options"
 
 export interface PageLink {
   readonly label: string
@@ -11,21 +11,27 @@ export interface PageHeaderOptions {
   readonly description?: string
   /** The page above this one: "Courses". iOS leaves it out, since its navigation bar already goes back. */
   readonly back?: PageLink
+  /** For a page about a course, its title, which picks the cover drawn beside the heading. */
+  readonly emblem?: string
 }
 
 export interface SectionOptions {
   readonly title: string
+  /** A line under it: "38 skills across 4 courses." */
+  readonly detail?: string
   /** Where the rest of it is: "All courses". */
   readonly link?: PageLink
 }
 
-/** Nothing here yet. Words only, with no picture. */
+/** Nothing here yet: what will be, and what to do about it. */
 export interface EmptyStateOptions<M> {
   readonly title: string
   /** Its heading's level: 3 inside a section, 2 straight under the page's own heading. */
   readonly level?: 2 | 3
   /** What will fill it. */
   readonly body: string
+  /** Of the thing that isn't here yet. */
+  readonly icon?: IconName
   readonly action?: NoticeAction<M> | undefined
 }
 

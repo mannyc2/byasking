@@ -3,26 +3,25 @@
  * `DiagramProblem`, and the one error every function here fails with.
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import { ErrorReporter, Schema } from "effect"
+import { Refusal } from "@tutor/domain"
+import { Schema } from "effect"
 import { fromEnginePatch } from "./patch.ts"
 import { DiagramProblem, DiagramTypeName } from "./types.ts"
 
 /** A diagram, or a change to one, that can't be taken as it is, with every reason found. */
-export class DiagramRefused extends Schema.TaggedError<DiagramRefused, { readonly brand: unique symbol }>()(
+export class DiagramRefused extends Refusal<DiagramRefused, { readonly brand: unique symbol }>()(
   "DiagramRefused",
   {
     /** The type it was read as, or null when the text names none. */
     type: Schema.NullOr(DiagramTypeName),
     problems: Schema.Array(DiagramProblem)
-  }
-) {
-  readonly [ErrorReporter.ignore] = true
-  override get message() {
-    const [first] = this.problems
+  },
+  (refused) => {
+    const [first] = refused.problems
     const why = first === undefined ? "" : ` ${first.at === "" ? "" : `At ${first.at}: `}${first.message}.`
     return `The diagram can't be used as it is.${why} Fix: apply the problems' fix patches, or check the diagram again.`
   }
-}
+) {}
 
 const toProblem = ({ at, code, fix, message, severity }: Problem.Problem): DiagramProblem => ({
   code,

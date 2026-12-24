@@ -20,7 +20,8 @@ import {
   SilentClockNarrator,
   spokenText
 } from "../src/index.ts"
-import { base64Mp3, fakeHttp, mp3, soundReply, withVoice } from "./support/voices.ts"
+import { fakeHttp } from "../../domain/test/fakeHttp.ts"
+import { base64Mp3, mp3, soundReply, withVoice } from "./support/voices.ts"
 
 const captions = ["One  step at a time.", "Then [[Meno 82b]] again."]
 const read = (voiceId = "alloy", said: ReadonlyArray<string> = captions) =>
@@ -88,7 +89,7 @@ describe("OpenAiTtsNarrator", () => {
       expect(requests).toHaveLength(2)
       expect(requests[0]?.url).toBe("https://api.openai.com/v1/audio/speech")
       expect(requests[0]?.headers.get("authorization")).toBe("Bearer sk-secret")
-      expect(requests[0]?.body).toEqual({
+      expect(JSON.parse(requests[0]!.body)).toEqual({
         model: "gpt-4o-mini-tts",
         voice: "alloy",
         input: "One step at a time.\nThen Meno 82b again.",
@@ -114,7 +115,7 @@ describe("OpenAiTtsNarrator", () => {
   })
 
   it.effect("doesn't keep a failure", () => {
-    const { layer, requests } = fakeHttp((tries) => (tries === 1 ? refused(400) : soundReply(10)))
+    const { layer, requests } = fakeHttp((_, tries) => (tries === 1 ? refused(400) : soundReply(10)))
     return Effect.gen(function* () {
       expect((yield* Effect.flip(read()))._tag).toBe("NarrationRejected")
       expect(isVoiced(yield* read())).toBe(true)
@@ -144,7 +145,7 @@ describe("OpenAiTtsNarrator", () => {
   })
 
   it.effect("tries again when the first try failed for a reason that passes", () => {
-    const { layer, requests } = fakeHttp((tries) => (tries === 1 ? refused(500) : soundReply(10)))
+    const { layer, requests } = fakeHttp((_, tries) => (tries === 1 ? refused(500) : soundReply(10)))
     return Effect.gen(function* () {
       const asking = yield* Effect.forkChild(read())
       yield* TestClock.adjust("1 second")
@@ -195,7 +196,7 @@ describe("ElevenLabsNarrator", () => {
         "https://api.elevenlabs.io/v1/text-to-speech/a%2Fb/with-timestamps?output_format=mp3_44100_128"
       )
       expect(requests[0]?.headers.get("xi-api-key")).toBe("el-secret")
-      expect(requests[0]?.body).toEqual({
+      expect(JSON.parse(requests[0]!.body)).toEqual({
         text: said,
         model_id: "eleven_multilingual_v2",
         voice_settings: { speed: 1 }
@@ -209,7 +210,7 @@ describe("ElevenLabsNarrator", () => {
       const { synthesize } = yield* Narrator
       const track = yield* synthesize({ captions, voiceId: "v", pace: 2 })
       expect(track.wordTimings.at(-1)?.endMs).toBe(track.durationMs)
-      expect(requests[0]?.body).toMatchObject({ voice_settings: { speed: 1.2 } })
+      expect(JSON.parse(requests[0]!.body)).toMatchObject({ voice_settings: { speed: 1.2 } })
     }).pipe(Effect.provide(withVoice(ElevenLabsNarrator.layer(), layer)))
   })
 
@@ -235,7 +236,7 @@ describe("CloudflareAiTtsNarrator", () => {
       expect(yield* read("luna")).toMatchObject({ durationMs: 1306, audioBase64: base64Mp3(50) })
       expect(requests[0]?.url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/deepgram/aura-1")
       expect(requests[0]?.headers.get("authorization")).toBe("Bearer cf-secret")
-      expect(requests[0]?.body).toMatchObject({ speaker: "luna", encoding: "mp3" })
+      expect(JSON.parse(requests[0]!.body)).toMatchObject({ speaker: "luna", encoding: "mp3" })
     }).pipe(Effect.provide(withVoice(CloudflareAiTtsNarrator.layer(), layer)))
   })
 })

@@ -1,9 +1,8 @@
 import { type Link, type Signal, signalMeaning, type State } from "@tutor/design-system/options"
 import { box, Disclosure, grid, Heading, Mark, Node, Row, row, Span, Stack, stack } from "@tutor/design-system/web"
 import { type Theme, themes } from "@tutor/design-system/tokens"
-import type { Html } from "effect/ui/html"
+import { axis, defineExhibit, type WebTags } from "../core/define.ts"
 import { allContrastChecks } from "../core/contrast.ts"
-import { defineExhibit, variantValue } from "../core/exhibit.ts"
 
 const neutralRoles = [
   ["ground", "Ground"],
@@ -36,7 +35,7 @@ const checks = allContrastChecks()
 const asSignal = (k: Link | State): Signal =>
   k === "link1" || k === "link2" || k === "link3" ? { link: k } : { state: k }
 
-const renderNeutrals = <M>(h: Html.H<M>, theme: Theme) =>
+const renderNeutrals = (h: WebTags, theme: Theme) =>
   box(stack(h.div.attr("data-theme", theme.name), { gap: 4 }), {
     pad: 5,
     surface: "ground",
@@ -63,28 +62,17 @@ export const tokensColourExhibit = defineExhibit({
   id: "tokens-colour",
   title: "Colour and contrast",
   group: "Tokens",
-  kind: "token",
   summary: "Near-colourless slate ground and ink actions keep hue rare so every signal carries shape and contrast.",
-  variants: [
-    {
-      key: "palette",
-      label: "Neutral view",
-      defaultValue: "both",
-      options: [
-        { value: "both", label: "Light and dark" },
-        { value: "active", label: "Active theme" }
-      ]
-    }
-  ],
-  states: [
-    { id: "overview", label: "Overview", description: "Neutrals, seven signals, and contrast summary." },
-    { id: "contrast", label: "Contrast audit", description: `All ${checks.length} WCAG token contrast pairs expanded.` }
-  ],
-  surfaces: ["web-desktop", "web-phone"],
+  variants: [axis("palette", "Neutral view", { both: "Light and dark", active: "Active theme" })],
+  states: {
+    overview: ["Overview", "Neutrals, seven signals, and contrast summary."],
+    contrast: ["Contrast audit", `All ${checks.length} WCAG token contrast pairs expanded.`]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   renderWeb: (h, ctx) => {
     const passing = checks.filter((c) => c.pass).length
-    const paletteMode = variantValue(ctx.variants, "palette", "both")
+    const paletteMode = ctx.variants["palette"] ?? "both"
     return Stack(h, { gap: 6 }).children(
       paletteMode === "both"
         ? grid(h.div, { gap: 4, min: 320 }).children(renderNeutrals(h, themes.light), renderNeutrals(h, themes.dark))
@@ -111,10 +99,10 @@ export const tokensColourExhibit = defineExhibit({
       Disclosure(
         h,
         {
-          key: `contrast:${ctx.instance}`,
+          key: ctx.key("contrast"),
           label: `Contrast audit: ${passing} of ${checks.length} pairs pass`,
           open: ctx.state === "contrast",
-          onToggle: (open) => ctx.onSync({ state: open ? "contrast" : "overview" })
+          onToggle: (open) => ctx.to(open ? "contrast" : "overview")
         },
         h.ul.class("g-contrast-grid").children(
           checks.map((item) =>

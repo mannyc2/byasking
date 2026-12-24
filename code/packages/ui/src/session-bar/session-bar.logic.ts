@@ -1,12 +1,21 @@
 import type { NavLinkOptions, PressableOptions } from "@tutor/design-system/options"
-import type { CitationOptions } from "../citation/citation.logic.ts"
+import type { PageLink } from "../page/page.logic.ts"
 import type { SteerMenuOptions } from "../steer-menu/steer-menu.logic.ts"
+import type { StepDotsOptions } from "../step-dots/step-dots.logic.ts"
+import type { TeacherMenuOptions } from "../teacher-menu/teacher-menu.logic.ts"
 
-/** The session's top line: what it's about, where that's from, and the ways to steer it or leave. */
+/** The session's one line of controls: the way out, what it's about, how far along it is, who teaches, and the rest. */
 export interface SessionBarOptions<M> {
-  /** "Meno's paradox". */
+  /** What's on the stage: "Meno's paradox". */
   readonly title: string
-  readonly source?: CitationOptions<M> | undefined
+  /** The course it's part of, which goes under the title with its cover beside it. */
+  readonly course?: string | undefined
+  /** The way out, back to the course. The session goes on without the page. iOS leaves it to its navigation bar. */
+  readonly exit?: PageLink | undefined
+  /** The beats so far, as a strip. */
+  readonly steps?: StepDotsOptions<M> | undefined
+  /** Who teaches, where there's a choice. */
+  readonly teacher?: TeacherMenuOptions<M> | undefined
   /** Left out where the tutor can't be steered, as in a final check. */
   readonly steer?: SteerMenuOptions<M> | undefined
   readonly onEnd?: M | undefined
@@ -16,12 +25,23 @@ export interface SessionBarOptions<M> {
   readonly panel?: { readonly open: boolean; readonly onToggle: (open: boolean) => M } | undefined
 }
 
+export const exitLink = ({ href, label }: PageLink): NavLinkOptions => ({
+  label,
+  href,
+  icon: "close",
+  iconOnly: true,
+  emphasis: "bare",
+  size: "small"
+})
+
 export const panelButton = <M>({
   onToggle,
   open
 }: NonNullable<SessionBarOptions<M>["panel"]>): PressableOptions<M> => ({
   label: "Panel",
-  emphasis: "bare",
+  icon: "panel",
+  iconOnly: true,
+  emphasis: open ? "soft" : "bare",
   size: "small",
   pressed: open,
   onPress: onToggle(!open)
@@ -29,9 +49,12 @@ export const panelButton = <M>({
 
 export const endButton = <M>(onPress: M): PressableOptions<M> => ({
   label: "End session",
-  emphasis: "bare",
+  emphasis: "plain",
   size: "small",
   onPress
 })
 
-export const fullscreenLink = (href: string): NavLinkOptions => ({ label: "Open fullscreen", href })
+export const fullscreenLink = (href: string): NavLinkOptions => ({
+  label: "Open fullscreen",
+  href
+})

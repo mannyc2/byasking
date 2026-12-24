@@ -7,10 +7,12 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
+    "dev": "bun --watch --no-clear-screen --preload ./src/dev/preload.js ./src/dev/main.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@effect/platform-node": "4.2.1",
     "@effect/sql-sqlite-node": "4.2.1",
     "@tutor/agent": "workspace:*",
     "@tutor/api": "workspace:*",

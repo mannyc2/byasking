@@ -119,7 +119,7 @@ export const nudgeEmail = (o: NudgeEmailOptions): NudgeEmailContent => {
     summary: nudgeSummary(o),
     reviews,
     more: rest > 0 ? `And ${rest} more.` : undefined,
-    action: "Start review",
+    action: "See what's due",
     openUrl: safeUrl(o.openUrl),
     footer: "You get this on days when reviews are due, and on no other days.",
     unsubscribe: "Stop these emails",

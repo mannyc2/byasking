@@ -21,12 +21,19 @@ import {
 } from "../src/exportBundle.ts"
 import { noByoKey, SpendGovernance } from "../src/governance.ts"
 import { at, governed, NOON, subscribe, subscription } from "./support/world.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const caller = principal(["tutor:read", "tutor:write", "tutor:manage"])
 const { learnerId } = caller
 const PASTED = "sk-ant-api03-0123456789abcdefghij"
 
-const preferences = { timeZone: "Europe/Paris", nudgesEnabled: true, nudgeTime: "08:30", appearance: defaultAppearance }
+const preferences = {
+  name: null,
+  timeZone: "Europe/Paris",
+  nudgesEnabled: true,
+  nudgeTime: "08:30",
+  appearance: defaultAppearance
+}
 const Settings = Layer.succeed(SettingsStore, {
   get: Effect.succeed(preferences),
   update: () => Effect.succeed(preferences)
@@ -114,89 +121,83 @@ const taught = Effect.gen(function* () {
 
 const decodeSections = Schema.decodeUnknownEffect(Schema.toCodecJson(ExportSections))
 
+const test = testOver(Layer.merge(Export, Learner))
+
 describe("ExportBundler", () => {
-  it.effect("holds every section the learner has data in", () =>
-    Effect.gen(function* () {
-      const { bundle } = yield* (yield* taught).exportNow
-      expect(bundle.schemaVersion).toBe(EXPORT_SCHEMA_VERSION)
-      expect(bundle.exportedAt).toBe(DateTime.formatIso(at(NOON)))
-      const sections = yield* decodeSections(bundle.sections)
-      expect(sections.learnerId).toBe(learnerId)
-      expect(sections.events.map(({ event }) => event._tag)).toEqual(
-        expect.arrayContaining(["Enrolled", "SessionStarted", "CheckRecorded", "DiagramShown"])
-      )
-      expect(sections.courses.map(({ courseId }) => courseId)).toEqual([course])
-      expect(sections.skillStates.map(({ skillId }) => skillId).sort()).toEqual([proofs, tables])
-      expect(sections.preferences).toEqual(preferences)
-      expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND"])
-      expect(sections.stage.answers).toHaveLength(1)
-      expect(sections.diagrams.map(({ body }) => body.title)).toEqual(["AND"])
-      expect(sections.billing.plan).toMatchObject({ plan: "pro", status: "active" })
-      expect(sections.billing.thisMonth.sources[0]).toMatchObject({ source: "chat", calls: 1, microCents: 20_000 })
-      expect(sections.billing.ageAttestation?.decision).toMatchObject({ _tag: "Allowed", countryCode: "FR" })
-    }).pipe(Effect.provide(Layer.merge(Export, Learner)))
-  )
+  test("holds every section the learner has data in", function* () {
+    const { bundle } = yield* (yield* taught).exportNow
+    expect(bundle.schemaVersion).toBe(EXPORT_SCHEMA_VERSION)
+    expect(bundle.exportedAt).toBe(DateTime.formatIso(at(NOON)))
+    const sections = yield* decodeSections(bundle.sections)
+    expect(sections.learnerId).toBe(learnerId)
+    expect(sections.events.map(({ event }) => event._tag)).toEqual(
+      expect.arrayContaining(["Enrolled", "SessionStarted", "CheckRecorded", "DiagramShown"])
+    )
+    expect(sections.courses.map(({ courseId }) => courseId)).toEqual([course])
+    expect(sections.skillStates.map(({ skillId }) => skillId).sort()).toEqual([proofs, tables])
+    expect(sections.preferences).toEqual(preferences)
+    expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND"])
+    expect(sections.stage.answers).toHaveLength(1)
+    expect(sections.diagrams.map(({ body }) => body.title)).toEqual(["AND"])
+    expect(sections.billing.plan).toMatchObject({ plan: "pro", status: "active" })
+    expect(sections.billing.thisMonth.sources[0]).toMatchObject({ source: "chat", calls: 1, microCents: 20_000 })
+    expect(sections.billing.ageAttestation?.decision).toMatchObject({ _tag: "Allowed", countryCode: "FR" })
+  })
 
-  it.effect("holds no secret, not even a key the learner pasted into an answer", () =>
-    Effect.gen(function* () {
-      const { bundle, text } = yield* (yield* taught).exportNow
-      expect(text).toContain("[key removed]")
-      expect(text).not.toContain(PASTED)
-      expect(text).not.toMatch(/sk-ant-|sk_(?:live|test)_|whsec_|cus_|sub_1|learner_secrets|ciphertext/u)
-      expect(Object.keys(bundle.sections as object).sort()).toEqual([
-        "billing",
-        "courses",
-        "diagrams",
-        "events",
-        "learnerId",
-        "preferences",
-        "skillStates",
-        "stage"
-      ])
-      expect(bundle.notIncluded.join(" ")).toContain("they are secrets")
-    }).pipe(Effect.provide(Layer.merge(Export, Learner)))
-  )
+  test("holds no secret, not even a key the learner pasted into an answer", function* () {
+    const { bundle, text } = yield* (yield* taught).exportNow
+    expect(text).toContain("[key removed]")
+    expect(text).not.toContain(PASTED)
+    expect(text).not.toMatch(/sk-ant-|sk_(?:live|test)_|whsec_|cus_|sub_1|learner_secrets|ciphertext/u)
+    expect(Object.keys(bundle.sections as object).sort()).toEqual([
+      "billing",
+      "courses",
+      "diagrams",
+      "events",
+      "learnerId",
+      "preferences",
+      "skillStates",
+      "stage"
+    ])
+    expect(bundle.notIncluded.join(" ")).toContain("they are secrets")
+  })
 
-  it.effect("is the same archive for the same data, and has another digest once anything in it changes", () =>
-    Effect.gen(function* () {
-      const { exportNow } = yield* taught
-      const first = yield* exportNow
-      expect((yield* exportNow).text).toBe(first.text)
-      yield* TestClock.adjust("1 hour")
-      const later = yield* exportNow
-      expect(later.bundle.exportedAt).not.toBe(first.bundle.exportedAt)
-      expect(later.bundle.sha256).toBe(first.bundle.sha256)
+  test("is the same archive for the same data, and has another digest once anything in it changes", function* () {
+    const { exportNow } = yield* taught
+    const first = yield* exportNow
+    expect((yield* exportNow).text).toBe(first.text)
+    yield* TestClock.adjust("1 hour")
+    const later = yield* exportNow
+    expect(later.bundle.exportedAt).not.toBe(first.bundle.exportedAt)
+    expect(later.bundle.sha256).toBe(first.bundle.sha256)
 
-      const { createHash } = yield* Effect.promise(() => import("node:crypto"))
-      expect(first.bundle.sha256).toBe(createHash("sha256").update(canonicalJson(first.bundle.sections)).digest("hex"))
-      expect(yield* verifyExport(first.text)).toBe(true)
-      expect(yield* verifyExport(first.text.replace("So it is false", "So it is true"))).toBe(false)
-      expect(yield* verifyExport("{}")).toBe(false)
-    }).pipe(Effect.provide(Layer.merge(Export, Learner)))
-  )
+    const { createHash } = yield* Effect.promise(() => import("node:crypto"))
+    expect(first.bundle.sha256).toBe(createHash("sha256").update(canonicalJson(first.bundle.sections)).digest("hex"))
+    expect(yield* verifyExport(first.text)).toBe(true)
+    expect(yield* verifyExport(first.text.replace("So it is false", "So it is true"))).toBe(false)
+    expect(yield* verifyExport("{}")).toBe(false)
+  })
 
-  it.effect("reads every page of a long history", () =>
-    Effect.gen(function* () {
-      const { exportNow } = yield* taught
-      const [whole] = (yield* decodeSections((yield* exportNow).bundle.sections)).events
-      const many = Array.from({ length: 1203 }, (_, index) => ({ ...whole!, seq: index + 1 }))
-      const store = yield* LearnerStore
-      const paged = LearnerStore.of({
-        ...store,
-        exportMyData: ({ afterSeq = 0, limit = 100 }) => {
-          const rest = many.filter(({ seq }) => seq > afterSeq)
-          const events = rest.slice(0, limit)
-          return Effect.succeed({ events, nextAfterSeq: rest.length > limit ? (events.at(-1)?.seq ?? null) : null })
-        }
-      })
-      const stage = yield* Layer.build(Layer.merge(StageStore.inMemory([]), Settings))
-      const { bundle } = yield* ExportBundler.use((bundler) => bundler.export(learnerId, noByoKey)).pipe(
-        Effect.provideService(LearnerStore, paged),
-        Effect.provide(stage)
-      )
-      expect((yield* decodeSections(bundle.sections)).events).toHaveLength(1203)
-    }).pipe(Effect.provide(Layer.merge(Export, Learner)))
-  )
+  test("reads every page of a long history", function* () {
+    const { exportNow } = yield* taught
+    const [whole] = (yield* decodeSections((yield* exportNow).bundle.sections)).events
+    const many = Array.from({ length: 1203 }, (_, index) => ({ ...whole!, seq: index + 1 }))
+    const store = yield* LearnerStore
+    const paged = LearnerStore.of({
+      ...store,
+      exportMyData: ({ afterSeq = 0, limit = 100 }) => {
+        const rest = many.filter(({ seq }) => seq > afterSeq)
+        const events = rest.slice(0, limit)
+        return Effect.succeed({ events, nextAfterSeq: rest.length > limit ? (events.at(-1)?.seq ?? null) : null })
+      }
+    })
+    const stage = yield* Layer.build(Layer.merge(StageStore.inMemory([]), Settings))
+    const { bundle } = yield* ExportBundler.use((bundler) => bundler.export(learnerId, noByoKey)).pipe(
+      Effect.provideService(LearnerStore, paged),
+      Effect.provide(stage)
+    )
+    expect((yield* decodeSections(bundle.sections)).events).toHaveLength(1203)
+  })
 })
 
 describe("canonicalJson", () => {

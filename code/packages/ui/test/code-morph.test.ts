@@ -1,4 +1,3 @@
-import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
 import { type CodeMorphSpec, morphExamples } from "@tutor/media"
 import { Effect, Layer } from "effect"
@@ -16,11 +15,12 @@ import {
 } from "../src/media.logic.ts"
 import * as native from "../src/media.native.ts"
 import * as web from "../src/media.web.ts"
+import { Phone, button, itOn, named, touch } from "./support/hosts.ts"
 
 const { python, sql, typescript } = morphExamples
 /** Decision 14: two values never share a line with a mark between them. */
 const SEPARATOR = /\S\s+(·|•|\||\/|—|–|-)\s+\S/
-const TestLive = Layer.mergeAll(TestHost.layer(), TestDevice.layer("ios"), TestMediaQueries.layer)
+const itLive = itOn(Layer.mergeAll(Phone, TestMediaQueries.layer))
 
 const at = (spec: CodeMorphSpec, ...steps: ReadonlyArray<number>): CodeMorphModel =>
   steps.reduce((model, step) => steppedTo(model, spec, step), openAt(spec, 0))
@@ -168,124 +168,103 @@ describe("morphRows", () => {
   })
 })
 
-const named = (name: string) => HtmlLocator.role("button", { name })
 const line = (change: string) => Locator.className("u-morph-line").pipe(Locator.and(Locator.attr("data-morph", change)))
 
 describe("CodeMorph on the web", () => {
   const draw = (spec: CodeMorphSpec, props: { readonly at?: number; readonly hideCaption?: boolean } = {}) =>
     HtmlPlay.make(web.CodeMorphComponent, { spec, ...props })
 
-  it.effect("draws each change with how far it came, and plays the same one again", () =>
-    Effect.gen(function* () {
-      const play = yield* draw(typescript)
-      const stage = Locator.className("u-code-morph")
-      yield* play.expect(line("stay")).toHaveCount(6)
-      expect(play.root.get(stage).attrs?.["data-turn"]).toBeUndefined()
-      yield* play.click(named("Next step"))
-      yield* play.expect(line("edit")).toHaveCount(4)
-      expect(play.root.get(stage).attrs?.["data-turn"]).toBe("odd")
-      yield* play.expect(Locator.className("u-morph-exit")).toHaveCount(2)
-      yield* play.click(named("Step 3 of 4: A typed error"))
-      yield* play.expect(line("enter")).toHaveCount(5)
-      expect(play.root.get(stage).attrs?.["data-turn"]).toBe("even")
-      const moved = play.root
-        .all(line("stay"))
-        .map((each) => /--morph-delta-y: ?(-?\d+)/.exec(String(each.attrs?.["style"]))?.[1])
-      // Four lines came in above it, and one with a note above the last two.
-      expect(moved).toEqual(["-4", "-4", "-6", "-6"])
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("draws each change with how far it came, and plays the same one again", function* () {
+    const play = yield* draw(typescript)
+    const stage = Locator.className("u-code-morph")
+    yield* play.expect(line("stay")).toHaveCount(6)
+    expect(play.root.get(stage).attrs?.["data-turn"]).toBeUndefined()
+    yield* play.click(button("Next step"))
+    yield* play.expect(line("edit")).toHaveCount(4)
+    expect(play.root.get(stage).attrs?.["data-turn"]).toBe("odd")
+    yield* play.expect(Locator.className("u-morph-exit")).toHaveCount(2)
+    yield* play.click(button("Step 3 of 4: A typed error"))
+    yield* play.expect(line("enter")).toHaveCount(5)
+    expect(play.root.get(stage).attrs?.["data-turn"]).toBe("even")
+    const moved = play.root
+      .all(line("stay"))
+      .map((each) => /--morph-delta-y: ?(-?\d+)/.exec(String(each.attrs?.["style"]))?.[1])
+    // Four lines came in above it, and one with a note above the last two.
+    expect(moved).toEqual(["-4", "-4", "-6", "-6"])
+  })
 
-  it.effect("fills a blank in place, and answers in words with no strike", () =>
-    Effect.gen(function* () {
-      const play = yield* draw(python, { at: 2 })
-      const blank = HtmlLocator.label("the next pair")
-      yield* play.expect(named("Check")).toHaveAttributes({ "aria-disabled": "true" })
-      yield* play.type(blank, "a, b")
-      yield* play.click(named("Check"))
-      yield* play.expect(Locator.className("u-morph-result")).toHaveText(/^Not quite\./)
-      yield* play.expect(Locator.attr("data-state", "conflict")).toBeAbsent()
-      yield* play.type(blank, "b, a+b")
-      yield* play.expect(Locator.className("u-morph-result")).toBeAbsent()
-      yield* play.keydown(blank, "Enter")
-      yield* play.expect(blank).toHaveAttributes({ "data-state": "agree" })
-      yield* play.expect(Locator.className("u-morph-result")).toHaveText("That's right.")
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("fills a blank in place, and answers in words with no strike", function* () {
+    const play = yield* draw(python, { at: 2 })
+    const blank = HtmlLocator.label("the next pair")
+    yield* play.expect(button("Check")).toHaveAttributes({ "aria-disabled": "true" })
+    yield* play.type(blank, "a, b")
+    yield* play.click(button("Check"))
+    yield* play.expect(Locator.className("u-morph-result")).toHaveText(/^Not quite\./)
+    yield* play.expect(Locator.attr("data-state", "conflict")).toBeAbsent()
+    yield* play.type(blank, "b, a+b")
+    yield* play.expect(Locator.className("u-morph-result")).toBeAbsent()
+    yield* play.keydown(blank, "Enter")
+    yield* play.expect(blank).toHaveAttributes({ "data-state": "agree" })
+    yield* play.expect(Locator.className("u-morph-result")).toHaveText("That's right.")
+  })
 
-  it.effect("picks a line, and takes the pick up and down with the arrows", () =>
-    Effect.gen(function* () {
-      const play = yield* draw(sql, { at: 1 })
-      const picked = Locator.className("u-morph-pick").pipe(Locator.and(Locator.attr("aria-pressed", "true")))
-      yield* play.click(named("Line 4: FROM reviews"))
-      yield* play.keydown(picked, "ArrowDown")
-      yield* play.expect(picked).toHaveAttributes({ "aria-label": "Line 5: WHERE reviewed_at >= '2026-12-01'" })
-      expect(play.root.all(Locator.attr("tabindex", "0"))).toHaveLength(1)
-      yield* play.expect(picked).toBeFocused()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("picks a line, and takes the pick up and down with the arrows", function* () {
+    const play = yield* draw(sql, { at: 1 })
+    const picked = Locator.className("u-morph-pick").pipe(Locator.and(Locator.attr("aria-pressed", "true")))
+    yield* play.click(button("Line 4: FROM reviews"))
+    yield* play.keydown(picked, "ArrowDown")
+    yield* play.expect(picked).toHaveAttributes({ "aria-label": "Line 5: WHERE reviewed_at >= '2026-12-01'" })
+    expect(play.root.all(Locator.attr("tabindex", "0"))).toHaveLength(1)
+    yield* play.expect(picked).toBeFocused()
+  })
 
-  it.effect("hides the marks and the caption when asked, and the steps when there's one", () =>
-    Effect.gen(function* () {
-      const play = yield* draw(sql, { hideCaption: true })
-      const { steps } = sql
-      expect(play.root.text()).not.toContain(steps[0]?.caption)
-      yield* play.click(named("Next step"))
-      yield* play.expect(Locator.className("u-morph-mark")).toExist()
-      yield* play.click(named("Show changes"))
-      yield* play.expect(Locator.className("u-morph-mark")).toBeAbsent()
-      const one = yield* draw({ ...sql, steps: steps.slice(0, 1) })
-      yield* one.expect(named("Next step")).toBeAbsent()
-      yield* one.expect(named("Show changes")).toBeAbsent()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("hides the marks and the caption when asked, and the steps when there's one", function* () {
+    const play = yield* draw(sql, { hideCaption: true })
+    const { steps } = sql
+    expect(play.root.text()).not.toContain(steps[0]?.caption)
+    yield* play.click(button("Next step"))
+    yield* play.expect(Locator.className("u-morph-mark")).toExist()
+    yield* play.click(button("Show changes"))
+    yield* play.expect(Locator.className("u-morph-mark")).toBeAbsent()
+    const one = yield* draw({ ...sql, steps: steps.slice(0, 1) })
+    yield* one.expect(button("Next step")).toBeAbsent()
+    yield* one.expect(button("Show changes")).toBeAbsent()
+  })
 
-  it.effect("cuts when the device asks for less motion", () =>
-    Effect.gen(function* () {
-      const play = yield* draw(typescript)
-      yield* TestMediaQueries.set("(prefers-reduced-motion: reduce)", true)
-      yield* TestHost.settle
-      yield* play.click(named("Next step"))
-      yield* play.expect(Locator.className("u-morph-exit")).toBeAbsent()
-      expect(play.root.get(Locator.className("u-code-morph")).attrs?.["data-turn"]).toBeUndefined()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("cuts when the device asks for less motion", function* () {
+    const play = yield* draw(typescript)
+    yield* TestMediaQueries.set("(prefers-reduced-motion: reduce)", true)
+    yield* TestHost.settle
+    yield* play.click(button("Next step"))
+    yield* play.expect(Locator.className("u-morph-exit")).toBeAbsent()
+    expect(play.root.get(Locator.className("u-code-morph")).attrs?.["data-turn"]).toBeUndefined()
+  })
 
-  it.effect("joins no two values with a mark, at any step of any lesson", () =>
-    Effect.gen(function* () {
-      for (const spec of Object.values(morphExamples)) {
-        const play = yield* draw(spec)
-        for (let step = 1; step < spec.steps.length; step++) {
-          yield* play.click(named("Next step"))
-          for (const text of play.root.all(Locator.tag("p")).map(Locator.textOf)) expect(text).not.toMatch(SEPARATOR)
-        }
-        yield* play.expect(named("Next step")).toHaveAttributes({ "aria-disabled": "true" })
+  itLive("joins no two values with a mark, at any step of any lesson", function* () {
+    for (const spec of Object.values(morphExamples)) {
+      const play = yield* draw(spec)
+      for (let step = 1; step < spec.steps.length; step++) {
+        yield* play.click(button("Next step"))
+        for (const text of play.root.all(Locator.tag("p")).map(Locator.textOf)) expect(text).not.toMatch(SEPARATOR)
       }
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+      yield* play.expect(button("Next step")).toHaveAttributes({ "aria-disabled": "true" })
+    }
+  })
 })
 
-const called = (name: string) =>
-  Locator.make(`view named ${JSON.stringify(name)}`, (root) =>
-    Locator.elements(root).filter((node) => node.props?.["accessibilityLabel"] === name)
-  )
-const press = { x: 0, y: 0 }
-
 describe("CodeMorph on iOS", () => {
-  it.effect("steps, picks a line and fills a blank, over the same logic", () =>
-    Effect.gen(function* () {
-      const play = yield* Play.make(native.CodeMorphComponent, { spec: python, at: 1 })
-      yield* play.fire(called("Next step"), "press", press)
-      expect(play.root.model()?.stepIndex).toBe(2)
-      expect(play.root.text()).toContain("Step 3 of 4")
-      yield* play.fire(called("Line 5, changed: return a"), "press", press)
-      expect(play.root.model()?.selectedLineId).toBe("base-value")
-      const field = Locator.tag("input")
-      yield* play.fire(field, "input", { value: "b, a+b" })
-      yield* play.fire(called("Check"), "press", press)
-      expect(play.root.text()).toContain("That's right.")
-      // The answer is in the line, as it's typed.
-      yield* play.expect(called("Line 4, added: a, b = b, a+b")).toExist()
-    }).pipe(Effect.scoped, Effect.provide(TestLive))
-  )
+  itLive("steps, picks a line and fills a blank, over the same logic", function* () {
+    const play = yield* Play.make(native.CodeMorphComponent, { spec: python, at: 1 })
+    yield* play.fire(named("Next step"), "press", touch)
+    expect(play.root.model()?.stepIndex).toBe(2)
+    expect(play.root.text()).toContain("Step 3 of 4")
+    yield* play.fire(named("Line 5, changed: return a"), "press", touch)
+    expect(play.root.model()?.selectedLineId).toBe("base-value")
+    const field = Locator.tag("input")
+    yield* play.fire(field, "input", { value: "b, a+b" })
+    yield* play.fire(named("Check"), "press", touch)
+    expect(play.root.text()).toContain("That's right.")
+    // The answer is in the line, as it's typed.
+    yield* play.expect(named("Line 4, added: a, b = b, a+b")).toExist()
+  })
 })

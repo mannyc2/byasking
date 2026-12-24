@@ -1,10 +1,10 @@
-/** What frames every signed-in screen: the nav, the page, and a line on whether it's up to date. */
+/** What frames every signed-in screen: the places to go, the learner's courses, the page, and who is signed in. */
 import type { NavOptions, NavOrientation } from "../nav/nav.logic.ts"
 import type { PageLink } from "../page/page.logic.ts"
 
 /**
- * `web` puts the nav down the side, `phone` puts it in a tab bar at the foot, and `session` hides it all so the
- * stage fills the screen.
+ * `web` puts the nav and the courses down the side, `phone` puts the nav in a tab bar at the foot, and `session` hides
+ * it all so the stage fills the screen.
  */
 export type ShellLayout = "web" | "phone" | "session"
 
@@ -20,7 +20,12 @@ export interface AppShellOptions<M> {
   readonly state: ShellState
   /** The places to go. Which way it runs follows the layout. */
   readonly nav: Omit<NavOptions<M>, "orientation">
+  /** The learner's courses, one press away. Only a wide window has room for them; a phone has the Courses screen. */
+  readonly courses?: Omit<NavOptions<M>, "orientation"> | undefined
 }
+
+/** The app's name, beside its mark. */
+export const BRAND = "Socratic tutor"
 
 /** The id of the page's main part, which the skip link goes to. */
 export const MAIN_ID = "main"

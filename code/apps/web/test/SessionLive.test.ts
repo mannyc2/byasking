@@ -4,10 +4,10 @@ import { TestClock } from "effect/testing"
 import { Query } from "effect/ui"
 import { CourseView } from "@tutor/core/views"
 import { CourseId } from "@tutor/domain"
-import { ApiFailed } from "../src/services/apiClient.ts"
-import { emptyStage } from "../src/session/SessionFeed.ts"
-import { follow } from "../src/session/SessionLive.ts"
+import { ApiFailed } from "@tutor/core/client"
+import { emptyStage } from "./support/stage.ts"
 import { logic } from "./support/api.ts"
+import { follow } from "@tutor/client/stage"
 
 const courseId = CourseId.make("logic")
 const course = Schema.decodeSync(Schema.toCodecJson(CourseView))(logic)

@@ -1,47 +1,36 @@
 import type { Native } from "@effect/ui-native"
-import {
-  ChoiceGroup,
-  Command,
-  Facts,
-  Icon,
-  Pressable,
-  Row,
-  Stack,
-  Text,
-  TextField,
-  Time
-} from "@tutor/design-system/native"
-import { textStyle } from "@tutor/design-system/native/theme"
-import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.native.ts"
-import { revokeButton, revokedWords } from "../connected-agents/connected-agents.logic.ts"
+import { Announce, ChoiceGroup, Command, Pressable, Stack, TextField } from "@tutor/design-system/native"
+import { Badge } from "../badge/badge.native.ts"
+import { ConfirmDialog } from "../confirm-dialog/confirm-dialog.view.ts"
+import { revokeButton, revokedWords, usedMeta } from "../connected-agents/connected-agents.logic.ts"
 import { DataList } from "../data-list/data-list.native.ts"
+import { Meta } from "../meta/meta.native.ts"
 import { Section } from "../page/page.native.ts"
+import { Panel } from "../panel/panel.native.ts"
+
+import { Tile } from "../tile/tile.native.ts"
 import {
-  onceWords,
+  makeTokenHead,
+  onceHead,
   revokeToken,
   shownOnce,
+  tokenMeta,
   type TokenRow,
-  tokenScopeWords,
   tokensForm,
   type TokensOptions,
   tokensStatus
 } from "./tokens.logic.ts"
-import { Status } from "../sign-in-form/status.native.ts"
+import { nativeKit } from "../kit/kit.native.ts"
 
 const Make = <M>(h: Native.Tags<M>, o: TokensOptions<M>) => {
   const once = shownOnce(o)
-  if (once !== undefined) {
-    return Stack(h, { gap: 3 }).children(
-      Command(h, once.command),
-      Row(h, { gap: 2 }).children(
-        Icon(h, { name: "notice", role: "small" }),
-        Text(h, { tone: "quiet" }).children(onceWords)
-      ),
-      Pressable(h, once.done)
-    )
-  }
+  const lead = Tile(h, { icon: "key", tone: once === undefined ? "tint" : "solid" })
+  if (once !== undefined) return Panel(h, onceHead, Command(h, once.command), { lead, foot: Pressable(h, once.done) })
   const { create, name, scope } = tokensForm(o)
-  return Stack(h, { gap: 4 }).children(TextField(h, name), ChoiceGroup(h, scope), Pressable(h, create))
+  return Panel(h, makeTokenHead, Stack(h, { gap: 5 }).children(TextField(h, name), ChoiceGroup(h, scope)), {
+    lead,
+    foot: Pressable(h, create)
+  })
 }
 
 const tokenRow = <M>(h: Native.Tags<M>, o: TokensOptions<M>, token: TokenRow) => {
@@ -49,21 +38,14 @@ const tokenRow = <M>(h: Native.Tags<M>, o: TokensOptions<M>, token: TokenRow) =>
   return {
     key: token.key,
     title: token.name,
-    ends: [
-      Facts(h, { layout: "rows" }, [
-        { label: "Ends in", value: Text(h).style(textStyle.code).children(token.lastFour) },
-        { label: "Can", value: tokenScopeWords[token.scope] },
-        { label: "Made", value: Time(h, { at: token.created, now: o.now, form: "date" }) },
-        { label: "Last used", value: token.lastUsed === null ? "Never" : Time(h, { at: token.lastUsed, now: o.now }) }
-      ]),
-      revoke === undefined ? Text(h, { role: "small", tone: "muted" }).children(revokedWords) : Pressable(h, revoke)
-    ]
+    meta: Meta(h, [...tokenMeta(token, o.now), usedMeta(token.lastUsed, o.now)]),
+    ends: [revoke === undefined ? Badge(h, { label: revokedWords }) : Pressable(h, revoke)]
   }
 }
 
 export const Tokens = <M>(h: Native.Tags<M>, o: TokensOptions<M>) =>
-  Stack(h, { gap: 8 }).children(
-    Section(h, { title: "Make a token" }, Make(h, o)),
+  Stack(h, { gap: 6 }).children(
+    Make(h, o),
     o.tokens.length > 0 &&
       Section(
         h,
@@ -74,6 +56,6 @@ export const Tokens = <M>(h: Native.Tags<M>, o: TokensOptions<M>) =>
           o.tokens.map((token) => tokenRow(h, o, token))
         )
       ),
-    ConfirmDialog(h, revokeToken(o)),
-    Status(h, `${o.key}:status`, { text: tokensStatus(o) })
+    ConfirmDialog(nativeKit(h), revokeToken(o)),
+    Announce(h, { key: `${o.key}:status`, text: tokensStatus(o) })
   )

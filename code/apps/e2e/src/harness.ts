@@ -6,14 +6,13 @@ import { learnerOf } from "@tutor/api/auth/d1Session"
 import { hourlySweep, runIngests } from "./background.ts"
 import { globalDatabase, isPerson, type Person, USERS } from "./directory.ts"
 import { type ModelBlock, type ModelCall, type ModelUsage, outsideWorld } from "./fakes.ts"
-import { learnerObjects, type SchedulerKind } from "./learners.ts"
-import { type Outside, type StackParts, stackServices } from "./stackLayer.ts"
+import { nothingYet } from "@tutor/api/testing/bindings"
+import { learnerObjects, type SchedulerKind } from "@tutor/api/testing/learnerObjects"
+import { ORIGIN, type Outside, type StackParts, stackServices } from "./stackLayer.ts"
 
 export { type Person, USERS } from "./directory.ts"
 export { STRIPE_PAGE } from "./fakes.ts"
-export { type Outside, PLATFORM_KEY, STRIPE_WEBHOOK_SECRET } from "./stackLayer.ts"
-
-export const ORIGIN = "https://tutor-dev.tutor.test"
+export { ORIGIN, type Outside, PLATFORM_KEY, STRIPE_WEBHOOK_SECRET } from "./stackLayer.ts"
 
 /** Where the stack's clock starts: a Monday morning, UTC. */
 export const START = Date.UTC(2026, 11, 21, 9)
@@ -36,18 +35,15 @@ const assemble = (options: StackOptions) =>
     yield* TestClock.setTime(START).pipe(Effect.provideContext(clock))
     const world = outsideWorld(options.model ?? (() => [{ type: "text", text: "Hello." }]), options.usage)
     const outside: Outside = {
-      links: [],
-      failures: [],
+      ...nothingYet(),
       lines: [],
       model: world.calls,
-      stripe: world.stripe,
-      ingests: [],
-      uploads: new Map()
+      stripe: world.stripe
     }
     const parts = {
       clock,
       global: globalDatabase(),
-      objects: learnerObjects(clock, options.scheduler ?? "ladder"),
+      objects: learnerObjects({ clock, scheduler: options.scheduler ?? "ladder" }),
       world,
       outside,
       signedIn: new Map<string, number>(),
@@ -119,7 +115,7 @@ const driving = ({
     signIn: (who: Person) =>
       now().then((at) => {
         signedIn.set(USERS[who].id, at)
-        global.recordSignIn(who, at)
+        global.recordSignIn(USERS[who], at)
       }),
     /** The learner a person is, made on their first sign-in, as the directory has it. */
     learnerFor: (who: Person) => run(learnerOf(USERS[who])),

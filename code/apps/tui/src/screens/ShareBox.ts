@@ -4,6 +4,7 @@
  */
 import { OpenTui, OpenTuiCommand } from "@effect/ui-opentui"
 import { Visibility } from "@tutor/core/capabilities/catalogue"
+import { ApiFailed } from "@tutor/core/client"
 import { CourseId } from "@tutor/domain"
 import { ShareCourseState } from "@tutor/ui/corpus/logic"
 import { ShareCourse } from "@tutor/ui/corpus/tui"
@@ -13,6 +14,7 @@ import { Command, Component, UiSchema } from "effect/ui"
 import { ListSources } from "../queries.ts"
 import { GetSite } from "../settings.ts"
 import { GetShared, PublishCourse } from "../share.ts"
+import { cannotManage } from "@tutor/client/api"
 
 const Message = UiSchema.TaggedEnum({
   Picked: { visibility: Visibility },
@@ -21,7 +23,7 @@ const Message = UiSchema.TaggedEnum({
   PressedConfirm: {},
   PressedClose: {},
   Published: { visibility: Visibility },
-  Failed: { status: Schema.Int },
+  Failed: { error: ApiFailed },
   PressedCopy: {},
   Copied: {},
   CopyFaded: {}
@@ -36,8 +38,12 @@ const Fade = Command.make("FadeShareCopied", { mode: "switch" }, () =>
 
 const NOT_RIGHTS = "A public course needs your word that you may share the texts you uploaded."
 
-const whyNot = (status: number) =>
-  status === 403 ? "Only the course's owner can share it." : "It didn't save. Try again."
+const whyNot = (error: ApiFailed) =>
+  cannotManage(error)
+    ? "This terminal's sign-in can't share a course. Share it on the website."
+    : error.status === 403
+      ? "Only the course's owner can share it."
+      : "It didn't save. Try again."
 
 const stateOf = (
   {
@@ -83,7 +89,7 @@ const publish = (courseId: CourseId, visibility: Visibility, rightsConfirmed: bo
   PublishCourse.make({ courseId, visibility, rightsConfirmed }).pipe(
     Command.match({
       onSuccess: (course) => Message.Published({ visibility: course.visibility }),
-      onFailure: ({ status }) => Message.Failed({ status })
+      onFailure: (error) => Message.Failed({ error })
     })
   )
 
@@ -114,8 +120,10 @@ export const ShareBox = ShareBoxDefinition.make({
       )
     },
     Published: ($, { visibility }) => $.evolve({ going: null, published: visibility, rejected: false }),
-    Failed: ($, { status }) =>
-      status === 422 ? $.evolve({ going: "asking", rejected: true }) : $.evolve({ going: null, error: whyNot(status) }),
+    Failed: ($, { error }) =>
+      error.reason === "RightsNotConfirmed"
+        ? $.evolve({ going: "asking", rejected: true })
+        : $.evolve({ going: null, error: whyNot(error) }),
     PressedCopy: ($) =>
       Option.match(AsyncResult.value($.queries.site), {
         onNone: () => $.model,

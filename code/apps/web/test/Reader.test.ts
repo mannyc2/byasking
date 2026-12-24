@@ -4,16 +4,25 @@ import { TestClock } from "effect/testing"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { vi } from "vitest"
-import { refused } from "./support/api.ts"
 import { button, heading, morning, open, openApp } from "./support/app.ts"
 import { separatorsIn } from "./support/records.ts"
 
 const meno = {
-  source: { title: "Meno", edition: "Oxford, 1903", translator: "Benjamin Jowett", licence: "Public domain" },
+  source: {
+    sourceId: "meno",
+    title: "Meno",
+    edition: "Oxford, 1903",
+    translator: "Benjamin Jowett",
+    licence: "Public domain",
+    referenceScheme: "stephanus",
+    includesOriginal: false,
+    status: "ready",
+    createdAt: "2026-12-01T09:00:00.000Z"
+  },
   units: [
-    { ref: "82a", text: "And can you tell me whether virtue is acquired by teaching or by practice?" },
-    { ref: "82b", text: "Come hither, boy. He is Greek, and speaks Greek, does he not?" },
-    { ref: "82c", text: "Tell me, boy, do you know that a figure like this is a square?" }
+    { ref: "82a", text: "And can you tell me whether virtue is acquired by teaching or by practice?", original: null },
+    { ref: "82b", text: "Come hither, boy. He is Greek, and speaks Greek, does he not?", original: null },
+    { ref: "82c", text: "Tell me, boy, do you know that a figure like this is a square?", original: null }
   ]
 }
 
@@ -77,6 +86,12 @@ describe("Reader", () => {
       yield* TestClock.setTime(morning)
       const play = yield* openApp
       yield* play.expect(heading("Couldn't find this source")).toExist()
-    }).pipe(Effect.provide(open("/reader/logic/meno", { answers: { [PATH]: () => refused(404) } }).layer))
+    }).pipe(
+      Effect.provide(
+        open("/reader/logic/meno", {
+          answers: { [PATH]: () => Response.json({ _tag: "UnknownSource", sourceId: "meno" }, { status: 404 }) }
+        }).layer
+      )
+    )
   )
 })

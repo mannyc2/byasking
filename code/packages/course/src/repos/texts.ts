@@ -47,15 +47,22 @@ export const textRepo = (courseDb: CourseDb["Service"], digest: Digest.Digest["S
     return (yield* sourcesFor(seen)).map(({ source }) => source)
   })
 
-  const getPassage = Effect.fn("CourseStore.getPassage")(function* ({
-    from,
-    sourceId,
-    to,
-    ...seen
-  }: Input<"getPassage">) {
+  const findSource = Effect.fnUntraced(function* ({ sourceId, ...seen }: Input<"readSource">) {
     const found = (yield* sourcesFor(seen)).find(({ source }) => source.sourceId === sourceId)
-    if (found === undefined) return yield* new UnknownSource({ sourceId })
-    const { source, textKey } = found
+    return found ?? (yield* new UnknownSource({ sourceId }))
+  })
+
+  const readSource = Effect.fn("CourseStore.readSource")(function* (input: Input<"readSource">) {
+    const { source, textKey } = yield* findSource(input)
+    // A source still coming in, or one that failed, has nothing that can be relied on.
+    if (source.status !== "ready") return { source, units: [] }
+    const rows = yield* db.select().from(chunks).where(ofText(textKey)).orderBy(inReadingOrder)
+    return { source, units: unitsOf(rows) }
+  })
+
+  const getPassage = Effect.fn("CourseStore.getPassage")(function* ({ from, to, ...asked }: Input<"getPassage">) {
+    const { sourceId } = asked
+    const { source, textKey } = yield* findSource(asked)
     const first = db
       .select({ id: min(chunks.chunkId) })
       .from(chunks)
@@ -111,7 +118,7 @@ export const textRepo = (courseDb: CourseDb["Service"], digest: Digest.Digest["S
     return rows.map(beatView)
   })
 
-  return { listSources, getPassage, saveBeat, findBeats }
+  return { listSources, readSource, getPassage, saveBeat, findBeats }
 }
 
 /** More than anyone looks through for one to show again. */

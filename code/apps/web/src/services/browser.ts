@@ -4,15 +4,25 @@ import { Command, Component } from "effect/ui"
 /** Where the components' own styles switch to a phone's layout. */
 export const PHONE_WIDTH = "(max-width: 640px)"
 
-/** Whether the window is a phone's width now, and each time that changes. Nothing where there's no window. */
-export const narrowWindow: Stream.Stream<boolean> = Stream.suspend(() => {
-  if (typeof globalThis.matchMedia !== "function") return Stream.empty
-  const query = globalThis.matchMedia(PHONE_WIDTH)
-  return Stream.concat(
-    Stream.succeed(query.matches),
-    Stream.map(Stream.fromEventListener<MediaQueryListEvent>(query, "change"), (event) => event.matches)
-  )
-})
+/** A window with room for the nav down the side, and not for a second column of links beside it. */
+const TIGHT_WIDTH = "(max-width: 1023px)"
+
+/** Whether the window fits `width` now, and each time that changes. Nothing where there's no window. */
+const windowFits = (width: string): Stream.Stream<boolean> =>
+  Stream.suspend(() => {
+    if (typeof globalThis.matchMedia !== "function") return Stream.empty
+    const query = globalThis.matchMedia(width)
+    return Stream.concat(
+      Stream.succeed(query.matches),
+      Stream.map(Stream.fromEventListener<MediaQueryListEvent>(query, "change"), (event) => event.matches)
+    )
+  })
+
+/** Whether the window is a phone's width. */
+export const narrowWindow = windowFits(PHONE_WIDTH)
+
+/** Whether a page has to put its own nav above it: a phone, or a tablet held upright. */
+export const tightWindow = windowFits(TIGHT_WIDTH)
 
 /** Whether the browser says it's online, now and on each change. Nothing where there's no window. */
 export const online: Stream.Stream<boolean> = Stream.suspend(() => {

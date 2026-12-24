@@ -2,24 +2,16 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Digest } from "effect/crypto"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
+import { euclidAsHeadingText, euclidLabel, splitEuclid } from "@tutor/core/corpus/euclid"
+import { markdownAsHeadingText, splitMarkdown } from "@tutor/core/corpus/markdown"
 import { CorpusIngest } from "../src/ingest/pipeline.ts"
 import { importManifest, MAX_PARAGRAPH } from "../src/ingest/manifest.ts"
-import {
-  decodeEntities,
-  detectFormat,
-  euclidAsHeadingText,
-  euclidLabel,
-  htmlToText,
-  markdownAsHeadingText,
-  previewSplit,
-  splitEuclid,
-  splitMarkdown,
-  toStoredText
-} from "../src/ingest/splitters.ts"
+import { decodeEntities, detectFormat, htmlToText, previewSplit, toStoredText } from "../src/ingest/splitters.ts"
 import { splitSource } from "../src/splitters.ts"
 import { EUCLID_BOOK_I } from "../src/seeds/texts/euclidText.ts"
 import { PROGRAMS_AND_PROCESSES } from "../src/seeds/texts/programsText.ts"
 import { ada, catalogue, courseId, newCourse } from "./support.ts"
+import { testOver } from "../../domain/test/effectTest.ts"
 
 const BOOK_I_START = `BOOK I.
 DEFINITIONS.
@@ -32,6 +24,8 @@ Proposition 1.
 On a given finite straight line to construct an equilateral triangle.
 With centre A and distance AB let the circle BCD be described; [Post. 3] again, with centre B.
 [Prop. I.47] In right-angled triangles the square on the side subtending the right angle is equal to the squares.`
+
+const test = testOver(Digest.layerWebCrypto)
 
 describe("Euclid's numbering", () => {
   it("reads definitions, postulates, common notions and propositions in any of their usual forms", () => {
@@ -129,60 +123,56 @@ describe("HTML", () => {
 describe("book manifests", () => {
   const chapter = (title: string, text: string) => ({ title, text })
 
-  it.effect("imports a JSON book, one section a chapter, leaving out repeats and empty parts", () =>
-    Effect.gen(function* () {
-      const book = yield* importManifest({
-        title: "Essays",
-        licence: "CC0",
-        chapters: [
-          chapter("One", "First paragraph.\n\n# A heading inside\n\nSecond paragraph."),
-          chapter("Again", "First  paragraph.\n\n# A heading inside\n\nSecond paragraph."),
-          chapter("Cover", "   "),
-          { title: "Two", html: "<p>Third.</p><p>Fourth.</p>" }
-        ]
-      })
-      expect(book.chapters.map(({ section, title }) => `${section} ${title}`)).toEqual(["1 One", "2 Two"])
-      expect(book.duplicates).toEqual([{ id: "chapter-2", sameAs: "chapter-1" }])
-      expect(book.empty).toEqual(["chapter-3"])
-      expect(splitSource("heading", book.text).map(({ ref }) => ref)).toEqual([
-        "sec-1.1",
-        "sec-1.2",
-        "sec-1.3",
-        "sec-2.1",
-        "sec-2.2"
-      ])
-      expect(book.chapters[0]?.sha256).toMatch(/^[0-9a-f]{64}$/)
-    }).pipe(Effect.provide(Digest.layerWebCrypto))
-  )
+  test("imports a JSON book, one section a chapter, leaving out repeats and empty parts", function* () {
+    const book = yield* importManifest({
+      title: "Essays",
+      licence: "CC0",
+      chapters: [
+        chapter("One", "First paragraph.\n\n# A heading inside\n\nSecond paragraph."),
+        chapter("Again", "First  paragraph.\n\n# A heading inside\n\nSecond paragraph."),
+        chapter("Cover", "   "),
+        { title: "Two", html: "<p>Third.</p><p>Fourth.</p>" }
+      ]
+    })
+    expect(book.chapters.map(({ section, title }) => `${section} ${title}`)).toEqual(["1 One", "2 Two"])
+    expect(book.duplicates).toEqual([{ id: "chapter-2", sameAs: "chapter-1" }])
+    expect(book.empty).toEqual(["chapter-3"])
+    expect(splitSource("heading", book.text).map(({ ref }) => ref)).toEqual([
+      "sec-1.1",
+      "sec-1.2",
+      "sec-1.3",
+      "sec-2.1",
+      "sec-2.2"
+    ])
+    expect(book.chapters[0]?.sha256).toMatch(/^[0-9a-f]{64}$/)
+  })
 
-  it.effect("imports an EPUB's spine in order, and refuses a paragraph too long to cite", () =>
-    Effect.gen(function* () {
-      const epub = {
-        metadata: { title: "Book", rights: "Public domain" },
-        manifest: [
-          { id: "c2", href: "c2.xhtml", mediaType: "application/xhtml+xml", content: "<p>Later.</p>" },
-          {
-            id: "c1",
-            href: "c1.xhtml",
-            mediaType: "application/xhtml+xml",
-            title: "Start",
-            content: "<p>Earlier.</p>"
-          },
-          { id: "css", href: "a.css", mediaType: "text/css", content: "p{}" }
-        ],
-        spine: ["c1", "c2", "css"]
-      }
-      const book = yield* importManifest(epub)
-      expect(book.chapters.map(({ title }) => title)).toEqual(["Start", "Part 2"])
-      expect(book.licence).toBe("Public domain")
-      const long = yield* Effect.flip(
-        importManifest({ title: "x", licence: "y", chapters: [chapter("Huge", "word ".repeat(MAX_PARAGRAPH))] })
-      )
-      expect(long.problems.join(" ")).toMatch(/Huge/)
-      const bad = yield* Effect.flip(importManifest({ nothing: true }))
-      expect(bad._tag).toBe("ManifestRejected")
-    }).pipe(Effect.provide(Digest.layerWebCrypto))
-  )
+  test("imports an EPUB's spine in order, and refuses a paragraph too long to cite", function* () {
+    const epub = {
+      metadata: { title: "Book", rights: "Public domain" },
+      manifest: [
+        { id: "c2", href: "c2.xhtml", mediaType: "application/xhtml+xml", content: "<p>Later.</p>" },
+        {
+          id: "c1",
+          href: "c1.xhtml",
+          mediaType: "application/xhtml+xml",
+          title: "Start",
+          content: "<p>Earlier.</p>"
+        },
+        { id: "css", href: "a.css", mediaType: "text/css", content: "p{}" }
+      ],
+      spine: ["c1", "c2", "css"]
+    }
+    const book = yield* importManifest(epub)
+    expect(book.chapters.map(({ title }) => title)).toEqual(["Start", "Part 2"])
+    expect(book.licence).toBe("Public domain")
+    const long = yield* Effect.flip(
+      importManifest({ title: "x", licence: "y", chapters: [chapter("Huge", "word ".repeat(MAX_PARAGRAPH))] })
+    )
+    expect(long.problems.join(" ")).toMatch(/Huge/)
+    const bad = yield* Effect.flip(importManifest({ nothing: true }))
+    expect(bad._tag).toBe("ManifestRejected")
+  })
 })
 
 describe("CorpusIngest", () => {

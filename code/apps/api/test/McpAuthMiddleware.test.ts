@@ -3,11 +3,13 @@ import { Effect, Layer, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { TokenEdgeVerifier } from "@tutor/auth"
 import { LearnerId } from "@tutor/domain"
-import { isCrossSite, neededScope } from "../src/auth/middleware.ts"
+import { neededScope } from "../src/auth/middleware.ts"
+import { isCrossSite } from "../src/auth/request.ts"
 import { TokenVerifierLive } from "../src/auth/tokenKeys.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
-import { bookmarkAt } from "./support/fakeD1.ts"
-import { ConfigTest, CryptoTest, makeTestApp, ORIGIN } from "./support/harness.ts"
+import { bookmarkAt } from "../src/testing/sqlite.ts"
+import { CryptoLive } from "../src/testing/bindings.ts"
+import { appForTest, ConfigTest, makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const base64Name = (name: string) => `=?base64?${Buffer.from(name).toString("base64")}?=`
 
@@ -64,7 +66,7 @@ describe("personal tokens", () => {
 
 describe("scopes and limits", () => {
   it("asks a read-only connection to step up before a write, and hides write tools from it", async () => {
-    const app = makeTestApp()
+    const app = appForTest()
     const agent = agentOf(app)
     const oauth = await agent.connect("bob", "tutor:read")
     const list = await agent.rpc(oauth.access_token, "tools/list")
@@ -77,11 +79,10 @@ describe("scopes and limits", () => {
       expect(challenge).toContain(`error="insufficient_scope"`)
       expect(challenge).toContain(`scope="tutor:read tutor:write"`)
     }
-    await app.dispose()
   })
 
   it("answers 429 over the edge limit, counted per learner and token", async () => {
-    const app = makeTestApp({ allow: () => false })
+    const app = appForTest({ allow: () => false })
     const agent = agentOf(app)
     const { learnerId, token, tokenId } = await agent.personalToken("ada")
     const res = await agent.rpc(token, "tools/call", { name: "list_courses", arguments: {} })
@@ -100,11 +101,10 @@ describe("scopes and limits", () => {
     )
     expect(disguised.status).toBe(400)
     expect(app.seen.limited).toHaveLength(1)
-    await app.dispose()
   })
 
   it("refuses a scope apps can't have without asking them to step up to it", async () => {
-    const app = makeTestApp()
+    const app = appForTest()
     const agent = agentOf(app)
     const { access_token } = await agent.connect("ada", "tutor:read tutor:write")
     const res = await agent.rpc(access_token, "tools/call", {
@@ -114,7 +114,6 @@ describe("scopes and limits", () => {
     expect(res.status).toBe(403)
     expect(res.headers.get("www-authenticate")).toBeNull()
     expect(res.json.error).toBe("not_for_apps")
-    await app.dispose()
   })
 })
 
@@ -128,7 +127,7 @@ describe("token key rotation", () => {
   const on = <A>(config: ReturnType<typeof keyed>, use: (verifier: TokenEdgeVerifier["Service"]) => Effect.Effect<A>) =>
     Effect.runPromise(
       Effect.flatMap(TokenEdgeVerifier, use).pipe(
-        Effect.provide(TokenVerifierLive.pipe(Layer.provide(Layer.merge(config, CryptoTest))))
+        Effect.provide(TokenVerifierLive.pipe(Layer.provide(Layer.merge(config, CryptoLive))))
       )
     )
   const learner = { learnerId: LearnerId.make("lrn_ada"), jurisdiction: "g" as const }

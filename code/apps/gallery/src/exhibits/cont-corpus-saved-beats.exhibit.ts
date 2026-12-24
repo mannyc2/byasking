@@ -4,7 +4,7 @@ import { Node, Row, SceneBody } from "@tutor/design-system/web"
 import type { SavedBeat, SavedBeatsOptions } from "@tutor/ui/corpus/logic"
 import * as IosCorpus from "@tutor/ui/corpus/native"
 import { SavedBeats } from "@tutor/ui/corpus/web"
-import { defineExhibit, type RenderContext, variantValue } from "../core/exhibit.ts"
+import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { inTime, now } from "./samples.ts"
 
 type Scene = ReadonlyArray<NodeOptions<never>>
@@ -16,9 +16,9 @@ const paradox: Scene = [
 const counting: Scene = [{ label: "Four feet" }, { label: "Eight feet", signal: { state: "attention" } }]
 const recollection: Scene = [{ label: "Only asked questions" }, { label: "Finds the answer" }]
 
-const beats = <M, Content>(ctx: RenderContext<M>, draw: (scene: Scene) => Content): SavedBeatsOptions<M, Content> => {
-  const stay = ctx.onSync({ state: "saved" })
-  const beat = (key: string, title: string, skill: string, days: number, scene: Scene): SavedBeat<M, Content> => ({
+const beats = <Content>(ctx: Ctx, draw: (scene: Scene) => Content): SavedBeatsOptions<Sync, Content> => {
+  const stay = ctx.to("saved")
+  const beat = (key: string, title: string, skill: string, days: number, scene: Scene): SavedBeat<Sync, Content> => ({
     key,
     title,
     skill,
@@ -26,16 +26,16 @@ const beats = <M, Content>(ctx: RenderContext<M>, draw: (scene: Scene) => Conten
     pinned: ctx.state === "pinned" && key === "counting",
     preview: draw(scene),
     href: `#beat-${key}`,
-    onPin: ctx.onSync({ state: ctx.state === "pinned" ? "saved" : "pinned" }),
+    onPin: ctx.to(ctx.state === "pinned" ? "saved" : "pinned"),
     menu: {
       open: ctx.state === "menu" && key === "paradox",
-      onToggle: (open) => ctx.onSync({ state: open ? "menu" : "saved" }),
+      onToggle: (open) => ctx.to(open ? "menu" : "saved"),
       onPick: () => stay
     }
   })
   return {
-    key: `beats:${ctx.instance}`,
-    layout: variantValue(ctx.variants, "layout", "grid") === "list" ? "list" : "grid",
+    key: ctx.key("beats"),
+    layout: ctx.option("layout", ["grid", "list"]),
     now,
     loading: ctx.state === "loading",
     beats:
@@ -53,28 +53,17 @@ export const savedBeatsExhibit = defineExhibit({
   id: "saved-beats",
   title: "SavedBeats",
   group: "Components",
-  kind: "component",
   summary: "Beats the learner kept from the stage, each with its scene drawn small.",
   code: ["SavedBeats(h, { key, layout, now, loading, beats })"],
-  variants: [
-    {
-      key: "layout",
-      label: "Layout",
-      defaultValue: "grid",
-      options: [
-        { value: "grid", label: "Grid" },
-        { value: "list", label: "List" }
-      ]
-    }
-  ],
-  states: [
-    { id: "saved", label: "Saved", description: "The newest first." },
-    { id: "pinned", label: "One pinned", description: "Pinned ones come before the rest." },
-    { id: "menu", label: "Menu open", description: "Edit changes the title, and Remove can be undone." },
-    { id: "loading", label: "Loading", description: "Holds the space of three beats." },
-    { id: "empty", label: "None yet", description: "Says where they come from." }
-  ],
-  surfaces: ["web-desktop", "web-phone", "ios"],
+  variants: [axis("layout", "Layout", { grid: "Grid", list: "List" })],
+  states: {
+    saved: ["Saved", "The newest first."],
+    pinned: ["One pinned", "Pinned ones come before the rest."],
+    menu: ["Menu open", "Edit changes the title, and Remove can be undone."],
+    loading: ["Loading", "Holds the space of three beats."],
+    empty: ["None yet", "Says where they come from."]
+  },
+  mcp: false,
   defaultViewport: "desktop",
   coversPage: true,
   renderWeb: (h, ctx) =>
