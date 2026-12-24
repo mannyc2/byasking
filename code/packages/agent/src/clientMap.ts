@@ -1,5 +1,5 @@
 import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic"
-import { Config, Context, Effect, Equal, Hash, Layer, LayerMap, Option, Redacted } from "effect"
+import { Config, Context, Effect, Equal, Hash, Layer, LayerMap, Option, Redacted, Stream } from "effect"
 import { Digest } from "effect/crypto"
 
 /** What the hosted agent runs on. The model is a setting: the cheapest current Claude model that tutors well. */
@@ -93,6 +93,15 @@ export class ClientMap extends LayerMap.Service<ClientMap>()("@tutor/agent/clien
     ),
   idleTimeToLive: "10 minutes"
 }) {}
+
+/**
+ * Marks the end of what the next call sends again. Reading it back costs a tenth of sending it, and writing it a
+ * quarter more, so only calls that come in a row are marked. It lasts five minutes from its last use.
+ */
+export const CACHE_MARK = { type: "ephemeral" } as const
+
+/** Caches a talk up to its newest message, which moves along with each round. */
+export const cachingTalk = Stream.provideService(AnthropicLanguageModel.Config, { cache_control: CACHE_MARK })
 
 /** Our own key, for learners whose paid plan covers the hosted agent. None when the stage has no key. */
 export class PlatformKey extends Context.Service<PlatformKey, Option.Option<Redacted.Redacted<string>>>()(

@@ -6,6 +6,7 @@ import { Option } from "effect"
 import { Prompt } from "effect/ai"
 import { SKILL_MD } from "@tutor/core/skill"
 import type { CourseId, SessionHandle } from "@tutor/domain"
+import { CACHE_MARK } from "./clientMap.ts"
 
 const skill = SKILL_MD.replace(/^---[\s\S]*?---\n+/u, "")
 
@@ -49,16 +50,22 @@ export interface TurnContext {
   readonly sessionId: Option.Option<SessionHandle>
 }
 
-/** The system prompt for one turn. */
-export const systemPrompt = (context: TurnContext): string =>
-  [
-    skill.trimEnd(),
-    HOSTED,
-    `## Now\n\nThe learner is on course \`${context.courseId}\`. ${Option.match(context.sessionId, {
+/** What every turn is told, whoever is learning. The tools come before it in a request, so its mark caches both. */
+const ALWAYS = Prompt.systemMessage({
+  content: `${skill.trimEnd()}\n\n${HOSTED}`,
+  options: { anthropic: { cacheControl: CACHE_MARK } }
+})
+
+/** The system prompt for one turn, with what differs between turns last. */
+export const systemPrompt = (context: TurnContext): ReadonlyArray<Prompt.SystemMessage> => [
+  ALWAYS,
+  Prompt.systemMessage({
+    content: `## Now\n\nThe learner is on course \`${context.courseId}\`. ${Option.match(context.sessionId, {
       onNone: () => "No session is open: call `start_session` before the first question.",
       onSome: (id) => `Session \`${id}\` is open.`
     })}`
-  ].join("\n\n")
+  })
+]
 
 /**
  * The thread cut to at most `max` messages, from a message of the learner's, so no reply or tool result is left

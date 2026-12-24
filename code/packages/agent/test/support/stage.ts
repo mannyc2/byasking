@@ -16,7 +16,7 @@ import { Site } from "../../../core/test/world.ts"
 import { catalogue } from "../../../course/test/support.ts"
 import { ClientMap, PlatformKey } from "../../src/clientMap.ts"
 import { HostedStores } from "../../src/hostedStores.ts"
-import { ByoKeys, ModelAccess } from "../../src/modelAccess.ts"
+import { ByoKeys, ModelAccess, type ModelGrant } from "../../src/modelAccess.ts"
 import { ChatThreadStore } from "../../src/threadStore.ts"
 import { TutorAgent } from "../../src/tutorAgent.ts"
 import { fakeHttp } from "../../../domain/test/fakeHttp.ts"
@@ -69,7 +69,7 @@ export const spentBy = SpendGovernance.use((governance) => governance.usage(call
 const OURS = Redacted.make("sk-ant-platform-0123456789abcdef")
 
 /** `ModelAccess` as it is, but for the model it grants: ours is a script. */
-const governedWith = (model: Effect.Success<ReturnType<typeof scripted>>["layer"]) =>
+const governedWith = (model: ModelGrant["model"]) =>
   Layer.effect(
     ModelAccess,
     Effect.map(ModelAccess, (access) =>
@@ -87,7 +87,16 @@ const governedWith = (model: Effect.Success<ReturnType<typeof scripted>>["layer"
 export const staged = (
   sessionId: SessionHandle,
   script: Script,
-  { byoKey = Option.none<Redacted.Redacted<string>>(), money = billing(1_000_000_000) } = {}
+  {
+    byoKey = Option.none<Redacted.Redacted<string>>(),
+    money = billing(1_000_000_000),
+    provider
+  }: {
+    readonly byoKey?: Option.Option<Redacted.Redacted<string>>
+    readonly money?: ReturnType<typeof billing>
+    /** A real provider's model, in place of the script. */
+    readonly provider?: ModelGrant["model"]
+  } = {}
 ) =>
   Effect.gen(function* () {
     const model = yield* scripted(script)
@@ -105,7 +114,7 @@ export const staged = (
     const layer = TutorAgent.layer.pipe(
       Layer.provideMerge(
         Layer.mergeAll(
-          governedWith(model.layer).pipe(Layer.provideMerge(money)),
+          governedWith(provider ?? model.layer).pipe(Layer.provideMerge(money)),
           Layer.succeed(ByoKeys, { keyOf: () => Effect.succeed(byoKey) }),
           ChatThreadStore.memory,
           stores,

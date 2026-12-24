@@ -9,7 +9,7 @@ import { Chat, Prompt } from "effect/ai"
 import type { CurrentPrincipal } from "@tutor/core"
 import type { CourseId, DiagramId, LearnerId, SessionHandle } from "@tutor/domain"
 import { BeatWriter } from "./beatWriter.ts"
-import { AgentSettings } from "./clientMap.ts"
+import { AgentSettings, cachingTalk } from "./clientMap.ts"
 import type { BudgetExhausted, NotEntitled } from "./errors.ts"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { ByoKeys, ModelAccess } from "./modelAccess.ts"
@@ -83,7 +83,7 @@ const make = Effect.gen(function* () {
     const key: ThreadKey = { learnerId: request.learnerId, courseId: request.courseId }
     const chat = yield* open(key)
     yield* Ref.update(chat.history, (thread) =>
-      Prompt.setSystem(trimThread(thread, MAX_THREAD_MESSAGES), systemPrompt(request))
+      Prompt.fromMessages([...systemPrompt(request), ...trimThread(thread, MAX_THREAD_MESSAGES).content])
     )
     const said = yield* Ref.make("")
     const totals = yield* Ref.make<Totals>({ reason: "unknown", rounds: 0, input: 0, output: 0, drew: false })
@@ -114,6 +114,7 @@ const make = Effect.gen(function* () {
     })
 
     const reply = bench.rounds(chat, { prompt: request.message, maxSteps: settings.maxSteps }).pipe(
+      cachingTalk,
       Stream.mapEffect((part): Effect.Effect<Events, NotEntitled | BudgetExhausted, CurrentPrincipal> => {
         switch (part.type) {
           case "text-delta":
