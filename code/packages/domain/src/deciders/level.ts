@@ -13,11 +13,6 @@ export interface ChangeLevel {
   /** The level the caller last saw. */
   readonly expectedLevel: Level
   readonly to: Level
-  /**
-   * yyyy-mm-dd in the learner's local time zone. Not read: a raise rests on the skill's evidence alone, so the time a
-   * request comes in can't earn one.
-   */
-  readonly today?: string | undefined
 }
 
 /** Moves a skill up one earned level, or down any amount. Asking for the level it already has changes nothing. */

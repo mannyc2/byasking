@@ -1,22 +1,16 @@
 import { Schema } from "effect"
 import {
   Agent,
-  CourseId,
-  EventId,
-  EventRecord,
   InvalidJobState,
   JobId,
   QuotaExceeded,
   RateLimited,
-  SkillId,
   TextRejected,
   TokenId,
   UnknownJob
 } from "@tutor/domain"
 import { JobProgress, JobStatus, JobView, Principal, Scope, TranscriptTurn } from "@tutor/core"
 import { LearnerPreferences, UpdateSettings } from "@tutor/core/capabilities/settings"
-import { CommandFailure, CommandOutcome, TutorCommand } from "./commands.ts"
-import { LearnerView } from "./repos/projection.ts"
 import { StoreMethods } from "./storeRpc.ts"
 import { BoardMethods } from "./boardRpc.ts"
 import { method } from "./wire.ts"
@@ -72,14 +66,7 @@ const AccountMethods = {
 
 /** Every method of the learner's object, by the name its one `call` takes. */
 export const LearnerMethods = {
-  execute: method(Schema.Struct({ principal: Principal, key: EventId, command: TutorCommand }), CommandOutcome, [
-    CommandFailure
-  ]),
-  view: method(Empty, LearnerView),
-  history: method(Schema.Struct({ courseId: CourseId, skillId: SkillId }), Schema.Array(EventRecord)),
   settings: method(Empty, SettingsWire),
-  setTimeZone: method(Schema.Struct({ timeZone: Schema.String }), Schema.Void, [TextRejected]),
-  setNudges: method(Schema.Struct({ enabled: Schema.Boolean }), Schema.Void),
   mintCredential: method(
     Schema.Struct({
       name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxCodePoints(120)),
@@ -93,14 +80,6 @@ export const LearnerMethods = {
   authenticate: method(Schema.Struct({ token: Schema.String }), Schema.OptionFromNullOr(CredentialWire)),
   listCredentials: method(Empty, Schema.Array(CredentialWire)),
   revokeCredential: method(Schema.Struct({ tokenId: TokenId }), Schema.Boolean),
-  startJob: method(
-    Schema.Struct({
-      kind: Schema.String,
-      ttlMs: Schema.NullOr(Schema.Int),
-      statusMessage: Schema.NullOr(Schema.String)
-    }),
-    JobView
-  ),
   getJob: method(Schema.Struct({ jobId: JobId }), JobView, [UnknownJob]),
   listJobs: method(Schema.Struct({ limit: Schema.Int }), Schema.Array(JobView)),
   updateJob: method(

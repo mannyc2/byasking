@@ -9,7 +9,6 @@ import {
   client,
   enroll,
   EQS,
-  execute,
   fakeSocket,
   key,
   LEARNER,
@@ -67,7 +66,7 @@ const body: DiagramBody = {
 
 /** A learner in algebra with a session open, a page following it, and the alarm cleared. */
 const tutoring = Effect.gen(function* () {
-  yield* execute(1, enroll())
+  yield* enroll(1)
   const session = yield* openSession(2)
   const page = fakeSocket({ learnerId: LEARNER, tokenId: principal.tokenId, courseId: ALGEBRA })
   const recorded = yield* Recorded
@@ -165,15 +164,17 @@ describe("edit_skill_map, over the learner's object", () => {
 
   test("renames, splits and reorders the learner's copy, keeping their standing", function* () {
     const { skillMaps: maps } = yield* ports
-    yield* execute(1, {
-      _tag: "Enroll",
-      courseId: ALGEBRA,
-      title: "Algebra",
-      skills: [
-        { id: VARS, name: "Variables", prerequisites: [] },
-        { id: EQS, name: "Equations", prerequisites: [VARS] }
-      ],
-      placements: [{ skillId: EQS, level: Level.make(2) }]
+    yield* client.createCourse({
+      principal,
+      input: {
+        eventId: key(1),
+        courseId: ALGEBRA,
+        title: "Algebra",
+        skills: [
+          { id: VARS, name: "Variables", prerequisites: [] },
+          { id: EQS, name: "Equations", prerequisites: [VARS], placement: Level.make(2) }
+        ]
+      }
     })
     const v1 = CourseVersion.make(1)
     const renamed = yield* maps.edit({
@@ -212,7 +213,7 @@ describe("edit_skill_map, over the learner's object", () => {
 
   test("answers a retry as before, and refuses an edit to a map that has moved on", function* () {
     const { skillMaps: maps } = yield* ports
-    yield* execute(1, enroll())
+    yield* enroll(1)
     const edit = {
       eventId: key(2),
       courseId: ALGEBRA,

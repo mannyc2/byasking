@@ -2,8 +2,7 @@ import { describe, expect } from "@effect/vitest"
 import { DateTime, Duration, Effect } from "effect"
 import { CourseId, TurnId } from "@tutor/domain"
 import type { TranscriptTurn } from "@tutor/core"
-import { LearnerLimits, type Limits } from "../src/index.ts"
-import { ALGEBRA, client, enroll, execute, key, openSession, principal, query, TestLearner } from "./support.ts"
+import { ALGEBRA, client, enroll, key, openSession, principal, query, TestLearner, withLimits } from "./support.ts"
 import { testOver } from "../../domain/test/effectTest.ts"
 
 const turn = (id: string, at: number, externalSessionId = "conv-1"): TranscriptTurn => ({
@@ -17,8 +16,6 @@ const turn = (id: string, at: number, externalSessionId = "conv-1"): TranscriptT
   occurredAt: DateTime.makeUnsafe(at)
 })
 
-const withLimits = (limits: Partial<Limits>) =>
-  Effect.provideService(LearnerLimits, { ...LearnerLimits.defaultValue(), ...limits })
 const stored = query<{ turns: number; bytes: number }>("SELECT turn_count turns, turn_bytes bytes FROM learner")
 
 const test = testOver(TestLearner)
@@ -94,8 +91,8 @@ describe("transcripts", () => {
 
   test("go with their course when it is deleted, along with its sessions and diagrams", function* () {
     const GEOMETRY = CourseId.make("geometry")
-    yield* execute(1, enroll())
-    yield* execute(2, enroll(GEOMETRY))
+    yield* enroll(1)
+    yield* enroll(2, GEOMETRY)
     const session = yield* openSession(3)
     yield* openSession(4, GEOMETRY)
     yield* client.appendTurns({

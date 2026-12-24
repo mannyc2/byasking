@@ -1,6 +1,5 @@
 export * from "./boardRpc.ts"
 export * from "./client.ts"
-export * from "./commands.ts"
 export * from "./db/client.ts"
 export * from "./db/schema.ts"
 export * from "./dispatch.ts"

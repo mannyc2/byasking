@@ -1,6 +1,5 @@
 import { Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
-import { LearnerCommands } from "./commands.ts"
 import { BeatsRepo, LearnerSql } from "./repos/beats.ts"
 import { DiagramsRepo } from "./repos/diagrams.ts"
 import { SkillMapsRepo } from "./repos/skillMaps.ts"
@@ -37,16 +36,15 @@ export const learnerRepositories = Layer.mergeAll(
  */
 export const learnerBoard = Layer.mergeAll(
   BeatsRepo.layer.pipe(Layer.provide(LearnerSql)),
-  DiagramsRepo.layer.pipe(Layer.provide(SessionRepo.layer)),
+  DiagramsRepo.layer,
   SkillMapsRepo.layer
 )
 
 /**
- * The repositories, the write boundary, the commands and the board, with Web Crypto. Needs the database
- * (`LearnerDb`), the analytics key, the review scheduler and the live hub: the Durable Object and the tests each bring
- * their own.
+ * The repositories, the write boundary and the board, with Web Crypto. Needs the database (`LearnerDb`), the analytics
+ * key, the review scheduler and the live hub: the Durable Object and the tests each bring their own.
  */
-export const learnerServices = Layer.mergeAll(LearnerCommands.layer, learnerBoard).pipe(
+export const learnerServices = learnerBoard.pipe(
   Layer.provideMerge(LearnerTx.layer),
   Layer.provideMerge(Reminders.layer),
   Layer.provideMerge(learnerRepositories),

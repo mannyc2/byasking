@@ -117,7 +117,7 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
           const { courseId } = request
           if (!HashMap.has(projection.courses, courseId)) return yield* new UnknownCourse({ courseId })
           const job = yield* jobs.start({ kind: request._tag, statusMessage: "Queued for import." })
-          return { respond: () => job }
+          return { change: LearnerChange.Append({ events: [] }), respond: () => job }
         })
       )
       .pipe(refusing)

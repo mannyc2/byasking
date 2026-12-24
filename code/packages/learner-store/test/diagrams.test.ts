@@ -11,7 +11,6 @@ import {
   ALGEBRA,
   enroll,
   EQS,
-  execute,
   fakeSocket,
   key,
   LEARNER,
@@ -44,7 +43,7 @@ const body = (title = "Solving for x"): DiagramBody => ({
 
 /** A learner enrolled in algebra with a session open on it. */
 const tutoring = Effect.gen(function* () {
-  yield* execute(1, enroll())
+  yield* enroll(1)
   return yield* openSession(2)
 })
 

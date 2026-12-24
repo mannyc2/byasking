@@ -10,10 +10,9 @@ import {
   PROJECTION_VERSION,
   QuotaExceeded,
   RateLimited,
-  type TutorEvent,
   WriteRefused
 } from "@tutor/domain"
-import { LearnerChange, type LearnerSnapshot, type Principal } from "@tutor/core"
+import type { LearnerChange, LearnerSnapshot, Principal } from "@tutor/core"
 import { ReviewScheduler } from "@tutor/scheduler"
 import { type DbError, dieOnDbError, LearnerDb } from "./db/client.ts"
 import { withEditedMaps } from "./editedMaps.ts"
@@ -27,7 +26,10 @@ import { ProjectionStore } from "./repos/projection.ts"
 import { RateGate } from "./repos/rateGate.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
 
-/** What a decision sees: the projection and log before the write, the time, and the learner's time zone. */
+/**
+ * What a decision sees: the projection and log before the write, the time, and the learner's time zone. Its sessions
+ * are the open ones, not every one the log hasn't ended: it never hears that one was left idle.
+ */
 export interface WriteContext {
   readonly projection: LearnerProjection
   readonly records: ReadonlyArray<EventRecord>
@@ -38,10 +40,9 @@ export interface WriteContext {
 }
 
 export interface Decision<A> {
-  readonly events?: ReadonlyArray<TutorEvent>
-  readonly change?: LearnerChange
+  readonly change: LearnerChange
   /** The write's answer, from the state after its change. */
-  readonly respond: (after: WriteContext, appended: ReadonlyArray<EventRecord>) => A
+  readonly respond: (after: WriteContext) => A
 }
 
 export interface WriteRequest<A, I> {
@@ -120,29 +121,27 @@ export class LearnerTx extends Context.Service<
       const rulesFor = (timeZone: string) => ({ schedule: scheduler.next, defaultTimeZone: timeZone })
       const actorOf = ({ agent, client, tokenId }: Principal) => ({ client, tokenId, agent })
 
-      const buildContext = (
+      const fold = (records: ReadonlyArray<EventRecord>, timeZone: string) =>
+        withEditedMaps(project(records, rulesFor(timeZone)), records)
+
+      const contextOf = Effect.fnUntraced(function* (
         principal: Principal,
         records: ReadonlyArray<EventRecord>,
+        folded: LearnerProjection,
         settings: { readonly timeZone: string; readonly nudgesEnabled: boolean },
         now: DateTime.Utc
-      ): WriteContext => {
-        const projection = withEditedMaps(project(records, rulesFor(settings.timeZone)), records)
+      ) {
+        const { nudgesEnabled, timeZone } = settings
+        const projection = { ...folded, sessions: yield* projections.openSessions }
         const seq = records.at(-1)?.seq ?? 0
-        const snapshot: LearnerSnapshot = {
-          projection,
-          records,
-          settings: { timeZone: settings.timeZone, nudgesEnabled: settings.nudgesEnabled },
-          actor: actorOf(principal),
-          now
-        }
-        return { projection, records, seq, now, timeZone: settings.timeZone, snapshot }
-      }
+        const snapshot = { projection, records, settings: { timeZone, nudgesEnabled }, actor: actorOf(principal), now }
+        return { projection, records, seq, now, timeZone, snapshot } satisfies WriteContext
+      })
 
       const rebuild = transaction(
         Effect.gen(function* () {
           const { timeZone } = yield* settingsRepo.getSettings
-          const records = yield* journal.readAll
-          yield* projections.replace(withEditedMaps(project(records, rulesFor(timeZone)), records))
+          yield* projections.replace(fold(yield* journal.readAll, timeZone))
           yield* settingsRepo.setProjectionVersion(PROJECTION_VERSION)
           yield* reminders.reschedule
         })
@@ -191,9 +190,14 @@ export class LearnerTx extends Context.Service<
             const settings = yield* settingsRepo.getSettings
             const beforeRecords = yield* journal.readAll
             const now = yield* DateTime.now
-            const before = buildContext(principal, beforeRecords, settings, now)
-            const decision = yield* decide(before)
-            const change = decision.change ?? LearnerChange.Append({ events: decision.events ?? [] })
+            const before = yield* contextOf(
+              principal,
+              beforeRecords,
+              fold(beforeRecords, settings.timeZone),
+              settings,
+              now
+            )
+            const { change, respond } = yield* decide(before)
 
             let appended: ReadonlyArray<EventRecord> = []
             let forgotCourse: Option.Option<CourseId> = Option.none()
@@ -224,12 +228,15 @@ export class LearnerTx extends Context.Service<
                 occurredAt: now,
                 events: change.events
               })
-              after =
-                appended.length === 0 ? before : buildContext(principal, [...beforeRecords, ...appended], settings, now)
-              yield* projections.persist(
-                after.projection,
-                appended.map((r) => r.event)
-              )
+              if (appended.length > 0) {
+                const records = [...beforeRecords, ...appended]
+                const folded = fold(records, settings.timeZone)
+                yield* projections.persist(
+                  folded,
+                  appended.map((r) => r.event)
+                )
+                after = yield* contextOf(principal, records, folded, settings, now)
+              }
               yield* outbox.enqueueFacts(settings.learnerId, appended)
               yield* settingsRepo.addCounts({ events: appended.length, enrolments: enrolled.length, skills: newSkills })
             } else {
@@ -238,7 +245,7 @@ export class LearnerTx extends Context.Service<
               const gone = yield* transcripts.forgetCourse(change.courseId)
               yield* projections.forgetCourse(change.courseId)
               const remaining = yield* journal.readAll
-              after = buildContext(principal, remaining, settings, now)
+              after = yield* contextOf(principal, remaining, fold(remaining, settings.timeZone), settings, now)
               yield* settingsRepo.setCounts({
                 events: remaining.length,
                 enrolments: HashMap.size(after.projection.courses),
@@ -248,7 +255,7 @@ export class LearnerTx extends Context.Service<
             }
             if (appended.length > 0 || Option.isSome(forgotCourse)) yield* reminders.reschedule
 
-            const output = decision.respond(after, appended)
+            const output = respond(after)
             const result = yield* Schema.encodeEffect(request.output)(output).pipe(Effect.orDie)
             yield* idempotency.save({ key, tool, argsHash, result })
             return { output, replayed: false, appended, forgotCourse, seq: after.seq }

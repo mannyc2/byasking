@@ -1,13 +1,10 @@
-import { Array as Arr, Context, DateTime, Effect, HashMap, Layer, Option, Schema } from "effect"
-import { and, asc, count, eq, gt, isNull, lte, max, min, not, sql } from "drizzle-orm"
+import { Array as Arr, Context, DateTime, Effect, HashMap, Layer, Option } from "effect"
+import { and, count, eq, gt, isNull, lte, max, min, not, sql } from "drizzle-orm"
 import {
-  CourseId,
+  type CourseId,
   type CourseState,
-  CourseVersion,
   findSkill,
   type LearnerProjection,
-  Level,
-  SkillId,
   SkillKey,
   type SkillState,
   type TutorEvent
@@ -25,31 +22,6 @@ const STAGE_TABLES_PRESENT = sql`SELECT name FROM sqlite_master WHERE type = 'ta
   STAGE_TABLES.map((name) => sql`${name}`),
   sql`, `
 )})`
-
-/** The read model pages and agents fetch: enrolled courses and their skills, straight from the projection tables. */
-export const SkillView = Schema.Struct({
-  skillId: SkillId,
-  name: Schema.String,
-  prerequisites: Schema.Array(SkillId),
-  level: Level,
-  dueAt: Schema.NullOr(Schema.DateTimeUtcFromMillis),
-  misconceptions: Schema.Array(Schema.String),
-  version: Schema.Int
-})
-export type SkillView = typeof SkillView.Type
-
-export const CourseView = Schema.Struct({
-  courseId: CourseId,
-  title: Schema.String,
-  version: CourseVersion,
-  skills: Schema.Array(SkillView)
-})
-export type CourseView = typeof CourseView.Type
-
-export const LearnerView = Schema.Struct({ courses: Schema.Array(CourseView) })
-export type LearnerView = typeof LearnerView.Type
-
-const decodeSkill = Schema.decodeUnknownSync(SkillView)
 
 const inLiveCourse = sql`${skillState.courseId} IN (SELECT course_id FROM enrolments WHERE deleted_at IS NULL)`
 
@@ -73,8 +45,10 @@ export class ProjectionStore extends Context.Service<
     readonly persist: (projection: LearnerProjection, events: ReadonlyArray<TutorEvent>) => Effect.Effect<void, DbError>
     /** Replaces everything saved with `projection`. */
     readonly replace: (projection: LearnerProjection) => Effect.Effect<void, DbError>
-    /** The projection, as last saved. Sessions left idle for hours are missing: they are closed here, not in the log. */
+    /** The projection, as last saved, with the sessions that are open. */
     readonly load: Effect.Effect<LearnerProjection, DbError>
+    /** The open sessions, as the projection holds them. One left idle for hours is closed here, and never in the log. */
+    readonly openSessions: Effect.Effect<LearnerProjection["sessions"], DbError>
     /** Removes everything kept under a deleted course: its enrolment, skills, sessions, diagrams and stage. */
     readonly forgetCourse: (courseId: CourseId) => Effect.Effect<void, DbError>
     /** The earliest review due after `after`, across the learner's courses. One overdue already never hides it. */
@@ -83,7 +57,6 @@ export class ProjectionStore extends Context.Service<
     readonly dueBy: (
       at: DateTime.Utc
     ) => Effect.Effect<{ readonly count: number; readonly latest: Option.Option<DateTime.Utc> }, DbError>
-    readonly view: Effect.Effect<LearnerView, DbError>
   }
 >()("@tutor/learner-store/repos/projection/ProjectionStore") {
   static readonly layer = Layer.effect(
@@ -152,6 +125,10 @@ export class ProjectionStore extends Context.Service<
         yield* saveSkills(HashMap.values(projection.skills))
       })
 
+      const openSessions = Effect.map(sessions.allOpen, (open) =>
+        HashMap.fromIterable(open.map((s) => [s.session, s] as const))
+      )
+
       const load = Effect.gen(function* () {
         const courses = yield* db.select().from(enrolments).where(isNull(enrolments.deletedAt))
         const skills = yield* db.select().from(skillState).where(inLiveCourse)
@@ -160,7 +137,7 @@ export class ProjectionStore extends Context.Service<
           skills: HashMap.fromIterable(
             skills.map(toSkill).map((s) => [new SkillKey({ courseId: s.courseId, skillId: s.skillId }), s] as const)
           ),
-          sessions: HashMap.fromIterable((yield* sessions.allOpen).map((s) => [s.session, s] as const))
+          sessions: yield* openSessions
         }
       }).pipe(Effect.withSpan("ProjectionStore.load"))
 
@@ -192,37 +169,7 @@ export class ProjectionStore extends Context.Service<
         return { count: rows[0]?.count ?? 0, latest: utcOption(rows[0]?.latest ?? null) }
       })
 
-      const view = Effect.gen(function* () {
-        const courses = yield* db
-          .select()
-          .from(enrolments)
-          .where(isNull(enrolments.deletedAt))
-          .orderBy(asc(enrolments.enrolledAt))
-        // Skills by id, so the view is the same on every read.
-        const skills = yield* db.select().from(skillState).orderBy(asc(skillState.courseId), asc(skillState.skillId))
-        return {
-          courses: courses.map((c) => ({
-            courseId: CourseId.make(c.courseId),
-            title: c.title,
-            version: CourseVersion.make(c.version),
-            skills: skills
-              .filter((s) => s.courseId === c.courseId)
-              .map((s) =>
-                decodeSkill({
-                  skillId: s.skillId,
-                  name: s.name,
-                  prerequisites: s.prerequisites,
-                  level: s.level,
-                  dueAt: s.dueAt,
-                  misconceptions: s.misconceptions,
-                  version: s.version
-                })
-              )
-          }))
-        }
-      }).pipe(Effect.withSpan("ProjectionStore.view"))
-
-      return ProjectionStore.of({ persist, replace, load, forgetCourse, nextDueAt, dueBy, view })
+      return ProjectionStore.of({ persist, replace, load, openSessions, forgetCourse, nextDueAt, dueBy })
     })
   )
 }

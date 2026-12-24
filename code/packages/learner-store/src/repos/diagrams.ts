@@ -2,14 +2,13 @@ import { Array as Arr, Context, DateTime, Effect, Layer, Schema } from "effect"
 import { and, desc, eq } from "drizzle-orm"
 import { CourseId, DiagramId, SkillId } from "@tutor/domain"
 import { DiagramBody } from "@tutor/diagram/types"
-import type { Principal } from "@tutor/core"
+import { LearnerChange, type Principal } from "@tutor/core"
 import { type DiagramRows, DiagramStore, type StoredDiagram } from "@tutor/core/ports/DiagramStore"
 import { LearnerDb } from "../db/client.ts"
 import { diagrams } from "../db/schema.ts"
 import { utc } from "../db/time.ts"
 import { LiveHub } from "../live.ts"
 import { LearnerTx, refusing } from "../tx.ts"
-import { SessionRepo } from "./sessions.ts"
 
 const encodeBody = Schema.encodeEffect(DiagramBody)
 const decodeBody = Schema.decodeUnknownEffect(DiagramBody)
@@ -27,7 +26,7 @@ const toStored = (row: typeof diagrams.$inferSelect) =>
 
 /**
  * The learner's diagrams in the `diagrams` table, beside the journal. Each write runs inside `LearnerTx.write`: one
- * transaction decides on the projection, renews the session, writes the row and appends the event, idempotently by
+ * transaction decides on the projection, writes the row and appends the event, which renews the session, idempotently by
  * `eventId`. Once a show or a patch commits, the live sockets hear `DiagramChanged`.
  */
 export class DiagramsRepo extends Context.Service<
@@ -46,7 +45,6 @@ export class DiagramsRepo extends Context.Service<
     Effect.gen(function* () {
       const { db } = yield* LearnerDb
       const tx = yield* LearnerTx
-      const sessions = yield* SessionRepo
       const live = yield* LiveHub
 
       const allStored = <E>(rows: Effect.Effect<ReadonlyArray<typeof diagrams.$inferSelect>, E>) =>
@@ -74,9 +72,8 @@ export class DiagramsRepo extends Context.Service<
               .write({ principal, key: value.eventId, tool: operation, args, output }, (before) =>
                 Effect.gen(function* () {
                   const { answer, events } = yield* Effect.fromResult(decide(yield* look, before))
-                  yield* sessions.touch(value.sessionId)
                   yield* keep(answer)
-                  return { events, respond: () => answer }
+                  return { change: LearnerChange.Append({ events }), respond: () => answer }
                 })
               )
               .pipe(refusing)

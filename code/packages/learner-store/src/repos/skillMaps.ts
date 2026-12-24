@@ -7,7 +7,7 @@ import {
   type EditSkillMapError,
   type SkillMapEdited
 } from "@tutor/domain/deciders/skillMapEdit"
-import { type Principal } from "@tutor/core"
+import { LearnerChange, type Principal } from "@tutor/core"
 import { EditSkillMap, SkillMapView, toSkillMapEdit } from "@tutor/core/capabilities/skillMap"
 import { LearnerDb } from "../db/client.ts"
 import { skillState } from "../db/schema.ts"
@@ -80,14 +80,16 @@ export class SkillMapsRepo extends Context.Service<
             Effect.gen(function* () {
               const command = { courseId, expectedVersion, edit: toSkillMapEdit(input.edit) }
               const [edited] = yield* Effect.fromResult(decideEditSkillMap(projection, command))
-              if (edited === undefined) return { events: [], respond: () => unchanged(projection, input) }
+              if (edited === undefined) {
+                return { change: LearnerChange.Append({ events: [] }), respond: () => unchanged(projection, input) }
+              }
               if (edited.removed.length > 0) {
                 yield* db
                   .delete(skillState)
                   .where(and(eq(skillState.courseId, courseId), inArray(skillState.skillId, [...edited.removed])))
               }
               const view: SkillMapView = { courseId, version: edited.version, skills: edited.skills }
-              return { events: eventsFor(projection, edited), respond: () => view }
+              return { change: LearnerChange.Append({ events: eventsFor(projection, edited) }), respond: () => view }
             })
           )
           .pipe(refusing)

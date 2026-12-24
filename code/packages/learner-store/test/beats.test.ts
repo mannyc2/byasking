@@ -9,8 +9,8 @@ import { BeatsRepo, LearnerSql, StageStoreSqlite } from "../src/repos/beats.ts"
 import { SESSION_STALE_AFTER } from "../src/repos/sessions.ts"
 import {
   ALGEBRA,
+  endSession,
   enroll,
-  execute,
   fakeSocket,
   key,
   LEARNER,
@@ -111,7 +111,7 @@ const beat = (sessionId: SessionHandle, n: number, over: Record<string, unknown>
 
 /** A learner with a course and a session open on it, and their stage. */
 const tutoring = Effect.gen(function* () {
-  yield* execute(1, enroll())
+  yield* enroll(1)
   const session = yield* openSession(2)
   return { session, stage: yield* StageStore, repo: yield* BeatsRepo }
 })
@@ -182,7 +182,7 @@ describe("beats", () => {
     const nowhere = SessionHandle.make("s_none")
     expect((yield* Effect.flip(stage.showBeat(beat(nowhere, 10))))._tag).toBe("SessionClosed")
     expect((yield* Effect.flip(stage.showBeat(beat(session, 10, { skillId: "sk_z" }))))._tag).toBe("UnknownSkill")
-    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    yield* endSession(3, session)
     expect((yield* Effect.flip(stage.showBeat(beat(session, 10))))._tag).toBe("SessionClosed")
     expect((yield* Effect.flip(stage.readAnswer({ sessionId: session })))._tag).toBe("SessionClosed")
     expect(yield* countsOf(ALGEBRA)).toEqual([0, 0, 0, 0])
@@ -260,7 +260,7 @@ describe("the learner's own nodes", () => {
     const { session, stage } = yield* tutoring
     const { beatId } = yield* stage.showBeat(beat(session, 10))
     const { ownNode } = yield* stage.submitAnswer({ eventId: key(20), sessionId: session, beatId, text: "Mine" })
-    yield* execute(3, { _tag: "EndSession", session, focusNext: null, nextStep: null })
+    yield* endSession(3, session)
     expect(yield* stage.listOwnNodes({ courseId: ALGEBRA })).toEqual([ownNode])
     expect(yield* stage.courseStage({ courseId: ALGEBRA })).toMatchObject({ sessionId: null, ownNodes: [ownNode] })
 
@@ -272,7 +272,7 @@ describe("the learner's own nodes", () => {
   test("go with the course, and leave other courses' alone", function* () {
     const { repo, session, stage } = yield* tutoring
     const geometry = CourseId.make("geometry")
-    yield* execute(5, enroll(geometry))
+    yield* enroll(5, geometry)
     const other = yield* openSession(6, geometry)
     for (const [sessionId, n] of [
       [session, 10],
