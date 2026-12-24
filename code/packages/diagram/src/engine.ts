@@ -1,7 +1,7 @@
 /**
  * One way in to every diagram: a native model of any of the 33 types, Mermaid text, or the tutor's compact nodes and
- * edges, checked, patched, compared and drawn in the tutor's look. Nothing here throws: what can't be read or drawn is
- * a `DiagramRefused` with the problems found, each carrying the patch that fixes it where the engine knows one.
+ * edges, checked, patched and drawn in the tutor's look. Nothing here throws: what can't be read or drawn is a
+ * `DiagramRefused` with the problems found, each carrying the patch that fixes it where the engine knows one.
  *
  * A model goes in and comes out as JSON, the form a store and the wire keep. Drawing needs `Text.TextMetrics`;
  * `Layers.headless` from `@effect-diagram/board/Layers` gives it without a browser or a font file.
@@ -114,7 +114,7 @@ const drawOptions = ({ look, width }: DiagramDrawOptions) => ({
 })
 
 /** A drawing that failed, as a refusal: the model was sound, so its shape or size is what the engine can't lay out. */
-export const refusedDraw =
+const refusedDraw =
   (type: DiagramTypeName) =>
   (error: Diagram.DrawError | LayoutError): DiagramRefused =>
     refusedFor(type, "not-drawn", "", `it can't be drawn (${error.reason}): ${error.detail ?? "no layout fits it"}`)
@@ -183,45 +183,19 @@ export const patchDiagram = (
   Effect.gen(function* () {
     const diagram = resolveDiagramType(type)
     const before = yield* Effect.fromResult(decodeModel(type, model))
-    const { next, ops } = yield* Effect.fromResult(applyPatch(type, before, patch))
-    const undo = yield* Effect.fromResult(Result.mapError(Patch.invert(diagram)(before, ops), refusedBy(type)))
+    const ops = yield* Effect.fromResult(
+      Result.mapError(toEnginePatch(diagram, encodeModel(type, before), patch), ({ at, message }) =>
+        refusedFor(type, "patch-failed", at, message)
+      )
+    )
+    const engine = <A>(made: Result.Result<A, Problem.DiagramError>) =>
+      Effect.fromResult(Result.mapError(made, refusedBy(type)))
+    const next = yield* engine(Patch.apply(diagram)(before, ops))
+    const undo = yield* engine(Patch.invert(diagram)(before, ops))
     const after = encodeModel(type, next)
     const report = yield* checkDiagram({ _tag: "Model", type, model: after }, options)
     return { model: after, undo: fromEnginePatch(undo), report }
   })
-
-/** A wire patch as the engine's own, read against a decoded model. */
-export const enginePatchFor = (
-  type: DiagramTypeName,
-  model: unknown,
-  patch: DiagramPatch
-): Result.Result<Patch.Patch, DiagramRefused> =>
-  Result.mapError(toEnginePatch(resolveDiagramType(type), encodeModel(type, model), patch), ({ at, message }) =>
-    refusedFor(type, "patch-failed", at, message)
-  )
-
-/** A wire patch applied to a decoded model: the engine's patch, and the model it leaves, checked. */
-export const applyPatch = (
-  type: DiagramTypeName,
-  model: unknown,
-  patch: DiagramPatch
-): Result.Result<{ readonly ops: Patch.Patch; readonly next: unknown }, DiagramRefused> =>
-  Result.flatMap(enginePatchFor(type, model, patch), (ops) =>
-    Patch.apply(resolveDiagramType(type))(model, ops).pipe(
-      Result.map((next) => ({ ops, next })),
-      Result.mapError(refusedBy(type))
-    )
-  )
-
-/** The patch that turns one model into another, part by part: a part that moved or changed is not removed and added. */
-export const diffDiagrams = (
-  type: DiagramTypeName,
-  before: unknown,
-  after: unknown
-): Result.Result<DiagramPatch, DiagramRefused> =>
-  Result.flatMap(decodeModel(type, before), (from) =>
-    Result.map(decodeModel(type, after), (to) => fromEnginePatch(Patch.diff(resolveDiagramType(type))(from, to)))
-  )
 
 export interface DiagramSvgOptions extends DiagramDrawOptions {
   /** One scheme's colours, or both behind the reader's own setting. */

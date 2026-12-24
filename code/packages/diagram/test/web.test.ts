@@ -10,7 +10,6 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { tutorBoardOptions } from "../src/board.ts"
 import { drawDiagramResponsive, resolveDiagramType } from "../src/engine.ts"
-import { compileDiagramStory } from "../src/story.ts"
 import { TutorBoardView, type TutorBoardViewOptions, TutorDiagramView, TutorResponsiveFigure } from "../src/web.ts"
 import * as barrel from "../src/index.ts"
 import * as web from "../src/web.ts"
@@ -105,14 +104,12 @@ layer(TestPage)("TutorBoardView", (it) => {
 })
 
 layer(TestPage)("still views", (it) => {
-  it.effect("draws a story's step as one labelled picture", () =>
+  it.effect("draws a scene as one labelled picture", () =>
     Effect.gen(function* () {
-      const story = yield* compileDiagramStory("flowchart", steps, [{ id: "b", signals: { b: { state: "agree" } } }])
-      const page = yield* mountPage((h) =>
-        TutorDiagramView(h, { scene: story.scenes[1]!, label: "After the first step" })
-      )
+      const [form] = yield* drawDiagramResponsive({ _tag: "Model", type: "flowchart", model: steps })
+      const page = yield* mountPage((h) => TutorDiagramView(h, { scene: form!.scene, label: "Three parts" }))
       const svg = page.get(Locator.attr("role", "img"))
-      expect(svg.attrs).toMatchObject({ "aria-label": "After the first step" })
+      expect(svg.attrs).toMatchObject({ "aria-label": "Three parts" })
       expect(Locator.textOf(svg)).toContain("B")
     }).pipe(Effect.provide(TestHost.layer()))
   )

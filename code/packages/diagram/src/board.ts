@@ -1,24 +1,17 @@
 /**
- * A live diagram with no page: a learner presses, drags and undoes on it, the tutor's patches land on it, and what the
- * learner did comes out as `TutorBoardAction`s a beat can record. Any host can drive it, a browser's view or a test.
+ * A live diagram with no page: a learner presses, drags and undoes on it, and what they did comes out as
+ * `TutorBoardAction`s a beat can record. Any host can drive it, a browser's view or a test.
  */
 import * as Board from "@effect-diagram/board/Board"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import type { TextMetrics } from "@effect-diagram/text/Text"
 import { Effect, Option, Ref, type Scope, Stream, SubscriptionRef } from "effect"
-import {
-  decodeModel,
-  type DiagramDrawOptions,
-  diagramTypeNamed,
-  encodeModel,
-  enginePatchFor,
-  resolveDiagramType
-} from "./engine.ts"
+import { decodeModel, type DiagramDrawOptions, diagramTypeNamed, encodeModel, resolveDiagramType } from "./engine.ts"
 import { tutorLook } from "./look.ts"
 import { partWords } from "./outline.ts"
 import { fromEnginePatch } from "./patch.ts"
-import { type DiagramRefused, refusedBy } from "./problem.ts"
+import type { DiagramRefused } from "./problem.ts"
 import { sourceRefusal } from "./source.ts"
 import type { DiagramPatch, DiagramTypeName, TutorBoardAction } from "./types.ts"
 
@@ -190,19 +183,4 @@ export const makeTutorBoard = (
     const decoded = yield* Effect.fromResult(decodeModel(type, model))
     const made = yield* tutorBoardOptions(type, decoded, options)
     return yield* made.attach(yield* Board.make(resolveDiagramType(type), decoded, made.options))
-  })
-
-/** Everything the learner does on a board, as a beat records it. */
-export const boardActionStream = (board: TutorBoard): Stream.Stream<TutorBoardAction> => board.actions
-
-/**
- * Lands the tutor's patch, one a `DiagramPatched` event or the agent's `patch_diagram` brings, and gives the board's
- * new version. It is not the learner's, so it makes no undo step and no action, and a part in hand stays in hand.
- */
-export const applyServerPatch = (board: TutorBoard, patch: DiagramPatch): Effect.Effect<number, DiagramRefused> =>
-  Effect.gen(function* () {
-    const { model } = yield* SubscriptionRef.get(board.state)
-    const ops = yield* Effect.fromResult(enginePatchFor(board.diagramType, model, patch))
-    const landed = Board.batch(board, board.edit(ops, { by: "agent:tutor" }), { history: "ignore" })
-    return yield* Effect.mapError(landed, refusedBy(board.diagramType))
   })

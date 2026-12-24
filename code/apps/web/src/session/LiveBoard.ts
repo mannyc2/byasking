@@ -2,7 +2,7 @@
 import * as Layers from "@effect-diagram/board/Layers"
 import { Skeleton, Text } from "@tutor/design-system/web"
 import { Signal } from "@tutor/design-system/options"
-import { boardActionStream, makeTutorBoard, type TutorBoard } from "@tutor/diagram/board"
+import { makeTutorBoard, type TutorBoard } from "@tutor/diagram/board"
 import { signalRules, tutorLook } from "@tutor/diagram/look"
 import { DiagramTypeName, TutorBoardAction } from "@tutor/diagram/types"
 import { TutorBoardView } from "@tutor/diagram/web"
@@ -39,7 +39,7 @@ const opened = ({ model, signals, type }: typeof Props.Type) =>
     Effect.map((board) =>
       Stream.concat(
         Stream.succeed(Message.Opened({ board })),
-        Stream.map(boardActionStream(board), (action) => Message.Did({ action }))
+        Stream.map(board.actions, (action) => Message.Did({ action }))
       )
     ),
     Stream.unwrap,

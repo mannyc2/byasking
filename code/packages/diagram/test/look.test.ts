@@ -5,7 +5,7 @@ import type { Signal } from "@tutor/design-system/options"
 import { dark, light } from "@tutor/design-system/tokens"
 import { Effect } from "effect"
 import { drawDiagramSvg } from "../src/engine.ts"
-import { SIGNAL_NAMES, signalClass, signalOfClass, signalRules, tutorLook, tutorLookOverride } from "../src/look.ts"
+import { SIGNAL_NAMES, signalClass, signalOfClass, signalRules, tutorLook } from "../src/look.ts"
 
 const styleOf = (name: string) =>
   Object.assign({}, ...tutorLook.rules.filter(({ when }) => when.class === `sig-${name}`).map(({ set }) => set))
@@ -13,7 +13,6 @@ const styleOf = (name: string) =>
 describe("tutorLook", () => {
   it("passes the engine's own audit, light and dark", () => {
     expect(Look.audit(tutorLook)).toEqual([])
-    expect(Look.merge(Look.standard, tutorLookOverride)).toEqual(tutorLook)
   })
 
   it("takes its neutrals from the tokens, and keeps hue out of the chrome", () => {

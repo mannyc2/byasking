@@ -572,9 +572,6 @@ importers:
 
   packages/diagram:
     dependencies:
-      '@effect-diagram/agent':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/board':
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
@@ -582,18 +579,6 @@ importers:
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
       '@effect-diagram/doc':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/drag':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/layout':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/morph':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/motion':
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
       '@effect-diagram/render':

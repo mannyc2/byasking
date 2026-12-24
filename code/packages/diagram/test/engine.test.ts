@@ -6,7 +6,6 @@ import { Effect, Option, Result, Schema } from "effect"
 import {
   checkDiagram,
   diagramTypeNamed,
-  diffDiagrams,
   drawDiagramResponsive,
   drawDiagramSvg,
   parseDiagramSource,
@@ -187,19 +186,6 @@ layer(Layers.test)("with fonts", (it) => {
         expect(refused.type).toBe("flowchart")
         expect(refused.problems[0]?.message).not.toBe("")
       }
-    })
-  )
-
-  it.effect("diffs by key, so a reorder moves and a patch of the difference lands on the other", () =>
-    Effect.gen(function* () {
-      const before = { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], edges: [] }
-      const after = { nodes: [{ id: "c", label: "Third" }, { id: "a" }, { id: "b" }], edges: [{ from: "a", to: "c" }] }
-      const patch = Result.getOrThrow(diffDiagrams("flowchart", before, after))
-      expect(patch.length).toBeGreaterThan(0)
-      const { model } = yield* patchDiagram("flowchart", before, patch)
-      expect(model).toEqual(after)
-      expect(Result.getOrThrow(diffDiagrams("flowchart", after, after))).toEqual([])
-      expect(Result.isFailure(diffDiagrams("flowchart", before, "nonsense"))).toBe(true)
     })
   )
 
