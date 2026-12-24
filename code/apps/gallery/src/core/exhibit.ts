@@ -66,20 +66,8 @@ export interface RenderContext<M> {
 export interface Exhibit extends ExhibitMeta {
   readonly renderWeb: <M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>
   readonly renderMatrix?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
-  readonly renderTerminal?: (<M>(h: Html.H<M>, ctx: RenderContext<M>) => View.Content<M, never>) | undefined
   /** The real iOS view, built from the native primitives. */
   readonly renderNative?: (<M>(h: Native.Tags<M>, ctx: RenderContext<M>) => View.Content<M, Router.Router>) | undefined
-}
-
-/**
- * What a frame shows. `live` runs the component itself. `native` is the real iOS view with a browser drawing it.
- * `mockup` is HTML made to look like a surface we haven't built the view for yet.
- */
-export type SurfaceSource = "live" | "native" | "mockup"
-
-export const sourceOf = (surface: SurfaceId): SurfaceSource => {
-  if (surface === "ios") return "native"
-  return surface === "terminal" ? "mockup" : "live"
 }
 
 export const defaultVariants = (exhibit: ExhibitMeta): VariantValues =>

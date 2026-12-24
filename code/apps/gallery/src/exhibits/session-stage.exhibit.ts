@@ -28,7 +28,6 @@ import {
   SESSION_BEATS,
   toReading
 } from "./session-stage.beats.ts"
-import { SessionTerminal } from "./session-stage.terminal.ts"
 
 /** The scene at one beat: everything a surface needs to draw it. */
 const sceneAt = (ctx: Ctx) => {
@@ -153,7 +152,6 @@ export const sessionStageExhibit = defineExhibit({
       Row(h, { justify: "center" }).children(AnswerBar(h, answer))
     )
   },
-  renderTerminal: SessionTerminal,
   renderNative: (h, ctx) => {
     const { answer, beat, conclusion, dots, example, guess, place, premises } = sceneAt(ctx)
     return Ios.Stack(h, { gap: 4 }).children(

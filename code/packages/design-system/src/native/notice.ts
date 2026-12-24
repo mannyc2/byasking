@@ -1,4 +1,5 @@
 import type { Native } from "@effect/ui-native"
+import { closeButton } from "../options/action.ts"
 import type { BandOptions, NoticeOptions } from "../options/notice.ts"
 import { radius, space } from "../tokens.ts"
 import { Pressable } from "./action.ts"
@@ -51,14 +52,6 @@ export const Band = <M>(h: Native.Tags<M>, o: BandOptions<M>) =>
     .children(
       Text(h, { role: "label" }).style({ flexGrow: 1 }).children(o.text),
       o.action !== undefined && Pressable(h, { size: "small", ...o.action }),
-      o.onClose !== undefined &&
-        Pressable(h, {
-          label: "Close",
-          icon: "close",
-          iconOnly: true,
-          size: "small",
-          emphasis: "bare",
-          onPress: o.onClose
-        }),
+      o.onClose !== undefined && Pressable(h, closeButton(o.onClose, "small")),
       Announce(h, { key: "band", text: o.text })
     )

@@ -282,18 +282,6 @@ describe("CodeWalk", () => {
     })
   })
 
-  it("marks only the lines the learner changed, added or removed", () => {
-    const own = (value: string) =>
-      logic
-        .withEdits(code, value)
-        .lines.flatMap(({ signal, tokens }) => (signal === undefined ? [] : [tokens[0]?.text]))
-    expect(own(text)).toEqual([])
-    expect(own(text.replace("* 2", "* 3"))).toEqual(["  return strength * 3"])
-    expect(own(text.replace("\n}", "\n  // done\n}"))).toEqual(["  // done"])
-    expect(own(text.replace("  return strength * 2\n", ""))).toEqual([])
-    expect(logic.codeText(logic.withEdits(code, "x\ny"))).toBe("x\ny")
-  })
-
   itOnWeb("takes a line as an answer, and edits on the web", function* () {
     const read = yield* onWeb((h) =>
       web.CodeWalk(h, {

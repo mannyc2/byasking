@@ -12,8 +12,6 @@ export interface AuthCardOptions {
 }
 
 export interface AuthCardSlots<Content> {
-  /** Drawn in place of the icon, where one picture can't say it: an app, and what it's joining. */
-  readonly mark?: Content
   /** Small words under the controls: the terms, another way in. */
   readonly foot?: Content
 }

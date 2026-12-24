@@ -2,7 +2,7 @@ import type { DialogOptions, PressableOptions } from "@tutor/design-system/optio
 
 /**
  * Asks before a loss that can't be undone, or one that reaches other people.
- * Anything else happens at once and shows a `Toast` with Undo.
+ * Anything else happens at once, and can be undone where it shows.
  */
 export interface ConfirmDialogOptions<M> {
   /** Stable, and unique in the component that draws it. */

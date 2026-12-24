@@ -1,6 +1,6 @@
 import { Mark, Node, Point, Span, Stack, stack, Text, Time, Track } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import { ItemMenu } from "../item-menu/item-menu.web.ts"
+import { withMenu } from "../item-menu/item-menu.web.ts"
 import { RANGE_SIGNAL, timeline, type TimelineOptions, type TimelinePointView } from "./timeline.logic.ts"
 
 const look = { role: "small", tone: "muted" } as const
@@ -24,7 +24,7 @@ export const Timeline = <M>(h: Html.H<M>, o: TimelineOptions<M>) => {
             .class("c-tl-point")
             .key(point.id)
             .attrs({ "data-range": point.inRange ? "" : undefined, "data-dimmed": point.dimmed ? "" : undefined })
-            .children(point.menu === undefined ? Words(h, point) : ItemMenu(h, point.menu, Words(h, point)))
+            .children(withMenu(h, point.menu, Words(h, point)))
         )
       ),
     range !== undefined && Text(h, { role: "small" }).children(Mark(h, RANGE_SIGNAL).children(range))

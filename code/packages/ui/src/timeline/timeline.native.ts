@@ -2,7 +2,7 @@ import type { Native } from "@effect/ui-native"
 import { Mark, Node, Point, Span, Stack, Text, Time, Track } from "@tutor/design-system/native"
 import { hue } from "@tutor/design-system/native/theme"
 import { opacity, space } from "@tutor/design-system/tokens"
-import { ItemMenu } from "../item-menu/item-menu.native.ts"
+import { withMenu } from "../item-menu/item-menu.native.ts"
 import { RANGE_SIGNAL, timeline, type TimelineOptions, type TimelinePointView } from "./timeline.logic.ts"
 
 const look = { role: "small", tone: "muted" } as const
@@ -36,10 +36,7 @@ export const Timeline = <M>(h: Native.Tags<M>, o: TimelineOptions<M>) => {
         Point(h, { axis: "vertical", signal: point.signal })
           .key(point.id)
           .style({ opacity: point.dimmed ? opacity.dimmed : 1 })
-          .children(
-            point.inRange && Band(h),
-            point.menu === undefined ? Words(h, point) : ItemMenu(h, point.menu, Words(h, point))
-          )
+          .children(point.inRange && Band(h), withMenu(h, point.menu, Words(h, point)))
       )
     ),
     range !== undefined && Text(h, { role: "small" }).children(Mark(h, RANGE_SIGNAL).children(range))

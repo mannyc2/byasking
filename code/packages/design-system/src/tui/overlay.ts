@@ -4,14 +4,11 @@
  * one opened last, and gives it back when that closes. On a host that doesn't
  * know the mark it's a card in the page, which still works.
  */
-import * as OpenTui from "@effect/ui-opentui/OpenTui"
-import { Effect, Schema, Stream } from "effect"
-import { Subscription, UiSchema } from "effect/ui"
+import type { OpenTui } from "@effect/ui-opentui"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
-import { type ToastOptions, toastTime } from "../options/toast.ts"
 import { Pressable } from "./action.ts"
 import { OnEscape } from "./keys.ts"
-import { attribute, color, helper } from "./theme.ts"
+import { color } from "./theme.ts"
 
 /** How an overlay sits: over the middle of the screen, or down its side with the page still in view. */
 export type OverlayPlace = "center" | "side"
@@ -102,56 +99,3 @@ export const Peek = <M, R = never>(h: OpenTui.Tags<M>, o: PeekOptions<M>, conten
           })
           .children(OnEscape(h, o.onToggle(false)), content)
     )
-
-const Elapsed = UiSchema.TaggedEnum({ Elapsed: {} })
-
-/** Sends `Elapsed` once a toast has had its time. Draws nothing. */
-export const Countdown = OpenTui.component({
-  name: "Countdown",
-  props: Schema.Struct({ id: Schema.String, milliseconds: Schema.Finite }),
-  model: Schema.Null,
-  message: Elapsed,
-  events: Elapsed
-}).make({
-  init: () => null,
-  update: { Elapsed: ($) => $.emit(Elapsed.Elapsed()) },
-  subscriptions: ({ props: { id, milliseconds } }) => [
-    Subscription.make("countdown", [id, milliseconds], () =>
-      Stream.fromEffect(Effect.as(Effect.sleep(milliseconds), Elapsed.Elapsed()))
-    )
-  ],
-  view: (h) => h.box.style({ position: "absolute", width: 0, height: 0 })
-})
-
-/** The key that takes back what a toast reports. */
-export const UNDO_KEY = "u"
-
-/** What just happened, on one line at the foot of the screen, with the way back. */
-export const Toast = <M>(h: OpenTui.Tags<M>, o: ToastOptions<M>) => {
-  const { toast } = o
-  if (toast === null) return h.box.key("toast:none").style({ height: 0 })
-  const line = (words: string, attributes: number) =>
-    h.text.style({ fg: color.onInverse, attributes, flexShrink: 1 }).children(words)
-  return h.box
-    .key(`toast:${toast.id}`)
-    .attr("aria-live", "polite")
-    .style({
-      flexDirection: "row",
-      columnGap: 2,
-      paddingX: 1,
-      flexShrink: 0,
-      backgroundColor: color.inverse
-    })
-    .children(
-      line(toast.text, attribute.bold),
-      toast.detail !== undefined && line(toast.detail, attribute.none),
-      h.box.style({ flexGrow: 1 }),
-      toast.onUndo !== undefined &&
-        Pressable(h, { label: "Undo", shortcut: UNDO_KEY, emphasis: "plain", onPress: toast.onUndo }),
-      Countdown(helper(h), {
-        key: "countdown",
-        props: { id: toast.id, milliseconds: toastTime(toast) },
-        onEmit: { Elapsed: () => o.onClose }
-      })
-    )
-}

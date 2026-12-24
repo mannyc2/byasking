@@ -304,13 +304,6 @@ describe("Decision 14", () => {
         { label: "Made", value: Tui.Time(h, { at, now: at }) }
       ]),
       Tui.Meter(h, { label: "Level", value: 2, max: 5, steps: true, words: "Can use it" }),
-      Tui.StepList(h, {
-        label: "Making the course",
-        steps: [
-          { label: "Read the source", state: "done" },
-          { label: "Find the skills", state: "failed", detail: "The source has no text.", onRetry: Sent.Pressed() }
-        ]
-      }),
       Tui.Notice(h, { text: "You're offline.", detail: "Changes wait until you're back." }),
       Tui.Band(h, { text: "Claude Code is teaching this now.", onClose: Sent.Closed() }),
       Tui.Command(h, {
@@ -318,10 +311,6 @@ describe("Decision 14", () => {
         command: "claude mcp add tutor",
         copied: false,
         onCopy: Sent.Pressed()
-      }),
-      Tui.Toast(h, {
-        toast: { id: "1", text: "Check removed", detail: "It no longer counts.", onUndo: Sent.Pressed() },
-        onClose: Sent.Closed()
       }),
       Tui.Kbd(h, "Esc"),
       Tui.Join(h, 3),

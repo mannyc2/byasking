@@ -104,21 +104,6 @@ export const layoutExhibit = defineExhibit({
         )
       )
     ),
-  renderTerminal: (h, ctx) =>
-    h.div
-      .class("g-tui-body")
-      .children(
-        h.div.class("g-tui-line g-tui-bold").children("┌─ Box container ──────────────────────────┐"),
-        h.div.class("g-tui-line").children("│ One container layer with cell padding.   │"),
-        h.div.class("g-tui-line g-tui-muted").children("└──────────────────────────────────────────┘"),
-        h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────────"),
-        h.div
-          .class("g-tui-line")
-          .children(ctx.state === "fixed" ? "[Premise one]   [Premise two]   [Premise three]" : "├─ Premise one"),
-        ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise two"),
-        ctx.state !== "fixed" && h.div.class("g-tui-line").children("├─ Premise three"),
-        ctx.state !== "fixed" && h.div.class("g-tui-line").children("└─ Conclusion")
-      ),
   renderNative: (h, ctx) => {
     const { gap, radius, surface } = look(ctx)
     const cell = (item: string) =>

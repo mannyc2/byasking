@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 
-export const SurfaceId = Schema.Literals(["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"])
+export const SurfaceId = Schema.Literals(["web-desktop", "mcp-inline", "web-phone", "ios"])
 export type SurfaceId = typeof SurfaceId.Type
 
 export const ViewportId = Schema.Literals(["phone", "mcp", "tablet", "desktop", "fluid"])
@@ -44,15 +44,6 @@ export const SURFACES: ReadonlyArray<SurfaceSpec> = [
     detail: "Inline 540px",
     width: 540,
     height: 730,
-    slot: "tile"
-  },
-  {
-    id: "terminal",
-    name: "Terminal",
-    host: "OpenTUI",
-    detail: "80 columns",
-    width: 660,
-    height: 440,
     slot: "tile"
   },
   {

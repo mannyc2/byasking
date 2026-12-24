@@ -66,7 +66,7 @@ export const Misconceptions = <M>(Ui: LinkKit<M>, o: MisconceptionsOptions<M>) =
           { label: o.label, kind: "c-misconceptions" },
           o.items.map((item) => ({
             key: item.key,
-            content: Ui.ItemMenu(misconceptionMenu(o, item), Item(Ui, o, item))
+            content: Ui.withMenu(misconceptionMenu(o, item), Item(Ui, o, item))
           }))
         )
       )

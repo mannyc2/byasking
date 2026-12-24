@@ -5,7 +5,7 @@ import { noteEditor, noteMenu, type PassageNoteOptions, PassageNoteState } from 
  * The parts a note is drawn with. `Passage` is itself a part of every surface's kit and draws notes, so a note binds
  * only these, and never asks for the whole kit it's part of.
  */
-export type NoteKit<M> = Pick<Kit<M>, "surface" | "Block" | "ItemMenu" | "Pressable" | "Row" | "Stack" | "TextField">
+export type NoteKit<M> = Pick<Kit<M>, "surface" | "Block" | "Pressable" | "Row" | "Stack" | "TextField" | "withMenu">
 
 /** The learner's note. Saved, each surface draws it with the dashed outline of everything that's theirs. */
 export const PassageNote = <M>(Ui: NoteKit<M>, o: PassageNoteOptions<M>, saved: (text: string) => Content<M>) =>
@@ -22,5 +22,5 @@ export const PassageNote = <M>(Ui: NoteKit<M>, o: PassageNoteOptions<M>, saved: 
     Saved: ({ text }) =>
       Ui.Block({})
         .key(o.key)
-        .children(Ui.ItemMenu(noteMenu(o), saved(text)))
+        .children(Ui.withMenu(noteMenu(o), saved(text)))
   })

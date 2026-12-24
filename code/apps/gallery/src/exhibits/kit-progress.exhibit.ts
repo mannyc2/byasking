@@ -1,7 +1,4 @@
 import { Level } from "@tutor/domain"
-import type { SkillState } from "@tutor/ui/dashboard/logic"
-import * as IosDashboard from "@tutor/ui/dashboard/native"
-import { SkillStrip } from "@tutor/ui/dashboard/web"
 import * as IosUi from "@tutor/ui/native"
 import { CheckList, LevelRing, Meta, Stats, StatusLine } from "@tutor/ui/web"
 import { axis, defineExhibit, type Sync } from "../core/define.ts"
@@ -33,34 +30,6 @@ export const levelRingExhibit = defineExhibit({
       })
     )
   )
-})
-
-const names = ["Square", "Doubling", "Diagonal", "Recollection", "Paradox", "Aporia", "Definition", "Virtue"]
-
-const standing: Readonly<Record<string, ReadonlyArray<SkillState>>> = {
-  going: ["mastered", "at_target", "due", "due", "in_progress", "locked", "locked", "locked"],
-  new: ["in_progress", "locked", "locked", "locked", "locked", "locked", "locked", "locked"],
-  finished: ["mastered", "mastered", "mastered", "at_target", "mastered", "at_target", "mastered", "mastered"]
-}
-
-export const skillStripExhibit = defineExhibit({
-  id: "skill-strip",
-  title: "SkillStrip",
-  group: "Components",
-  summary: "A whole course in one line: a tile for each skill, in the order they're taught.",
-  code: ['SkillStrip(h, { label: "Skills in Plato\'s Meno", skills })'],
-  variants: [axis("counts", "Counts under it", { shown: "Shown", hidden: "Left to screen readers" })],
-  states: {
-    going: ["Going", "How many of each is under it in words, so no tile rests on its colour."],
-    new: ["Just started", "One tile is open."],
-    finished: ["Finished", "All of them are filled, and that's the whole celebration."]
-  },
-  defaultViewport: "phone",
-  ...drawn(SkillStrip<Sync>, IosDashboard.SkillStrip, (ctx) => ({
-    label: "Skills in Plato's Meno",
-    skills: names.map((name, i) => ({ key: name, name, state: standing[ctx.state]?.[i] ?? "locked" })),
-    hideKey: ctx.option("counts", ["shown", "hidden"]) === "hidden"
-  }))
 })
 
 export const statsExhibit = defineExhibit({

@@ -12,7 +12,7 @@ import {
   TextField
 } from "@tutor/design-system/tui"
 import { Passage } from "../passage/passage.tui.ts"
-import { sourceFacts } from "../source-list/source-list.logic.ts"
+import { sourceFacts } from "../passage/source.logic.ts"
 import {
   contentsOf,
   jumpField,

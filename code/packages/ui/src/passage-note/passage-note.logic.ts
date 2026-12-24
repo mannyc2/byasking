@@ -2,7 +2,7 @@
 import type { PressableOptions, TextFieldOptions } from "@tutor/design-system/options"
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import type { ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
+import type { ItemMenuControls, ItemMenuOptions } from "../item-menu/item-menu.logic.ts"
 
 export const PassageNoteState = UiSchema.TaggedEnum({
   /** `draft` is what's typed so far. A note being changed starts with its words. */
@@ -22,7 +22,7 @@ export interface PassageNoteOptions<M> {
   readonly onUpdate: (draft: string) => M
   readonly onSave: M
   readonly onCancel: M
-  readonly menu: Pick<ItemMenuOptions<M>, "open" | "onToggle" | "onPick">
+  readonly menu: ItemMenuControls<M>
 }
 
 /** The field and its buttons. Neither button is primary, since a note is never what the view is for. */

@@ -68,7 +68,6 @@ export interface ExhibitSpec extends Omit<ExhibitMeta, "kind" | "variants" | "st
   readonly mcp?: false
   readonly renderWeb: DrawWeb
   readonly renderMatrix?: DrawWeb
-  readonly renderTerminal?: DrawWeb
   readonly renderNative?: (h: IosTags, ctx: Ctx) => IosView
 }
 
@@ -89,11 +88,10 @@ const statesOf = (states: ExhibitSpec["states"]): ReadonlyArray<StateCase> =>
 
 /** An exhibit from its description. The surfaces are the ones it can draw. */
 export const defineExhibit = (spec: ExhibitSpec): Exhibit => {
-  const { mcp, renderMatrix, renderNative, renderTerminal, renderWeb, ...meta } = spec
+  const { mcp, renderMatrix, renderNative, renderWeb, ...meta } = spec
   const surfaces: ReadonlyArray<SurfaceId | false> = [
     "web-desktop",
     mcp !== false && "mcp-inline",
-    renderTerminal !== undefined && "terminal",
     "web-phone",
     renderNative !== undefined && "ios"
   ]
@@ -105,7 +103,6 @@ export const defineExhibit = (spec: ExhibitSpec): Exhibit => {
     surfaces: surfaces.filter((surface) => surface !== false),
     renderWeb: withContext(renderWeb),
     renderMatrix: renderMatrix && withContext(renderMatrix),
-    renderTerminal: renderTerminal && withContext(renderTerminal),
     renderNative: renderNative && withContext(renderNative)
   }
   // SAFETY: every message in the drawing came from the `onSync` it was given, so it holds the caller's own messages.

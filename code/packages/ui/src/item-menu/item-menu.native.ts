@@ -18,3 +18,11 @@ export const ItemMenu = <M, R = never>(
     .key(o.key)
     .style({ flexDirection: "row", alignItems: align === "start" ? "flex-start" : "center", gap: space[3] })
     .children(grow(h.view).children(content), Menu(h, itemMenu(o)))
+
+/** A thing with its menu while it has one, and on its own otherwise. */
+export const withMenu = <M, R = never>(
+  h: Native.Tags<M>,
+  menu: ItemMenuOptions<M> | undefined,
+  content: Native.NoTextInput<M, R>,
+  place?: Parameters<typeof ItemMenu>[3]
+) => (menu === undefined ? content : ItemMenu(h, menu, content, place))

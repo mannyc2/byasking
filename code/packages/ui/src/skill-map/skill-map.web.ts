@@ -4,7 +4,7 @@ import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { Badge } from "../badge/badge.web.ts"
 import { Due } from "../due/due.view.ts"
-import { ItemMenu } from "../item-menu/item-menu.web.ts"
+import { withMenu } from "../item-menu/item-menu.web.ts"
 import { LevelRing } from "../level-ring/level-ring.web.ts"
 import { type MapDrawing, mapDrawing } from "./skill-map.layout.web.ts"
 import {
@@ -24,6 +24,7 @@ import {
   skillMenu,
   skillSignal,
   skillStateShort,
+  stateBadge,
   type TraceRole,
   traceRoles,
   traceWords
@@ -72,17 +73,11 @@ const Lead = <M>(h: Html.H<M>, o: SkillMapOptions<M>, skill: MapSkill, size: "sm
     ? h.span.class("c-skill-order").children(String(o.skills.indexOf(skill) + 1))
     : Medallion(h, skill, size)
 
-/** A state that needs a look or is settled wears a badge. The rest are quiet words. */
-const State = <M>(h: Html.H<M>, skill: MapSkill, words: string) => {
-  if (skill.state === "due") return Badge(h, { label: words, tone: "due" })
-  if (skill.state === "mastered") return Badge(h, { label: words, tone: "done" })
-  if (skill.state === "placing") return Badge(h, { label: words, tone: "action" })
-  return Span(h, { role: "small", tone: "muted" }).children(words)
-}
-
-const withMenu = <M>(h: Html.H<M>, o: SkillMapOptions<M>, skill: MapSkill, content: View.Content<M, never>) => {
-  const menu = skillMenu(o, skill)
-  return menu === undefined ? content : ItemMenu(h, menu, content)
+const State = <M>(h: Html.H<M>, { state }: MapSkill) => {
+  const badge = stateBadge(state)
+  return badge === undefined
+    ? Span(h, { role: "small", tone: "muted" }).children(skillStateShort(state))
+    : Badge(h, badge)
 }
 
 /** A mouse or a pen pointing at a card, or the keyboard on its link, traces its chain. A tap opens it instead. */
@@ -105,8 +100,7 @@ const Card = <M>(h: Html.H<M>, o: SkillMapOptions<M>, skill: MapSkill, role: Tra
           .on("focusout", ({ within }) => (within ? undefined : trace.onTrace(null)))
   return withMenu(
     h,
-    o,
-    skill,
+    skillMenu(o, skill),
     live.children(
       Lead(h, o, skill, "regular"),
       h.div
@@ -131,8 +125,7 @@ const Outline = <M>(h: Html.H<M>, o: SkillMapOptions<M>) =>
         return h.li.key(skill.key).children(
           withMenu(
             h,
-            o,
-            skill,
+            skillMenu(o, skill),
             h.div.class("c-skill-row").children(
               Lead(h, o, skill, "small"),
               Stack(h, { gap: 0 })
@@ -146,7 +139,7 @@ const Outline = <M>(h: Html.H<M>, o: SkillMapOptions<M>) =>
                 h.div
                   .class("c-skill-ends")
                   .children(
-                    State(h, skill, skillStateShort(skill.state)),
+                    State(h, skill),
                     skill.state !== "due" && skill.due !== null && Due(webKit(h), { at: skill.due, now: o.now })
                   )
             )

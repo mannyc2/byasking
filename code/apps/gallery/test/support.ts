@@ -124,11 +124,11 @@ export const wordsOf = (exhibit: Exhibit, shown: Partial<Shown>, draw: typeof Su
     })
   )
 
-/** What someone reads, without the code: a minus sign there is a minus sign. `skip` leaves out more. */
-export const proseOf = (node: Locator.Node, skip: (node: Locator.Node) => boolean = () => false): string => {
+/** What someone reads, without the code: a minus sign there is a minus sign. */
+export const proseOf = (node: Locator.Node): string => {
   if (node.text !== undefined) return node.text
-  if (node.tag === "code" || node.tag === "pre" || skip(node)) return ""
-  return (node.children ?? []).map((child) => proseOf(child, skip)).join("")
+  if (node.tag === "code" || node.tag === "pre") return ""
+  return (node.children ?? []).map(proseOf).join("")
 }
 
 /** Checks what an exhibit says about itself: ids of its own for its states, and a default among each variant's options. */

@@ -10,7 +10,6 @@ import { identity, Predicate } from "effect"
 import { Component, type Router, View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { MeasuredFrame } from "./MeasuredFrame.ts"
-import { HeadlessPreview, isHeaded, isPressedByPart, withPartPresses } from "./nativeHeadless.ts"
 import { controls, type NativeElement, notStyle, sent, wordsOf } from "./nativeControls.ts"
 import { cssFromNative } from "./nativeStyle.ts"
 
@@ -133,12 +132,6 @@ const drawComponent = <M>(h: Html.H<M>, child: View.Child<M, Router.Router>, at:
         frame(h.div).children(draw(h, View.toNode(view({ width, frame: identity })), false, `${at}-measured`))
     })
   }
-  // Nothing here counts down, so a toast stays up to be looked at.
-  if (name === "Countdown") return View.text("")
-  if (isHeaded(component)) {
-    // lint-allow separator: a key for the drawing's parts, and never shown
-    return HeadlessPreview(h, component, child, (node) => draw(h, node, false, `${at}-${name}`))
-  }
   if (!isStateful(component)) throw new Error(`The iOS preview can't run ${String(name)}.`)
   const preview = previews.get(component) ?? previewOf(component)
   previews.set(component, preview)
@@ -192,10 +185,9 @@ const drawView = <M>(
   // The kit's link says nothing here of where it goes: it asks the app's router, which a preview doesn't have. The
   // keyboard still stops at it, as VoiceOver does.
   const isLink = role === "link" && press === undefined
-  // A place to put things takes a press and holds buttons of its own, so it can't be one.
-  const isButton = press !== undefined || (isPressedByPart(node) && role !== "group")
+  const isButton = press !== undefined
   const base = isButton
-    ? withPartPresses(node, h.button.attr("type", "button").on("click", press ?? (() => undefined)))
+    ? h.button.attr("type", "button").on("click", press)
     : isLink
       ? h.a.attr("tabindex", "0")
       : insideText

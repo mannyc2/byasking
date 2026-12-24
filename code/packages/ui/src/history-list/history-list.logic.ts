@@ -6,6 +6,7 @@ import { moreButton } from "../data-list/data-list.logic.ts"
 import { type CheckLook, gradeLook } from "../evidence-list/evidence-list.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"
 import { agentNames } from "../provenance/provenance.logic.ts"
+import { counted } from "../words.logic.ts"
 
 export interface HistorySkill {
   /** Stable, and unique in its session. */
@@ -75,7 +76,7 @@ export const historyDays = (
 
 /** Who taught and for how long: "Claude Code taught for 25 minutes". */
 export const sessionWords = ({ agent, minutes }: Pick<HistorySession, "agent" | "minutes">) =>
-  `${agentNames[agent]} taught for ${minutes === 1 ? "1 minute" : `${minutes} minutes`}`
+  `${agentNames[agent]} taught for ${counted(minutes, "minute")}`
 
 /** How a skill went, a grade each with how many: "2 correct", "1 wrong". A lone answer needs no count. */
 export const skillGrades = ({
@@ -83,13 +84,13 @@ export const skillGrades = ({
   removed
 }: Pick<HistorySkill, "outcomes" | "removed">): ReadonlyArray<CheckLook["grade"]> => {
   const alone = outcomes.length + removed === 1
-  const counted = (["correct", "partial", "wrong"] as const).flatMap((outcome) => {
+  const grades = (["correct", "partial", "wrong"] as const).flatMap((outcome) => {
     const count = outcomes.filter((one) => one === outcome).length
     if (count === 0) return []
     const { signal, words } = gradeLook(outcome)
     return [{ signal, words: alone ? words : `${count} ${words.toLowerCase()}` }]
   })
-  return removed === 0 ? counted : [...counted, { signal: undefined, words: alone ? "Removed" : `${removed} removed` }]
+  return removed === 0 ? grades : [...grades, { signal: undefined, words: alone ? "Removed" : `${removed} removed` }]
 }
 
 export const historyEmpty = <M>({

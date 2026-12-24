@@ -2,6 +2,7 @@
 import type { Native } from "@effect/ui-native"
 import { Modal } from "@effect/ui-native/kit/Modal"
 import { SafeArea } from "@effect/ui-native/kit/SafeArea"
+import { closeButton } from "../options/action.ts"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
 import { layout, radius, space } from "../tokens.ts"
 import { Pressable } from "./action.ts"
@@ -72,7 +73,7 @@ export const Sheet = <M, R = never>(h: Native.Tags<M>, o: SheetOptions<M>, conte
             })
             .children(
               Text(h, { role: "subheading" }).prop("role", "heading").style({ flexShrink: 1 }).children(o.title),
-              Pressable(h, { label: "Close", icon: "close", iconOnly: true, emphasis: "bare", onPress: o.onClose })
+              Pressable(h, closeButton(o.onClose))
             ),
           h.scroll
             .style({ flexGrow: 1, flexShrink: 1 })

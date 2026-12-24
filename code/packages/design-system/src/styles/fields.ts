@@ -64,10 +64,6 @@ textarea.p-input[data-grows] { min-height: var(--touch); max-height: 9lh; resize
 /* Near an edge a mark hangs inward from its value, out to the thumb's edge at the end of the track. */
 .p-slider-marks > span[data-side="start"] { transform: translateX(-11px); }
 .p-slider-marks > span[data-side="end"] { transform: translateX(calc(-100% + 11px)); }
-.p-slider[data-disabled], .p-file-drop[data-disabled] { opacity: var(--o-disabled); }
-.p-file-drop[data-disabled] .p-press { opacity: 1; }
-.p-file-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-5); border: 1px solid var(--edge); border-radius: 16px; background: var(--n-surface); transition: background-color var(--d-quick) var(--ease), border-color var(--d-quick) var(--ease); }
-.p-file-drop[data-error] { border-color: var(--n-text); }
-.p-file-drop[data-drag-over] { background: var(--wash); border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
+.p-slider[data-disabled] { opacity: var(--o-disabled); }
 
 `

@@ -38,25 +38,5 @@ export const answerBarExhibit = defineExhibit({
     failed: ["Not sent", "The words are still there to send again."]
   },
   defaultViewport: "tablet",
-  ...drawn(AnswerBar<Sync>, IosUi.AnswerBar, bar),
-  renderTerminal: (h, ctx) => {
-    const { error, label, selection, value } = bar(ctx)
-    return h.div
-      .class("g-tui-body")
-      .children(
-        h.div.class("g-tui-line g-tui-muted").children(label),
-        selection !== undefined && h.div.class("g-tui-line g-tui-own").children(`own  ${selection.text}`),
-        h.div
-          .class("g-tui-prompt")
-          .children(
-            h.span.class("g-tui-bold").children("> "),
-            h.span.children(value === "" ? placeholder : value),
-            h.span.class("g-tui-cursor").children(" ")
-          ),
-        error !== undefined && h.div.class("g-tui-line").children(error),
-        h.div
-          .class("g-tui-footer")
-          .children(value === "" ? "type to answer   :harder   esc back" : "enter send   esc clear")
-      )
-  }
+  ...drawn(AnswerBar<Sync>, IosUi.AnswerBar, bar)
 })

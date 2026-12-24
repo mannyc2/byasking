@@ -1,11 +1,10 @@
 /** Fields for one kind of value each. */
-import { ByteSize, Redacted } from "effect"
+import { Redacted } from "effect"
 import type { Html } from "effect/ui/html"
-import { DateField as KitDateField, FileDrop as KitFileDrop, Input, OTPField, Slider as KitSlider } from "effect/ui/kit"
+import { DateField as KitDateField, Input, OTPField, Slider as KitSlider } from "effect/ui/kit"
 import {
   type CodeFieldOptions,
   type DateFieldOptions,
-  type FileDropOptions,
   type SecretFieldOptions,
   type SelectFieldOptions,
   type SliderOptions,
@@ -150,33 +149,5 @@ export const Slider = <M>(h: Html.H<M>, o: SliderOptions<M>) =>
                 })
               )
         )
-    })
-  )
-
-/** A place to drop a file, or press to choose one. */
-export const FileDrop = <M>(h: Html.H<M>, o: FileDropOptions<M, File>) =>
-  FieldFrame(h, o, (field) =>
-    KitFileDrop(h, {
-      key: `${o.key}:file`,
-      props: {
-        ...(o.accept === undefined ? {} : { accept: o.accept }),
-        ...(o.maxMegabytes === undefined ? {} : { maxSize: ByteSize.megabytes(o.maxMegabytes) }),
-        disabled: field.disabled
-      },
-      onEmit: {
-        Picked: ({ files }) => (files[0] === undefined ? undefined : o.onPick(files[0])),
-        Rejected: ({ reason }) => o.onReject(reason)
-      },
-      view: (drop) =>
-        drop
-          .root(h.div.class("p-file-drop").attr("data-error", o.error === undefined ? undefined : ""))
-          .children(
-            Span(h, { tone: "quiet" }).children(o.prompt),
-            drop
-              .trigger(
-                field.control(h.button.class("p-press").attrs({ "data-emphasis": "plain", "data-size": "small" }))
-              )
-              .children("Choose a file")
-          )
     })
   )

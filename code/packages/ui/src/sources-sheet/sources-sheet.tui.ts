@@ -3,7 +3,7 @@ import { Facts, Icon, NavLink, Row, Sheet, Skeleton, Stack, Text } from "@tutor/
 import { NOT_SHARED } from "../citation/citation.logic.ts"
 import { Citation } from "../citation/citation.view.ts"
 import { Passage } from "../passage/passage.tui.ts"
-import { sourceFacts } from "../source-list/source-list.logic.ts"
+import { sourceFacts } from "../passage/source.logic.ts"
 import { sourcesSheet, type SourcesSheetOptions } from "./sources-sheet.logic.ts"
 import { tuiKit } from "../kit/kit.tui.ts"
 

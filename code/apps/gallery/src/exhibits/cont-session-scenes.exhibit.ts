@@ -1,6 +1,6 @@
 /** A line of points in time, and a walk through code. */
 import type { CodeWalkOptions, CodeWalkScene, TimelineOptions, TimelineScene } from "@tutor/ui/session-stage/logic"
-import { codeText, withEdits } from "@tutor/ui/session-stage/logic"
+import { codeText } from "@tutor/ui/session-stage/logic"
 import * as Ios from "@tutor/ui/session-stage/native"
 import { CodeWalk, Timeline } from "@tutor/ui/session-stage/web"
 import { DateTime } from "effect"
@@ -142,10 +142,8 @@ const codeSample = (ctx: Ctx): CodeWalkOptions<Sync> => {
         error: ctx.state === "not-sent" ? "It didn't send. Your code is still here." : undefined,
         onUpdate: () => ctx.to("changed"),
         onReset: ctx.to("editing"),
-        onSubmit: ctx.to("submitted")
+        onSubmit: ctx.to("sending")
       }
-    case "submitted":
-      return { ...shared, scene: withEdits(code, edited), mode: "read" }
     default:
       return {
         ...shared,
@@ -162,7 +160,7 @@ export const codeWalkSceneExhibit = defineExhibit({
   id: "code-walk-scene",
   title: "Code walk",
   group: "Session",
-  summary: "Code to read line by line, or to change as an answer. The lines the learner changes are drawn as theirs.",
+  summary: "Code to read line by line, or to change as an answer.",
   code: ['CodeWalk(h, { key: "code", scene, mode: "edit", value, onUpdate, onReset, onSubmit })'],
   variants: [
     pickAxis("picked", "Pressed", [{ value: "14", label: "Line 14" }]),
@@ -173,8 +171,7 @@ export const codeWalkSceneExhibit = defineExhibit({
     editing: ["Editing", "The same code in a field. There's nothing to send yet."],
     changed: ["Changed", "It can be sent now, or started over."],
     sending: ["Sending", "It's on its way."],
-    "not-sent": ["Not sent", "It says so, and keeps the code."],
-    submitted: ["Submitted", "The changed line is the learner's own."]
+    "not-sent": ["Not sent", "It says so, and keeps the code."]
   },
   defaultViewport: "desktop",
   ...drawn(CodeWalk<Sync>, Ios.CodeWalk, codeSample)

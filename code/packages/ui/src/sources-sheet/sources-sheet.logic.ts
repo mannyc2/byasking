@@ -2,7 +2,7 @@ import type { NavLinkOptions, SheetOptions } from "@tutor/design-system/options"
 import { Schema } from "effect"
 import type { CitationOptions } from "../citation/citation.logic.ts"
 import type { PassageOptions } from "../passage/passage.logic.ts"
-import type { SourceDetails } from "../source-list/source-list.logic.ts"
+import type { SourceDetails } from "../passage/source.logic.ts"
 
 export const SourcesSheetState = Schema.Literals(["closed", "open", "loading"])
 export type SourcesSheetState = typeof SourcesSheetState.Type

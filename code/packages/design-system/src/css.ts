@@ -6,7 +6,7 @@
  *   <html data-theme="light">   (light when absent; "dark" on request; "system" follows the system)
  */
 import { Struct } from "effect"
-import { gridMins } from "./options/layout.ts"
+import { flexAlign, flexJustify, gridMins } from "./options/layout.ts"
 import { actionCss } from "./styles/action.ts"
 import { fieldsCss } from "./styles/fields.ts"
 import { overlayCss } from "./styles/overlay.ts"
@@ -27,20 +27,13 @@ import {
   type Theme,
   themes,
   tracking,
-  type
+  type,
+  withAlpha
 } from "./tokens.ts"
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).replace(/([a-z])(\d)/g, "$1$2")
 
 const inkStrengths = Struct.keys(inkStrength)
-
-/** The action's ink at a strength, as `#RRGGBBAA`: a wash behind a row under the pointer, or behind what's current. */
-const washAt = (theme: Theme, strength: number) =>
-  theme.neutral.action +
-  Math.round(strength * 255)
-    .toString(16)
-    .toUpperCase()
-    .padStart(2, "0")
 
 const themeVars = (theme: Theme): string =>
   [
@@ -50,8 +43,9 @@ const themeVars = (theme: Theme): string =>
       Struct.keys(theme.signal[kind]).map((part) => `--sig-${kebab(kind)}-${part}: ${theme.signal[kind][part]};`)
     ),
     ...Object.entries(elevation[theme.name]).map(([k, v]) => `--sh-${k}: ${v};`),
-    `--wash: ${washAt(theme, theme.name === "light" ? 0.04 : 0.06)};`,
-    `--wash-strong: ${washAt(theme, theme.name === "light" ? 0.08 : 0.12)};`,
+    // A wash of the action's colour: behind a row under the pointer, or behind what's current.
+    `--wash: ${withAlpha(theme.neutral.action, theme.name === "light" ? 0.04 : 0.06)};`,
+    `--wash-strong: ${withAlpha(theme.neutral.action, theme.name === "light" ? 0.08 : 0.12)};`,
     // The action's tint, and what is written on it: a soft button, and the place in a list you're on.
     `--soft: ${theme.signal.own.fill};`,
     `--on-soft: ${theme.signal.own.text};`,
@@ -109,10 +103,8 @@ export const tokensCss = (): string => `/* Socratic tutor tokens v0.4. Generated
 }
 `
 
-const signalKinds = ["link1", "link2", "link3", "agree", "conflict", "attention", "own"] as const
-
 /** Maps a signal attribute onto three local properties every primitive reads. */
-const hueSelectors = signalKinds
+const hueSelectors = Struct.keys(themes.light.signal)
   .map(
     (k) =>
       `[data-link="${k}"], [data-state="${k}"] { --hue-fill: var(--sig-${k}-fill); --hue-line: var(--sig-${k}-line); --hue-text: var(--sig-${k}-text); }`
@@ -134,16 +126,8 @@ const optionSelectors = [
       `[data-gap="${k}"] { --gap: var(--sp-${k}); } [data-pad="${k}"] { --pad: var(--sp-${k}); } [data-space="${k}"] { --space: var(--sp-${k}); }`
   ),
   ...Object.keys(radius).map((k) => `[data-radius="${k}"] { --radius: var(--r-${k}); }`),
-  ...Object.entries({
-    start: "flex-start",
-    center: "center",
-    end: "flex-end",
-    stretch: "stretch",
-    baseline: "baseline"
-  }).map(([k, v]) => `[data-align="${k}"] { --align: ${v}; }`),
-  ...Object.entries({ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }).map(
-    ([k, v]) => `[data-justify="${k}"] { --justify: ${v}; }`
-  ),
+  ...Object.entries(flexAlign).map(([k, v]) => `[data-align="${k}"] { --align: ${v}; }`),
+  ...Object.entries(flexJustify).map(([k, v]) => `[data-justify="${k}"] { --justify: ${v}; }`),
   ...gridMins.map((m) => `[data-min="${m}"] { --min: ${m}px; }`),
   ...[2, 3, 4].map((n) => `[data-cols="${n}"] { --cols: ${n}; }`)
 ].join("\n")

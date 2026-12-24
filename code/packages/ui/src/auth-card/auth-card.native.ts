@@ -13,7 +13,7 @@ export const AuthCard = <M, R = never>(
 ) =>
   Stack(h, { gap: 6 }).children(
     Stack(h, { gap: 3, align: "center" }).children(
-      slots.mark ?? (o.icon === undefined ? BrandMark(h, { size: "large" }) : Tile(h, { icon: o.icon, size: "large" })),
+      o.icon === undefined ? BrandMark(h, { size: "large" }) : Tile(h, { icon: o.icon, size: "large" }),
       Heading(h, 1).style({ textAlign: "center" }).children(o.title),
       o.lead !== undefined && Text(h, { tone: "quiet" }).style({ textAlign: "center" }).children(o.lead)
     ),

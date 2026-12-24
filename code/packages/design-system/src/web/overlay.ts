@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { UiSchema, View } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { Dialog as KitDialog, Drawer, Popover } from "effect/ui/kit"
+import { closeButton } from "../options/action.ts"
 import type { DialogOptions, PeekOptions, SheetOptions } from "../options/overlay.ts"
 import { Pressable } from "./action.ts"
 import { text } from "./text.ts"
@@ -121,7 +122,7 @@ const Drawn = <M>(h: Html.H<M>, key: string, o: SheetOptions<M>, beside: boolean
               .class("p-sheet-bar")
               .children(
                 drawer.initialFocus(drawer.title(titleOf(h, "subheading"))).children(o.title),
-                Pressable(h, { label: "Close", icon: "close", iconOnly: true, emphasis: "bare", onPress: o.onClose })
+                Pressable(h, closeButton(o.onClose))
               ),
             drawer.content(h.div.class("p-sheet-body")).children(content)
           )
@@ -155,15 +156,7 @@ export const Peek = <M>(h: Html.H<M>, o: PeekOptions<M>, content: View.Input<M>)
               h.div.class("p-peek-bar").children(
                 peek.initialFocus(peek.title(titleOf(h, "label"))).children(o.title),
                 // Opened by a mouse resting on it, it closes as the mouse leaves. A press, a key or a finger needs Close.
-                peek.openReason !== "trigger-hover" &&
-                  Pressable(h, {
-                    label: "Close",
-                    icon: "close",
-                    iconOnly: true,
-                    size: "small",
-                    emphasis: "bare",
-                    onPress: o.onToggle(false)
-                  })
+                peek.openReason !== "trigger-hover" && Pressable(h, closeButton(o.onToggle(false), "small"))
               ),
               content
             )

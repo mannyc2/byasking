@@ -1,5 +1,6 @@
 /** Narrowing a long list, with the filters kept in the page's address. */
 import type { ChoiceGroupOptions, PressableOptions, SelectFieldOptions } from "@tutor/design-system/options"
+import { counted } from "../words.logic.ts"
 
 export interface FilterChoice {
   readonly value: string
@@ -53,8 +54,7 @@ export const filterCount = <M>(filters: ReadonlyArray<Filter<M>>): string | unde
 /** Said when the filters change: "2 filters on", or "No filters on". */
 export const filterSummary = <M>(filters: ReadonlyArray<Filter<M>>): string => {
   const on = activeFilters(filters).length
-  if (on === 0) return "No filters on"
-  return on === 1 ? "1 filter on" : `${on} filters on`
+  return on === 0 ? "No filters on" : `${counted(on, "filter")} on`
 }
 
 /** Shown only while a filter is on, since with none there's nothing to clear. */

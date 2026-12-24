@@ -1,5 +1,6 @@
 import type { MetaItem } from "../meta/meta.logic.ts"
 import { type Visibility, visibilityWords } from "../share-course/share-course.logic.ts"
+import { counted } from "../words.logic.ts"
 
 /** A course to open, under its cover: a tile on a shelf, or one row of many. */
 export interface CourseCardOptions {
@@ -20,8 +21,8 @@ export interface CourseCardOptions {
 /** How big it is, whose, and who can see it. */
 export const courseMeta = (o: CourseCardOptions): ReadonlyArray<MetaItem> => [
   ...(o.owner === undefined ? [] : [{ icon: "user" as const, label: "By", words: o.owner }]),
-  { icon: "map", words: o.skills === 1 ? "1 skill" : `${o.skills} skills` },
-  ...(o.sources === 0 ? [] : [{ icon: "note" as const, words: o.sources === 1 ? "1 source" : `${o.sources} sources` }]),
+  { icon: "map", words: counted(o.skills, "skill") },
+  ...(o.sources === 0 ? [] : [{ icon: "note" as const, words: counted(o.sources, "source") }]),
   { icon: o.visibility === "private" ? "lock" : "share", label: "Visibility", words: visibilityWords[o.visibility] }
 ]
 

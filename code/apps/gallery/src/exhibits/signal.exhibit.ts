@@ -8,16 +8,6 @@ const allKinds = ["link1", "link2", "link3", "agree", "conflict", "attention", "
 const toSignal = (kind: Link | State): Signal =>
   kind === "link1" || kind === "link2" || kind === "link3" ? { link: kind } : { state: kind }
 
-const tuiBadge: Record<Link | State, { readonly cls: string; readonly prefix: string }> = {
-  link1: { cls: "g-tui-link1", prefix: "1" },
-  link2: { cls: "g-tui-link2", prefix: "2" },
-  link3: { cls: "g-tui-link3", prefix: "3" },
-  agree: { cls: "g-tui-agree", prefix: "✓" },
-  conflict: { cls: "g-tui-conflict", prefix: "×" },
-  attention: { cls: "g-tui-attention", prefix: "!" },
-  own: { cls: "g-tui-own", prefix: "~" }
-}
-
 export const signalExhibit = defineExhibit({
   id: "signals",
   title: "Signals, Mark, and Node",
@@ -88,25 +78,6 @@ export const signalExhibit = defineExhibit({
           )
       })
     ),
-  renderTerminal: (h, ctx) => {
-    const meta = tuiBadge[ctx.option("kind", allKinds)]
-    return h.div
-      .class("g-tui-body")
-      .children(
-        h.div
-          .class("g-tui-line")
-          .children("The tutor points at ", h.span.class(meta.cls).children("the first premise"), "."),
-        h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────"),
-        h.div
-          .class(`g-tui-line ${meta.cls}`)
-          .children(
-            ctx.state === "selected"
-              ? `[${meta.prefix}] [You either know what you seek or you do not.]`
-              : `[${meta.prefix}] You either know what you seek or you do not.`
-          ),
-        h.div.class("g-tui-line g-tui-muted").children("    If you know it, you need not inquire.")
-      )
-  },
   renderNative: (h, ctx) => {
     const signal = toSignal(ctx.option("kind", allKinds))
     const selected = ctx.state === "selected"

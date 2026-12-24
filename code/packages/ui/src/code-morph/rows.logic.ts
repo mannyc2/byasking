@@ -11,8 +11,7 @@ import {
   slotsOf
 } from "@tutor/media"
 import type { CodeMorphModel } from "./code-morph.logic.ts"
-
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`
+import { counted } from "../words.logic.ts"
 
 /** "2 lines added, 1 changed." */
 export const changeWords = ({ counts }: MorphTransition): string => {
@@ -24,7 +23,7 @@ export const changeWords = ({ counts }: MorphTransition): string => {
   ] as const
   const happened = changes.filter(([count]) => count > 0)
   if (happened.length === 0) return "No lines changed."
-  return `${happened.map(([count, did], i) => `${i === 0 ? plural(count, "line") : count} ${did}`).join(", ")}.`
+  return `${happened.map(([count, did], i) => `${i === 0 ? counted(count, "line") : count} ${did}`).join(", ")}.`
 }
 
 export const stepLabel = ({ steps }: CodeMorphSpec, index: number): string =>

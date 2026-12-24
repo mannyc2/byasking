@@ -1,7 +1,7 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Mark, Node, Point, Stack, Text, Time, Track } from "@tutor/design-system/tui"
 import { opacity } from "@tutor/design-system/tokens"
-import { ItemMenu } from "../item-menu/item-menu.tui.ts"
+import { withMenu } from "../item-menu/item-menu.tui.ts"
 import { RANGE_SIGNAL, timeline, type TimelineOptions, type TimelinePointView } from "./timeline.logic.ts"
 
 const Words = <M>(h: OpenTui.Tags<M>, { detail, node, text, when }: TimelinePointView<M>) =>
@@ -25,7 +25,7 @@ export const Timeline = <M>(h: OpenTui.Tags<M>, o: TimelineOptions<M>) => {
         })
           .key(point.id)
           .style({ opacity: point.dimmed ? opacity.dimmed : 1 })
-          .children(point.menu === undefined ? Words(h, point) : ItemMenu(h, point.menu, Words(h, point)))
+          .children(withMenu(h, point.menu, Words(h, point)))
       )
     ),
     range !== undefined && Text(h).children(Mark(h, RANGE_SIGNAL).children(range))

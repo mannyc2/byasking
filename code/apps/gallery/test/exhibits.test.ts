@@ -47,9 +47,6 @@ const alone = Effect.provide(TestLive)
 
 const attrOf = (node: Locator.Node, name: string) => node.attrs?.[name]
 
-/** The terminal's own drawings aren't prose. */
-const isTerminal = (node: Locator.Node) => attrOf(node, "class")?.split(" ").includes("g-tui") === true
-
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8")
 const filesIn = (dir: string) => readdirSync(new URL(`../src/${dir}`, import.meta.url)).map((name) => `${dir}/${name}`)
 /** The classes with this prefix that the files name and the stylesheet doesn't. */
@@ -69,7 +66,6 @@ describe("the gallery's standard", () => {
   it.each(each)("%s declares what it draws", (_, exhibit) => {
     expectDeclared(exhibit)
     expect(exhibit.states.map(({ id }) => id)).toContain(exhibit.variantState ?? defaultState(exhibit))
-    expect(exhibit.surfaces.includes("terminal")).toBe(exhibit.renderTerminal !== undefined)
     expect(exhibit.surfaces.includes("ios")).toBe(exhibit.renderNative !== undefined)
   })
 
@@ -85,7 +81,7 @@ describe("the gallery's standard", () => {
               expect(text).not.toContain(missing)
             }
             expect(attrOf(root.get(Locator.className("g-frame")), "data-theme")).toBe(theme)
-            expect(proseOf(root.container, isTerminal)).not.toMatch(SEPARATOR)
+            expect(proseOf(root.container)).not.toMatch(SEPARATOR)
           }).pipe(Effect.scoped, alone),
         { discard: true }
       )

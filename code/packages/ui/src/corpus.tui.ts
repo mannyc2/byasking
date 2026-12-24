@@ -7,7 +7,6 @@ export { CourseCard } from "./course-card/course-card.tui.ts"
 export { Passage } from "./passage/passage.tui.ts"
 export { PassageNote } from "./passage-note/passage-note.tui.ts"
 export { Reader } from "./reader/reader.tui.ts"
-export { SourceList } from "./source-list/source-list.tui.ts"
 export { SourcesSheet } from "./sources-sheet/sources-sheet.tui.ts"
 export { StartCourse } from "./start-course/start-course.tui.ts"
 

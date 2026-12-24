@@ -16,7 +16,7 @@ export interface OverlayOptions<M> {
 /**
  * Something to settle before going on: a loss that can't be undone, or a key
  * shown only once. The page may leave it open when it asks to close. Anything
- * with Undo acts at once and shows a `Toast` instead.
+ * that can be undone acts at once instead.
  */
 export interface DialogOptions<M> extends OverlayOptions<M> {
   /** Words under the title that screen readers hear with it: "You can't undo this." */

@@ -3,6 +3,7 @@ import type { NoticeAction, TextFieldOptions } from "@tutor/design-system/option
 import { Schema } from "effect"
 import type { CourseCardOptions } from "../course-card/course-card.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"
+import { counted } from "../words.logic.ts"
 
 export const CourseBrowserState = Schema.Literals(["loading", "ready", "empty"])
 export type CourseBrowserState = typeof CourseBrowserState.Type
@@ -44,9 +45,8 @@ export const resultWords = ({
 }: Pick<CourseBrowserOptions<unknown>, "count" | "query" | "state">): string => {
   if (state === "loading") return "Looking for courses"
   const sought = query.trim()
-  const one = count === 1
-  const courses = `${count} public course${one ? "" : "s"}`
-  return sought === "" ? courses : `${courses} match${one ? "es" : ""} ${sought}`
+  const courses = counted(count, "public course")
+  return sought === "" ? courses : `${courses} ${count === 1 ? "matches" : "match"} ${sought}`
 }
 
 export const noCourses = <M>({

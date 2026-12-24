@@ -8,11 +8,11 @@ import * as web from "../src/web/index.ts"
 const webOnly = ["decorator", "grid", "signal", "text"]
 
 /**
- * iOS does these with parts only the system has: pickers, the slider,
- * the document browser and the keys of a keyboard. The kit doesn't wrap
- * them, so they need a small Swift module, built and tried on a Mac.
+ * iOS does these with parts only the system has: pickers, the slider and
+ * the keys of a keyboard. The kit doesn't wrap them, so they need a small
+ * Swift module, built and tried on a Mac.
  */
-const needSwift = ["DateField", "FileDrop", "SelectField", "Slider", "TimeField", "shortcuts"]
+const needSwift = ["DateField", "SelectField", "Slider", "TimeField", "shortcuts"]
 
 describe("the primitives", () => {
   it("have the same names on the web and on iOS", () => {

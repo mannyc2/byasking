@@ -1,4 +1,4 @@
-import { DateField, FileDrop, SelectField, Slider, Stack, TimeField } from "@tutor/design-system/web"
+import { DateField, SelectField, Slider, Stack, TimeField } from "@tutor/design-system/web"
 import { DateTime, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -89,7 +89,7 @@ export const pickerExhibit = defineExhibit({
   id: "pickers",
   title: "Pickers",
   group: "Fields",
-  summary: "SelectField, DateField, TimeField, Slider and FileDrop. On iOS these will be the system's own controls.",
+  summary: "SelectField, DateField, TimeField and Slider. On iOS these will be the system's own controls.",
   code: [
     'SelectField(h, { key, label: "Course", value, choices, onPick })',
     'Slider(h, { key, label: "Reading pace", value, min: 150, max: 400, step: 10, words, onMove })'
@@ -99,7 +99,7 @@ export const pickerExhibit = defineExhibit({
     usual: ["Usual", "The pace in words, not a bare number."],
     slower: ["Slower", "The caption preview follows it."],
     faster: ["Faster", "The words change as the slider moves."],
-    error: ["Wrong", "A file that can't be read, and an age that's too young, each say so."],
+    error: ["Wrong", "An age that's too young says so."],
     disabled: ["Disabled", "Drawn at 45 percent."]
   },
   defaultViewport: "phone",
@@ -107,7 +107,6 @@ export const pickerExhibit = defineExhibit({
     const pace = paces[ctx.state] ?? { value: 250, words: "250 words a minute" }
     const wrong = ctx.state === "error"
     const shared = { disabled: ctx.state === "disabled" }
-    const same = ctx.to(ctx.state)
     return Stack(h, { gap: 6 }).children(
       Picks(h, {
         key: `picks:${ctx.instance}:${ctx.state}`,
@@ -132,17 +131,6 @@ export const pickerExhibit = defineExhibit({
           { at: 400, label: "Faster" }
         ],
         onMove: (value) => ctx.to(value < 220 ? "slower" : value > 300 ? "faster" : "usual")
-      }),
-      FileDrop(h, {
-        ...shared,
-        key: ctx.key("file"),
-        label: "A text to learn from",
-        prompt: "Drop a PDF or a text file here",
-        accept: [".pdf", ".txt"],
-        maxMegabytes: 20,
-        ...(wrong ? { error: "This file is over 20 MB. Try one chapter at a time." } : {}),
-        onPick: () => same,
-        onReject: () => ctx.to("error")
       })
     )
   }

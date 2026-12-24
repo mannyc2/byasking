@@ -16,16 +16,11 @@ export const Sent = UiSchema.TaggedEnum({
   Pressed: {},
   Closed: {},
   Deleted: {},
-  Chose: {},
-  Cleared: {},
   Typed: { value: Schema.String },
   Picked: { value: Schema.String },
   Toggled: { open: Schema.Boolean },
   Moved: { value: Schema.Finite },
-  Dated: { iso: Schema.NullOr(Schema.String) },
-  Timed: { time: Schema.NullOr(Schema.String) },
-  Took: { name: Schema.String },
-  Refused: { problem: Schema.String }
+  Timed: { time: Schema.NullOr(Schema.String) }
 })
 export type Sent = typeof Sent.Type
 

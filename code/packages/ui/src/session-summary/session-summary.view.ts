@@ -3,7 +3,6 @@ import type { Content, ScreenKit, ScreenLinkKit } from "../kit/kit.ts"
 import { Provenance } from "../provenance/provenance.view.ts"
 import {
   levelsSentence,
-  listed,
   moveWords,
   type SessionSummaryOptions,
   summaryMenu,
@@ -11,6 +10,7 @@ import {
   summaryStats,
   summaryTitles
 } from "./session-summary.logic.ts"
+import { listed } from "../words.logic.ts"
 
 const Part = <M>(Ui: ScreenKit<M>, part: keyof typeof summaryTitles, content: Content<M>) =>
   Ui.Region({ label: summaryTitles[part], gap: 2 })
@@ -73,13 +73,12 @@ const Short = <M>(Ui: ScreenLinkKit<M>, o: Extract<SessionSummaryOptions<M>, { r
 }
 
 export const SessionSummary = <M>(Ui: ScreenLinkKit<M>, o: SessionSummaryOptions<M>) => {
-  const menu = summaryMenu(o)
   const full = o.size === "full"
   const words = full ? Full(Ui, o) : Short(Ui, o)
   return Ui.Stack({ gap: 6, align: "stretch" })
     .key(o.key)
     .children(
-      menu === undefined ? words : Ui.ItemMenu(menu, words, { align: full ? "start" : "center" }),
+      Ui.withMenu(summaryMenu(o), words, { align: full ? "start" : "center" }),
       full && Ui.Fit(Ui.Pressable({ label: "Done", emphasis: "primary", size: "large", onPress: o.onDone }))
     )
 }

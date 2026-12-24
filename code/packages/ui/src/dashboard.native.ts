@@ -6,7 +6,6 @@ export { AccountMenu } from "./account-menu/account-menu.native.ts"
 export { AppShell } from "./app-shell/app-shell.native.ts"
 export { LevelLadder } from "./level-ladder/level-ladder.native.ts"
 export { Nav } from "./nav/nav.native.ts"
-export { SkillStrip } from "./skill-strip/skill-strip.native.ts"
 export { SkillMap } from "./skill-map/skill-map.native.ts"
 
 export const CorrectGrade = onNative(views.CorrectGrade)

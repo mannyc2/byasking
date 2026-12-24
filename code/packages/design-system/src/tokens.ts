@@ -47,7 +47,7 @@ export interface Neutrals {
    */
   readonly danger: string
   readonly onDanger: string
-  /** Toasts: a deep ink surface with paper-coloured text (decision 17). */
+  /** A deep ink surface with paper-coloured text (decision 17). */
   readonly inverse: string
   readonly onInverse: string
   readonly focus: string
@@ -249,13 +249,17 @@ export const opacity = { dimmed: 0.35, disabled: 0.45 } as const
 export const inkStrength = { grid: 0.08, empty: 0.12, key: 0.15, notice: 0.2, bar: 0.25 } as const
 export type InkStrength = keyof typeof inkStrength
 
-/** A theme's ink at one strength, as `#RRGGBBAA`. */
-export const inkAt = (theme: Theme, strength: InkStrength): string =>
-  theme.neutral.text +
-  Math.round(inkStrength[strength] * 255)
+/** A colour at a strength from 0 to 1, as `#RRGGBBAA`. */
+export const withAlpha = (hex: string, strength: number): string =>
+  hex +
+  Math.round(strength * 255)
     .toString(16)
     .toUpperCase()
     .padStart(2, "0")
+
+/** A theme's ink at one strength. */
+export const inkAt = (theme: Theme, strength: InkStrength): string =>
+  withAlpha(theme.neutral.text, inkStrength[strength])
 
 /**
  * How far a thing stands off the page, as CSS shadows, per theme. A panel is white on stone and needs almost none;

@@ -53,23 +53,6 @@ export const stagePrimitivesExhibit = defineExhibit({
       )
     )
   },
-  renderTerminal: (h, ctx) => {
-    const revealed = revealedIn(ctx)
-    return h.div
-      .class("g-tui-body")
-      .children(
-        h.div.class("g-tui-line").children("○ 70a   Can virtue be taught?"),
-        h.div.class("g-tui-line g-tui-link1").children("● 80d   The paradox"),
-        h.div.class("g-tui-line").children("○ 82b   The slave boy"),
-        h.div.class("g-tui-line g-tui-muted").children("────────────────────────────────────────"),
-        h.div
-          .class("g-tui-line")
-          .children(
-            words.slice(0, revealed).join(" "),
-            revealed < words.length && h.span.class("g-tui-muted").children(` ${words.slice(revealed).join(" ")}`)
-          )
-      )
-  },
   renderNative: (h, ctx) => {
     const along = ctx.option("axis", ["horizontal", "vertical"])
     const revealed = revealedIn(ctx)

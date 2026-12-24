@@ -1,4 +1,4 @@
-/** Things to read: marks, meters, facts, steps, notices, and what holds their place while they load. */
+/** Things to read: marks, meters, facts, notices, and what holds their place while they load. */
 import type { OpenTui } from "@effect/ui-opentui"
 import type { Fact, FactsOptions } from "../options/facts.ts"
 import { type MeterOptions, meterPercent, meterSteps } from "../options/meter.ts"
@@ -6,7 +6,6 @@ import type { BandOptions, NoticeOptions } from "../options/notice.ts"
 import type { AnnounceOptions, ScrollOptions } from "../options/scroll.ts"
 import { type Signal, signalHue, type State } from "../options/signal.ts"
 import { type SkeletonOptions, skeletonLines } from "../options/skeleton.ts"
-import { type Step, type StepListOptions, stepWords } from "../options/steps.ts"
 import { Pressable } from "./action.ts"
 import { attribute, color, hue, ink, signalMarks } from "./theme.ts"
 
@@ -101,40 +100,6 @@ export const Facts = <M, R = never>(
       )
     )
 }
-
-const inInk = (step: Step<unknown>) => step.state === "current" || step.state === "failed"
-
-const stepGlyph = (step: Step<unknown>, index: number): string =>
-  step.state === "done" ? "✓" : step.state === "failed" ? "!" : String(index + 1)
-
-/** Steps in order: a check when done, its number until then, and words for what went wrong. */
-export const StepList = <M>(h: OpenTui.Tags<M>, o: StepListOptions<M>) =>
-  h.box
-    .attr("aria-label", o.label)
-    .style({ flexDirection: "column" })
-    .children(
-      o.steps.map((step, i) => {
-        const fg = inInk(step) ? color.text : color.textMuted
-        return h.box
-          .key(`${i}:${step.label}`)
-          .style({ flexDirection: "row", columnGap: 2, flexShrink: 0 })
-          .children(
-            h.text
-              .style({ fg, width: 2, flexShrink: 0, attributes: inInk(step) ? attribute.bold : attribute.none })
-              .children(stepGlyph(step, i)),
-            h.box.style({ flexDirection: "column", flexShrink: 1, alignItems: "flex-start" }).children(
-              h.text
-                .attr("aria-label", `${step.label}, ${stepWords[step.state]}`)
-                .style({ fg, attributes: step.state === "current" ? attribute.bold : attribute.none })
-                .children(step.label),
-              step.detail !== undefined && h.text.style({ fg }).children(step.detail),
-              step.state === "failed" &&
-                step.onRetry !== undefined &&
-                Pressable(h, { label: "Try again", onPress: step.onRetry })
-            )
-          )
-      })
-    )
 
 /** Words set apart in a page. */
 export const Notice = <M>(h: OpenTui.Tags<M>, o: NoticeOptions<M>) =>

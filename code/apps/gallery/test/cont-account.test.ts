@@ -17,7 +17,7 @@ describe("the account exhibits", () => {
         (name) => readFileSync(new URL(name, exhibitsDir), "utf8").match(/(?<=id: ")cont-account-[a-z-]+(?=")/g) ?? []
       )
     const listed = exhibits.map(({ id }) => id)
-    expect(listed).toHaveLength(17)
+    expect(listed).toHaveLength(14)
     expect(new Set(listed).size).toBe(listed.length)
     expect([...defined].sort()).toEqual([...listed].sort())
   })
@@ -53,15 +53,6 @@ describe("pressing inside an account exhibit", () => {
     const exhibit = exhibits.find((each) => each.id === id)
     return exhibit === undefined ? Effect.die(`No exhibit is called ${id}`) : play(exhibit, { surface, state })
   }
-
-  it.effect.each(surfaces)("moves the consent page to approving, on %s", (surface) =>
-    Effect.gen(function* () {
-      const page = yield* start("cont-account-consent", surface, "idle")
-      yield* page.click(HtmlLocator.role("button", { name: "Approve" }))
-      // A busy button rests, and the iOS frame draws a resting button without its role: its words show the change.
-      expect(page.root.text()).toContain("Approving")
-    }).pipe(alone)
-  )
 
   it.effect.each(surfaces)("sends a sign-in link from a typed address, on %s", (surface) =>
     Effect.gen(function* () {

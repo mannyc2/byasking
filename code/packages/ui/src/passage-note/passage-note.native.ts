@@ -2,7 +2,7 @@ import type { Native } from "@effect/ui-native"
 import { Icon, Pressable, Row, Stack, Text, TextField } from "@tutor/design-system/native"
 import { hue } from "@tutor/design-system/native/theme"
 import { radius, space } from "@tutor/design-system/tokens"
-import { ItemMenu } from "../item-menu/item-menu.native.ts"
+import { withMenu } from "../item-menu/item-menu.native.ts"
 import { bind } from "../kit/kit.ts"
 import type { PassageNoteOptions } from "./passage-note.logic.ts"
 import * as views from "./passage-note.view.ts"
@@ -10,11 +10,11 @@ import * as views from "./passage-note.view.ts"
 const kit = <M>(h: Native.Tags<M>) =>
   bind<Native.Tags<M>, views.NoteKit<M>, {}, M, never>("native", h, {
     Block: ({ view }) => view,
-    ItemMenu,
     Pressable,
     Row,
     Stack,
-    TextField
+    TextField,
+    withMenu
   })
 
 export const PassageNote = <M>(h: Native.Tags<M>, o: PassageNoteOptions<M>) =>

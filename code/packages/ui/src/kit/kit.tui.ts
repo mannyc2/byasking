@@ -2,18 +2,10 @@ import type { OpenTui } from "@effect/ui-opentui"
 import * as Primitives from "@tutor/design-system/tui"
 import type { FollowLink } from "@tutor/design-system/tui"
 import { badgeIcon } from "../badge/badge.logic.ts"
-import { ChoiceAnswer } from "../choice-answer/choice-answer.tui.ts"
-import { CodeBlock } from "../code-walk/code-walk.tui.ts"
-import { DataList } from "../data-list/data-list.tui.ts"
-import { ItemMenu } from "../item-menu/item-menu.tui.ts"
-import { MissingEvidence } from "../level/level.tui.ts"
-import { EmptyState, ErrorState, listRow, PageHeader, Section } from "../page/page.tui.ts"
-import { Passage } from "../passage/passage.tui.ts"
-import { PartsGraph } from "../stage/stage.tui.ts"
-import { phrases } from "../stage/words.tui.ts"
-import { StatedGuess } from "../stated-guess/stated-guess.tui.ts"
+import { listRow } from "../page/page.tui.ts"
 import { statusIcon } from "../status-line/status-line.logic.ts"
 import { bind, type Kit, type LinkKit, type Links, type Piece } from "./kit.ts"
+import * as Parts from "./parts.tui.ts"
 
 const { ChoiceGroup, Heading, Icon, Pressable, Row, Skeleton, Stack, Text } = Primitives
 
@@ -21,19 +13,7 @@ const { ChoiceGroup, Heading, Icon, Pressable, Row, Skeleton, Stack, Text } = Pr
 export const tuiKit = <M>(h: OpenTui.Tags<M>): LinkKit<M> =>
   bind<OpenTui.Tags<M>, Kit<M>, Links<M>, M, FollowLink>("tui", h, {
     ...Primitives,
-    ChoiceAnswer,
-    CodeBlock,
-    DataList,
-    EmptyState,
-    ErrorState,
-    ItemMenu,
-    MissingEvidence,
-    PageHeader,
-    PartsGraph,
-    Passage,
-    phrases,
-    Section,
-    StatedGuess,
+    ...Parts,
     SelectField: ChoiceGroup,
     // A terminal's `Span` can only stand inside a `Text`, and a view's stands in a row.
     Span: Text,

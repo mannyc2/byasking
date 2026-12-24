@@ -106,28 +106,3 @@ export const codeEditor = <M>(
     reset: ready ? { label: "Start over", emphasis: "bare", onPress: o.onReset } : undefined
   }
 }
-
-/** The scene with the learner's code in it. The lines they changed are their own, so they're drawn as theirs. */
-export const withEdits = <S extends Pick<CodeWalkScene, "lines">>(scene: S, value: string): S => {
-  const before = scene.lines
-  const after = value.split("\n")
-  const same = (i: number, j: number) => {
-    const line = before[i]
-    return line !== undefined && lineText(line) === after[j]
-  }
-  const shorter = Math.min(before.length, after.length)
-  let head = 0
-  while (head < shorter && same(head, head)) head++
-  let tail = 0
-  while (tail < shorter - head && same(before.length - 1 - tail, after.length - 1 - tail)) tail++
-  return {
-    ...scene,
-    lines: [
-      ...before.slice(0, head),
-      ...after
-        .slice(head, after.length - tail)
-        .map((text): CodeWalkLine => ({ tokens: [{ kind: "plain", text }], signal: { state: "own" } })),
-      ...before.slice(before.length - tail)
-    ]
-  }
-}

@@ -19,8 +19,8 @@ export interface CodeFieldOptions<M> extends FieldOptions {
   readonly onUpdate: (value: string) => M
 }
 
-/** What a code field keeps of what was typed or pasted: letters and digits, in capitals, up to its length. */
-export const codeCharacters = (typed: string, length: number): string =>
+/** What a code field keeps of what was typed or pasted: letters and digits, in capitals, up to its length if it has one. */
+export const codeCharacters = (typed: string, length?: number): string =>
   typed
     .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase()
@@ -57,17 +57,4 @@ export interface SliderOptions<M> extends FieldOptions {
   /** Words under the track, each below its own value: "Slower" at 150, "Usual" at 250. */
   readonly marks?: ReadonlyArray<{ readonly at: number; readonly label: string }>
   readonly onMove: (value: number) => M
-}
-
-export type FileProblem = "too-many-files" | "invalid-type" | "file-too-large"
-
-/** A file to read in. `Picked` is what the surface calls a file. */
-export interface FileDropOptions<M, Picked> extends FieldOptions {
-  /** What can go here: "Drop a PDF or a text file". */
-  readonly prompt: string
-  /** MIME types or extensions: "application/pdf", ".txt". */
-  readonly accept?: ReadonlyArray<string>
-  readonly maxMegabytes?: number
-  readonly onPick: (file: Picked) => M
-  readonly onReject: (problem: FileProblem) => M
 }

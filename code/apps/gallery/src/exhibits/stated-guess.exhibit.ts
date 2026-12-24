@@ -1,7 +1,7 @@
 import * as Ios from "@tutor/design-system/native"
 import { kitHelper } from "@tutor/design-system/native/theme"
 import { Node, Stack } from "@tutor/design-system/web"
-import { asLabel, guessSentence, isCorrected, type StatedGuessModel, type StatedGuessProps } from "@tutor/ui/logic"
+import { asLabel, type StatedGuessModel, type StatedGuessProps } from "@tutor/ui/logic"
 import * as IosUi from "@tutor/ui/native"
 import { StatedGuessComponent } from "@tutor/ui/web"
 import { type Ctx, defineExhibit } from "../core/define.ts"
@@ -61,37 +61,6 @@ export const statedGuessExhibit = defineExhibit({
   },
   defaultViewport: "tablet",
   renderWeb: (h, ctx) => Stack(h, { gap: 2 }).children(Node(h, example(ctx)), WebGuess(h, guess(ctx))),
-  renderTerminal: (h, ctx) => {
-    const { from, props } = guess(ctx).props
-    const key = (words: string, message: ReturnType<typeof ctx.onSync>) =>
-      h.button.attr("type", "button").class("g-tui-key").on("click", message).children(words)
-    return h.div.class("g-tui-body").children(
-      h.div.class("g-tui-line g-tui-own").children(`own  ${example(ctx).label}`),
-      from.choosing
-        ? h.div.class("g-tui-select").children(
-            READINGS.map(({ value, words }, i) =>
-              h.button
-                .attr("type", "button")
-                .key(value)
-                .class("g-tui-option", value === props.value && "g-tui-invert")
-                .on("click", change(ctx, value))
-                .children(`${i + 1}  ${asLabel(words)}`)
-            )
-          )
-        : h.div.class("g-tui-line").children(guessSentence(props)),
-      props.error !== undefined && h.div.class("g-tui-line").children(props.error),
-      h.div
-        .class("g-tui-footer")
-        .children(
-          from.choosing
-            ? key("esc back", ctx.to("stated"))
-            : h.span.children(
-                key("c change", ctx.to("choosing")),
-                isCorrected(from, props) && key("u undo", ctx.to("stated"))
-              )
-        )
-    )
-  },
   renderNative: (h, ctx) =>
     Ios.Stack(h, { gap: 2 }).children(Ios.Node(h, example(ctx)), IosGuess(kitHelper(h), guess(ctx)))
 })

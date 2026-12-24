@@ -18,7 +18,7 @@ const later = (parts: Partial<DateTime.DateTime.PartsForMath>) => DateTime.add(n
 describe("the account components", () => {
   it("have the same names on the web and on iOS", () => {
     expect(Object.keys(accountNative).sort()).toEqual(Object.keys(accountWeb).sort())
-    expect(Object.keys(accountWeb)).toHaveLength(18)
+    expect(Object.keys(accountWeb)).toHaveLength(15)
   })
 })
 
@@ -92,81 +92,12 @@ describe("AgeGate", () => {
   })
 })
 
-describe("ConsentScreen", () => {
-  const consent = (o: Partial<logic.ConsentScreenOptions<string>> = {}) =>
-    logic.consentView({
-      request: "connect",
-      state: { _tag: "Idle" },
-      clientId: "https://claude.ai/oauth/metadata.json",
-      redirectUri: "https://claude.ai/api/callback",
-      scopes: ["tutor:write", "tutor:read"],
-      onApprove: "approve",
-      onDeny: "deny",
-      ...o
-    })
-
-  it("names the app by the host of its client_id, in plain words for what it may do", () => {
-    expect(consent()).toEqual({
-      _tag: "Ready",
-      clientHost: "claude.ai",
-      redirectHost: "claude.ai",
-      warnings: [],
-      scopes: ["See your courses and levels", "Record checks and sessions"]
-    })
-  })
-
-  it("can't be fooled by a name in the path, a look-alike subdomain or a look-alike letter", () => {
-    const host = (clientId: string) => {
-      const view = consent({ clientId })
-      return view._tag === "Ready" ? view.clientHost : view.reason
-    }
-    expect(host("https://evil.example/claude.ai")).toBe("evil.example")
-    expect(host("https://claude.ai.evil.example/meta")).toBe("claude.ai.evil.example")
-    expect(host("https://user:pass@evil.example/")).toBe("evil.example")
-    // A Cyrillic "с" shows as punycode, not as the Latin letter it imitates.
-    expect(host("https://\u0441laude.ai/meta")).toMatch(/^xn--/)
-    expect(host("https://CLAUDE.AI/meta")).toBe("claude.ai")
-  })
-
-  it("warns about a program on this computer and an app that registered itself", () => {
-    const loopback = consent({ redirectUri: "http://127.0.0.1:33418/callback", registered: true, clientId: "c_81f2" })
-    expect(loopback).toMatchObject({ clientHost: undefined, redirectHost: "127.0.0.1:33418" })
-    expect(loopback._tag === "Ready" ? loopback.warnings : []).toEqual(["registered", "loopback"])
-    expect(logic.isLoopback("http://localhost:8080/cb")).toBe(true)
-    expect(logic.isLoopback("http://[::1]:8080/cb")).toBe(true)
-    expect(logic.isLoopback("https://localhost.evil.example/cb")).toBe(false)
-  })
-
-  it("shows nothing to approve for a request it can't trust", () => {
-    const tags = [
-      consent({ clientId: "http://claude.ai/meta" }),
-      consent({ clientId: "claude" }),
-      consent({ redirectUri: "http://evil.example/cb" }),
-      consent({ redirectUri: "javascript:alert(1)" }),
-      consent({ scopes: [] }),
-      consent({ state: { _tag: "BadRequest", reason: "Unknown client" } })
-    ].map(({ _tag }) => _tag)
-    expect(new Set(tags)).toEqual(new Set(["BadRequest"]))
-  })
-
-  it("asks once: both buttons rest while approving", () => {
-    const { approve, deny } = logic.consentActions({
-      request: "stepUp",
-      state: { _tag: "Approving" },
-      clientId: "https://claude.ai/meta",
-      redirectUri: "https://claude.ai/cb",
-      scopes: ["tutor:manage"],
-      onApprove: "approve",
-      onDeny: "deny"
-    })
-    expect([approve.label, approve.disabled, deny.disabled, approve.emphasis]).toEqual([
-      "Approving",
-      true,
-      true,
-      "primary"
+describe("what an agent may do", () => {
+  it("is said in plain words, narrowest first", () => {
+    expect(logic.accessWords(["tutor:manage", "tutor:read"])).toEqual([
+      "See your courses and levels",
+      "Manage your account, delete courses and export data"
     ])
-    expect(logic.consentTitle("stepUp", "claude.ai")).toBe("Give claude.ai more access?")
-    expect(logic.accessWords(["tutor:manage"])).toEqual(["Manage your account, delete courses and export data"])
   })
 })
 
@@ -479,27 +410,7 @@ describe("the mails", () => {
   })
 })
 
-const consentOptions: logic.ConsentScreenOptions<Sent> = {
-  request: "connect",
-  state: { _tag: "Idle" },
-  clientId: "https://claude.ai/oauth/metadata.json",
-  redirectUri: "http://localhost:33418/callback",
-  scopes: ["tutor:read"],
-  onApprove: send("approve"),
-  onDeny: send("deny")
-}
-
 describe("on the web", () => {
-  itOnWeb("the consent page names the checked host, warns, and approves", function* () {
-    const play = yield* onWeb((h) => accountWeb.ConsentScreen(h, consentOptions))
-    const text = play.root.text()
-    expect(text).toContain("Connect claude.ai to your tutor?")
-    expect(text).toContain(logic.warningWords.loopback)
-    expect(text).not.toMatch(SEPARATOR)
-    yield* play.click(button("Approve"))
-    expect(play.root.model()?.at(-1)).toBe("approve")
-  })
-
   itOnWeb("a token's secret is drawn once, and the list shows only its last four", function* () {
     const tokens = (state: logic.TokensState, making = false): logic.TokensDialogOptions<Sent> => ({
       making,
@@ -547,7 +458,7 @@ describe("on the web", () => {
     expect(hidden.root.model()?.at(-1)).toBe("t1")
   })
 
-  itOnWeb("the age gate starts empty, and every view draws with no separator", function* () {
+  itOnWeb("the age gate starts empty", function* () {
     const play = yield* onWeb((h) =>
       accountWeb.AgeGate(h, {
         key: "age",
@@ -563,20 +474,10 @@ describe("on the web", () => {
     expect(input).toMatchObject({ attrs: { autocomplete: "off" } })
     expect(input).not.toMatchObject({ props: { value: expect.stringMatching(/\d/) } })
     yield* play.expect(button("Continue")).toHaveAttributes({ "aria-disabled": "true" })
-    const mail = yield* onWeb((h) => accountWeb.MagicLinkEmail(h, { link: "https://tutor.example/auth?token=abc" }))
-    expect(mail.root.text()).toContain("The link works once, for 10 minutes.")
-    expect(mail.root.text()).not.toMatch(SEPARATOR)
   })
 })
 
 describe("on iOS", () => {
-  itOnPhone("the consent page approves with a press, as on the web", function* () {
-    const play = yield* onPhone((h) => accountNative.ConsentScreen(h, consentOptions))
-    expect(play.root.text()).toContain("Connect claude.ai to your tutor?")
-    yield* play.fire(named("Deny"), "press", touch)
-    expect(play.root.model()?.at(-1)).toBe("deny")
-  })
-
   itOnPhone("the age gate is a typed date, checked as the web's is", function* () {
     const play = yield* onPhone((h) =>
       accountNative.AgeGate(h, {

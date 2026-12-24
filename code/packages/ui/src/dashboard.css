@@ -281,55 +281,6 @@
   border-color: transparent;
 }
 
-/* ---- a course in one line ---- */
-.c-strip {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  width: 100%;
-}
-.c-strip-tiles {
-  display: flex;
-  gap: 4px;
-}
-.c-strip-tile {
-  flex: 1 1 0;
-  height: 12px;
-  background: var(--ink-empty);
-  border-radius: 4px;
-  transition: background-color var(--d-scene) var(--ease);
-}
-.c-strip-tile[data-fill="reached"] {
-  background: var(--n-action);
-}
-.c-strip-tile[data-fill="started"] {
-  background: color-mix(in srgb, var(--n-action) 38%, var(--n-surface));
-}
-.c-strip-tile[data-fill="due"] {
-  background: var(--sig-attention-fill);
-  box-shadow: inset 0 0 0 2px var(--sig-attention-line);
-}
-.c-strip-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1) var(--sp-5);
-  font: var(--t-small);
-  color: var(--n-text-quiet);
-}
-.c-strip-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.c-strip-count > .c-strip-tile {
-  flex: none;
-  width: 12px;
-}
-.c-strip-count b {
-  font-weight: 700;
-  color: var(--n-text);
-}
-
 /* ---- the skill map ---- */
 /* One surface: the key and the controls along the top, and under them the map on dotted paper, or rows. */
 .c-map {

@@ -16,19 +16,14 @@ const exhibitOf = (id: string): Exhibit => {
 describe("the course, source and reader exhibits", () => {
   it("are one for each component, with ids of their own", () => {
     expect(exhibits.map(({ id }) => id).sort()).toEqual([
-      "add-source",
       "course-browser",
       "course-card",
       "passage",
       "passage-note",
       "reader",
-      "report-course",
-      "saved-beats",
       "share-course",
-      "source-list",
       "sources-sheet",
-      "start-course",
-      "version-notice"
+      "start-course"
     ])
     for (const exhibit of exhibits) {
       expect(["Components", "Screens"]).toContain(exhibit.group)

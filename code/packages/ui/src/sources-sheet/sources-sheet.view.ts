@@ -1,7 +1,7 @@
 import { NOT_SHARED } from "../citation/citation.logic.ts"
 import { Citation } from "../citation/citation.view.ts"
 import type { ScreenLinkKit } from "../kit/kit.ts"
-import { sourceMeta } from "../source-list/source-list.logic.ts"
+import { sourceMeta } from "../passage/source.logic.ts"
 import { sourcesSheet, type SourcesSheetOptions } from "./sources-sheet.logic.ts"
 
 export const SourcesSheet = <M>(Ui: ScreenLinkKit<M>, o: SourcesSheetOptions<M>) => {
