@@ -1,41 +1,33 @@
-import { invalidateAll } from "@tutor/client/readAgain"
+import { readAgain } from "@tutor/client/readAgain"
 import { OpenTui } from "@effect/ui-opentui"
 import { focusField, Pressable, Stack } from "@tutor/design-system/tui"
 import { CourseId } from "@tutor/domain"
-import { StartCourseState } from "@tutor/ui/corpus/logic"
-import { CourseBrowser, CourseCard, StartCourse } from "@tutor/ui/corpus/tui"
+import { CourseBrowser, CourseCard } from "@tutor/ui/corpus/tui"
 import { Section } from "@tutor/ui/tui"
-import { Effect, Option, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Router, UiSchema } from "effect/ui"
+import { Command, Router, UiSchema } from "effect/ui"
 import { ScreenKeys } from "../keys.ts"
 import { courseLinks } from "@tutor/client/routes"
 import { TuiRoute } from "../routes.ts"
-import { browserState, ownCards, ownMatching, results, sharedCard } from "@tutor/client/courseCards"
+import { browserState, isOffered, ownCards, ownMatching, results } from "@tutor/client/courseCards"
 import { isBroken } from "@tutor/client/failures"
 import { Failure, Loading, Screen } from "./parts.ts"
+import { StartForm } from "./StartForm.ts"
 import { ListCourses } from "@tutor/client/reads"
-import { BrowseCatalogue, GetSharedCourse, CopyCourse, StartOwnCourse } from "@tutor/client/courses"
+import { BrowseCatalogue, GetSharedCourse } from "@tutor/client/courses"
 
 const Message = UiSchema.TaggedEnum({
   PressedSearch: {},
   TypedQuery: { query: Schema.String },
   PressedStartOwn: {},
-  TypedGoal: { goal: Schema.String },
-  PressedStart: {},
   Started: { courseId: CourseId },
-  FailedStart: { reason: Schema.String },
   PressedRetry: {}
 })
 
-const ReadAgain = Command.make("ReadCoursesAgain", {}, () =>
-  Effect.as(invalidateAll(ListCourses, BrowseCatalogue, GetSharedCourse), Component.noop)
-)
+const ReadAgain = readAgain("ReadCoursesAgain", ListCourses, BrowseCatalogue, GetSharedCourse)
 
 const BROWSER = "browser"
-const formKey = (source: "blank" | "fromSharedLink") => `start:${source}`
-
-const NOT_STARTED = "The course didn't start. Try again."
 
 /** The learner's courses, the shared ones anyone can start, and a way to start one of their own. */
 export const CoursesScreen = OpenTui.component({
@@ -44,9 +36,8 @@ export const CoursesScreen = OpenTui.component({
   model: Schema.Struct({
     /** What's in the search field. The address follows it a moment later, and the shared courses follow that. */
     typed: Schema.String,
-    goal: Schema.String,
-    state: StartCourseState,
-    own: Schema.Boolean
+    /** How many times they asked for the form that starts one of their own. */
+    asks: Schema.Int
   }),
   message: Message,
   queries: {
@@ -58,36 +49,16 @@ export const CoursesScreen = OpenTui.component({
     }
   }
 }).make({
-  init: ($) => ({ typed: $.props.q ?? "", goal: "", state: StartCourseState.Empty(), own: false }),
+  init: ($) => ({ typed: $.props.q ?? "", asks: 0 }),
   update: {
     PressedSearch: ($) => $.run(focusField(`${BROWSER}:search`)),
     TypedQuery: ($, { query }) => {
       const search = query === "" ? {} : { q: query }
       return $.evolve({ typed: query }).run(Router.replace(TuiRoute, TuiRoute.Courses({ search })).pipe(Command.asNoop))
     },
-    PressedStartOwn: ($) => $.evolve({ own: true }).run(focusField(`${formKey("blank")}:goal`)),
-    TypedGoal: ($, { goal }) =>
-      $.evolve({ goal, state: goal.trim() === "" ? StartCourseState.Empty() : StartCourseState.Guessed() }),
-    PressedStart: ($) => {
-      if ($.model.state._tag === "Creating") return $.model
-      const { start } = $.props
-      const goal = $.model.goal.trim()
-      if (start === undefined && goal === "") return $.model
-      const started = Command.match({
-        onSuccess: ({ courseId }: { readonly courseId: CourseId }) => Message.Started({ courseId }),
-        onFailure: () => Message.FailedStart({ reason: NOT_STARTED })
-      })
-      return $.evolve({ state: StartCourseState.Creating() }).run(
-        start === undefined
-          ? StartOwnCourse.make({ goal }).pipe(started)
-          : CopyCourse.make({ courseId: start }).pipe(started)
-      )
-    },
+    PressedStartOwn: ($) => $.evolve({ asks: $.model.asks + 1 }),
     Started: ($, { courseId }) =>
-      $.evolve({ goal: "", state: StartCourseState.Empty(), own: false }).run(
-        Router.push(TuiRoute, TuiRoute.Course({ params: { courseId } })).pipe(Command.asNoop)
-      ),
-    FailedStart: ($, { reason }) => $.evolve({ state: StartCourseState.Failed({ reason }) }),
+      $.evolve({ asks: 0 }).run(Router.push(TuiRoute, TuiRoute.Course({ params: { courseId } })).pipe(Command.asNoop)),
     PressedRetry: ($) => $.run(ReadAgain.make())
   },
   view: (h, model) => {
@@ -102,21 +73,17 @@ export const CoursesScreen = OpenTui.component({
     if (Option.isNone(read)) return Screen(h, "Courses", Loading(h, "Loading your courses.", 6))
     const own = read.value.courses
     const matching = ownMatching(own, typed)
-    const offered = start === undefined ? undefined : sharedCard(courseLinks, shared, own, start)
     const found = results(courseLinks, catalogue, own)
-    const startForm = (source: "blank" | "fromSharedLink") =>
-      StartCourse(h, {
-        key: formKey(source),
-        source,
-        state: model.state,
-        goal: model.goal,
-        ...(offered === undefined ? {} : { shared: offered }),
-        onGoal: (goal) => Message.TypedGoal({ goal }),
-        onStart: Message.PressedStart()
-      })
+    const onEmit = { Started: ({ courseId }: { readonly courseId: CourseId }) => Message.Started({ courseId }) }
     return Screen(h, "Courses", [
       ScreenKeys(h, "Courses", { "/": Message.PressedSearch(), n: Message.PressedStartOwn() }),
-      offered !== undefined && Section(h, { title: "Start this course" }, startForm("fromSharedLink")).key("offered"),
+      start !== undefined &&
+        isOffered(shared, start) &&
+        Section(
+          h,
+          { title: "Start this course" },
+          StartForm(h, { key: `shared:${start}`, props: { start }, onEmit })
+        ).key("offered"),
       start !== undefined &&
         shared !== undefined &&
         isBroken(shared) &&
@@ -165,8 +132,8 @@ export const CoursesScreen = OpenTui.component({
       Section(
         h,
         { title: "Start your own" },
-        model.own || own.length === 0
-          ? startForm("blank")
+        model.asks > 0 || own.length === 0
+          ? StartForm(h, { key: "own", props: { asks: model.asks }, onEmit })
           : Pressable(h, { label: "Start your own course", shortcut: "n", onPress: Message.PressedStartOwn() })
       ).key("own")
     ])

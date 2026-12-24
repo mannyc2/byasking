@@ -108,15 +108,20 @@ export const results = <E>(
       courses.filter((entry) => !hideOwn || ownOf(entry, own) === undefined).map((entry) => entryCard(to, entry, own))
   })
 
+type Shared = AsyncResult.AsyncResult<CourseDetails, unknown> | undefined
+
+/** The shared course a link offers has been read. While the link changes, the query still holds the last one's. */
+export const isOffered = (shared: Shared, courseId: CourseId): shared is AsyncResult.Success<CourseDetails> =>
+  shared !== undefined && AsyncResult.isSuccess(shared) && shared.value.course.courseId === courseId
+
 /** The shared course a link offers to start, as its card. `undefined` until it's read, or when it isn't there. */
-export const sharedCard = <E>(
+export const sharedCard = (
   to: CourseLinks,
-  shared: AsyncResult.AsyncResult<CourseDetails, E> | undefined,
+  shared: Shared,
   own: Owns,
   courseId: CourseId
 ): Omit<CourseCardOptions, "layout"> | undefined => {
-  if (shared === undefined || !AsyncResult.isSuccess(shared) || shared.value.course.courseId !== courseId)
-    return undefined
+  if (!isOffered(shared, courseId)) return undefined
   const { course, sources } = shared.value
   const entry = { ...course, skills: course.skills.length, sources: sources.length }
   const { key: _key, ...card } = entryCard(to, entry, own)

@@ -15,6 +15,8 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { BrowseCatalogue, CatalogueLive } from "@tutor/client/courses"
 import { courseLinks } from "@tutor/client/routes"
+import { go } from "../navigation.ts"
+import { IosRoute } from "../routes.ts"
 import { PlayHaptic } from "../services/haptics.ts"
 import { StartForm } from "./courses/StartForm.ts"
 import { browserState, ownCards, results } from "@tutor/client/courseCards"
@@ -24,6 +26,7 @@ import { ListCourses, ReadsLive } from "@tutor/client/reads"
 const CoursesMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
   PressedStartOwn: {},
+  Started: { courseId: CourseId },
   PressedRetry: {},
   PulledToRefresh: {}
 })
@@ -46,6 +49,7 @@ export const CoursesScreen = Native.component({
     update: {
       TypedQuery: ($, { query }) => $.evolve({ query }),
       PressedStartOwn: ($) => $.evolve({ own: true }),
+      Started: ($, { courseId }) => $.run(go(IosRoute.Course({ params: { courseId } }))),
       PressedRetry: ($) => $.run(ReadAgain.make()),
       PulledToRefresh: ($) =>
         $.evolve({ refreshing: true }).run(ReadAgain.make(), PlayHaptic.make({ kind: "select" }).pipe(Command.asNoop))
@@ -71,9 +75,16 @@ export const CoursesScreen = Native.component({
       const cards = ownCards(courseLinks, own).map(({ key, ...card }) =>
         h.view.key(key).children(CourseCard(h, { ...card, layout: "row" }))
       )
+      const onEmit = {
+        Started: ({ courseId }: { readonly courseId: CourseId }) => CoursesMessage.Started({ courseId })
+      }
       return frame(
         start !== undefined &&
-          Section(h, { title: "Start this course" }, StartForm(h, { key: `shared:${start}`, props: { start } })),
+          Section(
+            h,
+            { title: "Start this course" },
+            StartForm(h, { key: `shared:${start}`, props: { start }, onEmit })
+          ),
         own.length > 0 && Section(h, { title: "Your courses" }, Stack(h, { gap: 4 }).children(cards)),
         Section(
           h,
@@ -94,7 +105,7 @@ export const CoursesScreen = Native.component({
           h,
           { title: "Start your own" },
           model.own || own.length === 0
-            ? StartForm(h, { key: "own", props: {} })
+            ? StartForm(h, { key: "own", props: {}, onEmit })
             : Pressable(h, { label: "Start your own course", onPress: CoursesMessage.PressedStartOwn() })
         )
       )

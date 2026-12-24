@@ -151,4 +151,35 @@ describe("IosApp", () => {
       expect(topOf(play)._tag).toBe("Course")
     }).pipe(Effect.scoped, Effect.provide(layer))
   })
+
+  it.live("starts a course from a goal: says why it didn't once, and opens it when it did", () => {
+    const answers = learner(() => true)
+    let made: Answer = "offline"
+    const { layer } = phone({
+      answer: (url, method) => {
+        if (url.pathname !== "/api/courses") return answers(url, method)
+        return method === "POST" ? made : Response.json({ courses: [] })
+      },
+      token: TOKEN
+    })
+    return Effect.gen(function* () {
+      const play = yield* openApp
+      yield* goTo(IosRoute.Courses({ search: {} }))
+      yield* play.expect(named("Find a course")).toExist()
+      yield* play.fire(named("What do you want to learn?"), "input", { value: "Greek" })
+      yield* press(play, "Start course")
+      yield* play
+        .expect(Locator.text("The course didn't start. The tutor can't be reached. Try again once you're online."))
+        .toExist()
+      made = Response.json({ error: "refused" }, { status: 500 })
+      yield* press(play, "Start course")
+      yield* play.expect(Locator.text("The course didn't start. Try again.")).toExist()
+      made = Response.json({ courseId: "greek-0000", version: 1, nextSkill: null })
+      yield* press(play, "Start course")
+      // Its page opens, under an id the phone made from the goal.
+      yield* play.expect(Locator.text("Couldn't find this course")).toExist()
+      expect(topOf(play)._tag).toBe("Course")
+      expect(yield* Effect.flatMap(HapticLog, Ref.get)).toEqual(["error", "error", "success"])
+    }).pipe(Effect.scoped, Effect.provide(layer))
+  })
 })
