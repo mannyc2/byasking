@@ -1,10 +1,13 @@
-import { Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
+import { Base64Url } from "effect/encoding"
 import { HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
 import { TokenEdgeVerifier } from "@tutor/auth"
 import { type Principal, Scope } from "@tutor/core"
 import { Learners } from "../services.ts"
+import { OAuthPlatform } from "./oauthServer.ts"
 
-// What the ways to sign an app in share: a form in, an OAuth error or a token out.
+// What the ways to sign an app in share: a form in, a grant that waits, an OAuth error or a token out.
 
 /**
  * What an app that doesn't say may do: read and write the learner's courses. The phone app also asks to manage the
@@ -33,6 +36,45 @@ export const scopesAsked = (scope: string): Option.Option<ReadonlyArray<Scope>> 
   const named = scope.split(" ").filter((name) => name !== "")
   if (named.length === 0) return Option.some(APP_SCOPES)
   return named.every(isScope) ? Option.some([...new Set<Scope>(["tutor:read", ...named])]) : Option.none()
+}
+
+/** A secret only its holder knows. The server keeps its hash. */
+export const newSecret = Effect.gen(function* () {
+  return Base64Url.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(32))
+})
+
+/**
+ * Grants waiting for their learner, in the OAuth store under `prefix` and the hash of the secret the app holds. One
+ * past `expiresAt` (epoch milliseconds) reads as none, even while the store still has it.
+ */
+export const pendingGrants = <S extends Schema.Codec<unknown, unknown>>({
+  expiresAt,
+  prefix,
+  schema
+}: {
+  readonly prefix: string
+  readonly schema: S
+  readonly expiresAt: (grant: S["Type"]) => number
+}) => {
+  const json = Schema.fromJsonString(schema)
+  const decode = Schema.decodeUnknownOption(json)
+  const encode = Schema.encodeSync(json)
+  return Effect.gen(function* () {
+    const { kv } = yield* OAuthPlatform
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now)
+    return {
+      nowMs,
+      find: (hash: string): Effect.Effect<Option.Option<S["Type"]>> =>
+        Effect.map(kv.get(`${prefix}${hash}`), (raw) =>
+          raw === null ? Option.none() : Option.filter(decode(raw), (grant) => expiresAt(grant) > nowMs)
+        ),
+      save: (hash: string, grant: S["Type"]) =>
+        kv.put(`${prefix}${hash}`, encode(grant), {
+          expirationTtl: Math.max(60, Math.ceil((expiresAt(grant) - nowMs) / 1000))
+        }),
+      forget: (hash: string) => kv.delete(`${prefix}${hash}`)
+    }
+  })
 }
 
 /** Answers with a new token of the learner's, listed in their settings under `name`. */

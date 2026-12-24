@@ -1,6 +1,4 @@
 import { DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
-import { SecureRandom } from "effect/crypto"
-import { Base64Url } from "effect/encoding"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 import { hashToken } from "@tutor/auth"
 import { Jurisdiction, Scope } from "@tutor/core"
@@ -8,9 +6,8 @@ import { APP_CALLBACK, EMAIL_LINK_PATH, EMAIL_OPEN_PATH, EMAIL_TOKEN_PATH } from
 import { LearnerId } from "@tutor/domain"
 import { errorPage, openAppPage, pageResponse } from "../pages.ts"
 import { EdgeLimiter, WebAccounts } from "../services.ts"
-import { form, handToken, neverCached, oauthError, param, scopesAsked } from "./appGrant.ts"
+import { form, handToken, neverCached, newSecret, oauthError, param, pendingGrants, scopesAsked } from "./appGrant.ts"
 import { DirectoryMiddleware, learnerOf } from "./d1Session.ts"
-import { OAuthPlatform } from "./oauthServer.ts"
 import { EMAIL, safeReturn } from "./signInRoutes.ts"
 
 /** How long an app may take from asking for the mail to trading its code, which is as long as the link works. */
@@ -31,31 +28,12 @@ const EmailGrant = Schema.Struct({
     })
   )
 })
-type EmailGrant = typeof EmailGrant.Type
-const GrantJson = Schema.fromJsonString(EmailGrant)
-const decodeGrant = Schema.decodeUnknownOption(GrantJson)
-const encodeGrant = Schema.encodeSync(GrantJson)
 
-const newSecret = Effect.gen(function* () {
-  return Base64Url.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(32))
-})
-
-/** Grants waiting for their link, kept under the hash of the request, which only the app has. */
-const grants = Effect.gen(function* () {
-  const { kv } = yield* OAuthPlatform
-  const nowMs = DateTime.toEpochMillis(yield* DateTime.now)
-  const keyOf = (hash: string) => `email:link:${hash}`
-  const left = ({ askedAt }: EmailGrant) => askedAt + TTL_SECONDS * 1000 - nowMs
-  return {
-    nowMs,
-    find: (hash: string) =>
-      Effect.map(kv.get(keyOf(hash)), (raw) =>
-        raw === null ? Option.none() : Option.filter(decodeGrant(raw), (grant) => left(grant) > 0)
-      ),
-    save: (hash: string, grant: EmailGrant) =>
-      kv.put(keyOf(hash), encodeGrant(grant), { expirationTtl: Math.max(60, Math.ceil(left(grant) / 1000)) }),
-    forget: (hash: string) => kv.delete(keyOf(hash))
-  }
+/** Kept under the hash of the request, which only the app has. */
+const grants = pendingGrants({
+  prefix: "email:link:",
+  schema: EmailGrant,
+  expiresAt: ({ askedAt }) => askedAt + TTL_SECONDS * 1000
 })
 
 /**

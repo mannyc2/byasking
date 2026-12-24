@@ -1,6 +1,5 @@
-import { DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { Base64Url } from "effect/encoding"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 import { hashToken } from "@tutor/auth"
 import { DeviceCodes, Jurisdiction, type Principal, Scope } from "@tutor/core"
@@ -9,7 +8,7 @@ import { codeCharacters, CODE_LENGTH } from "@tutor/ui/account/logic"
 import { WorkerConfig } from "../config.ts"
 import { EdgeLimiter } from "../services.ts"
 import { siteOrigin } from "../site.ts"
-import { form, handToken, neverCached, oauthError, param, scopesAsked } from "./appGrant.ts"
+import { form, handToken, neverCached, newSecret, oauthError, param, pendingGrants, scopesAsked } from "./appGrant.ts"
 import { OAuthPlatform } from "./oauthServer.ts"
 
 /** How long a device code waits to be approved (RFC 8628 `expires_in`). */
@@ -31,29 +30,10 @@ const DeviceGrant = Schema.Struct({
   lastPollAt: Schema.NullOr(Schema.Int),
   expiresAt: Schema.Int
 })
-type DeviceGrant = typeof DeviceGrant.Type
-const GrantJson = Schema.fromJsonString(DeviceGrant)
-const decodeGrant = Schema.decodeUnknownOption(GrantJson)
-const encodeGrant = Schema.encodeSync(GrantJson)
 
-const codeKey = (hash: string) => `device:code:${hash}`
+/** Kept under the hash of the device's code, with that hash under the code the learner types. */
+const grants = pendingGrants({ prefix: "device:code:", schema: DeviceGrant, expiresAt: (grant) => grant.expiresAt })
 const userKey = (userCode: string) => `device:user:${userCode}`
-
-const storeOver = Effect.fnUntraced(function* ({ kv }: OAuthPlatform["Service"]) {
-  const nowMs = DateTime.toEpochMillis(yield* DateTime.now)
-  const ttl = (grant: DeviceGrant) => ({ expirationTtl: Math.max(60, Math.ceil((grant.expiresAt - nowMs) / 1000)) })
-  return {
-    nowMs,
-    find: (hash: string) =>
-      Effect.map(kv.get(codeKey(hash)), (raw) => (raw === null ? Option.none() : decodeGrant(raw))),
-    hashOf: (userCode: string) => Effect.map(kv.get(userKey(userCode)), Option.fromNullishOr),
-    save: (hash: string, grant: DeviceGrant) => kv.put(codeKey(hash), encodeGrant(grant), ttl(grant)),
-    forget: (hash: string, grant: DeviceGrant) =>
-      Effect.andThen(kv.delete(codeKey(hash)), kv.delete(userKey(grant.userCode))),
-    put: kv.put
-  }
-})
-const store = Effect.flatMap(OAuthPlatform, storeOver)
 
 /** A fair pick from the alphabet per character: bytes past the last whole run of it are drawn again. */
 const newUserCode = Effect.gen(function* () {
@@ -75,20 +55,19 @@ const issue = Effect.gen(function* () {
   if (!(yield* (yield* EdgeLimiter).allow(`device:${from}`))) return oauthError("slow_down")
   const scopes = scopesAsked(param(yield* form, "scope"))
   if (Option.isNone(scopes)) return oauthError("invalid_scope")
-  const deviceCode = Base64Url.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(32))
+  const deviceCode = yield* newSecret
   const code = yield* newUserCode
-  const kv = yield* store
+  const waiting = yield* grants
   const hash = yield* hashToken(deviceCode)
-  const grant = {
+  yield* waiting.save(hash, {
     userCode: code,
     scopes: scopes.value,
     learner: null,
     interval: POLL_INTERVAL,
     lastPollAt: null,
-    expiresAt: kv.nowMs + TTL_SECONDS * 1000
-  }
-  yield* kv.save(hash, grant)
-  yield* kv.put(userKey(code), hash, { expirationTtl: TTL_SECONDS })
+    expiresAt: waiting.nowMs + TTL_SECONDS * 1000
+  })
+  yield* (yield* OAuthPlatform).kv.put(userKey(code), hash, { expirationTtl: TTL_SECONDS })
   const { domain, stage } = yield* WorkerConfig
   const page = `${siteOrigin(domain, stage)}/device`
   return neverCached({
@@ -106,25 +85,28 @@ const issue = Effect.gen(function* () {
  * that manages their account, so this answers through the typed API and not at an OAuth address.
  */
 export const deviceCodes = Effect.map(OAuthPlatform, (platform) => ({ jurisdiction, learnerId }: Principal) => {
-  const waiting = Effect.fnUntraced(function* (entered: string) {
-    const kv = yield* storeOver(platform)
-    const hash = yield* kv.hashOf(codeCharacters(entered))
-    const grant = Option.isNone(hash) ? Option.none() : yield* kv.find(hash.value)
-    return Option.isSome(hash) && Option.isSome(grant) && grant.value.expiresAt > kv.nowMs
-      ? Option.some({ kv, hash: hash.value, grant: grant.value })
-      : Option.none()
-  })
+  const waiting = Effect.fnUntraced(
+    function* (entered: string) {
+      const hash = yield* platform.kv.get(userKey(codeCharacters(entered)))
+      if (hash === null) return Option.none()
+      const { find, save } = yield* grants
+      return Option.map(yield* find(hash), (grant) => ({
+        scopes: grant.scopes,
+        approve: save(hash, { ...grant, learner: { learnerId, jurisdiction } })
+      }))
+    },
+    Effect.provideService(OAuthPlatform, platform)
+  )
   return DeviceCodes.of({
     find: (userCode) =>
       Effect.map(
         waiting(userCode),
-        Option.map(({ grant: { scopes } }) => ({ scopes }))
+        Option.map(({ scopes }) => ({ scopes }))
       ),
     approve: Effect.fn("DeviceCodes.approve")(function* (userCode) {
       const found = yield* waiting(userCode)
       if (Option.isNone(found)) return false
-      const { grant, hash, kv } = found.value
-      yield* kv.save(hash, { ...grant, learner: { learnerId, jurisdiction } })
+      yield* found.value.approve
       return true
     })
   })
@@ -134,20 +116,21 @@ export const deviceCodes = Effect.map(OAuthPlatform, (platform) => ({ jurisdicti
 const token = Effect.gen(function* () {
   const body = yield* form
   if (param(body, "grant_type") !== DEVICE_GRANT_TYPE) return oauthError("unsupported_grant_type")
-  const kv = yield* store
+  const waiting = yield* grants
   const hash = yield* hashToken(param(body, "device_code"))
-  const found = yield* kv.find(hash)
+  const found = yield* waiting.find(hash)
   // An expired code is gone from the store, so an unknown one is answered as expired: either way, start again.
-  if (Option.isNone(found) || found.value.expiresAt <= kv.nowMs) return oauthError("expired_token")
+  if (Option.isNone(found)) return oauthError("expired_token")
   const grant = found.value
   if (grant.learner === null) {
-    const early = grant.lastPollAt !== null && kv.nowMs - grant.lastPollAt < grant.interval * 1000
+    const early = grant.lastPollAt !== null && waiting.nowMs - grant.lastPollAt < grant.interval * 1000
     const interval = early ? grant.interval + SLOW_DOWN_STEP : grant.interval
-    yield* kv.save(hash, { ...grant, interval, lastPollAt: kv.nowMs })
+    yield* waiting.save(hash, { ...grant, interval, lastPollAt: waiting.nowMs })
     return early ? oauthError("slow_down", { interval }) : oauthError("authorization_pending")
   }
   // Gone before the token exists, so the code can't be used twice.
-  yield* kv.forget(hash, grant)
+  yield* waiting.forget(hash)
+  yield* (yield* OAuthPlatform).kv.delete(userKey(grant.userCode))
   return yield* handToken(grant.learner, { name: "Device sign-in", scopes: grant.scopes })
 })
 
