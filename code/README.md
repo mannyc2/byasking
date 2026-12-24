@@ -15,7 +15,7 @@ The hosted tutor: an MCP server on Cloudflare that keeps each learner's courses,
 - `packages/billing`: plans, Stripe, spend limits, the age gate and the export of everything we hold.
 - `packages/media`: code morph and narration, on one clock.
 - `packages/design-system`: the tokens, and the primitives every surface is built from, with a web and an iOS view of each (a few fields are web only so far).
-- `packages/diagram`: Effect Diagram v3 (`@effect-diagram/*` 3.0.0 from npm) integration: Tutor Look, multi-type checking/patching/SVG engine, Story timelines, headless Board, Effect UI `BoardView`/`DiagramView`, and agent verbs bridge.
+- `packages/diagram`: Effect Diagram v3 (`@effect-diagram/*` 3.0.0 from npm) integration: Tutor Look, multi-type checking/patching/SVG engine, headless Board, and Effect UI `BoardView`/`DiagramView`.
 - `packages/ui`: the components the screens are made of, such as `TodayScreen`, `LevelMeter` and `Reader`. Each has one logic file and a web and an iOS view.
 - `packages/client`: what the web, iOS and terminal apps share: queries and commands made from the API's contracts, and each screen's logic without its view.
 - `apps/api`: the Worker: `/mcp`, `/api`, live updates, OAuth 2.1, sign-in by magic link, the consent page, the queues for reminders and analytics, and the Workflows for deletion, ingest and the starter library. `src/testing` is the in-memory database and learner objects that its tests, `apps/e2e` and the dev server share.
