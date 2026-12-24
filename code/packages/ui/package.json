@@ -2,6 +2,9 @@
   "name": "@tutor/ui",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     "./logic": "./src/logic.ts",
     "./web": "./src/web.ts",

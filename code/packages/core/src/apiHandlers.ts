@@ -1,7 +1,7 @@
 import { Layer } from "effect"
 import { serveHttpApi } from "@tutor/capability"
 import { DecodeErrors, RequireScope, TutorApi } from "./api.ts"
-import { apiContracts } from "./capabilities/index.ts"
+import { apiContracts } from "./capabilities/contracts.ts"
 import { AnyVisitor, SignedIn } from "./signIn.ts"
 
 /** The server side of `TutorApi`. It still needs the capabilities, and `Callers` for each request. */

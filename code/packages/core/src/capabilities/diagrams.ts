@@ -23,23 +23,6 @@ import type {
 export * from "./diagramContracts.ts"
 export * from "./diagramViews.ts"
 
-/** Every diagram tool, for the MCP toolkit. */
-export const diagramToolContracts = [
-  guideDiagram,
-  checkDiagram,
-  showDiagram,
-  patchDiagram,
-  recordBoardAction,
-  getDiagram,
-  listDiagrams
-] as const
-
-/** The diagram tools by the API group each joins. */
-export const diagramHttpContracts = {
-  read: [guideDiagram, checkDiagram, getDiagram, listDiagrams],
-  write: [showDiagram, patchDiagram, recordBoardAction]
-} as const
-
 const stored = (diagramId: StoredDiagram["diagramId"]) =>
   DiagramStore.use((store) => store.get(diagramId)).pipe(
     Effect.flatMap(Effect.fromOption(() => new UnknownDiagram({ diagramId })))

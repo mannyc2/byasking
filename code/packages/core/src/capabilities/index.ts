@@ -1,49 +1,26 @@
 import { Layer } from "effect"
-import type { Scope } from "@tutor/capability"
-import { Accounts, deleteAccount, getAccountStatus, getMe, undoAccountDeletion } from "./account.ts"
-import { Agents, listAgents, listGrants, revokeGrant } from "./agents.ts"
-import { describeText, draftCourse, proposeMapChanges } from "./authoring.ts"
-import { attestAge, getPlan, getUsage, openBillingPortal, startCheckout } from "./billing.ts"
-import { configureByoKey, ByoKey } from "./byoKey.ts"
-import { browseCourses, copyCourse, getCourseCounts, publishCourse, reportCourse } from "./catalogue.ts"
-import { Checks, recordCheck, voidCheck } from "./checks.ts"
-import {
-  addSource,
-  checkBeat,
-  CorpusCapabilities,
-  findBeats,
-  getPassage,
-  openCorpusContracts,
-  searchCorpus
-} from "./corpus.ts"
-import { CourseDeletion, Courses, createCourse, deleteCourse, getCourse, listCourses } from "./courses.ts"
-import { exportMyData, MyData } from "./data.ts"
-import { approveDevice, Devices, lookUpDevice } from "./devices.ts"
-import {
-  checkDiagram,
-  DiagramCapabilities,
-  diagramHttpContracts,
-  getDiagram,
-  guideDiagram,
-  listDiagrams,
-  patchDiagram,
-  recordBoardAction,
-  showDiagram
-} from "./diagrams.ts"
-import { correctGrade, Grades } from "./grades.ts"
-import { takeTurn } from "./hosted.ts"
-import { cancelJob, FollowJobs, getJob } from "./jobs.ts"
-import { deleteKey, getKeyStatus, Keys, saveKey } from "./keys.ts"
-import { getCourseLearners, Learners, showOnCourse } from "./learners.ts"
-import { Levels, requestLevelChange } from "./levels.ts"
-import { getDueReviews, getSkillHistory, Reviews } from "./reviews.ts"
-import { endSession, Sessions, startSession } from "./sessions.ts"
-import { getSettings, Settings, updateSettings } from "./settings.ts"
-import { editSkillMap, SkillMaps } from "./skillMap.ts"
-import { readAnswer, showBeat, StageCapabilities, stageHttpContracts, updateStage } from "./stage.ts"
-import { createToken, listTokens, revokeToken, signOut, Tokens } from "./tokens.ts"
-import { ingestTurns, Transcripts } from "./transcripts.ts"
-import { whoami, WhoAmI } from "./whoami.ts"
+import { Accounts } from "./account.ts"
+import { Agents } from "./agents.ts"
+import { ByoKey } from "./byoKey.ts"
+import { Checks } from "./checks.ts"
+import { CorpusCapabilities } from "./corpus.ts"
+import { CourseDeletion, Courses } from "./courses.ts"
+import { MyData } from "./data.ts"
+import { Devices } from "./devices.ts"
+import { DiagramCapabilities } from "./diagrams.ts"
+import { Grades } from "./grades.ts"
+import { FollowJobs } from "./jobs.ts"
+import { Keys } from "./keys.ts"
+import { Learners } from "./learners.ts"
+import { Levels } from "./levels.ts"
+import { Reviews } from "./reviews.ts"
+import { Sessions } from "./sessions.ts"
+import { Settings } from "./settings.ts"
+import { SkillMaps } from "./skillMap.ts"
+import { StageCapabilities } from "./stage.ts"
+import { Tokens } from "./tokens.ts"
+import { Transcripts } from "./transcripts.ts"
+import { WhoAmI } from "./whoami.ts"
 
 export * from "./account.ts"
 export * from "./agents.ts"
@@ -73,126 +50,7 @@ export * from "./stage.ts"
 export * from "./tokens.ts"
 export * from "./transcripts.ts"
 export * from "./whoami.ts"
-
-/**
- * The MCP tools, in the order tools/list shows them: reading first, then the loop, the stage and the board, the
- * shared catalogue, and last what manages the account.
- */
-export const toolContracts = [
-  whoami,
-  getSettings,
-  listCourses,
-  getCourse,
-  getDueReviews,
-  getSkillHistory,
-  getJob,
-  createCourse,
-  editSkillMap,
-  startSession,
-  recordCheck,
-  requestLevelChange,
-  endSession,
-  cancelJob,
-  showBeat,
-  updateStage,
-  readAnswer,
-  guideDiagram,
-  checkDiagram,
-  showDiagram,
-  patchDiagram,
-  recordBoardAction,
-  getDiagram,
-  listDiagrams,
-  browseCourses,
-  copyCourse,
-  searchCorpus,
-  getPassage,
-  findBeats,
-  addSource,
-  publishCourse,
-  getCourseCounts,
-  reportCourse,
-  deleteCourse,
-  voidCheck,
-  exportMyData,
-  configureByoKey
-] as const
-
-/** The scope each tool needs, by its name, for a check at the edge before anything runs. */
-export const toolScopes: ReadonlyMap<string, Scope> = new Map(
-  toolContracts.map((contract) => [contract.contractName, contract.spec.scope])
-)
-
-/**
- * The HTTP API's groups: `open` answers anyone, and each of the others needs a sign-in. What isn't here is what a
- * contract can't say: OAuth and sign-in, the live socket, Stripe's webhook, one-click unsubscribe, the export as a file
- * and an upload's bytes. Those are apps/api's own routes.
- */
-export const apiContracts = {
-  open: [getMe, ...openCorpusContracts],
-  read: [
-    whoami,
-    listCourses,
-    getCourse,
-    getDueReviews,
-    getSkillHistory,
-    getSettings,
-    getAccountStatus,
-    getKeyStatus,
-    getPlan,
-    getUsage,
-    listAgents,
-    findBeats,
-    checkBeat,
-    getCourseCounts,
-    getCourseLearners,
-    ...stageHttpContracts.read,
-    ...diagramHttpContracts.read
-  ],
-  write: [
-    createCourse,
-    copyCourse,
-    editSkillMap,
-    addSource,
-    reportCourse,
-    startSession,
-    recordCheck,
-    requestLevelChange,
-    endSession,
-    ...stageHttpContracts.write,
-    ...diagramHttpContracts.write,
-    takeTurn,
-    draftCourse,
-    proposeMapChanges,
-    describeText,
-    attestAge,
-    signOut
-  ],
-  manage: [
-    deleteCourse,
-    publishCourse,
-    showOnCourse,
-    voidCheck,
-    correctGrade,
-    exportMyData,
-    updateSettings,
-    listTokens,
-    createToken,
-    revokeToken,
-    listGrants,
-    revokeGrant,
-    lookUpDevice,
-    approveDevice,
-    saveKey,
-    deleteKey,
-    startCheckout,
-    openBillingPortal,
-    deleteAccount,
-    undoAccountDeletion
-  ],
-  jobs: [getJob, cancelJob],
-  transcripts: [ingestTurns]
-} as const
+export * from "./contracts.ts"
 
 /** What both surfaces serve. */
 const Shared = Layer.mergeAll(

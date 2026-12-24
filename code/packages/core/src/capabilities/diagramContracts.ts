@@ -160,3 +160,20 @@ export const listDiagrams = defineContract("list_diagrams", {
   http: { method: "GET", path: "/api/courses/:courseId/diagrams" },
   mcp: { exposed: true }
 })
+
+/** Every diagram tool, for the MCP toolkit. */
+export const diagramToolContracts = [
+  guideDiagram,
+  checkDiagram,
+  showDiagram,
+  patchDiagram,
+  recordBoardAction,
+  getDiagram,
+  listDiagrams
+] as const
+
+/** The diagram tools by the API group each joins. */
+export const diagramHttpContracts = {
+  read: [guideDiagram, checkDiagram, getDiagram, listDiagrams],
+  write: [showDiagram, patchDiagram, recordBoardAction]
+} as const

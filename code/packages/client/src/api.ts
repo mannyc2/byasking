@@ -5,7 +5,7 @@
 import { ApiClient, ApiFailed, asApiFailed } from "@tutor/core/client"
 import type { HttpContract } from "@tutor/capability"
 import type { TutorApi } from "@tutor/core/api"
-import { apiContracts } from "@tutor/core/capabilities/index"
+import { apiContracts } from "@tutor/core/capabilities/contracts"
 import { type Duration, Effect, type Layer, type Schema, Struct } from "effect"
 import type * as HttpApi from "effect/http-api/HttpApi"
 import type * as HttpApiGroup from "effect/http-api/HttpApiGroup"
