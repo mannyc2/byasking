@@ -14,7 +14,7 @@ import { inPlainWords, isRunning, needsKey, type Spend } from "./hosted.ts"
 import { Lobby } from "./lobby.ts"
 import type { Showing } from "./showing.ts"
 import { LessonView } from "./view.ts"
-import { toolWords } from "@tutor/client/session"
+import { toolWords } from "@tutor/client/hostedTurn"
 import { type LiveCourse } from "@tutor/client/stage"
 
 type M = Message

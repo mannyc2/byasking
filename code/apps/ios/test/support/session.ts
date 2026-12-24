@@ -89,7 +89,7 @@ export const tutorApi = Effect.gen(function* () {
     course: geometry("cursor"),
     offline: false,
     closed: false,
-    turn: sse([{ _tag: "TextDelta", text: "Good question." }, { _tag: "Done" }]),
+    turn: sse([{ _tag: "TextDelta", text: "Good question." }, { _tag: "Done" }]) as string | ReadableStream<Uint8Array>,
     turns: [] as Array<string>,
     requests: [] as Array<{ readonly path: string; readonly method: string; readonly headers: Record<string, string> }>
   }

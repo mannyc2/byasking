@@ -1,10 +1,10 @@
 /** The lesson with the tutor here: each exchange as it goes, and the beats of it that the stage doesn't keep. */
 import type { Agent, Confidence } from "@tutor/domain"
 import type { SteerSignal } from "@tutor/domain/beat"
-import { MAX_MESSAGE } from "@tutor/core/capabilities/hosted"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import type { Beat } from "@tutor/ui/session-stage/logic"
-import { pointedAt } from "@tutor/client/session"
+import { beforeTool, whyNotSaid } from "@tutor/client/hostedTurn"
+import { chosenWords, pointedAt } from "@tutor/client/session"
 import { type Draft, emptyDraft } from "@tutor/client/sessionModel"
 import { diagramScene, type OnStage, onStage } from "@tutor/client/sessionStage"
 import type { SessionModel, Turn } from "./definition.ts"
@@ -74,8 +74,7 @@ export const told = (turn: Turn, event: AgentStreamEvent): Turn => {
     case "TextDelta":
       return { ...turn, reply: turn.reply + event.text, tool: null }
     case "ToolCall":
-      // What it says after a tool is a new sentence, and nothing in the stream puts a space before it.
-      return { ...turn, reply: /\S$/u.test(turn.reply) ? `${turn.reply} ` : turn.reply, tool: event.name }
+      return { ...turn, reply: beforeTool(turn.reply), tool: event.name }
     case "ToolResult":
       return { ...turn, tool: null }
     case "BeatReady":
@@ -93,13 +92,12 @@ export const told = (turn: Turn, event: AgentStreamEvent): Turn => {
   }
 }
 
-const TOO_LONG = `That's more than ${MAX_MESSAGE} characters. Shorten it, then send it again.`
-
 /** Says something to the tutor here. It starts a session if there's none. */
 export const saying = (model: SessionModel, live: LiveCourse, words: string): Partial<SessionModel> => {
   const said = words.trim()
   if (said === "" || isGoing(model)) return {}
-  if (said.length > MAX_MESSAGE) return { error: TOO_LONG }
+  const error = whyNotSaid(said)
+  if (error !== undefined) return { error }
   const id = (model.talk.at(-1)?.id ?? 0) + 1
   const after = lessonOf(model, live).ids.at(-1) ?? null
   const { sessionId } = live.stage
@@ -122,18 +120,9 @@ export const sayingAgain = (model: SessionModel, live: LiveCourse): Partial<Sess
   return { ...saying({ ...model, talk: model.talk.slice(0, -1) }, live, last.said), draft }
 }
 
-/** The choice as the learner read it. */
-export const chosen = ({ choice, picked }: Draft, { beat, source }: OnStage): string | undefined => {
-  if (choice === null) return undefined
-  const blocks = beat.scene._tag === "ArtifactBlocks" ? beat.scene.blocks : []
-  const block = blocks.find(({ id }) => id === picked)
-  const offered = [
-    ...(beat.ask?._tag === "Choice" ? beat.ask.choices : []),
-    ...(block?._tag === "Choice" ? block.choices : []),
-    ...(source?.guess?.readings ?? []).map(({ value, words }) => ({ value, label: words }))
-  ]
-  return offered.find(({ value }) => value === choice)?.label ?? choice
-}
+/** The choice as the learner read it, or as the tutor named it. */
+export const chosen = (draft: Draft, on: OnStage): string | undefined =>
+  chosenWords(draft, on) ?? draft.choice ?? undefined
 
 const sureWords: Record<Confidence, string> = {
   low: "I'm guessing.",

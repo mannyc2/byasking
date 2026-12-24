@@ -103,6 +103,19 @@ export const pointedAt = ({ picked, span }: Draft, on: OnStage): string | undefi
   return picked === null ? undefined : nameOf(on, picked)
 }
 
+/** The choice that's picked, as the learner read it: the tutor's reading of an answer, or one in a block or the question. */
+export const chosenWords = (
+  { choice, picked }: Draft,
+  { beat: { ask, scene }, source }: OnStage
+): string | undefined => {
+  const guess = source?.guess
+  const reading = guess?.under === picked ? guess?.readings.find(({ value }) => value === choice) : undefined
+  if (reading !== undefined) return reading.words
+  const block = scene._tag === "ArtifactBlocks" ? scene.blocks.find(({ id }) => id === picked) : undefined
+  const offered = block?._tag === "Choice" ? block.choices : ask?._tag === "Choice" ? ask.choices : []
+  return offered.find(({ value }) => value === choice)?.label
+}
+
 const isText: (text: string) => boolean = Schema.is(AnswerText)
 
 /** Why the words can't go to the stage as they are, if anything is wrong with them. */
@@ -254,31 +267,6 @@ export const sessionUpdates = <M extends SessionCore, T>(
     Toggled: ($: Changing<M, T>, { open, panel }: { readonly open: boolean; readonly panel: Panel }) =>
       open ? $.evolve({ panel }) : Equal.equals($.model.panel, panel) ? $.evolve({ panel: null }) : same($, undefined),
     ToggledOutline: ($: Changing<M, T>, { open }: { readonly open: boolean }) => $.evolve({ outline: open })
-  }
-}
-
-/** What the tutor is doing, for the tools that take a while. The rest go by without a word. */
-export const toolWords = (name: string | null): string | undefined => {
-  switch (name) {
-    case "find_beats":
-      return "Looking for a step that fits"
-    case "search_corpus":
-    case "get_passage":
-      return "Reading the course's texts"
-    case "guide_diagram":
-    case "check_diagram":
-    case "show_diagram":
-    case "patch_diagram":
-      return "Drawing"
-    case "show_beat":
-    case "update_stage":
-      return "Setting the stage"
-    case "record_answer":
-      return "Looking at your answer"
-    case "start_session":
-      return "Starting the session"
-    default:
-      return undefined
   }
 }
 

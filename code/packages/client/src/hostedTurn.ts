@@ -3,12 +3,44 @@
  * comes back as Server-Sent Events, one for each thing the tutor says, does or shows. Whoever stops listening stops the
  * turn, model call included.
  */
-import type { TakeTurn } from "@tutor/core/capabilities/hosted"
+import { MAX_MESSAGE, type TakeTurn } from "@tutor/core/capabilities/hosted"
 import { ApiClient, asApiFailed } from "@tutor/core/client"
 import { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Sse } from "effect/encoding"
 import { HttpClientResponse } from "effect/http"
+
+/** Why these words can't be said to it, if they can't. */
+export const whyNotSaid = (words: string): string | undefined =>
+  words.length > MAX_MESSAGE ? `That's more than ${MAX_MESSAGE} characters. Shorten it, then send it again.` : undefined
+
+/** The reply as the tutor calls a tool. What it says after one is a new sentence, and nothing in the stream spaces it. */
+export const beforeTool = (reply: string) => (/\S$/u.test(reply) ? `${reply} ` : reply)
+
+/** What the tutor is doing, for the tools that take a while. The rest go by without a word. */
+export const toolWords = (name: string | null): string | undefined => {
+  switch (name) {
+    case "find_beats":
+      return "Looking for a step that fits"
+    case "search_corpus":
+    case "get_passage":
+      return "Reading the course's texts"
+    case "guide_diagram":
+    case "check_diagram":
+    case "show_diagram":
+    case "patch_diagram":
+      return "Drawing"
+    case "show_beat":
+    case "update_stage":
+      return "Setting the stage"
+    case "record_answer":
+      return "Looking at your answer"
+    case "start_session":
+      return "Starting the session"
+    default:
+      return undefined
+  }
+}
 
 /** The turn never started, or broke off before it said how it ended. 0 is no answer, or one that stopped. */
 export class TurnLost extends Schema.TaggedError<TurnLost, { readonly brand: unique symbol }>()("TurnLost", {

@@ -4,35 +4,22 @@
  * there's no network. With nobody else teaching, it's a turn with the hosted
  * tutor, whose reply streams in.
  */
-import { MAX_MESSAGE } from "@tutor/core/capabilities/hosted"
+import { beforeTool, whyNotSaid } from "@tutor/client/hostedTurn"
 import { reviewAsked } from "@tutor/core/hosted/review"
 import { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
 import { felt } from "../../services/haptics.ts"
 import { SendAnswer } from "../../services/stage.ts"
-import { contentOf, isAnswer, pointedAt, whyNotText } from "@tutor/client/session"
+import { chosenWords, contentOf, isAnswer, pointedAt, whyNotText } from "@tutor/client/session"
 import { type Draft, emptyDraft } from "@tutor/client/sessionModel"
 import { SessionDefinition, SessionMessage as Message, type SessionModel } from "./model.ts"
 import { isHosted, type Showing, shownIn } from "./showing.ts"
 
-const TURN_TOO_LONG = `That's more than ${MAX_MESSAGE} characters. Shorten it, then send it again.`
-
 export const HELD = "No connection. Your answer will send when you're back."
 
-/** What the learner pressed or picked, in words: a part's name, a choice's label, or a stretch of a passage. */
-export const selectionOf = (draft: Draft, { on }: Showing): string | undefined => {
-  const { choice, picked, span } = draft
-  if (span !== null) return pointedAt(draft, on)
-  const { ask, scene } = on.source
-  const asked =
-    ask?._tag === "Choice" && picked === null ? ask.choices.find(({ value }) => value === choice) : undefined
-  if (asked !== undefined) return asked.label
-  if (picked === null) return undefined
-  const blocks = scene._tag === "ArtifactBlocks" ? scene.blocks : []
-  const block = blocks.find(({ id }) => id === picked)
-  const label = block?._tag === "Choice" ? block.choices.find(({ value }) => value === choice)?.label : undefined
-  return label ?? pointedAt(draft, on)
-}
+/** What the learner pressed or picked, in words: a stretch of a passage, a choice's label, or a part's name. */
+export const selectionOf = (draft: Draft, { on }: Showing): string | undefined =>
+  (draft.span === null ? chosenWords(draft, on) : undefined) ?? pointedAt(draft, on)
 
 /** What the hosted tutor is told: the learner's words, with what they picked on the stage. */
 export const turnMessage = (draft: Draft, shown: Showing | undefined) => {
@@ -61,7 +48,8 @@ export const send = SessionDefinition.update(($) => {
   if (isHosted(live.value.course)) {
     const asked = turnMessage(model.draft, shown)
     if (asked === "") return model
-    if (asked.length > MAX_MESSAGE) return $.evolve({ error: TURN_TOO_LONG })
+    const error = whyNotSaid(asked)
+    if (error !== undefined) return $.evolve({ error })
     return $.evolve(startTurn(model, asked)).run(felt("select"))
   }
   if (shown === undefined || !isAnswer(model.draft)) return model
@@ -102,7 +90,7 @@ export const turnHeard = SessionDefinition.update("TurnHeard", ($, { event, turn
     case "TextDelta":
       return next({ reply: turn.reply + event.text })
     case "ToolCall":
-      return next({ working: event.name })
+      return next({ reply: beforeTool(turn.reply), working: event.name })
     case "ToolResult":
       return next({ working: null })
     case "BeatReady":
