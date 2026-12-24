@@ -16,7 +16,7 @@ export interface TerminalShellSlots<C> {
   readonly main: C
   /** Whether it's up to date, at the end of the top line. */
   readonly status?: C
-  /** What floats over the foot, such as a toast. */
+  /** What floats over the foot. */
   readonly foot?: C
 }
 

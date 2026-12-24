@@ -81,11 +81,9 @@ export interface StatedGuessOptions<M> extends StatedGuessProps {
 export const readingWords = ({ readings, value }: StatedGuessProps): string =>
   readings.find((reading) => reading.value === value)?.words ?? value
 
-export const guessSentence = (props: StatedGuessProps): string => `${props.lead} ${readingWords(props)}.`
-
 /** What screen readers hear: the learner's reading after a change, and the one Undo went back to. */
 export const guessAnnouncement = (model: StatedGuessModel, props: StatedGuessProps): string =>
-  isCorrected(model, props) || model.undone === true ? guessSentence(props) : ""
+  isCorrected(model, props) || model.undone === true ? `${props.lead} ${readingWords(props)}.` : ""
 
 /** The choice focus goes to as the choices open: the reading it has, or else the first. */
 export const focusedReading = ({ readings, value }: StatedGuessProps): string | undefined =>

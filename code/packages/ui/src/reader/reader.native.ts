@@ -15,7 +15,7 @@ import { pressedStyle, soft } from "@tutor/design-system/native/theme"
 import { layout, radius, space } from "@tutor/design-system/tokens"
 import { Meta } from "../meta/meta.native.ts"
 import { Passage } from "../passage/passage.native.ts"
-import { sourceMeta } from "../source-list/source-list.logic.ts"
+import { sourceMeta } from "../passage/source.logic.ts"
 import {
   contentsOf,
   jumpField,

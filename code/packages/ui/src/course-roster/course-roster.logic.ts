@@ -59,7 +59,3 @@ export const byBegun = <C extends Pick<RosterCourse, "started">>(courses: Readon
   begun: courses.filter(({ started }) => started),
   fresh: courses.filter(({ started }) => !started)
 })
-
-/** What's due in a course, in words. */
-export const dueWords = (due: number): string =>
-  due === 0 ? "Nothing due" : due === 1 ? "1 review due" : `${due} reviews due`

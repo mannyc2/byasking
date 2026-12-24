@@ -1,6 +1,6 @@
 import { Code, CodeLine, Heading, Pressable, Row, Span, Stack, stack, Text } from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import { defaultState, defaultVariants, type ExhibitMeta, sourceOf, type SurfaceSource } from "../core/exhibit.ts"
+import { defaultState, defaultVariants, type ExhibitMeta } from "../core/exhibit.ts"
 import {
   type GalleryMode,
   MULTI_VIEWPORTS,
@@ -121,16 +121,14 @@ const Viewports = (h: H, model: GalleryModel, exhibit: ExhibitMeta) =>
     })
   )
 
-const sourceLabel = {
-  live: "Live",
-  native: "Live, drawn by a browser",
-  mockup: "Mock-up"
-} satisfies Record<SurfaceSource, string>
-
 const SurfaceFigure = (h: H, model: GalleryModel, exhibit: ExhibitMeta, surface: SurfaceSpec, tall: number) =>
   Figure(
     h,
-    { name: surface.name, host: surface.host, details: [surface.detail, sourceLabel[sourceOf(surface.id)]] },
+    {
+      name: surface.name,
+      host: surface.host,
+      details: [surface.detail, surface.id === "ios" ? "Live, drawn by a browser" : "Live"]
+    },
     ExhibitFrame(h, {
       title: `${exhibit.title}, ${surface.name} on ${surface.host}`,
       config: frameConfig(model, exhibit, surface.id),

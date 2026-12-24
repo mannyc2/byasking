@@ -12,7 +12,7 @@ import type {
 import { timeWords } from "@tutor/design-system/options"
 import { type DateTime, Redacted } from "effect"
 import type { ConfirmDialogOptions } from "../confirm-dialog/confirm-dialog.logic.ts"
-import type { AccessScope } from "../consent-screen/consent-screen.logic.ts"
+import type { AccessScope } from "../access.logic.ts"
 import type { MetaItem } from "../meta/meta.logic.ts"
 import type { AccessState } from "../connected-agents/connected-agents.logic.ts"
 

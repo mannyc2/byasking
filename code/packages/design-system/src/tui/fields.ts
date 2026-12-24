@@ -6,7 +6,6 @@ import { Command, Renderer } from "effect/ui"
 import type { FieldOptions, TextFieldOptions } from "../options/action.ts"
 import type { CheckboxOptions, Choice, ChoiceGroupOptions, SwitchOptions } from "../options/choice.ts"
 import { type CodeFieldOptions, codeCharacters, type SecretFieldOptions } from "../options/entry.ts"
-import { pressSpan, type SelectableOptions, selectedEdges } from "../options/selectable.ts"
 import { focusEdges, Pressable, pressable } from "./action.ts"
 import { attribute, color, ink } from "./theme.ts"
 
@@ -199,33 +198,3 @@ export const Checkbox = <M>(h: OpenTui.Tags<M>, o: CheckboxOptions<M>) =>
     { ...o, mark: o.checked ? "[✓]" : "[ ]", on: o.checked },
     o.disabled === true ? undefined : o.onToggle(!o.checked)
   ).key(o.key)
-
-/**
- * A text the learner can pick from, a unit at a time or from one to another.
- * Each unit is a stop for the keyboard, and what's picked has a bar of ink
- * down its side.
- */
-export const Selectable = <M, R = never>(
-  h: OpenTui.Tags<M>,
-  o: SelectableOptions<M>,
-  draw: (ref: string) => OpenTui.NoTextInput<M, R>
-) =>
-  h.box
-    .key(o.key)
-    .attr("aria-label", o.label)
-    .style({ flexDirection: "column" })
-    .children(
-      o.refs.map((ref) => {
-        const edges = selectedEdges(o.selected, ref, o.refs)
-        return pressable(h, o.disabled === true ? undefined : o.onSelect(pressSpan(o.selected, ref, o.refs)), ink.empty)
-          .key(ref)
-          .attr("aria-selected", String(edges !== undefined))
-          .style({
-            ...focusEdges("transparent"),
-            flexDirection: "row",
-            columnGap: 1,
-            ...(edges === undefined ? {} : { borderColor: color.text, backgroundColor: ink.grid })
-          })
-          .children(h.box.style({ flexDirection: "column", flexGrow: 1, flexShrink: 1 }).children(draw(ref)))
-      })
-    )

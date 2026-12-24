@@ -15,8 +15,7 @@ export const AuthCard = <M>(
     Stack(h, { gap: 3, align: "center" })
       .class("c-auth-head")
       .children(
-        slots.mark ??
-          (o.icon === undefined ? BrandMark(h, { size: "large" }) : Tile(h, { icon: o.icon, size: "large" })),
+        o.icon === undefined ? BrandMark(h, { size: "large" }) : Tile(h, { icon: o.icon, size: "large" }),
         Heading(h, 1).children(o.title),
         o.lead !== undefined && Text(h, { tone: "quiet" }).children(o.lead)
       ),

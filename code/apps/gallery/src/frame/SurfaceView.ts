@@ -6,13 +6,6 @@ import { NativeView } from "./NativeView.ts"
 /** An exhibit as one surface shows it, inside what that surface draws around it. */
 export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContext<M>) => {
   switch (ctx.surface) {
-    case "terminal":
-      return h.div
-        .class("g-tui")
-        .children(
-          h.div.class("g-tui-title").attr("aria-hidden", "true").children("tutor"),
-          exhibit.renderTerminal?.(h, ctx) ?? NotDrawn(h, "terminal")
-        )
     case "ios":
       return h.div
         .class("g-ios")
@@ -30,10 +23,9 @@ export const SurfaceView = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContex
 }
 
 const IosScreen = <M>(h: Html.H<M>, { renderNative }: Exhibit, ctx: RenderContext<M>) =>
-  renderNative === undefined ? NotDrawn(h, "iOS") : NativeView(h, (nativeH) => renderNative(nativeH, ctx))
-
-const NotDrawn = <M>(h: Html.H<M>, surface: string) =>
-  Text(h, { role: "small", tone: "muted" }).children(`This exhibit has no ${surface} version yet.`)
+  renderNative === undefined
+    ? Text(h, { role: "small", tone: "muted" }).children("This exhibit has no iOS version yet.")
+    : NativeView(h, (nativeH) => renderNative(nativeH, ctx))
 
 /** Every state, then every option of every variant, for an exhibit that doesn't lay out its own sheet. */
 export const VariantSheet = <M>(h: Html.H<M>, exhibit: Exhibit, ctx: RenderContext<M>) => {

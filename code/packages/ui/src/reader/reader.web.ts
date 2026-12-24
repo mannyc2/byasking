@@ -14,7 +14,7 @@ import {
 import type { Html } from "effect/ui/html"
 import { Meta } from "../meta/meta.web.ts"
 import { Passage } from "../passage/passage.web.ts"
-import { sourceMeta } from "../source-list/source-list.logic.ts"
+import { sourceMeta } from "../passage/source.logic.ts"
 import { contentsOf, jumpField, noNotesWords, readerAt, type ReaderOptions, ReaderState } from "./reader.logic.ts"
 
 const Contents = <M>(h: Html.H<M>, o: ReaderOptions<M>) =>

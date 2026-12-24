@@ -48,7 +48,7 @@
         "description": "Socratic question opens the stage for pressing a premise or typing."
       }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
   },
   {
@@ -173,7 +173,7 @@
       { "id": "changed", "label": "Changed", "description": "The words are the learner's own now, and Undo stays." },
       { "id": "error", "label": "Not saved", "description": "The old reading is back, and the line under it says why." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "tablet"
   },
   {
@@ -257,7 +257,7 @@
       { "id": "sending", "label": "Sending", "description": "The field stays open for what's next." },
       { "id": "failed", "label": "Not sent", "description": "The words are still there to send again." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "tablet"
   },
   {
@@ -485,40 +485,6 @@
       { "id": "full", "label": "Level 5", "description": "Every part is filled. Nothing else happens." },
       { "id": "new", "label": "Level 0", "description": "Nothing shown yet." },
       { "id": "locked", "label": "Locked", "description": "A lock in place of the number, and words for it." }
-    ],
-    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
-    "defaultViewport": "phone"
-  },
-  {
-    "id": "skill-strip",
-    "title": "SkillStrip",
-    "group": "Components",
-    "kind": "component",
-    "summary": "A whole course in one line: a tile for each skill, in the order they're taught.",
-    "code": ["SkillStrip(h, { label: \"Skills in Plato's Meno\", skills })"],
-    "variants": [
-      {
-        "key": "counts",
-        "label": "Counts under it",
-        "options": [
-          { "value": "shown", "label": "Shown" },
-          { "value": "hidden", "label": "Left to screen readers" }
-        ],
-        "defaultValue": "shown"
-      }
-    ],
-    "states": [
-      {
-        "id": "going",
-        "label": "Going",
-        "description": "How many of each is under it in words, so no tile rests on its colour."
-      },
-      { "id": "new", "label": "Just started", "description": "One tile is open." },
-      {
-        "id": "finished",
-        "label": "Finished",
-        "description": "All of them are filled, and that's the whole celebration."
-      }
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "phone"
@@ -872,7 +838,7 @@
       { "id": "pressed", "label": "Pressed", "description": "Selected toggle state with 2 px ink ring." },
       { "id": "disabled", "label": "Disabled", "description": "Focusable when disabled at 45 percent opacity." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "tablet"
   },
   {
@@ -914,7 +880,7 @@
       { "id": "default", "label": "Signal only", "description": "Node carries the chosen signal." },
       { "id": "selected", "label": "Selected node", "description": "2 px ink ring marks learner selection." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
   },
   {
@@ -1045,33 +1011,6 @@
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "tablet"
-  },
-  {
-    "id": "step-list",
-    "title": "StepList",
-    "group": "Primitives",
-    "kind": "primitive",
-    "summary": "Work that happens in order and takes a while. The step in hand is in ink, and a failure says what went wrong.",
-    "code": [
-      "StepList(h, { label: \"Reading in Meno\", steps: [{ label: \"Fetching the text\", state: \"current\" }] })"
-    ],
-    "variants": [],
-    "states": [
-      { "id": "middle", "label": "Under way", "description": "Finished steps get a check and go quiet." },
-      {
-        "id": "first",
-        "label": "Just started",
-        "description": "The first step is in hand, and the rest wait in grey."
-      },
-      {
-        "id": "failed",
-        "label": "Failed",
-        "description": "What went wrong, in words, with Try again. No red and no dot."
-      },
-      { "id": "done", "label": "Finished", "description": "Every step checked." }
-    ],
-    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
-    "defaultViewport": "phone"
   },
   {
     "id": "notice",
@@ -1286,7 +1225,7 @@
     "title": "Pickers",
     "group": "Fields",
     "kind": "primitive",
-    "summary": "SelectField, DateField, TimeField, Slider and FileDrop. On iOS these will be the system's own controls.",
+    "summary": "SelectField, DateField, TimeField and Slider. On iOS these will be the system's own controls.",
     "code": [
       "SelectField(h, { key, label: \"Course\", value, choices, onPick })",
       "Slider(h, { key, label: \"Reading pace\", value, min: 150, max: 400, step: 10, words, onMove })"
@@ -1307,11 +1246,7 @@
       { "id": "usual", "label": "Usual", "description": "The pace in words, not a bare number." },
       { "id": "slower", "label": "Slower", "description": "The caption preview follows it." },
       { "id": "faster", "label": "Faster", "description": "The words change as the slider moves." },
-      {
-        "id": "error",
-        "label": "Wrong",
-        "description": "A file that can't be read, and an age that's too young, each say so."
-      },
+      { "id": "error", "label": "Wrong", "description": "An age that's too young says so." },
       { "id": "disabled", "label": "Disabled", "description": "Drawn at 45 percent." }
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone"],
@@ -1393,30 +1328,6 @@
     "states": [
       { "id": "closed", "label": "Closed", "description": "The button's name says what it's the menu of." },
       { "id": "open", "label": "Open", "description": "Arrow keys, a first letter, Enter and Escape all work." }
-    ],
-    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
-    "defaultViewport": "phone",
-    "coversPage": true
-  },
-  {
-    "id": "toast",
-    "title": "Toast",
-    "group": "Overlays",
-    "kind": "primitive",
-    "summary": "What just happened, and the way back. Anything that can be undone acts at once and says so here.",
-    "code": [
-      "Toast(h, { toast: { id, text: \"Removed from your courses\", detail: \"Meno, Part 1\", removal: true, onUndo }, onClose })"
-    ],
-    "variants": [],
-    "states": [
-      {
-        "id": "none",
-        "label": "Nothing to say",
-        "description": "It's drawn all the same, so a screen reader hears the next one."
-      },
-      { "id": "removed", "label": "A removal", "description": "Stays ten seconds, and longer while you point at it." },
-      { "id": "changed", "label": "A change", "description": "Stays six seconds." },
-      { "id": "saved", "label": "One line", "description": "Nothing to undo, so no button." }
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "phone",
@@ -1562,7 +1473,7 @@
         "description": "Fixed three-column grid with box container and divider."
       }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
   },
   {
@@ -1591,7 +1502,7 @@
       { "id": "mid", "label": "Mid reveal", "description": "Six words revealed; remaining words wait quietly." },
       { "id": "full", "label": "Revealed", "description": "Entire sentence revealed on the clock." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
   },
   {
@@ -1638,7 +1549,7 @@
       { "id": "pair", "label": "Two links", "description": "Lines two and three tied to link1 and link2." },
       { "id": "conflict", "label": "Conflict line", "description": "Line four struck through with conflict state." }
     ],
-    "surfaces": ["web-desktop", "mcp-inline", "terminal", "web-phone", "ios"],
+    "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
   },
   {
@@ -2389,7 +2300,7 @@
     "title": "Code walk",
     "group": "Session",
     "kind": "component",
-    "summary": "Code to read line by line, or to change as an answer. The lines the learner changes are drawn as theirs.",
+    "summary": "Code to read line by line, or to change as an answer.",
     "code": ["CodeWalk(h, { key: \"code\", scene, mode: \"edit\", value, onUpdate, onReset, onSubmit })"],
     "variants": [
       {
@@ -2423,8 +2334,7 @@
       { "id": "editing", "label": "Editing", "description": "The same code in a field. There's nothing to send yet." },
       { "id": "changed", "label": "Changed", "description": "It can be sent now, or started over." },
       { "id": "sending", "label": "Sending", "description": "It's on its way." },
-      { "id": "not-sent", "label": "Not sent", "description": "It says so, and keeps the code." },
-      { "id": "submitted", "label": "Submitted", "description": "The changed line is the learner's own." }
+      { "id": "not-sent", "label": "Not sent", "description": "It says so, and keeps the code." }
     ],
     "surfaces": ["web-desktop", "mcp-inline", "web-phone", "ios"],
     "defaultViewport": "desktop"
@@ -2978,47 +2888,6 @@
     "defaultViewport": "phone"
   },
   {
-    "id": "cont-account-consent",
-    "title": "ConsentScreen",
-    "group": "Screens",
-    "kind": "screen",
-    "summary": "Which app is asking, checked by its address and never by the name it gives, where it sends you back, and what it could do, in plain words.",
-    "code": ["ConsentScreen(h, { request, state, clientId, redirectUri, registered, scopes, onApprove, onDeny })"],
-    "variants": [
-      {
-        "key": "request",
-        "label": "Asks to",
-        "options": [
-          { "value": "connect", "label": "Connect" },
-          { "value": "stepUp", "label": "Do more" }
-        ],
-        "defaultValue": "connect"
-      },
-      {
-        "key": "app",
-        "label": "App",
-        "options": [
-          { "value": "checked", "label": "Checked by its address" },
-          { "value": "loopback", "label": "Sends back to this computer" },
-          { "value": "registered", "label": "Registered itself" }
-        ],
-        "defaultValue": "checked"
-      }
-    ],
-    "states": [
-      { "id": "idle", "label": "Asking", "description": "Deny and Approve, with Approve the one to press." },
-      { "id": "approving", "label": "Approving", "description": "Both buttons rest while the app is let in." },
-      { "id": "denied", "label": "Denied", "description": "Says nothing was shared." },
-      {
-        "id": "bad",
-        "label": "Can't go on",
-        "description": "A request it can't trust shows why, and nothing to approve."
-      }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "phone"
-  },
-  {
     "id": "cont-account-device-code",
     "title": "DeviceCode",
     "group": "Screens",
@@ -3298,53 +3167,6 @@
     "coversPage": true
   },
   {
-    "id": "cont-account-magic-link-email",
-    "title": "MagicLinkEmail",
-    "group": "Components",
-    "kind": "component",
-    "summary": "The sign-in mail: one button, the link written out for clients that hide buttons, and how long it works.",
-    "code": ["renderMagicLinkEmailHtml({ link })", "renderMagicLinkEmailText({ link })", "MagicLinkEmail(h, { link })"],
-    "variants": [
-      {
-        "key": "link",
-        "label": "Link",
-        "options": [
-          { "value": "https", "label": "A web link" },
-          { "value": "unsafe", "label": "Not a web link, so left out" }
-        ],
-        "defaultValue": "https"
-      }
-    ],
-    "states": [
-      {
-        "id": "sent",
-        "label": "As sent",
-        "description": "Light, whatever the reader's theme, as most clients show it."
-      }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "tablet"
-  },
-  {
-    "id": "cont-account-nudge-email",
-    "title": "NudgeEmail",
-    "group": "Components",
-    "kind": "component",
-    "summary": "The reminder: how many reviews are due, the first few by name, one button, and a way to stop them.",
-    "code": ["renderNudgeEmailHtml({ due, overdue, reviews, openUrl, unsubscribeUrl })", "NudgeEmail(h, { ... })"],
-    "variants": [],
-    "states": [
-      { "id": "few", "label": "A few due", "description": "Each one named." },
-      {
-        "id": "many",
-        "label": "Many due",
-        "description": "The first three, then how many more, and how many are late."
-      }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "tablet"
-  },
-  {
     "id": "passage",
     "title": "Passage",
     "group": "Components",
@@ -3493,106 +3315,6 @@
     "coversPage": true
   },
   {
-    "id": "source-list",
-    "title": "SourceList",
-    "group": "Components",
-    "kind": "component",
-    "summary": "What a course teaches from: which edition, whose translation, and what may be done with it.",
-    "code": ["SourceList(h, { key, loading, sources })"],
-    "variants": [
-      {
-        "key": "viewer",
-        "label": "Who's looking",
-        "options": [
-          { "value": "owner", "label": "Its owner" },
-          { "value": "learner", "label": "Another learner" }
-        ],
-        "defaultValue": "owner"
-      }
-    ],
-    "states": [
-      { "id": "mixed", "label": "Every status", "description": "Ready needs no words. The rest say what they are." },
-      { "id": "ready", "label": "Ready", "description": "One source, with nothing to report." },
-      { "id": "menu", "label": "Menu open", "description": "Edit and Remove, for the owner." },
-      { "id": "loading", "label": "Loading", "description": "Holds the space of three rows." },
-      { "id": "empty", "label": "None yet", "description": "What adding one does." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop",
-    "coversPage": true
-  },
-  {
-    "id": "add-source",
-    "title": "AddSource",
-    "group": "Components",
-    "kind": "component",
-    "summary": "The learner names a text. The tutor says which edition it would add, and the learner can change that.",
-    "code": [
-      "AddSource(h, { key, state, input, value, title, guess, onInput, onUpdate, onFind, onAdd, onAgain, ... })"
-    ],
-    "variants": [
-      {
-        "key": "input",
-        "label": "From",
-        "options": [
-          { "value": "search", "label": "A search" },
-          { "value": "url", "label": "An address" },
-          { "value": "upload", "label": "A file" }
-        ],
-        "defaultValue": "search"
-      },
-      {
-        "key": "edition",
-        "label": "Edition",
-        "options": [
-          { "value": "jowett", "label": "Jowett" },
-          { "value": "lamb", "label": "Lamb" }
-        ],
-        "defaultValue": "jowett"
-      }
-    ],
-    "states": [
-      { "id": "idle", "label": "Idle", "description": "A field, or a place for a file." },
-      { "id": "searching", "label": "Searching", "description": "The field waits with its words in it." },
-      { "id": "guessed", "label": "Guessed", "description": "One edition, stated, with Change beside it." },
-      { "id": "ingesting", "label": "Adding", "description": "How far it is, and what's left." },
-      { "id": "reused", "label": "Already here", "description": "Another course had it, so there's no wait." },
-      { "id": "ready", "label": "Ready", "description": "The tutor can cite it." },
-      { "id": "failed", "label": "Failed", "description": "Why, and a way to try again." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "phone"
-  },
-  {
-    "id": "saved-beats",
-    "title": "SavedBeats",
-    "group": "Components",
-    "kind": "component",
-    "summary": "Beats the learner kept from the stage, each with its scene drawn small.",
-    "code": ["SavedBeats(h, { key, layout, now, loading, beats })"],
-    "variants": [
-      {
-        "key": "layout",
-        "label": "Layout",
-        "options": [
-          { "value": "grid", "label": "Grid" },
-          { "value": "list", "label": "List" }
-        ],
-        "defaultValue": "grid"
-      }
-    ],
-    "states": [
-      { "id": "saved", "label": "Saved", "description": "The newest first." },
-      { "id": "pinned", "label": "One pinned", "description": "Pinned ones come before the rest." },
-      { "id": "menu", "label": "Menu open", "description": "Edit changes the title, and Remove can be undone." },
-      { "id": "loading", "label": "Loading", "description": "Holds the space of three beats." },
-      { "id": "empty", "label": "None yet", "description": "Says where they come from." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop",
-    "coversPage": true
-  },
-  {
     "id": "share-course",
     "title": "ShareCourse",
     "group": "Components",
@@ -3635,21 +3357,6 @@
     "defaultViewport": "phone",
     "coversPage": true,
     "variantState": "rights"
-  },
-  {
-    "id": "version-notice",
-    "title": "VersionNotice",
-    "group": "Components",
-    "kind": "component",
-    "summary": "The owner changed the course. The learner's copy keeps working until they switch, or for good.",
-    "code": ["VersionNotice(h, { changes, kept, switching, onSwitch, onLater })"],
-    "variants": [],
-    "states": [
-      { "id": "waiting", "label": "Waiting", "description": "In the page, and never over it." },
-      { "id": "switching", "label": "Switching", "description": "For the moment it takes." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop"
   },
   {
     "id": "course-card",
@@ -3705,38 +3412,6 @@
     ],
     "surfaces": ["web-desktop", "web-phone", "ios"],
     "defaultViewport": "desktop"
-  },
-  {
-    "id": "report-course",
-    "title": "ReportCourse",
-    "group": "Components",
-    "kind": "component",
-    "summary": "Says a shared course shouldn't be there, and what happens after that.",
-    "code": ["ReportCourse(h, { key, open, course, state, reason, details, onReason, onDetails, onSend, onClose })"],
-    "variants": [
-      {
-        "key": "reason",
-        "label": "Reason",
-        "options": [
-          { "value": "none", "label": "None picked" },
-          { "value": "rights", "label": "It uses work without permission" },
-          { "value": "harmful", "label": "It's harmful or hateful" },
-          { "value": "misleading", "label": "It teaches something false" },
-          { "value": "spam", "label": "It's spam, or not a course" }
-        ],
-        "defaultValue": "none"
-      }
-    ],
-    "states": [
-      { "id": "idle", "label": "Idle", "description": "A reason is needed. Words are welcome." },
-      { "id": "sending", "label": "Sending", "description": "Nothing can be changed for a moment." },
-      { "id": "sent", "label": "Sent", "description": "What happens next." },
-      { "id": "failed", "label": "Failed", "description": "Everything that was filled in stays." },
-      { "id": "closed", "label": "Closed", "description": "Press the button to open it." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop",
-    "coversPage": true
   },
   {
     "id": "start-course",
@@ -3900,70 +3575,6 @@
     ],
     "surfaces": ["web-desktop", "web-phone", "ios"],
     "defaultViewport": "tablet"
-  },
-  {
-    "id": "selectable",
-    "title": "Selectable",
-    "group": "Primitives",
-    "kind": "primitive",
-    "summary": "A text to pick a stretch from, a unit at a time or from one unit to another. What's picked has one 2px ink ring around all of it.",
-    "code": ["Selectable(h, { key, label: \"Passage from Meno\", refs, selected, onSelect }, (ref) => drawUnit(ref))"],
-    "variants": [
-      {
-        "key": "span",
-        "label": "Picked",
-        "options": [
-          { "value": "several", "label": "Several units" },
-          { "value": "one", "label": "One unit" }
-        ],
-        "defaultValue": "several"
-      }
-    ],
-    "states": [
-      { "id": "default", "label": "Default", "description": "Nothing picked. A press picks a unit." },
-      {
-        "id": "selected",
-        "label": "Selected",
-        "description": "A stretch picked: one ring around it, with no edge inside."
-      },
-      { "id": "disabled", "label": "Disabled", "description": "What was picked stays shown, and presses do nothing." },
-      { "id": "focus-ring", "label": "Focus ring", "description": "The keyboard's place, on the first unit." },
-      { "id": "signal", "label": "Signal", "description": "Words tied to the picture keep their hues inside the ring." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop",
-    "variantState": "selected"
-  },
-  {
-    "id": "drag-area",
-    "title": "DragArea",
-    "group": "Primitives",
-    "kind": "primitive",
-    "summary": "Things to move between places, by a pointer, a finger, a press at each end or the keyboard. The page owns the order and hears of a move once it's done.",
-    "code": [
-      "DragArea(h, { key, places, onMove }, (dragging) =>",
-      "  places.map((place) => dropTarget(dragging, place.id, Stack(h)).children(",
-      "    place.items.map(({ id, label }) => draggable(dragging, id, Node(h, { label }))))))"
-    ],
-    "variants": [
-      {
-        "key": "axis",
-        "label": "Axis",
-        "options": [
-          { "value": "vertical", "label": "Down the page" },
-          { "value": "horizontal", "label": "Across" }
-        ],
-        "defaultValue": "vertical"
-      }
-    ],
-    "states": [
-      { "id": "idle", "label": "Idle", "description": "Everything where it starts, and the slot empty." },
-      { "id": "dragging", "label": "Dragging", "description": "The diagonal held, with a ring and a gap around it." },
-      { "id": "over-target", "label": "Over target", "description": "Held over the slot, which takes an ink ring." },
-      { "id": "dropped", "label": "Dropped", "description": "The diagonal in the slot, and the move told to the page." }
-    ],
-    "surfaces": ["web-desktop", "web-phone", "ios"],
-    "defaultViewport": "desktop"
   },
   {
     "id": "code-line-editable",

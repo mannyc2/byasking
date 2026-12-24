@@ -1,10 +1,10 @@
 /** Signing in, connecting agents, the settings tabs and the mails: what every surface shares. Imports no host. */
+export * from "./access.logic.ts"
 export * from "./age-gate/age-gate.logic.ts"
 export * from "./appearance/appearance.logic.ts"
 export * from "./auth-card/auth-card.logic.ts"
 export * from "./check-email/check-email.logic.ts"
 export * from "./connected-agents/connected-agents.logic.ts"
-export * from "./consent-screen/consent-screen.logic.ts"
 export * from "./data-export/data-export.logic.ts"
 export * from "./delete-account/delete-account.logic.ts"
 export * from "./device-code/device-code.logic.ts"

@@ -62,7 +62,7 @@ export interface Look {
   readonly tui?: OpenTui.TagStyleMap["box"]
 }
 
-export type PartRole = "alert" | "article" | "group" | "list" | "region" | "status"
+export type PartRole = "group" | "list" | "region" | "status"
 
 /** One row of `Rows`. */
 export interface KitRow<M> {
@@ -111,8 +111,6 @@ export interface Kit<M> {
   readonly Command: (o: Options.CommandOptions<M>) => Drawn<M>
   readonly Menu: <V extends string>(o: Options.MenuOptions<M, V>) => Piece<M>
   readonly Facts: (o: Options.FactsOptions, facts: ReadonlyArray<Options.Fact<string | Content<M>>>) => Piece<M>
-  readonly Meter: (o: Options.MeterOptions) => Piece<M>
-  readonly StepList: (o: Options.StepListOptions<M>) => Piece<M>
   readonly LinePlot: (o: Options.LinePlotOptions) => Piece<M>
   readonly BarPlot: (o: Options.BarPlotOptions<M>) => Piece<M>
   readonly Band: (o: Options.BandOptions<M>) => Piece<M>
@@ -169,12 +167,8 @@ export interface ScreenKit<M> extends Kit<M> {
   readonly ScreenReaderOnly: () => Words<M>
   readonly Meta: (items: ReadonlyArray<MetaItem>) => Piece<M>
   readonly Stats: (stats: ReadonlyArray<StatOptions>) => Piece<M>
-  readonly BrandMark: (o?: { readonly size?: "regular" | "large" }) => Content<M>
   readonly LevelRing: (o: LevelRingOptions) => Content<M>
   readonly Tile: (o: TileOptions) => Content<M>
-  readonly Box: (o: Options.BoxOptions) => Box<M>
-  /** Characters to copy exactly. */
-  readonly Code: () => Words<M>
 }
 
 /** What can take the learner somewhere. A phone and a terminal ask the app for the way there. */

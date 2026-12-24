@@ -2,7 +2,7 @@
 import { type IconName, type PressableOptions, timeWords } from "@tutor/design-system/options"
 import type { Agent } from "@tutor/domain"
 import type { DateTime } from "effect"
-import { type AccessScope, accessScopes, accessWords, scopeWords } from "../consent-screen/consent-screen.logic.ts"
+import { type AccessScope, accessScopes, accessWords, scopeWords } from "../access.logic.ts"
 import type { ConfirmDialogOptions } from "../confirm-dialog/confirm-dialog.logic.ts"
 import type { MetaItem } from "../meta/meta.logic.ts"
 import type { EmptyStateOptions } from "../page/page.logic.ts"

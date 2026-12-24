@@ -3,7 +3,7 @@
  * go; the other, signed in already, types it. The page asks the server and sets the state.
  */
 import type { CodeFieldOptions, CommandOptions, PressableOptions } from "@tutor/design-system/options"
-import { type AccessScope, accessWords } from "../consent-screen/consent-screen.logic.ts"
+import { type AccessScope, accessWords } from "../access.logic.ts"
 
 export type DeviceCodeState =
   | { readonly _tag: "Waiting" }

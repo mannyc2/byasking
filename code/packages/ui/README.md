@@ -20,11 +20,11 @@ Some of the components mean nothing on their own. Screens and the other componen
 | `DataList`                              | Rows. Each can have a `lead`, `meta`, `ends` that line up in columns, and an `act` that stays pressable where the row is a link. |
 | `Emblem`, `Avatar`, `Tile`, `BrandMark` | What leads a row or a heading: a course, a person, anything else, the app.                                                       |
 | `Badge`, `Meta`                         | A state in a word or two, and small facts on one line.                                                                           |
-| `Stats`, `LevelRing`, `SkillStrip`      | Numbers, one level, and a whole course at a glance.                                                                              |
+| `Stats`, `LevelRing`                    | Numbers, and one level at a glance.                                                                                              |
 | `CheckList`, `StatusLine`               | What's in something, and how something went.                                                                                     |
 | `AuthCard`                              | The card every sign-in page is.                                                                                                  |
 
-`SkillStrip` is in the `dashboard` set and `AuthCard` in `account`. The rest are in `@tutor/ui/web` and `/native`.
+`AuthCard` is in the `account` set. The rest are in `@tutor/ui/web` and `/native`.
 
 ## Rules they share
 

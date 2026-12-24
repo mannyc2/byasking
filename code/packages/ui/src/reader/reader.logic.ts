@@ -4,7 +4,7 @@ import { Result, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import type { PassageOptions } from "../passage/passage.logic.ts"
 import { findRef, type RefSection, type RefUnit, rangeWords, sectionsOf } from "../passage/refs.logic.ts"
-import type { SourceDetails } from "../source-list/source-list.logic.ts"
+import type { SourceDetails } from "../passage/source.logic.ts"
 
 export const ReaderState = UiSchema.TaggedEnum({ Loading: {}, Ready: {}, AtReference: { ref: Schema.String } })
 export type ReaderState = typeof ReaderState.Type

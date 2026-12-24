@@ -22,7 +22,6 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   tile: () => import("./kit-marks.exhibit.ts").then((m) => m.tileExhibit),
   badge: () => import("./kit-marks.exhibit.ts").then((m) => m.badgeExhibit),
   "level-ring": () => import("./kit-progress.exhibit.ts").then((m) => m.levelRingExhibit),
-  "skill-strip": () => import("./kit-progress.exhibit.ts").then((m) => m.skillStripExhibit),
   stats: () => import("./kit-progress.exhibit.ts").then((m) => m.statsExhibit),
   meta: () => import("./kit-progress.exhibit.ts").then((m) => m.metaExhibit),
   "check-list": () => import("./kit-progress.exhibit.ts").then((m) => m.checkListExhibit),
@@ -43,7 +42,6 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   icon: () => import("./icon.exhibit.ts").then((m) => m.iconExhibit),
   facts: () => import("./facts.exhibit.ts").then((m) => m.factsExhibit),
   meter: () => import("./meter.exhibit.ts").then((m) => m.meterExhibit),
-  "step-list": () => import("./steps.exhibit.ts").then((m) => m.stepsExhibit),
   notice: () => import("./notice.exhibit.ts").then((m) => m.noticeExhibit),
   disclosure: () => import("./disclosure.exhibit.ts").then((m) => m.disclosureExhibit),
   tabs: () => import("./tabs.exhibit.ts").then((m) => m.tabsExhibit),
@@ -57,7 +55,6 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   sheet: () => import("./sheet.exhibit.ts").then((m) => m.sheetExhibit),
   peek: () => import("./peek.exhibit.ts").then((m) => m.peekExhibit),
   menu: () => import("./menu.exhibit.ts").then((m) => m.menuExhibit),
-  toast: () => import("./toast.exhibit.ts").then((m) => m.toastExhibit),
   scroll: () => import("./scroll.exhibit.ts").then((m) => m.scrollExhibit),
   announce: () => import("./announce.exhibit.ts").then((m) => m.announceExhibit),
   "screen-reader-only": () => import("./screen-reader-only.exhibit.ts").then((m) => m.screenReaderOnlyExhibit),
@@ -109,7 +106,6 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   "cont-account-magic-link": () =>
     import("./cont-account-sign-in.exhibit.ts").then((m) => m.contAccountMagicLinkExhibit),
   "cont-account-age-gate": () => import("./cont-account-gate.exhibit.ts").then((m) => m.contAccountAgeGateExhibit),
-  "cont-account-consent": () => import("./cont-account-connect.exhibit.ts").then((m) => m.contAccountConsentExhibit),
   "cont-account-device-code": () =>
     import("./cont-account-connect.exhibit.ts").then((m) => m.contAccountDeviceCodeExhibit),
   "cont-account-step-up": () => import("./cont-account-gate.exhibit.ts").then((m) => m.contAccountStepUpExhibit),
@@ -125,26 +121,15 @@ export const LOADERS: Readonly<Record<string, () => Promise<Exhibit>>> = {
   "cont-account-appearance": () =>
     import("./cont-account-profile.exhibit.ts").then((m) => m.contAccountAppearanceExhibit),
   "cont-account-tutor-key": () => import("./cont-account-access.exhibit.ts").then((m) => m.contAccountTutorKeyExhibit),
-  "cont-account-magic-link-email": () =>
-    import("./cont-account-emails.exhibit.ts").then((m) => m.contAccountMagicLinkEmailExhibit),
-  "cont-account-nudge-email": () =>
-    import("./cont-account-emails.exhibit.ts").then((m) => m.contAccountNudgeEmailExhibit),
   passage: () => import("./cont-corpus-passage.exhibit.ts").then((m) => m.passageExhibit),
   "sources-sheet": () => import("./cont-corpus-sources-sheet.exhibit.ts").then((m) => m.sourcesSheetExhibit),
   reader: () => import("./cont-corpus-reader.exhibit.ts").then((m) => m.readerExhibit),
   "passage-note": () => import("./cont-corpus-passage-note.exhibit.ts").then((m) => m.passageNoteExhibit),
-  "source-list": () => import("./cont-corpus-source-list.exhibit.ts").then((m) => m.sourceListExhibit),
-  "add-source": () => import("./cont-corpus-add-source.exhibit.ts").then((m) => m.addSourceExhibit),
-  "saved-beats": () => import("./cont-corpus-saved-beats.exhibit.ts").then((m) => m.savedBeatsExhibit),
   "share-course": () => import("./cont-corpus-share-course.exhibit.ts").then((m) => m.shareCourseExhibit),
-  "version-notice": () => import("./cont-corpus-version-notice.exhibit.ts").then((m) => m.versionNoticeExhibit),
   "course-card": () => import("./cont-corpus-course-card.exhibit.ts").then((m) => m.courseCardExhibit),
   "course-browser": () => import("./cont-corpus-course-browser.exhibit.ts").then((m) => m.courseBrowserExhibit),
-  "report-course": () => import("./cont-corpus-report-course.exhibit.ts").then((m) => m.reportCourseExhibit),
   "start-course": () => import("./cont-corpus-start-course.exhibit.ts").then((m) => m.startCourseExhibit),
   "code-morph": () => import("./wave4-morph-narration.exhibit.ts").then((m) => m.codeMorphExhibit),
   "narration-bar": () => import("./wave4-morph-narration.exhibit.ts").then((m) => m.narrationBarExhibit),
-  selectable: () => import("./wave4-interactions.exhibit.ts").then((m) => m.selectableExhibit),
-  "drag-area": () => import("./wave4-interactions.exhibit.ts").then((m) => m.dragAreaExhibit),
-  "code-line-editable": () => import("./wave4-interactions.exhibit.ts").then((m) => m.editableCodeLineExhibit)
+  "code-line-editable": () => import("./code-line-editable.exhibit.ts").then((m) => m.editableCodeLineExhibit)
 }

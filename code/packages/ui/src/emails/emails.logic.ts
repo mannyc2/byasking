@@ -1,6 +1,6 @@
 /**
  * The two mails: the sign-in link and the reminder that reviews are due. Each is one set of words, rendered
- * on the server as inline-styled HTML and as plain text, and drawn in the gallery by the same primitives.
+ * on the server as inline-styled HTML and as plain text.
  */
 import { LINK_MINUTES } from "../check-email/check-email.logic.ts"
 import {

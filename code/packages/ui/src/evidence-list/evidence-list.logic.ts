@@ -41,7 +41,7 @@ export interface CheckControls<M> {
   readonly onDetails: (check: string, open: boolean) => M
 }
 
-/** Removing a grade the learner can't get back. One with Undo happens at once, with a toast, and never asks. */
+/** Removing a grade the learner can't get back. One with Undo happens at once, and never asks. */
 export interface ConfirmVoid<M> {
   /** The check it's about. */
   readonly check: string

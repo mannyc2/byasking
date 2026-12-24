@@ -1,11 +1,9 @@
 import type { Native } from "@effect/ui-native"
 import * as Primitives from "@tutor/design-system/native"
-import { textStyle } from "@tutor/design-system/native/theme"
 import type { Router } from "effect/ui"
 import { AuthCard } from "../auth-card/auth-card.native.ts"
 import { Avatar } from "../avatar/avatar.native.ts"
 import { Badge } from "../badge/badge.native.ts"
-import { BrandMark } from "../brand-mark/brand-mark.native.ts"
 import { CheckList } from "../check-list/check-list.native.ts"
 import { CourseCard } from "../course-card/course-card.native.ts"
 import { CourseRoster } from "../course-roster/course-roster.native.ts"
@@ -39,7 +37,6 @@ export const nativeKit = <M>(h: Native.Tags<M>): ScreenLinkKit<M> =>
     AuthCard,
     Avatar,
     Badge,
-    BrandMark,
     CheckList,
     CourseCard,
     CourseRoster,
@@ -94,7 +91,6 @@ export const nativeKit = <M>(h: Native.Tags<M>): ScreenLinkKit<M> =>
         ),
     Fit: (_, content) => content,
     Wrap: (_, _web, content) => content,
-    Code: (h) => Text(h, { role: "small" }).style({ fontFamily: textStyle.code.fontFamily }),
     MainLink: (h, o) => NavLink(h, { size: "large", ...o })
   })
 

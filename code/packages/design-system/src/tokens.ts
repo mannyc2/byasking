@@ -47,7 +47,7 @@ export interface Neutrals {
    */
   readonly danger: string
   readonly onDanger: string
-  /** Toasts: a deep ink surface with paper-coloured text (decision 17). */
+  /** A deep ink surface with paper-coloured text (decision 17). */
   readonly inverse: string
   readonly onInverse: string
   readonly focus: string

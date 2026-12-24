@@ -114,20 +114,6 @@ export const pressableExhibit = defineExhibit({
           )
       )
     ),
-  renderTerminal: (h, ctx) => {
-    const { disabled, emphasis, label, pressed } = button(ctx)
-    return h.div.class("g-tui-body").children(
-      h.div.class("g-tui-line g-tui-muted").children("Focus uses brackets. Enter activates."),
-      h.button
-        .attr("type", "button")
-        .class(
-          `g-tui-btn ${emphasis === "danger" ? "g-tui-conflict" : emphasis === "primary" ? "g-tui-invert" : ""} ${disabled === true ? "g-tui-muted" : ""}`
-        )
-        .on("click", ctx.to(pressed === true ? "idle" : "pressed"))
-        .children(pressed === true ? `[✓ ${label}]` : `[ ${label} ]`),
-      h.div.class("g-tui-footer").children("enter press   tab next   esc cancel")
-    )
-  },
   renderNative: (h, ctx) => {
     const shown = button(ctx)
     const beside = cancel(ctx)

@@ -85,29 +85,6 @@ export const codeWalkExhibit = defineExhibit({
       )
     )
   },
-  renderTerminal: (h, ctx) => {
-    const signals = codeSignalsFor(ctx.state)
-    return h.div.class("g-tui-body").children(
-      codeLines.map((tokens, index) => {
-        const sig = signals[index]
-        const textLine = tokens.map(([, v]) => v).join("")
-        const cls =
-          sig?.link === "link1"
-            ? "g-tui-link1"
-            : sig?.link === "link2"
-              ? "g-tui-link2"
-              : sig?.state === "conflict"
-                ? "g-tui-conflict"
-                : Object.keys(signals).length > 0
-                  ? "g-tui-muted"
-                  : ""
-        return h.div
-          .class(`g-tui-line ${cls}`)
-          .key(String(index))
-          .children(`${index + 1}  ${textLine}`)
-      })
-    )
-  },
   renderNative: (h, ctx) => {
     const signals = codeSignalsFor(ctx.state)
     const focusing = Object.keys(signals).length > 0

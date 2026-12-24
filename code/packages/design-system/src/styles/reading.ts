@@ -1,4 +1,4 @@
-/** Parts that show something: icons, meters, facts, steps, notices, commands, and what stands in while loading. */
+/** Parts that show something: icons, meters, facts, notices, commands, and what stands in while loading. */
 export const readingCss = `/* ---- icon ------------------------------------------------------------ */
 .p-icon { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -26,16 +26,6 @@ export const readingCss = `/* ---- icon ----------------------------------------
 .p-facts[data-layout="rows"] { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: var(--sp-2) var(--sp-6); }
 .p-facts[data-layout="rows"] > .p-fact { display: contents; }
 .p-facts[data-layout="rows"] > .p-fact > dt { line-height: 24px; }
-
-/* ---- steps ----------------------------------------------------------- */
-.p-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-.p-step { display: flex; align-items: flex-start; gap: var(--sp-3); font: var(--t-body); color: var(--n-text-muted); }
-.p-step-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; font: var(--t-small); font-variant-numeric: tabular-nums; border-radius: 50%; }
-.p-step-words { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
-.p-step-detail { font: var(--t-small); }
-.p-step[data-state="current"], .p-step[data-state="failed"] { color: var(--n-text); }
-.p-step[data-state="current"] .p-step-label { font-weight: 600; }
-.p-step[data-state="current"] .p-step-mark { font-weight: 700; color: var(--n-on-action); background: var(--n-action); box-shadow: 0 0 0 3px var(--soft); }
 
 /* ---- notice and band ------------------------------------------------- */
 .p-notice { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-4); background: var(--n-surface); border: 1px solid var(--edge); border-radius: 16px; font: var(--t-body); color: var(--n-text); }

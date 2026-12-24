@@ -58,16 +58,3 @@ export interface SliderOptions<M> extends FieldOptions {
   readonly marks?: ReadonlyArray<{ readonly at: number; readonly label: string }>
   readonly onMove: (value: number) => M
 }
-
-export type FileProblem = "too-many-files" | "invalid-type" | "file-too-large"
-
-/** A file to read in. `Picked` is what the surface calls a file. */
-export interface FileDropOptions<M, Picked> extends FieldOptions {
-  /** What can go here: "Drop a PDF or a text file". */
-  readonly prompt: string
-  /** MIME types or extensions: "application/pdf", ".txt". */
-  readonly accept?: ReadonlyArray<string>
-  readonly maxMegabytes?: number
-  readonly onPick: (file: Picked) => M
-  readonly onReject: (problem: FileProblem) => M
-}

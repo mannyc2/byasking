@@ -55,28 +55,7 @@ button.p-node:active { --rise: var(--sh-xs); transform: none; transition-duratio
 .p-tok[data-kind="string"] { color: var(--n-text-quiet); }
 .p-tok[data-kind="comment"] { color: var(--n-text-muted); font-style: italic; }
 .p-tok[data-kind="name"] { color: var(--n-text); }
-/* ---- picking and moving ----------------------------------------------- */
-/* One ring runs round all that's picked, so units touch. Padding stands in for each edge that isn't drawn, so picking moves nothing. */
-.p-selectable-unit { padding: calc(var(--sp-2) + 2px) var(--sp-3); border: solid transparent; border-width: 0 2px; cursor: pointer; user-select: none; }
-.p-selectable-unit:hover { background: var(--wash-strong); }
-.p-selectable-unit[aria-selected="true"] { background: none; border-inline-color: var(--n-text); }
-.p-selectable-unit[data-first] { padding-top: var(--sp-2); border-top: 2px solid var(--n-text); border-top-left-radius: var(--r-2); border-top-right-radius: var(--r-2); }
-.p-selectable-unit[data-last] { padding-bottom: var(--sp-2); border-bottom: 2px solid var(--n-text); border-bottom-left-radius: var(--r-2); border-bottom-right-radius: var(--r-2); }
-.p-selectable[data-disabled] .p-selectable-unit { background: none; cursor: auto; user-select: auto; }
-.p-drop { min-height: calc(var(--touch) + 2 * var(--sp-2)); padding: var(--sp-2); background: var(--n-sunken); border: 1px solid var(--edge); border-radius: 16px; transition: border-color var(--d-quick) var(--ease), background-color var(--d-quick) var(--ease); }
-.p-drop[data-over] { background: var(--wash); border-color: var(--n-text); box-shadow: inset 0 0 0 1px var(--n-text); }
-/* The pointer holds it by any part, so a finger on it moves it, not the page. */
-.p-drag { position: relative; cursor: grab; user-select: none; touch-action: none; }
-.p-drag[data-disabled] { cursor: auto; user-select: auto; touch-action: auto; }
-.p-drag[data-held] { z-index: 1; cursor: grabbing; box-shadow: 0 0 0 3px var(--n-surface), 0 0 0 5px var(--n-text), var(--sh-lg); translate: var(--sortable-drag-x, 0) var(--sortable-drag-y, 0); }
-.p-drag[data-held]:focus-visible { outline-offset: 5px; }
-/* Where it would land, on the near edge of the one beside it. */
-.p-drag[data-drop]::before { content: ""; position: absolute; inset: auto 0; height: 2px; background: var(--n-text); }
-.p-drag[data-drop="before"]::before { top: -5px; }
-.p-drag[data-drop="after"]::before { bottom: -5px; }
-.p-drag[data-axis="horizontal"][data-drop]::before { inset: 0 auto; width: 2px; height: auto; }
-.p-drag[data-axis="horizontal"][data-drop="before"]::before { left: -5px; }
-.p-drag[data-axis="horizontal"][data-drop="after"]::before { right: -5px; }
+/* ---- words said aloud ------------------------------------------------ */
 .p-word { transition: color var(--d-quick) var(--ease); }
 .p-word[data-state="waiting"] { color: var(--n-text-waiting); }
 .p-word[data-state="current"] { color: var(--n-text); }

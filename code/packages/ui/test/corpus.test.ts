@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Result } from "effect"
+import { Result } from "effect"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import * as corpus from "../src/corpus.logic.ts"
@@ -7,18 +7,8 @@ import * as corpusNative from "../src/corpus.native.ts"
 import * as corpusWeb from "../src/corpus.web.ts"
 import * as native from "../src/native.ts"
 import { button, itOnPhone, itOnWeb, named, onPhone, onWeb, send, touch } from "./support/hosts.ts"
-import { now } from "./support/lesson.ts"
 
-const {
-  AddSourceState,
-  PassageNoteState,
-  PassageState,
-  ReaderState,
-  ReportCourseState,
-  ShareCourseState,
-  SourceState,
-  StartCourseState
-} = corpus
+const { PassageNoteState, PassageState, ReaderState, ShareCourseState, StartCourseState } = corpus
 
 /** Jowett's Meno, cut short, with the marks a catalogue text carries. */
 const MENO = `A note on the text.
@@ -42,7 +32,7 @@ const read = ({ end, ref, start }: corpus.RefSpan) => at(ref).text.slice(start, 
 describe("the corpus entry points", () => {
   it("name the same components on the web and on iOS, and none that the main ones have", () => {
     expect(Object.keys(corpusNative).sort()).toEqual(Object.keys(corpusWeb).sort())
-    expect(Object.keys(corpusWeb)).toHaveLength(14)
+    expect(Object.keys(corpusWeb)).toHaveLength(9)
     expect(Object.keys(corpusNative).filter((name) => name in native)).toEqual([])
   })
 })
@@ -298,58 +288,8 @@ describe("what the rest of the components say", () => {
     expect([corpus.openedAt(reader()), corpus.openedAt(reader("80e"))]).toEqual([{ units }, { units }])
   })
 
-  it("SourceList puts each status in words, and leaves out facts it doesn't have", () => {
-    const details = [
-      SourceState.Ready(),
-      SourceState.Ingesting({ step: "indexing", progress: 0.9 }),
-      SourceState.Failed({ reason: "It's empty." }),
-      SourceState.NotShared()
-    ].map(corpus.sourceDetail)
-    expect(details).toEqual([undefined, undefined, "Not added. It's empty.", expect.stringContaining("not its text")])
+  it("a source leaves out the facts it doesn't have", () => {
     expect(corpus.sourceFacts({ edition: "Your upload" })).toEqual([{ label: "Edition", value: "Your upload" }])
-    expect(corpus.sourceMeter("Meno", { step: "indexing", progress: 0.9 }).words).toBe("Making it searchable")
-  })
-
-  it("AddSource says each step as it's reached, and gives every ending one thing to do", () => {
-    const add = (state: corpus.AddSourceState, value = "Meno") => ({
-      key: "a",
-      state,
-      input: "search" as const,
-      value,
-      title: "Meno",
-      onInput: () => "input",
-      onUpdate: () => "update",
-      onFind: "find",
-      onAdd: "add",
-      onAgain: "again",
-      onRetry: "retry",
-      onDone: "done"
-    })
-    expect(corpus.ingestList("Meno", "splitting").steps.map(({ state }) => state)).toEqual(["done", "current", "later"])
-    const { Failed, Guessed, Idle, Ingesting, Ready, Reused, Searching } = AddSourceState
-    const endings = [Ready(), Reused(), Failed({ reason: "It's empty." }), Idle()].map(
-      (state) => corpus.sourceOutcome(add(state))?.action.onPress
-    )
-    expect(endings).toEqual(["done", "done", "retry", undefined])
-    const said = [Idle(), Searching(), Guessed(), Ingesting({ step: "reading", progress: 0 }), Ready()]
-    expect(said.map((state) => corpus.addingWords(add(state)))).toEqual([
-      "",
-      "Looking for it",
-      "The tutor found it",
-      "Taking it in",
-      "Meno is ready. The tutor can teach from it and cite it."
-    ])
-    const submits = [add(Idle()), add(Idle(), " "), add(Searching())].map((o) =>
-      corpus.sourceField(o, "search").field.onSubmit?.()
-    )
-    expect(submits).toEqual(["find", undefined, undefined])
-  })
-
-  it("SavedBeats puts pinned ones first and keeps the order otherwise", () => {
-    const beats = [1, 2, 3, 4].map((n) => ({ n, pinned: n % 2 === 0 }))
-    expect(corpus.inOrder(beats).map(({ n }) => n)).toEqual([2, 4, 1, 3])
-    const meta = corpus.beatMeta({ skill: "Recollection", savedAt: DateTime.subtract(now, { days: 1 }) }, now)
-    expect(meta.map(({ label, words }) => `${label} ${words}`)).toEqual(["On Recollection", "Saved Yesterday"])
   })
 
   const share = (state: corpus.ShareCourseState, uploads: ReadonlyArray<string> = []) => ({
@@ -408,12 +348,7 @@ describe("what the rest of the components say", () => {
     ])
   })
 
-  it("VersionNotice and CourseCard have no button louder than the lesson", () => {
-    const actions = corpus.versionActions({ changes: [], onSwitch: "switch", onLater: "later" })
-    expect(actions.map(({ emphasis, label }) => [label, emphasis])).toEqual([
-      ["Switch to newer version", undefined],
-      ["Later", "bare"]
-    ])
+  it("CourseCard counts its skills and sources, and leaves out facts it doesn't have", () => {
     const card = { title: "Meno", description: "", skills: 12, sources: 2, visibility: "link", href: "/c" } as const
     expect(corpus.courseMeta({ ...card, owner: "Ada" }).map(({ words }) => words)).toEqual([
       "Ada",
@@ -442,33 +377,6 @@ describe("what the rest of the components say", () => {
       href: ""
     } as const
     expect([12, 13].map((n) => corpus.cardLayout({ courses: Array(n).fill(course) }))).toEqual(["tile", "row"])
-  })
-
-  it("ReportCourse needs a reason, and then says what happens next", () => {
-    const report = (state: corpus.ReportCourseState, reason: corpus.ReportReason | null) =>
-      corpus.reportCourse({
-        key: "r",
-        open: true,
-        course: "Meno",
-        state,
-        reason,
-        details: "",
-        onReason: () => "reason",
-        onDetails: () => "details",
-        onSend: "send",
-        onClose: "close"
-      })
-    const { Failed, Idle, Sending, Sent } = ReportCourseState
-    const send = [report(Idle(), null), report(Idle(), "spam"), report(Sending(), "spam")].map(
-      ({ actions }) => actions[1]
-    )
-    expect(send.map((action) => [action?.label, action?.disabled])).toEqual([
-      ["Send report", true],
-      ["Send report", false],
-      ["Sending", true]
-    ])
-    expect(report(Sent(), "spam")).toMatchObject({ sent: true, actions: [{ label: "Close" }] })
-    expect(report(Failed({ reason: "No." }), "spam").error).toBe("No.")
   })
 
   it("StartCourse starts on a goal or a shared course, without waiting for a guess", () => {
@@ -595,46 +503,5 @@ describe("on iOS", () => {
     const play = yield* onPhone((h) => corpusNative.Passage(h, { ...passage, state: PassageState.Reading() }))
     yield* play.fire(named("Select 82b"), "press", touch)
     expect(play.root.model()).toEqual(["82b"])
-  })
-
-  itOnPhone("a file is asked for with a button, since there's nowhere to drop one", function* () {
-    const play = yield* onPhone((h) =>
-      corpusNative.AddSource(h, {
-        key: "add",
-        state: AddSourceState.Idle(),
-        input: "upload",
-        value: "",
-        onInput: send,
-        onUpdate: send,
-        onFind: send("find"),
-        onAdd: send("add"),
-        onAgain: send("again"),
-        onRetry: send("retry"),
-        onDone: send("done"),
-        onChooseFile: send("choose")
-      })
-    )
-    yield* play.fire(named("Choose a file"), "press", touch)
-    expect(play.root.model()).toEqual(["choose"])
-  })
-
-  itOnPhone("a report is picked, written and sent", function* () {
-    const play = yield* onPhone((h) =>
-      corpusNative.ReportCourse(h, {
-        key: "report",
-        open: true,
-        course: "Meno",
-        state: ReportCourseState.Idle(),
-        reason: "spam",
-        details: "",
-        onReason: send,
-        onDetails: send,
-        onSend: send("send"),
-        onClose: send("close")
-      })
-    )
-    yield* play.fire(named("Tell us more, if it helps"), "input", { value: "It's an advert" })
-    yield* play.fire(named("Send report"), "press", touch)
-    expect(play.root.model()).toEqual(["It's an advert", "send"])
   })
 })

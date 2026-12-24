@@ -3,7 +3,6 @@ import type { Html } from "effect/ui/html"
 import { AuthCard } from "../auth-card/auth-card.web.ts"
 import { Avatar } from "../avatar/avatar.web.ts"
 import { Badge } from "../badge/badge.web.ts"
-import { BrandMark } from "../brand-mark/brand-mark.web.ts"
 import { CheckList } from "../check-list/check-list.web.ts"
 import { CourseCard } from "../course-card/course-card.web.ts"
 import { CourseRoster } from "../course-roster/course-roster.web.ts"
@@ -37,7 +36,6 @@ export const webKit = <M>(h: Html.H<M>): ScreenLinkKit<M> =>
     AuthCard,
     Avatar,
     Badge,
-    BrandMark,
     CheckList,
     CourseCard,
     CourseRoster,
@@ -85,7 +83,6 @@ export const webKit = <M>(h: Html.H<M>): ScreenLinkKit<M> =>
         .children(rows.map(({ content, key, look }) => dressed(h.li, look).key(key).children(content))),
     Fit: (h, content) => Row(h).children(content),
     Wrap: (h, web, content) => h.div.class(web).children(content),
-    Code: (h) => h.code.class("c-email-address"),
     MainLink: (h, o) => NavLink(h, o).class("c-auth-submit")
   })
 

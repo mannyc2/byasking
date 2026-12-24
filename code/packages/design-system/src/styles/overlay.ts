@@ -34,14 +34,6 @@ export const overlayCss = `/* ---- overlays ------------------------------------
 .p-peek[data-starting-style], .p-peek[data-ending-style] { opacity: 0; }
 .p-peek-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
 .p-peek-bar > .p-press { margin: -8px -8px -8px 0; }
-.p-toasts { inset: auto auto calc(var(--above, 0px) + var(--sp-6)) var(--sp-6); display: grid; margin: 0; padding: 0; border: 0; background: none; overflow: visible; outline: none; }
-.p-toast { grid-area: 1 / 1; align-self: end; display: flex; align-items: center; gap: var(--sp-5); min-height: 52px; max-width: min(420px, calc(100vw - 2 * var(--sp-4))); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); color: var(--n-on-inverse); background: var(--n-inverse); border-radius: 16px; box-shadow: var(--sh-lg); translate: var(--toast-swipe-movement-x, 0px) var(--toast-swipe-movement-y, 0px); transition: opacity var(--d-base) var(--ease), transform var(--d-base) var(--ease), translate var(--d-base) var(--ease); }
-.p-toast[data-starting-style], .p-toast[data-ending-style] { opacity: 0; transform: translateY(8px); }
-.p-toast-words { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; font: var(--t-small); }
-.p-toast-text { font: var(--t-label); }
-.p-toast-undo { flex: none; min-height: 36px; padding: 0 var(--sp-3); font: var(--t-label); color: inherit; border: 0; border-radius: 10px; background: color-mix(in srgb, currentColor 14%, transparent); cursor: pointer; }
-.p-toast-undo:hover { background: color-mix(in srgb, currentColor 24%, transparent); }
-.p-toast-undo:focus-visible { outline-color: currentColor; }
 .p-tabs { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
 /* The current tab is in full ink, over a bar of the action's colour that grows in from its middle. */
 .p-tab-list { position: relative; display: flex; gap: var(--sp-5); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--n-line); }
@@ -76,7 +68,5 @@ export const overlayCss = `/* ---- overlays ------------------------------------
 .p-menu-down { display: inline-flex; font-size: 0.8em; color: var(--n-text-muted); }
 @media (max-width: 640px) {
   .p-dialog-actions > * { flex: 1 1 auto; }
-  .p-toasts { inset: auto var(--sp-4) calc(var(--above, 0px) + var(--sp-4) + env(safe-area-inset-bottom, 0px)); width: auto; }
-  .p-toast { max-width: none; }
 }
 `

@@ -8,7 +8,6 @@ export { FilterBar } from "./filter-bar/filter-bar.web.ts"
 export { HistoryList } from "./history-list/history-list.web.ts"
 export { LevelLadder } from "./level-ladder/level-ladder.web.ts"
 export { Nav } from "./nav/nav.web.ts"
-export { SkillStrip } from "./skill-strip/skill-strip.web.ts"
 export { SkillMap } from "./skill-map/skill-map.web.ts"
 
 export const CorrectGrade = onWeb(views.CorrectGrade)
