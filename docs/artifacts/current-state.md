@@ -1,12 +1,12 @@
 # Socratic tutor: current state
 
-Last updated Dec 23, 2026
+Last updated Dec 24, 2026
 
 ## Where things stand
 
 The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty-one workspaces, fourteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
 
-Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is in the working tree of `wave7/consumer-components` and isn't committed yet: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). `main` still holds v2.
+Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is under way on `wave8/effect-refactor`. `main` still holds v2.
 
 The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never been deployed, so nothing below has been seen on Cloudflare. It is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
 
@@ -50,8 +50,6 @@ All are merged; the commits say what each one did.
 
 ## Wave 7
 
-In the working tree, not committed.
-
 - **One API contract.** Every client is made from the contracts in `@tutor/core`, and `/api` takes a cookie or a bearer token.
 - **The consumer redesign** (decision 35), on the web, iOS and in the terminal. The owner hasn't reviewed its picks yet.
 - **EU storage is honoured.** The sign-in form carries the choice made on the landing page, and the learner's object is created in the EU. Before this the choice was dropped and everyone was placed globally.
@@ -62,7 +60,7 @@ In the working tree, not committed.
 
 ## Next
 
-1. Review decision 35, then commit wave 7 and merge the waves to `main`.
+1. Review decision 35, then merge the waves to `main`.
 2. Deploy v3 to the `dev` stage, then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
 3. Run the iOS app in a simulator and on a phone. Its date, time and slider fields need Swift modules, which take a Mac to build.
 4. Decide when a stage moves to FSRS-6 (`SCHEDULER=fsrs6`); the ladder is what it gets by default.
