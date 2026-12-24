@@ -2,17 +2,11 @@ import { Console, type Context, Effect, Layer, References } from "effect"
 import { billingD1 } from "@tutor/billing/db/memory"
 import { catalogueD1 } from "@tutor/course/db/memory"
 import { siteOrigin } from "@tutor/api/site"
-import { billingOver, catalogueOver } from "@tutor/api/services"
+import { billingOver, catalogueOver, CryptoLive, RouteServicesLive } from "@tutor/api/services"
 import { TurnstileVerifier } from "@tutor/api/auth/turnstile"
 import { AccountAccessLive, signInRecordsOver } from "@tutor/api/workflows/bindings"
 import { type globalDatabase, USERS } from "./directory.ts"
-import {
-  CryptoLive,
-  fakeBindings,
-  type Outside as AppOutside,
-  RouteServices,
-  settingsFrom
-} from "@tutor/api/testing/bindings"
+import { fakeBindings, type Outside as AppOutside, settingsFrom } from "@tutor/api/testing/bindings"
 import type { learnerObjects } from "@tutor/api/testing/learnerObjects"
 import type { ModelCall, outsideWorld } from "./fakes.ts"
 
@@ -98,7 +92,7 @@ const Databases = Layer.unwrap(
  * for signing in and the live socket.
  */
 export const stackServices = (parts: StackParts, instead: Layer.Layer<never> = Layer.empty) =>
-  Layer.mergeAll(RouteServices, TurnstileVerifier.layer, AccountAccessLive).pipe(
+  Layer.mergeAll(RouteServicesLive, TurnstileVerifier.layer, AccountAccessLive).pipe(
     Layer.provideMerge(Databases),
     Layer.provideMerge(Layer.mergeAll(bindings(parts), instead)),
     Layer.provideMerge(Layer.mergeAll(settingsFrom({ ...ENV, ...parts.env }), CryptoLive, parts.world.layer)),

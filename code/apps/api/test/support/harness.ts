@@ -12,13 +12,15 @@ import { TurnstileVerifier } from "../../src/auth/turnstile.ts"
 import {
   billingOver,
   catalogueOver,
+  CryptoLive,
   directoryOver,
   EdgeLimiter,
   type LearnerAddress,
   Learners,
+  RouteServicesLive,
   type User
 } from "../../src/services.ts"
-import { CryptoLive, fakeBindings, nothingYet, RouteServices, settingsFrom } from "../../src/testing/bindings.ts"
+import { fakeBindings, nothingYet, settingsFrom } from "../../src/testing/bindings.ts"
 import { learnerObjects } from "../../src/testing/learnerObjects.ts"
 import { fakeHttp } from "../../../../packages/domain/test/fakeHttp.ts"
 import { ORIGIN } from "./connector.ts"
@@ -115,7 +117,7 @@ export const makeTestApp = (options: TestAppOptions = {}) => {
     })
   )
   const Services = Layer.mergeAll(
-    RouteServices,
+    RouteServicesLive,
     // The later of two layers for one service is the one that stands.
     TurnstileVerifier.layer.pipe(Layer.provide(turnstile.layer)),
     options.tutor === undefined ? Layer.empty : Layer.succeed(TutorAgent, options.tutor),

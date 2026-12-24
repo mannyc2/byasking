@@ -3,7 +3,6 @@ import * as Cloudflare from "@alchemy.run/cloudflare"
 import { CloudflareD1 } from "@alchemy.run/better-auth/CloudflareD1"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Config, Effect, identity, Layer, Logger } from "effect"
-import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { AnalyticsSinkError } from "@tutor/core"
 import { learnerClient } from "@tutor/learner-store"
@@ -11,15 +10,13 @@ import LearnerLive, { Learner } from "@tutor/learner-store/Learner.do"
 import { AppRoutes } from "./app.ts"
 import { makeWebAccounts } from "./auth/betterAuth.ts"
 import { inWorker } from "./bindings.ts"
-import { CsrfService } from "./auth/csrf.ts"
 import { GlobalDatabase } from "./auth/d1Session.ts"
-import { OAuthPlatform, OAuthServer } from "./auth/oauthServer.ts"
-import { TokenVerifierLive } from "./auth/tokenKeys.ts"
+import { OAuthPlatform } from "./auth/oauthServer.ts"
 import { TurnstileVerifier } from "./auth/turnstile.ts"
 import { deployedSettings, WorkerConfig } from "./config.ts"
 import { learnerContactsOver } from "./contacts.ts"
 import { inspectLocally } from "./dev.ts"
-import { ErrorReporterLive, FailureCounter } from "./errorReporter.ts"
+import { FailureCounter } from "./errorReporter.ts"
 import { Mailer, UnsubscribeTokens } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
@@ -40,14 +37,14 @@ import {
   ProtectedWorker
 } from "./resources.ts"
 import {
-  AgentLive,
-  AgentSettingsLive,
   billingOver,
   catalogueOver,
   directoryOver,
   EdgeLimiter,
+  CryptoLive,
   type LearnerAddress,
   Learners,
+  RouteServicesLive,
   WebAccounts
 } from "./services.ts"
 import { mailFrom, siteHost, siteOrigin } from "./site.ts"
@@ -57,10 +54,6 @@ import { registerBackground } from "./workflows/register.ts"
 
 /** The API Worker: MCP at /mcp, OAuth, sign-in, the web API. It hosts the Learner and OAuthStore Durable Objects. */
 export class Api extends Cloudflare.Worker<Api, {}, Learner | OAuthStore>()("Api") {}
-
-const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
-  Layer.provideMerge(SecureRandom.layerWebCrypto)
-)
 
 /** Each version's key has a name of its own, so a rotation makes a new one and leaves the one before it in place. */
 const tokenKey = Effect.fnUntraced(function* (version: number) {
@@ -179,15 +172,10 @@ export default Api.make(
     // Billing reads the directory, so a deleted learner's late Stripe events change nothing; the hosted tutor reads it.
     const BillingLive = Layer.unwrap(Effect.map(billing.raw, billingOver)).pipe(Layer.provide(RuntimeContext.phantom))
     const ServicesLive = Layer.mergeAll(
-      ErrorReporterLive,
-      OAuthServer.layer,
-      CsrfService.layer,
+      RouteServicesLive,
       TurnstileVerifier.layer,
-      TokenVerifierLive,
       analyticsSinkR2,
-      AccountAccessLive,
-      AgentLive,
-      AgentSettingsLive
+      AccountAccessLive
     ).pipe(
       Layer.provideMerge(BillingLive),
       Layer.provideMerge(BindingsLive),

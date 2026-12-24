@@ -7,10 +7,9 @@ import { AccountAccess } from "../../src/background/deleteAccount.ts"
 import { SignInRecords } from "../../src/workflows/deleteAccountWorkflow.ts"
 
 import { FailureCounter, type FailurePoint } from "../../src/errorReporter.ts"
-import { directoryOver, Learners } from "../../src/services.ts"
+import { CryptoLive, directoryOver, Learners } from "../../src/services.ts"
 import { BillingMemory } from "./billing.ts"
 import { CatalogueMemory } from "./catalogue.ts"
-import { CryptoLive } from "../../src/testing/bindings.ts"
 
 /** What the fakes saw: calls to objects by learner, what was revoked and forgotten by user, log lines, failure points. */
 interface Seen {

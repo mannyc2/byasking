@@ -1,4 +1,5 @@
 import { Context, type DateTime, Effect, Layer, Option } from "effect"
+import { Digest, Mac, SecureRandom } from "effect/crypto"
 import type { HttpServerRequest, HttpServerResponse } from "effect/http"
 import {
   agentSettingsFromConfig,
@@ -17,7 +18,11 @@ import type { Principal } from "@tutor/core"
 import { BeatCheck, CorpusSearchLive, CourseDb, CourseStoreLive, VectorIndex } from "@tutor/course"
 import type { LearnerId } from "@tutor/domain"
 import { ANTHROPIC_KEY, type LearnerClient, learnerPorts } from "@tutor/learner-store"
+import { CsrfService } from "./auth/csrf.ts"
+import { OAuthServer } from "./auth/oauthServer.ts"
+import { TokenVerifierLive } from "./auth/tokenKeys.ts"
 import { WebAppLive } from "./config.ts"
+import { ErrorReporterLive } from "./errorReporter.ts"
 
 /** Finds a learner's object: the same id in another jurisdiction is another object. */
 export type LearnerAddress = Pick<Principal, "learnerId" | "jurisdiction">
@@ -129,14 +134,11 @@ export const HostedStoresLive = Layer.effect(
  * else is told to add a key or upgrade. Threads are kept in the isolate. What the studio asks the model is paid for the
  * same way.
  */
-export const AgentLive = Layer.mergeAll(TutorAgent.withStage, CourseAuthor.layer).pipe(
+const AgentLive = Layer.mergeAll(TutorAgent.withStage, CourseAuthor.layer).pipe(
   Layer.provide(ModelAccess.governed),
   Layer.provide([ClientMap.layer, PlatformKey.layerConfig, ChatThreadStore.memory]),
   Layer.provide([HostedStoresLive, ByoKeysLive, WebAppLive])
 )
-
-/** The model settings from the environment (`AGENT_MODEL`), for every request's turn to read. */
-export const AgentSettingsLive = agentSettingsFromConfig
 
 /** Only a learner the directory still has: an event Stripe sends after an account is deleted changes nothing. */
 const KnownLearnerLive = Layer.effect(
@@ -167,3 +169,22 @@ export const catalogueOver = (database: D1Database) =>
     Layer.provide(CourseDb.layerD1(database)),
     Layer.provide(VectorIndex.none)
   )
+
+/** What the services sign, hash and draw at random with. */
+export const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
+  Layer.provideMerge(SecureRandom.layerWebCrypto)
+)
+
+/**
+ * The services the routes answer with, over the bindings, billing and the catalogue: all but the Turnstile check, which
+ * calls out, so a test gives it an HTTP client of its own.
+ */
+export const RouteServicesLive = Layer.mergeAll(
+  ErrorReporterLive,
+  OAuthServer.layer,
+  CsrfService.layer,
+  TokenVerifierLive,
+  AgentLive,
+  // The model settings from the environment (`AGENT_MODEL`), for every request's turn to read.
+  agentSettingsFromConfig
+)

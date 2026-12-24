@@ -6,8 +6,8 @@ import { LearnerId } from "@tutor/domain"
 import { neededScope } from "../src/auth/middleware.ts"
 import { isCrossSite } from "../src/auth/request.ts"
 import { TokenVerifierLive } from "../src/auth/tokenKeys.ts"
+import { CryptoLive } from "../src/services.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
 import { appForTest, ConfigTest, makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const base64Name = (name: string) => `=?base64?${Buffer.from(name).toString("base64")}?=`

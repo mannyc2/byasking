@@ -1,24 +1,13 @@
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect"
-import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
-import { CsrfService } from "../auth/csrf.ts"
 import { GlobalDatabase } from "../auth/d1Session.ts"
-import { OAuthPlatform, OAuthServer } from "../auth/oauthServer.ts"
-import { TokenVerifierLive } from "../auth/tokenKeys.ts"
+import { OAuthPlatform } from "../auth/oauthServer.ts"
 import { WorkerConfig } from "../config.ts"
 import { learnerContactsOver } from "../contacts.ts"
-import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../errorReporter.ts"
+import { FailureCounter, type FailurePoint } from "../errorReporter.ts"
 import { UnsubscribeTokens } from "../mail.ts"
 import { KvTable, tableBackend } from "../oauthStore.ts"
-import {
-  AgentLive,
-  AgentSettingsLive,
-  directoryOver,
-  EdgeLimiter,
-  Learners,
-  type User,
-  WebAccounts
-} from "../services.ts"
+import { directoryOver, EdgeLimiter, Learners, type User, WebAccounts } from "../services.ts"
 import { CorpusIngestStarter, type CorpusIngestParams, SourceUploads } from "../workflows/corpusIngestWorkflow.ts"
 import type { learnerObjects } from "./learnerObjects.ts"
 import { nodeSql } from "./sqlite.ts"
@@ -99,20 +88,6 @@ export const fakeBindings = ({ d1, objects, outside, signedInAt, users }: Fakes)
     })
   )
 }
-
-/** The services the Worker answers its routes with, over its bindings: all but the Turnstile check, which calls out. */
-export const RouteServices = Layer.mergeAll(
-  ErrorReporterLive,
-  OAuthServer.layer,
-  CsrfService.layer,
-  TokenVerifierLive,
-  AgentLive,
-  AgentSettingsLive
-)
-
-export const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
-  Layer.provideMerge(SecureRandom.layerWebCrypto)
-)
 
 /** The Worker's settings, and every other one a service reads, from `env` and never the machine's own. */
 export const settingsFrom = (env: Readonly<Record<string, string>>) =>

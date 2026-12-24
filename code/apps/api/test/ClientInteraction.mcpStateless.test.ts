@@ -6,7 +6,7 @@ import { ClientInteraction, CurrentPrincipal, type Principal } from "@tutor/core
 import { ElicitationUnsupported, LearnerId, TokenId } from "@tutor/domain"
 import { describe } from "vitest"
 import { InteractionMiddleware } from "../src/mcp/clientInteraction.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
+import { CryptoLive } from "../src/services.ts"
 import { ConfigTest } from "./support/harness.ts"
 import { testOver } from "../../../packages/domain/test/effectTest.ts"
 

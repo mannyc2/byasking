@@ -4,8 +4,7 @@ import { AccountDirectory } from "@tutor/auth"
 import { directoryD1 } from "@tutor/auth/db/memory"
 import { LearnerId } from "@tutor/domain"
 import { learnerContactsOver } from "../src/contacts.ts"
-import { directoryOver, LearnerContacts } from "../src/services.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
+import { CryptoLive, directoryOver, LearnerContacts } from "../src/services.ts"
 
 describe("LearnerContacts", () => {
   it.effect("finds a learner's address through their account, and none once it's gone", () => {

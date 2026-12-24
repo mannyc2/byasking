@@ -39,16 +39,7 @@ export const learnerServices = Effect.gen(function* () {
   }
 })
 
+type ServicesOf = Effect.Success<typeof learnerServices>
+
 /** What {@link learnerServices} brings. */
-export type LearnerServices =
-  | CurrentPrincipal
-  | CurrentReader
-  | DiagramStore
-  | GradeBook
-  | JobRunner
-  | KeyVault
-  | LearnerStore
-  | SettingsStore
-  | SkillMapEditor
-  | StageStore
-  | TranscriptStore
+export type LearnerServices = ReturnType<ServicesOf> extends Context.Context<infer Services> ? Services : never

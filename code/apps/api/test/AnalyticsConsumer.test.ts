@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { AnalyticsSinkError } from "@tutor/core"
 import { analyticsSinkR2, AnalyticsConsumer, FactFiles } from "../src/queues/analytics.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
+import { CryptoLive } from "../src/services.ts"
 import { batchOf } from "./support/queue.ts"
 
 const fact = (n: number, day = "2026-12-18", fields: Record<string, unknown> = {}) => ({
