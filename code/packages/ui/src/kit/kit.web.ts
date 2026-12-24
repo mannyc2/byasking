@@ -1,29 +1,7 @@
 import * as Primitives from "@tutor/design-system/web"
 import type { Html } from "effect/ui/html"
-import { AuthCard } from "../auth-card/auth-card.web.ts"
-import { Avatar } from "../avatar/avatar.web.ts"
-import { Badge } from "../badge/badge.web.ts"
-import { CheckList } from "../check-list/check-list.web.ts"
-import { CourseCard } from "../course-card/course-card.web.ts"
-import { CourseRoster } from "../course-roster/course-roster.web.ts"
-import { ChoiceAnswer } from "../choice-answer/choice-answer.web.ts"
-import { CodeBlock } from "../code-walk/code-walk.web.ts"
-import { DataList } from "../data-list/data-list.web.ts"
-import { Emblem } from "../emblem/emblem.web.ts"
-import { ItemMenu } from "../item-menu/item-menu.web.ts"
-import { LevelRing } from "../level-ring/level-ring.web.ts"
-import { MissingEvidence } from "../level/level.web.ts"
-import { Meta } from "../meta/meta.web.ts"
-import { EmptyState, ErrorState, PageHeader, Section } from "../page/page.web.ts"
-import { Panel } from "../panel/panel.web.ts"
-import { Passage } from "../passage/passage.web.ts"
-import { PartsGraph } from "../stage/stage.web.ts"
-import { phrases } from "../stage/words.web.ts"
-import { Stats } from "../stat/stat.web.ts"
-import { StatedGuess } from "../stated-guess/stated-guess.web.ts"
-import { StatusLine } from "../status-line/status-line.web.ts"
-import { Tile } from "../tile/tile.web.ts"
 import { bind, type Look, type ScreenKit, type ScreenLinkKit, type ScreenLinks } from "./kit.ts"
+import * as Parts from "./parts.web.ts"
 
 const { decorator, NavLink, Pressable, Row, ScreenReaderOnly, Skeleton, stack, Text } = Primitives
 
@@ -33,32 +11,7 @@ const dressed = decorator<Look>((part, { attrs = {}, web } = {}) => part.class(w
 export const webKit = <M>(h: Html.H<M>): ScreenLinkKit<M> =>
   bind<Html.H<M>, ScreenKit<M>, ScreenLinks<M>, M, never>("web", h, {
     ...Primitives,
-    AuthCard,
-    Avatar,
-    Badge,
-    CheckList,
-    CourseCard,
-    CourseRoster,
-    ChoiceAnswer,
-    CodeBlock,
-    DataList,
-    Emblem,
-    EmptyState,
-    ErrorState,
-    ItemMenu,
-    LevelRing,
-    Meta,
-    MissingEvidence,
-    PageHeader,
-    Panel,
-    PartsGraph,
-    Passage,
-    phrases,
-    Section,
-    StatedGuess,
-    Stats,
-    StatusLine,
-    Tile,
+    ...Parts,
     // SAFETY: every part of this kit is one of `h`'s elements.
     look: (_, part, look) => dressed(part as Html.VoidElement<M>, look),
     named: (_, part, role, label) => part.attr("role", role).attr("aria-label", label),

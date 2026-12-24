@@ -1,30 +1,9 @@
 import type { Native } from "@effect/ui-native"
 import * as Primitives from "@tutor/design-system/native"
 import type { Router } from "effect/ui"
-import { AuthCard } from "../auth-card/auth-card.native.ts"
-import { Avatar } from "../avatar/avatar.native.ts"
-import { Badge } from "../badge/badge.native.ts"
-import { CheckList } from "../check-list/check-list.native.ts"
-import { CourseCard } from "../course-card/course-card.native.ts"
-import { CourseRoster } from "../course-roster/course-roster.native.ts"
-import { ChoiceAnswer } from "../choice-answer/choice-answer.native.ts"
-import { CodeBlock } from "../code-walk/code-walk.native.ts"
-import { DataList } from "../data-list/data-list.native.ts"
-import { Emblem } from "../emblem/emblem.native.ts"
-import { ItemMenu } from "../item-menu/item-menu.native.ts"
-import { LevelRing } from "../level-ring/level-ring.native.ts"
-import { MissingEvidence } from "../level/level.native.ts"
-import { Meta } from "../meta/meta.native.ts"
-import { EmptyState, ErrorState, PageHeader, Section } from "../page/page.native.ts"
-import { listRow, Panel, panelLook, rowsLook } from "../panel/panel.native.ts"
-import { Passage } from "../passage/passage.native.ts"
-import { PartsGraph } from "../stage/stage.native.ts"
-import { phrases } from "../stage/words.native.ts"
-import { Stats } from "../stat/stat.native.ts"
-import { StatedGuess } from "../stated-guess/stated-guess.native.ts"
-import { StatusLine } from "../status-line/status-line.native.ts"
-import { Tile } from "../tile/tile.native.ts"
+import { listRow, panelLook, rowsLook } from "../panel/panel.native.ts"
 import { bind, type Look, type Piece, type ScreenKit, type ScreenLinkKit, type ScreenLinks } from "./kit.ts"
+import * as Parts from "./parts.native.ts"
 
 const { Announce, ChoiceGroup, grow, NavLink, Pressable, Row, Skeleton, Stack, Text } = Primitives
 
@@ -34,32 +13,7 @@ const lookStyle = ({ native, panel }: Look) => ({ ...(panel === undefined ? {} :
 export const nativeKit = <M>(h: Native.Tags<M>): ScreenLinkKit<M> =>
   bind<Native.Tags<M>, ScreenKit<M>, ScreenLinks<M>, M, Router.Router>("native", h, {
     ...Primitives,
-    AuthCard,
-    Avatar,
-    Badge,
-    CheckList,
-    CourseCard,
-    CourseRoster,
-    ChoiceAnswer,
-    CodeBlock,
-    DataList,
-    Emblem,
-    EmptyState,
-    ErrorState,
-    ItemMenu,
-    LevelRing,
-    Meta,
-    MissingEvidence,
-    PageHeader,
-    Panel,
-    PartsGraph,
-    Passage,
-    phrases,
-    Section,
-    StatedGuess,
-    Stats,
-    StatusLine,
-    Tile,
+    ...Parts,
     SelectField: ChoiceGroup,
     look: (_, part, look) => part.props(lookStyle(look)),
     named: (_, part, role, label) => part.props({ role, ...(label !== undefined && { accessibilityLabel: label }) }),
