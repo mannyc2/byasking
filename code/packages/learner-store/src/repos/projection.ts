@@ -10,18 +10,23 @@ import {
   type TutorEvent
 } from "@tutor/domain"
 import { type DbError, LearnerDb } from "../db/client.ts"
-import { diagrams, enrolments, sessions as sessionRows, skillState } from "../db/schema.ts"
+import {
+  diagrams,
+  enrolments,
+  sessions as sessionRows,
+  skillState,
+  stageAnswers,
+  stageBeats,
+  stageOwnNodes,
+  stageSteers
+} from "../db/schema.ts"
 import { insertsOf, isOneOf } from "../db/statements.ts"
 import { nowMs, utcOption } from "../db/time.ts"
 import { courseRow, skillRow, toCourse, toSkill } from "./projectionRows.ts"
 import { SessionRepo } from "./sessions.ts"
 
-/** The stage's tables (see `BeatsRepo`) that this learner's database has. Each keeps its course in `course_id`. */
-export const STAGE_TABLES = ["stage_beats", "stage_answers", "stage_own_nodes", "stage_steers"] as const
-const STAGE_TABLES_PRESENT = sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${sql.join(
-  STAGE_TABLES.map((name) => sql`${name}`),
-  sql`, `
-)})`
+/** The tables that keep a course's rows under its `course_id`, beside its enrolment. */
+const COURSE_TABLES = [skillState, sessionRows, diagrams, stageBeats, stageAnswers, stageOwnNodes, stageSteers]
 
 const inLiveCourse = sql`${skillState.courseId} IN (SELECT course_id FROM enrolments WHERE deleted_at IS NULL)`
 
@@ -142,14 +147,7 @@ export class ProjectionStore extends Context.Service<
       }).pipe(Effect.withSpan("ProjectionStore.load"))
 
       const forgetCourse = Effect.fn("ProjectionStore.forgetCourse")(function* (courseId: CourseId) {
-        for (const table of [skillState, sessionRows, diagrams]) {
-          yield* db.delete(table).where(eq(table.courseId, courseId))
-        }
-        // The stage's tables are made by its repo when it first runs, so only the ones there are emptied.
-        const present = yield* db.all<{ name: string }>(STAGE_TABLES_PRESENT)
-        for (const { name } of present) {
-          yield* db.run(sql`DELETE FROM ${sql.identifier(name)} WHERE course_id = ${courseId}`)
-        }
+        for (const table of COURSE_TABLES) yield* db.delete(table).where(eq(table.courseId, courseId))
         yield* db.delete(enrolments).where(eq(enrolments.courseId, courseId))
       })
 

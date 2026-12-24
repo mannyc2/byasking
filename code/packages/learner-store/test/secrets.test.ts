@@ -194,7 +194,7 @@ describe("deleting the learner's data", () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_%' ESCAPE '\\'"
     )
     for (const { name } of tables) expect([name, yield* query(`SELECT * FROM ${name}`)]).toEqual([name, []])
-    expect(yield* query("SELECT count(*) AS n FROM __drizzle_migrations")).toEqual([{ n: 4 }])
+    expect(yield* query("SELECT count(*) AS n FROM __drizzle_migrations")).toEqual([{ n: 5 }])
     expect(yield* Ref.get((yield* Recorded).alarm)).toEqual(Option.none())
     expect(yield* account.wipeAll({})).toEqual({ tables: wiped.tables, sockets: 2 })
     expect((yield* Ref.get(closed)).at(-1)).toBe("4410 account deleted")

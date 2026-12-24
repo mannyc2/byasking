@@ -145,6 +145,51 @@ export const diagrams = sqliteTable(
   (t) => [index("diagrams_course").on(t.courseId)]
 )
 
+// The stage: each session's beats, what the learner answered, which way they steered it, and the nodes of theirs that
+// stay on a course's maps. `body` holds the whole value; the other columns are what it's found and ordered by.
+
+export const stageBeats = sqliteTable(
+  "stage_beats",
+  {
+    beatId: text("beat_id").primaryKey(),
+    sessionId: text("session_id").notNull(),
+    courseId: text("course_id").notNull(),
+    seq: integer("seq").notNull(),
+    body: text("body", { mode: "json" }).$type<unknown>().notNull()
+  },
+  (t) => [uniqueIndex("stage_beats_order").on(t.sessionId, t.seq)]
+)
+
+export const stageAnswers = sqliteTable(
+  "stage_answers",
+  {
+    seq: integer("seq").primaryKey(),
+    answerId: text("answer_id").notNull().unique(),
+    sessionId: text("session_id").notNull(),
+    courseId: text("course_id").notNull(),
+    body: text("body", { mode: "json" }).$type<unknown>().notNull()
+  },
+  (t) => [index("stage_answers_session").on(t.sessionId, t.seq)]
+)
+
+export const stageOwnNodes = sqliteTable(
+  "stage_own_nodes",
+  {
+    seq: integer("seq").primaryKey(),
+    nodeId: text("node_id").notNull().unique(),
+    courseId: text("course_id").notNull(),
+    body: text("body", { mode: "json" }).$type<unknown>().notNull()
+  },
+  (t) => [index("stage_own_nodes_course").on(t.courseId, t.seq)]
+)
+
+/** A session's last steer: a new one replaces it. */
+export const stageSteers = sqliteTable("stage_steers", {
+  sessionId: text("session_id").primaryKey(),
+  courseId: text("course_id").notNull(),
+  body: text("body", { mode: "json" }).$type<unknown>().notNull()
+})
+
 export const jobs = sqliteTable(
   "jobs",
   {
