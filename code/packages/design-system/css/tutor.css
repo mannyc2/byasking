@@ -200,7 +200,7 @@
   --r-1: 6px;
   --r-2: 12px;
   --r-3: 20px;
-  --o-dimmed: 0.35;
+  --o-dimmed: 0.62;
   --o-disabled: 0.45;
   --d-quick: 120ms;
   --d-base: 200ms;
@@ -455,7 +455,7 @@ button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-
 button.p-node:active { --rise: var(--sh-xs); transform: none; transition-duration: var(--d-quick); }
 .p-node[data-dimmed], .p-code-line[data-dimmed] { opacity: var(--o-dimmed); }
 /* A plain node steps back by its colours, not its opacity, so the board's grid doesn't show through its words. */
-.p-node[data-dimmed]:not([data-link], [data-state]) { --rise: 0 0 #0000; opacity: 1; color: color-mix(in srgb, var(--n-text) 35%, var(--n-surface)); border-color: color-mix(in srgb, var(--n-line-strong) 35%, var(--n-surface)); }
+.p-node[data-dimmed]:not([data-link], [data-state]) { --rise: 0 0 #0000; opacity: 1; color: color-mix(in srgb, var(--n-text) 62%, var(--n-surface)); border-color: color-mix(in srgb, var(--n-line-strong) 62%, var(--n-surface)); }
 .p-join { position: relative; height: var(--sp-6); margin: 0 calc(100% / var(--count, 3) / 2); border: 1px solid var(--n-line-strong); border-top: 0; border-radius: 0 0 var(--r-1) var(--r-1); }
 .p-join::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4) - 1px); height: var(--sp-4); border-left: 1px solid var(--n-line-strong); }
 .p-track { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); position: relative; }
@@ -588,6 +588,8 @@ button.p-bar:hover .p-bar-area { background: var(--wash-strong); }
 .p-disclosure-trigger:hover > .p-icon { color: var(--n-text); }
 .p-disclosure-trigger[aria-expanded="true"] > .p-icon { transform: none; }
 .p-disclosure-panel { padding: var(--sp-1) 0 var(--sp-3); }
+/* Closed, it's hidden until a search finds it, and its padding would still take room. */
+.p-disclosure-panel[hidden] { padding: 0; }
 
 /* ---- link ------------------------------------------------------------ */
 .p-link { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--n-text); text-decoration: underline; text-decoration-color: var(--n-line-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: color var(--d-quick) var(--ease), text-decoration-color var(--d-quick) var(--ease); }

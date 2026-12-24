@@ -141,6 +141,27 @@ const drawAs = (
   )
 }
 
+/**
+ * The edges nothing else on the map already says: when C needs B and B needs A, a line from A to C adds nothing, and the
+ * room it takes pushes the cards out of line.
+ */
+export const plainEdges = (edges: ReadonlyArray<MapEdge>): ReadonlyArray<MapEdge> => {
+  const opens = new Map<string, Array<string>>()
+  for (const { from, to } of edges) opens.set(from, [...(opens.get(from) ?? []), to])
+  const goesRound = ({ from, to }: MapEdge): boolean => {
+    const seen = new Set<string>()
+    const ahead = (opens.get(from) ?? []).filter((next) => next !== to)
+    for (let at = ahead.pop(); at !== undefined; at = ahead.pop()) {
+      if (at === to) return true
+      if (seen.has(at)) continue
+      seen.add(at)
+      ahead.push(...(opens.get(at) ?? []))
+    }
+    return false
+  }
+  return edges.filter((edge) => !goesRound(edge))
+}
+
 const draw = (cards: ReadonlyArray<MapCard>, edges: ReadonlyArray<MapEdge>): MapDrawing | undefined => {
   const roomy = drawAs(ROOMY, cards, edges)
   return roomy === undefined || roomy.width <= TWO_ABREAST ? roomy : drawAs(NARROW, cards, edges)

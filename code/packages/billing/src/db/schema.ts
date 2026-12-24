@@ -36,7 +36,7 @@ export const usageLedger = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     learnerId: text("learner_id").notNull(),
     monthKey: text("month_key").notNull(),
-    source: text("source", { enum: ["chat", "grader", "beat_writer", "narration"] }).notNull(),
+    source: text("source", { enum: ["chat", "grader", "beat_writer", "narration", "course_draft"] }).notNull(),
     model: text("model").notNull(),
     inputTokens: integer("input_tokens").notNull(),
     outputTokens: integer("output_tokens").notNull(),
@@ -48,6 +48,12 @@ export const usageLedger = sqliteTable(
     index("usage_ledger_month").on(t.learnerId, t.monthKey, t.source, t.microCents, t.inputTokens, t.outputTokens)
   ]
 )
+
+/** What our key gave away in a month, over every account. It names nobody, so it stays when an account is deleted. */
+export const freeSpend = sqliteTable("free_spend", {
+  monthKey: text("month_key").primaryKey(),
+  microCents: integer("micro_cents").notNull()
+})
 
 /** The outcome of the age question and the age it was held against. What the learner typed is never kept. */
 export const ageAttestations = sqliteTable("age_attestations", {

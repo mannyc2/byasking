@@ -1,18 +1,19 @@
 /**
- * What the studio asks our model for: changes to a course's skill map, and what an added text says about itself. Neither
- * saves anything. The page shows what came back, and the author saves it with `edit_skill_map` or `add_source`. A
- * connected agent has a model of its own, so neither is an MCP tool. apps/api implements both, since only the server
- * holds the model.
+ * What a page asks our model about courses: a plan for a new one, changes to a course's skill map, and what an added text
+ * says about itself. None of them saves anything: what came back is saved with `create_course`, `edit_skill_map` or
+ * `add_source`. A connected agent has a model of its own, so none is an MCP tool. apps/api implements them, since only the
+ * server holds the model.
  */
 import { Effect, Option, Schema } from "effect"
 import { defineContract } from "@tutor/capability"
-import { CourseId, CourseVersion } from "@tutor/domain"
+import { CourseId, CourseVersion, Name } from "@tutor/domain"
 import { Declared } from "../declared.ts"
 import { ModelRefused } from "../hosted/refusals.ts"
 import { NotCourseOwner } from "../ports/CorpusSearch.ts"
 import { LearnerStore } from "../ports/LearnerStore.ts"
 import { CurrentPrincipal } from "../principal.ts"
 import { findCourse, Refused } from "./catalogue.ts"
+import { NewSkill } from "./courses.ts"
 import { SkillMapChange } from "./skillMap.ts"
 
 /** The longest thing an author can ask for at once, and the longest earlier message sent back for context. */
@@ -59,6 +60,31 @@ const modelRefusals = [
   ModelRefused.ByoKeyRejected,
   ModelRefused.ModelUnavailable
 ] as const
+
+/** The longest goal a course is planned from. */
+export const MAX_GOAL = 500
+/** More skills than this isn't a plan someone would start on. The model is asked for fewer. */
+const MAX_DRAFTED = 30
+
+/** A course as `create_course` takes it, without an id. */
+export const DraftedCourse = Schema.Struct({
+  title: Name,
+  skills: Schema.Array(NewSkill).check(Schema.isMinLength(1), Schema.isMaxLength(MAX_DRAFTED))
+})
+export type DraftedCourse = typeof DraftedCourse.Type
+
+export const draftCourse = defineContract("draft_course", {
+  description:
+    "Ask our model to plan a course from what the learner wants to learn: a title and a skill map. Nothing is saved: " +
+    "start it with create_course.",
+  scope: "tutor:write",
+  input: Schema.Struct({ goal: Written(MAX_GOAL) }),
+  output: DraftedCourse,
+  errors: modelRefusals,
+  annotations: { title: "Plan a course", readOnly: true, openWorld: true },
+  dependencies: [CurrentPrincipal],
+  http: { method: "POST", path: "/api/courses/draft" }
+})
 
 export const proposeMapChanges = defineContract("propose_map_changes", {
   description:

@@ -31,8 +31,12 @@ export const BillingPeriod = Schema.Struct({ monthKey: MonthKey, startsAt: Insta
 export type BillingPeriod = typeof BillingPeriod.Type
 
 /** Which of our model calls spent the tokens. */
-export const SpendSource = Schema.Literals(["chat", "grader", "beat_writer", "narration"])
+export const SpendSource = Schema.Literals(["chat", "grader", "beat_writer", "narration", "course_draft"])
 export type SpendSource = typeof SpendSource.Type
+
+/** Who pays for a call to our model: the learner's own key, ours under their paid plan, or ours for their free lesson. */
+export const Payer = Schema.Literals(["byo", "platform", "free"])
+export type Payer = typeof Payer.Type
 
 /** Where a learner stands against the month's budget for our model. */
 export const SpendSnapshot = Schema.Struct({
@@ -59,6 +63,8 @@ export const PlanSummary = Schema.Struct({
   cancelAtPeriodEnd: Schema.Boolean,
   /** Whether Stripe's portal has anything to manage for them. */
   manageable: Schema.Boolean,
+  /** Who would pay for a turn with the hosted tutor now. Null when nobody would, so a lesson page can say so first. */
+  pays: Schema.NullOr(Payer),
   period: BillingPeriod,
   spend: SpendSnapshot
 })

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
-import { DateTime, Effect, Option } from "effect"
+import { ConfigProvider, DateTime, Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { BillingRepo } from "../src/db/repo.ts"
-import { BudgetExhausted, ByoKeyProblem } from "../src/errors.ts"
-import { byoKey, type ModelCall, noByoKey, SpendGovernance } from "../src/governance.ts"
+import { type AgentUse, BudgetExhausted, ByoKeyProblem } from "../src/errors.ts"
+import { byoKey, FreeUse, freeUseFromConfig, type ModelCall, noByoKey, SpendGovernance } from "../src/governance.ts"
 import { costOf, isPriced } from "../src/pricing.ts"
 import { periodAt } from "../src/schema.ts"
 import { ada, bob, governed, NOON, subscribe, subscription } from "./support/world.ts"
@@ -20,8 +20,8 @@ const call = (over: Partial<ModelCall> = {}): ModelCall => ({
   tokens: { input: 1000, output: 200 },
   ...over
 })
-const authorize = (key = noByoKey, learnerId = ada) =>
-  SpendGovernance.use((governance) => governance.authorize(learnerId, key, "turn"))
+const authorize = (key = noByoKey, learnerId = ada, use: AgentUse = "turn") =>
+  SpendGovernance.use((governance) => governance.authorize(learnerId, key, use))
 const record = (over: Partial<ModelCall> = {}) => SpendGovernance.use((governance) => governance.record(call(over)))
 const atNoon = TestClock.setTime(NOON * 1000)
 const monthKey = Effect.map(DateTime.now, (now) => periodAt(now).monthKey)
@@ -140,11 +140,100 @@ describe("SpendGovernance on the paid plan", () => {
         { source: "chat", calls: 2, inputTokens: 2000, outputTokens: 400, microCents: 2 * CALL },
         { source: "grader", calls: 1, inputTokens: 500, outputTokens: 100, microCents: CALL / 2 },
         { source: "beat_writer", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
-        { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
+        { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
+        { source: "course_draft", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
       ])
       expect(spend.usedMicroCents).toBe(sources.reduce((sum, { microCents }) => sum + microCents, 0))
       expect(DateTime.formatIso(period.endsAt)).toBe("2027-01-01T00:00:00.000Z")
     }).pipe(Effect.provide(governed(10 * CALL)))
+  )
+})
+
+describe("SpendGovernance for someone who pays nothing", () => {
+  const free = testOver(governed(CALL, { lessonMicroCents: 2 * CALL, drafts: 2, monthMicroCents: 5 * CALL }))
+  const given = (over: Partial<ModelCall> = {}) => record({ payer: "free", ...over })
+  const draft = authorize(noByoKey, ada, "draft")
+
+  free("gives one lesson's worth of our model for good, and the next month brings no more", function* () {
+    yield* atNoon
+    expect(yield* authorize()).toBe("free")
+    // Nothing about a budget is ever shown to them.
+    expect(yield* given()).toMatchObject({ capMicroCents: 0, warningAt80: false, exhausted: false })
+    expect(yield* authorize(noByoKey, ada, "grade")).toBe("free")
+    yield* given({ source: "grader" })
+    const refused = yield* Effect.flip(authorize())
+    expect(refused).toMatchObject({ _tag: "NotEntitled", use: "turn", freeUsed: true })
+    expect(refused.message).toContain("Your free lesson is used up")
+    yield* TestClock.adjust("60 days")
+    expect(yield* Effect.flip(authorize())).toMatchObject({ freeUsed: true })
+    expect(yield* authorize(noByoKey, bob)).toBe("free")
+  })
+
+  free("counts course drafts by number, apart from the lesson", function* () {
+    yield* atNoon
+    for (const _ of [1, 2]) {
+      expect(yield* draft).toBe("free")
+      yield* given({ source: "course_draft" })
+    }
+    const refused = yield* Effect.flip(draft)
+    expect(refused).toMatchObject({ use: "draft", freeUsed: true })
+    expect(refused.message).toContain("free course drafts are used up")
+    expect(yield* authorize()).toBe("free")
+  })
+
+  free("stops for everyone once the month's total is given, whoever used it, and starts over", function* () {
+    yield* atNoon
+    yield* given({ learnerId: bob, tokens: { input: 5000, output: 1000 } })
+    const refused = yield* Effect.flip(authorize())
+    expect(refused).toMatchObject({ _tag: "NotEntitled" })
+    expect(refused.message).toContain("isn't part of this plan")
+    // Deleting the account that used it doesn't give it back.
+    yield* BillingRepo.use((repo) => repo.forget(bob))
+    expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "NotEntitled" })
+    yield* TestClock.adjust("12 days")
+    expect(yield* authorize()).toBe("free")
+  })
+
+  free("a paid plan runs on its own budget, and one whose payment failed gets nothing free", function* () {
+    yield* onPro
+    expect(yield* authorize()).toBe("platform")
+    yield* record()
+    expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "BudgetExhausted" })
+    expect(yield* BillingRepo.use((repo) => Effect.flatMap(monthKey, repo.freeSpend))).toBe(0)
+    yield* subscribe(subscription("past_due"))
+    expect(yield* Effect.flip(authorize())).toMatchObject({ _tag: "NotEntitled", status: "past_due" })
+  })
+
+  free("the plan says who pays for the next turn", function* () {
+    yield* atNoon
+    const pays = (key = noByoKey) =>
+      SpendGovernance.use((governance) => Effect.map(governance.plan(ada, key), (plan) => plan.pays))
+    expect(yield* pays()).toBe("free")
+    expect(yield* pays(byoKey)).toBe("byo")
+    expect(yield* pays({ _tag: "Rejected", problem: "expired" })).toBe(null)
+    yield* given({ tokens: { input: 5000, output: 0 } })
+    expect(yield* pays()).toBe(null)
+    yield* subscribe(subscription("active"))
+    yield* TestClock.adjust("12 days")
+    expect(yield* pays()).toBe("platform")
+  })
+
+  const allowance = (env: Record<string, string>) =>
+    FreeUse.pipe(
+      Effect.provide(freeUseFromConfig.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env)))))
+    )
+  it.effect("is ten cents each and twenty dollars a month, and nothing without a key of ours", () =>
+    Effect.gen(function* () {
+      const nothing = { lessonMicroCents: 0, drafts: 0, monthMicroCents: 0 }
+      const ANTHROPIC_API_KEY = "sk-ant-test"
+      expect(yield* allowance({ ANTHROPIC_API_KEY })).toEqual({
+        lessonMicroCents: 10_000_000,
+        drafts: 10,
+        monthMicroCents: 2_000_000_000
+      })
+      expect(yield* allowance({})).toEqual(nothing)
+      expect(yield* allowance({ ANTHROPIC_API_KEY, BILLING_FREE_CENTS: "0" })).toEqual(nothing)
+    })
   )
 })
 

@@ -11,8 +11,8 @@ export type HeroMode = typeof HeroMode.Type
 
 export const HERO_MODES: ReadonlyArray<{ readonly value: HeroMode; readonly label: string }> = [
   { value: "geometry", label: "Geometry" },
-  { value: "morph", label: "Code morph" },
-  { value: "argument", label: "Argument map" }
+  { value: "morph", label: "Code" },
+  { value: "argument", label: "Argument" }
 ]
 
 /* Geometry */
@@ -47,7 +47,7 @@ export const geometryWords = (lit: GeometryPart | null) => {
   }
 }
 
-/* Code morph */
+/* Code */
 
 export const MorphStep = Schema.Literals([1, 2, 3])
 export type MorphStep = typeof MorphStep.Type
@@ -121,7 +121,7 @@ export const morphStep = (step: MorphStep): StepShow => {
   }
 }
 
-/* Argument map */
+/* Argument */
 
 export const Premise = Schema.Literals(["know", "find"])
 export type Premise = typeof Premise.Type

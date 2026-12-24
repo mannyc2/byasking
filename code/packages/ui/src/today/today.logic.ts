@@ -66,6 +66,8 @@ export interface TodayScreenOptions<M> {
   readonly all?: boolean | undefined
   readonly onShowAll: M
   readonly onConnect: M
+  /** Where a first course is chosen or asked for. */
+  readonly coursesHref: string
 }
 
 /** What the list of reviews is, for screen readers. */
@@ -155,24 +157,24 @@ export const FRESH_LABEL = "Not started yet"
 
 /**
  * In place of everything else, for someone with no course yet. It sits right
- * under the page's heading, so its own is the next level down. While nobody
- * knows yet whether an agent is connected, it says only what's true either way.
+ * under the page's heading, so its own is the next level down. A course starts
+ * here with nothing set up, and an agent of one's own is the other way in.
+ * While nobody knows yet whether one is connected, it isn't mentioned.
  */
-export const firstCourse = <M>({ agent, onConnect }: TodayScreenOptions<M>): EmptyStateOptions<M> => {
-  const title = "Start your first course"
-  if (agent === undefined) {
-    return { title, level: 2, body: "You learn with an agent you already use. The course shows here once it's made." }
-  }
+export const firstCourse = <M>({ agent, coursesHref, onConnect }: TodayScreenOptions<M>): EmptyStateOptions<M> => {
+  const start = "Say what you want to learn, or pick a course that's ready."
+  const base = {
+    title: "Start your first course",
+    level: 2,
+    body: start,
+    link: { label: "Choose a course", href: coursesHref }
+  } as const
+  if (agent === undefined) return base
   return agent === null
     ? {
-        title,
-        level: 2,
-        body: "You learn with an agent you already use, such as Claude Code. Connect it, then tell it what you want to learn.",
-        action: { label: "Connect an agent", emphasis: "primary", onPress: onConnect }
+        ...base,
+        body: `${start} If you use an agent such as Claude Code, connect it and it can teach you too.`,
+        action: { label: "Connect an agent", onPress: onConnect }
       }
-    : {
-        title,
-        level: 2,
-        body: `Tell ${agentInside(agent)} what you want to learn. The course shows here once it's made.`
-      }
+    : { ...base, body: `${start} You can also tell ${agentInside(agent)}, and the course shows here once it's made.` }
 }

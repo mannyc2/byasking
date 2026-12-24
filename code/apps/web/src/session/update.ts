@@ -74,10 +74,17 @@ const heard = SessionDefinition.update("Heard", ($) => {
   const isNew = latest !== undefined && latest !== model.beatId
   const kept = heardCourse(model, live.value, isNew)
   if (latest === undefined) {
-    const { hosted, inspector, inspectorTab, now, onControl, wide } = model
-    return $.set({ ...freshModel, ...kept, hosted, inspector, inspectorTab, now, onControl, wide })
+    const { hosted, inspector, inspectorTab, now, onControl, teacher, wide } = model
+    return $.set({ ...freshModel, ...kept, hosted, inspector, inspectorTab, now, onControl, teacher, wide })
   }
   return $.evolve(isNew ? { ...kept, ...freshBeat(model, latest, live.value), exploring: false } : kept)
+})
+
+/** Someone with no agent has nobody to watch, so our own tutor is the one to start with. */
+const heardAgents = SessionDefinition.update("HeardAgents", ($) => {
+  const { agents } = $.queries
+  const alone = AsyncResult.isSuccess(agents) && agents.value.agents.length === 0
+  return $.model.teacher === null && alone ? $.evolve({ teacher: "here" }) : $.model
 })
 
 /**
@@ -115,7 +122,7 @@ const picked = SessionDefinition.update("PickedAction", ($, message) => {
   if (on === undefined) return model
   const given = part === GUESS || partsOf(on.beat.scene).some(({ id, why }) => id === part && why !== undefined)
   // A part without a reason has one all the same, and our own tutor can be asked for it.
-  if (action === "why" && (given || model.teacher === "watch")) return $.evolve({ panel: Panel.Why({ part }) })
+  if (action === "why" && (given || model.teacher !== "here")) return $.evolve({ panel: Panel.Why({ part }) })
   // The tutor's guess is about a part, and what's said of the guess goes with it.
   const about = part === GUESS ? (on.source?.guess?.under ?? part) : part
   const { change, run } = pickedAction(model, on, message, about)
@@ -139,6 +146,7 @@ const shared = sessionUpdates(
 export const update = SessionDefinition.update({
   ...shared,
   Heard: heard,
+  HeardAgents: heardAgents,
   Ticked: ($, { now }) => $.combine(($$) => $$.evolve({ now }), openedReview),
   Resized: ($, { wide }) => $.evolve({ wide }),
   MovedFocus: ($, { onControl }) => $.evolve({ onControl }),

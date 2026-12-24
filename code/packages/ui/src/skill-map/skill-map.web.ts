@@ -6,7 +6,7 @@ import { Badge } from "../badge/badge.web.ts"
 import { Due } from "../due/due.view.ts"
 import { withMenu } from "../item-menu/item-menu.web.ts"
 import { LevelRing } from "../level-ring/level-ring.web.ts"
-import { type MapDrawing, mapDrawing } from "./skill-map.layout.web.ts"
+import { type MapDrawing, mapDrawing, plainEdges } from "./skill-map.layout.web.ts"
 import {
   cardBadge,
   editWords,
@@ -232,7 +232,8 @@ export const SkillMap = <M>(h: Html.H<M>, o: SkillMapOptions<M>, ...tools: Reado
             name: skill.name,
             badge: cardBadge(o, skill) !== undefined
           })),
-          o.edges
+          // Whoever makes a course sees every prerequisite they set.
+          o.onEdit === undefined ? plainEdges(o.edges) : o.edges
         )
   const bar = o.focus !== undefined || tools.length > 0
   return h.div

@@ -100,7 +100,8 @@ const today = (ctx: Ctx): TodayScreenOptions<Sync> => {
     courses: ctx.variants["courses"] === "one" ? [meno] : courses,
     agent: "claude_code",
     onShowAll: stay,
-    onConnect: stay
+    onConnect: stay,
+    coursesHref: "#courses"
   }
   const changes: Readonly<Record<string, Partial<TodayScreenOptions<Sync>>>> = {
     teaching: { teaching: [{ agent: "claude_code", course: "Plato's Meno", href: "#session" }] },
@@ -120,7 +121,7 @@ export const todayScreenExhibit = defineExhibit({
   group: "Screens",
   summary:
     "What's due, counted and by name, each with its own way to review it. Then how far along each course is, and the ones not begun. It's the first thing a learner sees.",
-  code: ["TodayScreen(h, { now, teaching, reviews, courses, agent, onShowAll, onConnect })"],
+  code: ["TodayScreen(h, { now, teaching, reviews, courses, agent, onShowAll, onConnect, coursesHref })"],
   variants: [axis("courses", "Courses", { several: "Several", one: "One" })],
   states: {
     due: ["Reviews due", "How many, then each by name, oldest first, and later today's."],

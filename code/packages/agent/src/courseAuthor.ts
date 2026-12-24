@@ -1,14 +1,15 @@
 /**
- * What the studio asks our model: how to change a skill map, and what an added text says about itself. Each is a
- * structured call that saves nothing, and neither answer is trusted: a proposal is run through the map's own decider,
- * and a description keeps only what the text shows.
+ * What our model is asked about courses: a plan for a new one from the learner's goal, and in the studio how to change a
+ * skill map and what an added text says about itself. Each is a structured call that saves nothing, and no answer is
+ * trusted: a plan and a proposal are held to the skill map's own rules, and a description keeps only what the text shows.
  */
-import { Context, Effect, Layer, Result } from "effect"
+import { Context, Effect, Layer, Result, type Schema } from "effect"
 import type { Prompt } from "effect/ai"
-import { type AuthorMessage, TextDescription } from "@tutor/core/capabilities/authoring"
+import { type AuthorMessage, type DraftedCourse, TextDescription } from "@tutor/core/capabilities/authoring"
 import { ModelUnavailable } from "@tutor/core/hosted/refusals"
 import type { LearnerId } from "@tutor/domain"
-import { type AuthorRefusal, makeAuthorModel } from "./authorModel.ts"
+import { type AuthorCalls, type AuthorRefusal, type AuthorTerms, makeAuthorModel } from "./authorModel.ts"
+import { checkDraft, CourseDraft, DRAFT_SYSTEM, draftBrief } from "./courseDraft.ts"
 import { type AuthoredMap, checkChanges, MAP_SYSTEM, mapBrief, type MapChange, MapDraft } from "./mapProposal.ts"
 import type { Unusable } from "./structured.ts"
 import { onlyShown, TEXT_SYSTEM, textBrief, type TextOpening } from "./textDescription.ts"
@@ -19,6 +20,12 @@ export interface MapRequest {
   readonly message: string
   /** Oldest first. */
   readonly earlier: ReadonlyArray<AuthorMessage>
+}
+
+export interface DraftRequest {
+  readonly learnerId: LearnerId
+  /** What the learner wants to learn, in their words. */
+  readonly goal: string
 }
 
 /** What to tell the author, and the changes to look at: valid as they stand, in their order. */
@@ -43,8 +50,33 @@ const UNUSABLE: Record<Unusable, string> = {
   invalid: "it wasn't in the form asked for"
 }
 
-const askAgain = (problems: ReadonlyArray<string>) =>
-  `That can't be used: ${problems.join("; ")}. The map is as it was, with none of your changes in it. Answer the same message again, with the whole list of changes put right.`
+/** The studio's questions count as talk with the tutor. A plan is counted apart, since everyone has a few free. */
+const TALK: AuthorTerms = { use: "turn", source: "chat" }
+const DRAFTING: AuthorTerms = { use: "draft", source: "course_draft" }
+
+/** Asks, and once more when the answer can't be used, with what was wrong with it. Two bad answers are the last's problems. */
+const twice = <A, I extends Record<string, unknown>, B>(
+  { again, ask }: AuthorCalls,
+  question: {
+    readonly objectName: string
+    readonly schema: Schema.Codec<A, I>
+    readonly prompt: ReadonlyArray<Prompt.MessageEncoded>
+  },
+  check: (answer: A) => Result.Result<B, ReadonlyArray<string>>,
+  putRight: string
+) => {
+  const attempt = (more: ReadonlyArray<Prompt.MessageEncoded>) =>
+    Effect.map(ask({ ...question, prompt: [...question.prompt, ...more] }), (answer) =>
+      Result.isFailure(answer) ? Result.fail([UNUSABLE[answer.failure]]) : check(answer.success)
+    )
+  return Effect.gen(function* () {
+    const first = yield* attempt([])
+    if (Result.isSuccess(first)) return first
+    yield* again
+    const problem = `That can't be used: ${first.failure.join("; ")}. ${putRight}`
+    return yield* attempt([{ role: "user", content: problem }])
+  })
+}
 
 /** A proposal has to say something, even when the model only drew. */
 const spoken = (say: string, changes: ReadonlyArray<MapChange>): string => {
@@ -53,10 +85,11 @@ const spoken = (say: string, changes: ReadonlyArray<MapChange>): string => {
   return changes.length > 0 ? "Here is what I'd change." : "I have no change to suggest for that."
 }
 
-/** Answers the studio's questions with a model the author pays for: their own key, or their plan's. */
+/** Answers with a model the learner may use: their own key, their plan's, or what they have free. */
 export class CourseAuthor extends Context.Service<
   CourseAuthor,
   {
+    readonly draft: (request: DraftRequest) => Effect.Effect<DraftedCourse, AuthorRefusal>
     readonly propose: (request: MapRequest) => Effect.Effect<ProposedChanges, AuthorRefusal>
     readonly describe: (request: TextRequest) => Effect.Effect<TextDescription, AuthorRefusal>
   }
@@ -66,36 +99,53 @@ export class CourseAuthor extends Context.Service<
     Effect.gen(function* () {
       const run = yield* makeAuthorModel
 
-      const propose = Effect.fn("CourseAuthor.propose")(({ earlier, learnerId, map, message }: MapRequest) =>
-        run(learnerId, ({ again, ask }) => {
-          const prompt: ReadonlyArray<Prompt.MessageEncoded> = [
-            { role: "system", content: MAP_SYSTEM },
-            { role: "user", content: mapBrief(map, message, earlier) }
-          ]
-          /** One try: the changes that can be applied, or what to tell the model about why they can't. */
-          const attempt = (more: ReadonlyArray<Prompt.MessageEncoded>) =>
-            Effect.map(
-              ask({ objectName: "map_proposal", schema: MapDraft, prompt: [...prompt, ...more] }),
-              (answer): Result.Result<ProposedChanges, ReadonlyArray<string>> =>
-                Result.isFailure(answer)
-                  ? Result.fail([UNUSABLE[answer.failure]])
-                  : Result.map(checkChanges(map, answer.success.changes), (changes) => ({
-                      say: spoken(answer.success.say, changes),
-                      changes
-                    }))
+      const draft = Effect.fn("CourseAuthor.draft")(({ goal, learnerId }: DraftRequest) =>
+        run(learnerId, DRAFTING, (calls) =>
+          twice(
+            calls,
+            {
+              objectName: "course_draft",
+              schema: CourseDraft,
+              prompt: [
+                { role: "system", content: DRAFT_SYSTEM },
+                { role: "user", content: draftBrief(goal) }
+              ]
+            },
+            checkDraft,
+            "Answer the same goal again, with the whole course put right."
+          ).pipe(
+            Effect.flatMap(
+              Result.match({
+                onFailure: () =>
+                  Effect.andThen(Effect.logWarning("No usable plan in two tries"), new ModelUnavailable()),
+                onSuccess: Effect.succeed
+              })
             )
-          return Effect.gen(function* () {
-            const first = yield* attempt([])
-            if (Result.isSuccess(first)) return first.success
-            yield* again
-            const second = yield* attempt([{ role: "user", content: askAgain(first.failure) }])
-            return Result.getOrElse(second, (): ProposedChanges => ({ say: NO_PROPOSAL, changes: [] }))
-          })
-        })
+          )
+        )
+      )
+
+      const propose = Effect.fn("CourseAuthor.propose")(({ earlier, learnerId, map, message }: MapRequest) =>
+        run(learnerId, TALK, (calls) =>
+          twice(
+            calls,
+            {
+              objectName: "map_proposal",
+              schema: MapDraft,
+              prompt: [
+                { role: "system", content: MAP_SYSTEM },
+                { role: "user", content: mapBrief(map, message, earlier) }
+              ]
+            },
+            ({ changes: edits, say }) =>
+              Result.map(checkChanges(map, edits), (changes) => ({ say: spoken(say, changes), changes })),
+            "The map is as it was, with none of your changes in it. Answer the same message again, with the whole list of changes put right."
+          ).pipe(Effect.map(Result.getOrElse((): ProposedChanges => ({ say: NO_PROPOSAL, changes: [] }))))
+        )
       )
 
       const describe = Effect.fn("CourseAuthor.describe")(({ learnerId, ...text }: TextRequest) =>
-        run(learnerId, ({ ask }) =>
+        run(learnerId, TALK, ({ ask }) =>
           Effect.gen(function* () {
             const answer = yield* ask({
               objectName: "text_description",
@@ -111,7 +161,7 @@ export class CourseAuthor extends Context.Service<
         )
       )
 
-      return CourseAuthor.of({ propose, describe })
+      return CourseAuthor.of({ draft, propose, describe })
     })
   )
 }

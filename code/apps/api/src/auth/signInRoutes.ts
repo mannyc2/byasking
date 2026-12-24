@@ -2,7 +2,7 @@ import { Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AccountDirectory } from "@tutor/auth"
 import { WorkerConfig } from "../config.ts"
-import { checkEmailPage, errorPage, pageResponse, signInPage } from "../pages.ts"
+import { checkEmailPage, errorPage, pageResponse, type SignInAsked, signInPage } from "../pages.ts"
 import { EdgeLimiter, WebAccounts } from "../services.ts"
 import { isLocalHost, isLocalStage } from "../site.ts"
 import { DirectoryMiddleware } from "./d1Session.ts"
@@ -37,12 +37,12 @@ const skipsCheck = Effect.gen(function* () {
 })
 
 const signInForm = Effect.fnUntraced(function* (
-  { inEu, returnTo }: { readonly returnTo: string; readonly inEu: boolean },
+  asked: SignInAsked,
   problem?: { readonly status: number; readonly message: string }
 ) {
   const { siteKey } = yield* TurnstileVerifier
   const shown = (yield* skipsCheck) ? Option.none() : Option.some(siteKey)
-  return pageResponse(signInPage({ returnTo, inEu, siteKey: shown, error: problem?.message }), {
+  return pageResponse(signInPage({ ...asked, siteKey: shown, error: problem?.message }), {
     status: problem?.status ?? 200,
     turnstile: Option.isSome(shown),
     ...(problem?.status === 429 ? { headers: new Headers({ "retry-after": "60" }) } : {})
@@ -86,7 +86,7 @@ const sendLink = Effect.gen(function* () {
     email,
     callbackPath: asked.inEu ? inEuPath(asked.returnTo) : asked.returnTo
   })
-  return pageResponse(checkEmailPage())
+  return pageResponse(checkEmailPage(email, asked))
 })
 
 /** Makes a new learner's store in the EU, then goes on to the page they asked for. One made before stays where it is. */

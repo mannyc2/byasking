@@ -19,7 +19,7 @@ const ratedWords: Readonly<Record<Outcome["rating"], string>> = {
   easy: "Easy"
 }
 
-/** The days ahead, with today and the day FSRS-6 sets for the first review. Its words are in the facts above it. */
+/** The days ahead, with today and the day the first review falls on. Its words are in the facts above it. */
 const Schedule = <M>(h: Html.H<M>, days: number) =>
   h.div
     .class("l-schedule")
@@ -49,13 +49,13 @@ const kept = <M>(h: Html.H<M>, outcome: Outcome, o: RecordOptions<M>) =>
     Schedule(h, outcome.reviewDays),
     Facts(h, { layout: "rows" }, [
       { label: "The check", value: outcome.prompted ? "Correct, after being asked again" : "Correct" },
-      { label: "How the server rates it", value: ratedWords[outcome.rating] },
+      { label: "How it's rated", value: ratedWords[outcome.rating] },
       { label: "Your level", value: `Level ${LEVEL_AFTER}: ${levelMeanings[LEVEL_AFTER]}` },
       { label: "Next review", value: reviewWords(outcome.reviewDays) }
     ]),
     Text(h, { role: "small", tone: "quiet" }).children(
-      "FSRS-6 sets the review for when you would still recall it 9 times in 10. Nothing here was saved. ",
-      "In the course, every check, level and review lands in your own store."
+      "The review comes while you'd still remember it 9 times in 10. Nothing here was saved. ",
+      "In the course, every check, level and review is kept for you."
     ),
     Row(h, { gap: 3, wrap: true }).children(
       NavLink(h, { label: o.course.label, href: o.course.href, emphasis: "plain" }).attr(
@@ -70,12 +70,12 @@ const kept = <M>(h: Html.H<M>, outcome: Outcome, o: RecordOptions<M>) =>
 export const LessonRecord = <M>(h: Html.H<M>, o: RecordOptions<M>) =>
   Stack(h, { gap: 6 })
     .class("l-record")
-    .attrs({ role: "region", "aria-label": "Your record", "data-done": o.outcome === undefined ? undefined : "" })
+    .attrs({ role: "region", "aria-label": "Your progress", "data-done": o.outcome === undefined ? undefined : "" })
     .children(
       h.div
         .class("l-record-head")
         .children(
-          Text(h, { role: "label" }).children("Live mastery record"),
+          Text(h, { role: "label" }).children("Your progress"),
           Span(h, { role: "small", tone: "quiet" }).children(o.outcome === undefined ? "Listening" : "Updated")
         ),
       LevelMeter(h, {

@@ -34,6 +34,8 @@ const isCourseParam = Schema.is(CourseParam)
 export const AppRoute = Route.union(
   {
     ...sharedRoutes,
+    /** What's due. With `connect=agent`, how to connect one is open over it. */
+    Today: Route.make("/", { search: { connect: Schema.optional(Schema.Literal("agent")) } }),
     /** Where a course of one's own begins: one question. Not under `/studio`, where any word could be a course's id. */
     NewCourse: Route.make("/new"),
     /** The course itself, or with `tab=people`, who else is learning it and who can open it. */

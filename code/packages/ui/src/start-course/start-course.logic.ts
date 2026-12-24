@@ -45,6 +45,14 @@ export const goalField = <M>(o: StartCourseOptions<M>): TextFieldOptions<M> => (
   onSubmit: () => (canStart(o) ? o.onStart : undefined)
 })
 
+/** What the learner waits for: a plan made from their goal takes a while, and a copy hardly any time. */
+const waitingFor = ({ source }: Pick<StartCourseOptions<unknown>, "source">) =>
+  source === "blank" ? "Planning your course" : "Starting"
+
+/** What a screen reader hears while the course is made. */
+export const startNews = (o: Pick<StartCourseOptions<unknown>, "source" | "state">) =>
+  isCreating(o.state) ? `${waitingFor(o)}.${o.source === "blank" ? " This takes a few seconds." : ""}` : ""
+
 /** The guesses are only guesses, so nobody has to wait for them. */
 export const canStart = ({
   goal,
@@ -54,7 +62,7 @@ export const canStart = ({
   !isCreating(state) && (source === "fromSharedLink" || goal.trim() !== "")
 
 export const startButton = <M>(o: StartCourseOptions<M>): PressableOptions<M> => ({
-  label: isCreating(o.state) ? "Starting" : "Start course",
+  label: isCreating(o.state) ? waitingFor(o) : "Start course",
   emphasis: "primary",
   icon: "arrow",
   iconAfter: true,

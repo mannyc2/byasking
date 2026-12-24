@@ -38,7 +38,8 @@ export const LAYERS: Record<string, ReadonlyArray<string>> = {
   "@tutor/course": [...CORE, "@tutor/d1", "@tutor/diagram"],
   "@tutor/billing": [...CORE, "@tutor/d1"],
   "@tutor/agent": [...CORE, "@tutor/scheduler", "@tutor/diagram", "@tutor/billing", "@tutor/media"],
-  "@tutor/api": [...SERVER, "@tutor/ui"],
+  // It writes the sign-in and approval pages itself, in the app's own look.
+  "@tutor/api": [...SERVER, "@tutor/design-system", "@tutor/ui"],
   "@tutor/web": SCREENS,
   "@tutor/gallery": DRAWING,
   "@tutor/tui": SCREENS,

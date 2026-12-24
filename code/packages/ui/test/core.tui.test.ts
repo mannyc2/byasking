@@ -120,7 +120,8 @@ describe("TodayScreen in a terminal", () => {
           },
           courses: [{ key: "meno", title: "Plato's Meno", href: "/courses/meno", nextSkill: "Virtue" }],
           onShowAll: send("all"),
-          onConnect: send("connect")
+          onConnect: send("connect"),
+          coursesHref: "/courses"
         })
       )
       yield* play.pressKey("return")

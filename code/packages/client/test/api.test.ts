@@ -1,11 +1,12 @@
 import { expect, it } from "@effect/vitest"
 import { ApiClient, ApiFailed } from "@tutor/core/client"
-import { CourseId, EventId, SkillId } from "@tutor/domain"
-import { Effect, Layer, Schema } from "effect"
+import { CourseId, CourseVersion, EventId, Level, SkillId } from "@tutor/domain"
+import { DateTime, Effect, Layer, Schema } from "effect"
 import { Query, Renderer } from "effect/ui"
 import { CopyCourse, VoidCheck } from "../src/courses.ts"
 import { GetCourse, GetMe, GetSkillHistory } from "../src/reads.ts"
 import { SaveKey } from "../src/settings.ts"
+import { courseMap } from "../src/skill.ts"
 
 const courseId = CourseId.make("meno")
 const skillId = SkillId.make("start")
@@ -72,4 +73,42 @@ it.effect("says why a call failed as ApiFailed", () => {
     expect(failed).toBeInstanceOf(ApiFailed)
     expect(failed).toMatchObject({ status: 404, reason: "UnknownCourse" })
   }).pipe(Effect.provide(GetCourse.layer.pipe(Layer.provide(layer), Layer.provideMerge(Query.layer()))))
+})
+
+it("counts a skill used unaided as learned, unless a review of it is due", () => {
+  const now = DateTime.makeUnsafe("2026-12-20T12:00:00Z")
+  const skill = (id: string, level: number, over: object = {}) => ({
+    skillId: SkillId.make(id),
+    name: id,
+    prerequisites: [],
+    level: Level.make(level),
+    dueAt: null,
+    misconceptions: [],
+    ...over
+  })
+  const soon = DateTime.add(now, { days: 3 })
+  const course = {
+    courseId,
+    title: "Meno",
+    version: CourseVersion.make(1),
+    activeAgent: null,
+    nextSkill: null,
+    skills: [
+      skill("used", 3, { dueAt: soon }),
+      skill("due", 3, { dueAt: now }),
+      skill("top", 5),
+      skill("shaky", 2),
+      skill("ready", 0, { prerequisites: ["used"] }),
+      skill("locked", 0, { prerequisites: ["shaky"] })
+    ]
+  }
+  const { skills } = courseMap(course, now, ({ skillId: id }) => id)
+  expect(skills.map(({ state }) => state)).toEqual([
+    "at_target",
+    "due",
+    "mastered",
+    "in_progress",
+    "in_progress",
+    "locked"
+  ])
 })

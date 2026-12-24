@@ -4,6 +4,7 @@ import type { DateTime } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { NavLink, Pressable, Row, stack, Stack, Text, Time } from "@tutor/design-system/web"
+import type { PlanSummary } from "@tutor/core/capabilities/billing"
 import type { CourseView } from "@tutor/core/views"
 import { AnswerBar } from "@tutor/ui/web"
 import { SignInLink } from "../pages/parts.ts"
@@ -11,7 +12,7 @@ import { AppRoute } from "../routes.ts"
 import type { Board } from "./Board.ts"
 import { SessionMessage as Message, type SessionModel } from "./definition.ts"
 import { inPlainWords, isRunning, needsKey, type Spend } from "./hosted.ts"
-import { Lobby } from "./lobby.ts"
+import { connectHref, Lobby, type Standing } from "./lobby.ts"
 import type { Showing } from "./showing.ts"
 import { LessonView } from "./view.ts"
 import { toolWords } from "@tutor/client/hostedTurn"
@@ -122,20 +123,51 @@ const TurnNews = (h: H, { hosted }: SessionModel, stop: boolean): Content | fals
     .key("turn")
     .children(
       !said && Text(h).attr("role", "alert").children(inPlainWords(message)),
-      !said && needsKey(error) && NavLink(h, { label: "Open Settings", href: keyHref }),
+      !said && error === "NotEntitled" && NavLink(h, { label: "See plans", href: billingHref }),
+      !said && needsKey(error) && NavLink(h, { label: "Use your own model key", href: keyHref }),
       again
     )
 }
 
+/** Why nobody pays for a lesson here now, and what would. */
+const whyUnpaid = (plan: PlanSummary): string => {
+  if (plan.status === "past_due") {
+    return "Your last payment didn't go through, so our tutor is waiting. Update your card, or use your own model key."
+  }
+  return plan.spend.exhausted
+    ? "This month's budget for our tutor is used up. It starts over on the 1st, and your own model key can run it until then."
+    : "Lessons with our tutor need the paid plan or your own model key."
+}
+
+/** In place of a lesson that would be refused: what it needs, and the way that costs nothing. */
+const Unpaid = (h: H, plan: PlanSummary, agents: Standing["agents"]): Content => {
+  const late = plan.status === "past_due"
+  return Stack(h, { gap: 4 }).children(
+    Text(h, { tone: "quiet" }).children(
+      `${whyUnpaid(plan)} An agent you already use, such as Claude Code, can teach you this course for free.`
+    ),
+    Row(h, { gap: 4, wrap: true }).children(
+      late || agents === undefined || agents.length > 0
+        ? NavLink(h, { label: late ? "Update your card" : "See plans", href: billingHref, emphasis: "primary" })
+        : NavLink(h, { label: "Connect an agent", href: connectHref, emphasis: "primary" }),
+      !late && agents?.length === 0 && NavLink(h, { label: "See plans", href: billingHref }),
+      NavLink(h, { label: "Use your own model key", href: keyHref })
+    )
+  )
+}
+
 /** Before the first turn: a place to say what it should be about, or a button to just begin. */
-const Start = (h: H, model: SessionModel, live: LiveCourse): Content =>
-  Lobby(
+const Start = (h: H, model: SessionModel, live: LiveCourse, { agents, plan }: Standing): Content => {
+  if (plan?.pays === null) return Lobby(h, model, live, Unpaid(h, plan, agents))
+  return Lobby(
     h,
     model,
     live,
     Stack(h, { gap: 4 }).children(
       Text(h, { tone: "quiet" }).children(
-        "The hosted tutor teaches you right on this page, with nothing to install. Say what you want to work on, or just start."
+        plan?.pays === "free"
+          ? "Your first lesson is free, right on this page. There's nothing to install and no card to enter. Say what you want to work on, or just start."
+          : "Our tutor teaches you right on this page, with nothing to install. Say what you want to work on, or just start."
       ),
       Away(h, model, live.course.courseId),
       AnswerBar(h, {
@@ -158,13 +190,15 @@ const Start = (h: H, model: SessionModel, live: LiveCourse): Content =>
       )
     )
   )
+}
 
 export const HostedView = (
   h: H,
   model: SessionModel,
   live: LiveCourse,
   shown: Showing | undefined,
-  board: AsyncResult.AsyncResult<Board, unknown>
+  board: AsyncResult.AsyncResult<Board, unknown>,
+  standing: Standing
 ): Content => {
   const { spend } = model.hosted
   // With choices to press there's no box to type in, so no button there that stops a turn.
@@ -172,7 +206,7 @@ export const HostedView = (
   return stack(h.div.class("w-lesson"), { gap: 3 }).children(
     spend !== null && !spend.closed && SpendNotice(h, spend, model.now),
     shown === undefined
-      ? Start(h, model, live)
+      ? Start(h, model, live, standing)
       : LessonView(
           h,
           model,

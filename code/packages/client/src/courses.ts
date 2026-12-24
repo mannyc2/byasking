@@ -1,8 +1,9 @@
 /** The shared catalogue, the two ways to start a course, and what the learner changes in one. */
-import { ApiFailed } from "@tutor/core/client"
+import { ApiFailed, asApiFailed } from "@tutor/core/client"
 import { CourseId, EventId, Level, levelMeanings, Name, Outcome, SkillId } from "@tutor/domain"
-import { DateTime, Effect, Layer, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Command, Query } from "effect/ui"
+import { MAX_GOAL } from "@tutor/core/capabilities/authoring"
 import { CataloguePage } from "@tutor/core/capabilities/catalogue"
 import { apiCommand, apiQuery, calling } from "./api.ts"
 import { newEventId } from "./ids.ts"
@@ -44,9 +45,14 @@ export const courseIdFor = (goal: string, suffix: string) => {
 const TITLE = 120
 const started = () => [ListCourses, GetDueReviews]
 
+/** Why our model didn't plan a course: nobody pays for it, or the learner's own key was refused. */
+const UNPAID = ["NotEntitled", "BudgetExhausted", "ByoKeyRejected"]
+const titleOf = (goal: string) =>
+  Option.getOrElse(Schema.decodeOption(Name)(goal.slice(0, TITLE)), () => Name.make("A new course"))
+
 /**
- * A course of the learner's own, from what they want to learn. It starts as one skill named for the goal: the tutor
- * maps out the rest in the first session.
+ * A course of the learner's own, from what they want to learn. Our model plans its skills. When nobody pays for that, it
+ * starts as one skill named for the goal, and the learner's agent maps out the rest in the first session.
  */
 export class StartOwnCourse extends Command.Service<StartOwnCourse>()("tutor/StartOwnCourse", {
   args: { goal: Schema.String },
@@ -58,10 +64,19 @@ export class StartOwnCourse extends Command.Service<StartOwnCourse>()("tutor/Sta
   static readonly layer = this.toLayer(
     calling(({ write }, { goal }) =>
       Effect.gen(function* () {
+        const wanted = goal.trim().slice(0, MAX_GOAL)
+        const { skills, title } = yield* write.draft_course({ payload: { goal: wanted } }).pipe(
+          asApiFailed,
+          Effect.catchIf(
+            ({ reason = "" }) => UNPAID.includes(reason),
+            () => {
+              const name = titleOf(wanted)
+              return Effect.succeed({ title: name, skills: [{ id: SkillId.make("start"), name, prerequisites: [] }] })
+            }
+          )
+        )
         const eventId = yield* newEventId
-        const title = Name.make(goal.trim().slice(0, TITLE))
         const courseId = CourseId.make(courseIdFor(title, eventId.slice(0, 4)))
-        const skills = [{ id: SkillId.make("start"), name: title, prerequisites: [] }]
         yield* write.create_course({ payload: { eventId, courseId, title, skills } })
         return { courseId }
       })

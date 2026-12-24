@@ -24,7 +24,8 @@ describe("M1: the account lifecycle", () => {
   let agent: ReturnType<typeof agentOf>
   let learnerId = ""
   beforeAll(async () => {
-    stack = await makeStack()
+    // Nothing is given away here, so a turn without the learner's own key has nobody to pay for it.
+    stack = await makeStack({ env: { BILLING_FREE_CENTS: "0" } })
     agent = agentOf(stack)
     ;({ learnerId } = await stack.learnerFor("ada"))
   })

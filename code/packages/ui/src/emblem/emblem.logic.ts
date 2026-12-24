@@ -93,8 +93,8 @@ export type FigureName = keyof typeof figures
 const figureNames = Struct.keys(figures)
 const pigmentNames = Struct.keys(pigments)
 
-/** Picked so that the courses in our own shop window each have a cover of their own. */
-const SEED = 955634
+/** Picked so that the courses in our own shop window each have a colour and a figure of their own, the Meno its square. */
+const SEED = 44282
 
 /** FNV-1a over the title, stirred once more so that near-alike titles land far apart. */
 const hashOf = (title: string): number => {

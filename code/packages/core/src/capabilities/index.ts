@@ -2,7 +2,7 @@ import { Layer } from "effect"
 import type { Scope } from "@tutor/capability"
 import { Accounts, deleteAccount, getAccountStatus, getMe, undoAccountDeletion } from "./account.ts"
 import { Agents, listAgents, listGrants, revokeGrant } from "./agents.ts"
-import { describeText, proposeMapChanges } from "./authoring.ts"
+import { describeText, draftCourse, proposeMapChanges } from "./authoring.ts"
 import { attestAge, getPlan, getUsage, openBillingPortal, startCheckout } from "./billing.ts"
 import { configureByoKey, ByoKey } from "./byoKey.ts"
 import { browseCourses, copyCourse, getCourseCounts, publishCourse, reportCourse } from "./catalogue.ts"
@@ -162,6 +162,7 @@ export const apiContracts = {
     ...stageHttpContracts.write,
     ...diagramHttpContracts.write,
     takeTurn,
+    draftCourse,
     proposeMapChanges,
     describeText,
     attestAge,

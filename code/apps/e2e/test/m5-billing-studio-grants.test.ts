@@ -47,8 +47,39 @@ const billingOf = (learnerId: LearnerId) =>
     }
   })
 
+describe("M5: the free lesson", () => {
+  it("teaches a learner who pays nothing on our key until it's used, says so, and leaves the next learner theirs", async () => {
+    // A cent, which three of these replies pass.
+    const stack = await makeStack({ model, usage, env: { BILLING_FREE_CENTS: "1" } })
+    try {
+      const turn = turnOf(stack)
+      const pays = async (who: "ada" | "bob") => (await stack.page(who, "/api/billing/plan")).json
+      for (const who of ["ada", "bob"] as const) {
+        const course = { eventId: ev(1), ...COURSE }
+        expect((await stack.page(who, "/api/courses", { method: "POST", body: course })).status).toBe(200)
+        expect(await pays(who)).toMatchObject({ plan: "free", pays: "free" })
+      }
+      for (const _ of [1, 2, 3]) {
+        const events = await turn("ada")
+        expect(events.at(-1)?._tag).toBe("Done")
+        expect(noticesIn(events)).toEqual([])
+      }
+      expect(stack.outside.model.every((call) => call.key === PLATFORM_KEY)).toBe(true)
+      const calls = stack.outside.model.length
+      expect(await turn("ada")).toMatchObject([
+        { _tag: "Failed", error: "NotEntitled", message: /free lesson is used up/ }
+      ])
+      expect(stack.outside.model).toHaveLength(calls)
+      expect(await pays("ada")).toMatchObject({ pays: null })
+      expect((await turn("bob")).at(-1)?._tag).toBe("Done")
+    } finally {
+      await stack.dispose()
+    }
+  })
+})
+
 /**
- * M5, billing: a learner on the free plan is told what to do instead of being lent our key; Stripe's checkout and its
+ * M5, billing, with nothing given away: a learner on the free plan is told what to do instead of being lent our key; Stripe's checkout and its
  * signed webhook put them on Pro; hosted turns run on our key under the month's budget, warned at 80% and stopped at
  * 100%; their own key, once set, is the only one used, even when it is refused; the export holds no secret; and the
  * account's deletion takes their billing with it.
@@ -87,7 +118,7 @@ describe("M5: billing, from the free plan to a deleted account", () => {
   })
 
   beforeAll(async () => {
-    stack = await makeStack({ model, usage, env: { BILLING_PRO_CAP_CENTS: "1" } })
+    stack = await makeStack({ model, usage, env: { BILLING_PRO_CAP_CENTS: "1", BILLING_FREE_CENTS: "0" } })
     turn = turnOf(stack)
     ;({ learnerId } = await stack.learnerFor("ada"))
     const agent = agentOf(stack)

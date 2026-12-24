@@ -59,6 +59,7 @@ describe("the wire", () => {
       "steer_session",
       "remove_own_node",
       "take_turn",
+      "draft_course",
       "propose_map_changes",
       "describe_text",
       "attest_age",

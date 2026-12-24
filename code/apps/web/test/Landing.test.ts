@@ -9,7 +9,7 @@ import { button, heading, link, morning, open, openApp } from "./support/app.ts"
 const nav = HtmlLocator.role("navigation", { name: "Main" })
 const alert = HtmlLocator.role("alert")
 const lesson = HtmlLocator.role("region", { name: "The lesson" })
-const record = HtmlLocator.role("region", { name: "Your record" })
+const record = HtmlLocator.role("region", { name: "Your progress" })
 const inLesson = (locator: Locator.Locator) => Locator.inside(lesson, locator)
 const inRecord = (locator: Locator.Locator) => Locator.inside(record, locator)
 const answer = HtmlLocator.role("textbox", { name: "Your answer" })
@@ -59,10 +59,10 @@ describe("the landing page", () => {
       yield* play
         .expect(Locator.inside(HtmlLocator.role("banner"), link("Sign in")))
         .toHaveAttributes({ href: "/sign-in?return_to=%2F", rel: "external" })
-      yield* play.expect(button("Try the Meno puzzle")).toExist()
+      yield* play.expect(button("Try a lesson here")).toExist()
       yield* play.expect(button("Connect Claude Code")).toExist()
       yield* play.expect(heading("Try a lesson from the Meno")).toExist()
-      yield* play.expect(heading("One store, wherever you learn")).toExist()
+      yield* play.expect(heading("One record, wherever you learn")).toExist()
       yield* play.expect(heading("Your learning stays yours")).toExist()
       yield* play.expect(heading("Free to learn, and open to read")).toExist()
       expect(shownText(play.root).match(SEPARATED)?.[0]).toBeUndefined()
@@ -81,7 +81,7 @@ describe("the landing page", () => {
   it.effect("takes the lesson's button to the lesson, and Connect to the Claude Code tab", () =>
     Effect.gen(function* () {
       const play = yield* start
-      yield* play.click(button("Try the Meno puzzle"))
+      yield* play.click(button("Try a lesson here"))
       yield* play.expect(HtmlLocator.role("region", { name: "Try a lesson from the Meno" })).toBeFocused()
       yield* play.click(tab("Terminal"))
       yield* play.expect(tab("Terminal")).toHaveAttributes({ "aria-selected": "true" })
@@ -96,8 +96,8 @@ describe("the landing page", () => {
       const play = yield* start
       for (const [name, href] of [
         ["Try it", "#try"],
-        ["Surfaces", "#connect"],
-        ["How it works", "#trust"],
+        ["Ways to learn", "#connect"],
+        ["Your data", "#trust"],
         ["Pricing", "#pricing"]
       ] as const) {
         yield* play.expect(Locator.inside(pageLinks, link(name))).toHaveAttributes({ href })
@@ -111,7 +111,7 @@ describe("the landing page", () => {
     Effect.gen(function* () {
       const play = yield* start
       yield* play.expect(inPreview(tab("Geometry"))).toHaveAttributes({ "aria-selected": "true" })
-      yield* play.expect(inPreview(tab("Code morph"))).toHaveAttributes({ "aria-selected": "false" })
+      yield* play.expect(inPreview(tab("Code"))).toHaveAttributes({ "aria-selected": "false" })
       // A phrase of the caption and the part of the drawing it names light each other.
       const drawing = inPreview(
         HtmlLocator.role("img", { name: "A square with sides of 2, its diagonal drawn across it" })
@@ -127,7 +127,7 @@ describe("the landing page", () => {
         )
         .toHaveAttributes({ "data-lit": "tilted" })
       // The code walks a step at a time, its caption with it.
-      yield* play.click(inPreview(tab("Code morph")))
+      yield* play.click(inPreview(tab("Code")))
       yield* play.expect(inPreview(button("Step 1"))).toHaveAttributes({ "aria-pressed": "true" })
       yield* play.expect(inPreview(Locator.text("holds 4. What side holds", { exact: false }))).toExist()
       yield* play.click(inPreview(button("Step 3")))
@@ -136,7 +136,7 @@ describe("the landing page", () => {
       yield* play.expect(inPreview(Locator.text("squared is 8", { exact: false }))).toExist()
       expect(shownText(play.root).match(SEPARATED)?.[0]).toBeUndefined()
       // A premise pressed is asked about, with a question and not a verdict.
-      yield* play.click(inPreview(tab("Argument map")))
+      yield* play.click(inPreview(tab("Argument")))
       yield* play.expect(inPreview(Locator.text("Press a premise, and the tutor asks about it."))).toExist()
       yield* play.click(inPreview(button("If you know it, you need not seek it.")))
       yield* play
@@ -156,17 +156,17 @@ describe("the landing page", () => {
   it.effect("signs a visitor in to the EU when they pick it, on every way to sign in", () =>
     Effect.gen(function* () {
       const play = yield* start
-      const where = HtmlLocator.role("radiogroup", { name: "Where your store is kept" })
+      const where = HtmlLocator.role("radiogroup", { name: "Where your record is kept" })
       yield* play.expect(Locator.inside(where, HtmlLocator.role("radio", { name: "Global" }))).toHaveAttributes({
         "aria-checked": "true"
       })
-      yield* play.expect(link("Make your store")).toHaveAttributes({ href: "/sign-in?return_to=%2F" })
+      yield* play.expect(link("Sign in with this choice")).toHaveAttributes({ href: "/sign-in?return_to=%2F" })
       yield* play.click(Locator.inside(where, HtmlLocator.role("radio", { name: "EU" })))
       yield* play.expect(Locator.inside(where, HtmlLocator.role("radio", { name: "EU" }))).toHaveAttributes({
         "aria-checked": "true"
       })
       yield* play
-        .expect(link("Make your store"))
+        .expect(link("Sign in with this choice"))
         .toHaveAttributes({ href: "/sign-in?return_to=%2F&jurisdiction=e", rel: "external" })
       yield* play
         .expect(Locator.inside(HtmlLocator.role("banner"), link("Sign in")))
@@ -192,7 +192,7 @@ describe("the landing page", () => {
       const play = yield* start
       yield* play.expect(pricing(link("Open your courses"))).toHaveAttributes({ href: "/courses" })
       yield* play.expect(pricing(link("See Plan & billing"))).toHaveAttributes({ href: "/settings?tab=billing" })
-      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Where your store is kept" })).toBeAbsent()
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Where your record is kept" })).toBeAbsent()
     }).pipe(Effect.provide(open("/welcome").layer))
   )
 

@@ -89,7 +89,7 @@ export const EvidenceList = <M>(Ui: LinkKit<M>, o: EvidenceListOptions<M>) => {
   if (o.checks.length === 0) return Ui.EmptyState(EVIDENCE_EMPTY)
   return Ui.Stack({ gap: 4 }).children(
     Ui.Rows(
-      { label: o.label, kind: "c-checks" },
+      { label: o.label, kind: "c-check-rows" },
       o.checks.map((check) => checkRow(Ui, o, check))
     ),
     o.confirming !== undefined && ConfirmDialog(Ui, voidDialog(o, o.confirming))

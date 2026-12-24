@@ -57,7 +57,7 @@
     "group": "Screens",
     "kind": "screen",
     "summary": "What's due, counted and by name, each with its own way to review it. Then how far along each course is, and the ones not begun. It's the first thing a learner sees.",
-    "code": ["TodayScreen(h, { now, teaching, reviews, courses, agent, onShowAll, onConnect })"],
+    "code": ["TodayScreen(h, { now, teaching, reviews, courses, agent, onShowAll, onConnect, coursesHref })"],
     "variants": [
       {
         "key": "courses",

@@ -33,6 +33,7 @@ const free = {
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
   manageable: false,
+  pays: null,
   period,
   spend: spendOf(0, 0)
 }
@@ -42,6 +43,7 @@ const pro = (used: number, more: Partial<typeof free> = {}) => ({
   status: "active",
   currentPeriodEnd: "2027-01-03T00:00:00.000Z",
   manageable: true,
+  pays: "platform",
   spend: spendOf(used, 500),
   ...more
 })
@@ -52,7 +54,8 @@ const usage = (used: number) => ({
     { source: "chat", calls: 42, inputTokens: 120_000, outputTokens: 8_000, microCents: cents(used - 40) },
     { source: "grader", calls: 12, inputTokens: 9_000, outputTokens: 1_000, microCents: cents(30) },
     { source: "beat_writer", calls: 2, inputTokens: 4_000, outputTokens: 2_000, microCents: cents(10) },
-    { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
+    { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
+    { source: "course_draft", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
   ]
 })
 

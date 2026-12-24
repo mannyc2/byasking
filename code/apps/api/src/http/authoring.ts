@@ -1,8 +1,24 @@
-/** What the studio asks our model, for `propose_map_changes` and `describe_text`. Both read the course, and save nothing. */
+/** What a page asks our model, for `draft_course`, `propose_map_changes` and `describe_text`. None saves anything. */
 import { Effect, Layer } from "effect"
 import { CourseAuthor } from "@tutor/agent"
-import { authoredCourse, CurrentPrincipal, describeText, LearnerStore, proposeMapChanges } from "@tutor/core"
+import {
+  authoredCourse,
+  CurrentPrincipal,
+  describeText,
+  draftCourse,
+  LearnerStore,
+  proposeMapChanges
+} from "@tutor/core"
 import { withCatalogue } from "@tutor/core/capabilities/catalogue"
+
+const Drafts = draftCourse.layer(
+  Effect.map(
+    CourseAuthor,
+    (author) =>
+      ({ goal }) =>
+        Effect.flatMap(CurrentPrincipal, ({ learnerId }) => author.draft({ learnerId, goal: goal.trim() }))
+  )
+)
 
 /** Over the learner's own copy, as `edit_skill_map` is, so a course someone else shared can be made one's own too. */
 const Proposals = proposeMapChanges.layer(
@@ -31,4 +47,4 @@ const Descriptions = describeText.layer(
 )
 
 /** Needs the catalogue and `CourseAuthor`. */
-export const Authoring = Layer.mergeAll(Proposals, Descriptions)
+export const Authoring = Layer.mergeAll(Drafts, Proposals, Descriptions)

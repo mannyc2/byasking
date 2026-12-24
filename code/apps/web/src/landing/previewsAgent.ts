@@ -83,11 +83,7 @@ export const ClaudeCodeShot = <M>(h: Html.H<M>) =>
   )
 
 export const ClaudeAiShot = <M>(h: Html.H<M>) =>
-  Frame(
-    h,
-    "claude-ai",
-    "claude.ai's connector for the tutor, signed in with OAuth, handing a lesson to the stage"
-  ).children(
+  Frame(h, "claude-ai", "claude.ai with the tutor connected, handing a lesson to the stage").children(
     h.div
       .class("l-connector")
       .children(
@@ -104,7 +100,7 @@ export const ClaudeAiShot = <M>(h: Html.H<M>) =>
         h.ul
           .class("l-connector-scopes")
           .children(
-            ["Signed in with OAuth 2.1", "Reads your courses", "Records each check"].map((scope) =>
+            ["Signed in", "Reads your courses", "Records each check"].map((scope) =>
               h.li.key(scope).children(Glyph(h, "check"), scope)
             )
           )

@@ -23,7 +23,7 @@ export interface MapSkill {
   readonly own?: boolean
 }
 
-/** What the map's key calls a state. Mastered and at target are both learned, so it counts them as one. */
+/** What the map's key calls a state. A mastered skill is a learned one too, so it counts them as one. */
 export type SkillGroup = "learned" | "due" | "learning" | "locked"
 
 const groups: Record<SkillState, SkillGroup> = {
@@ -108,7 +108,7 @@ const stateWords: Record<SkillState, string> = {
   locked: "Locked until what it needs is learned",
   in_progress: "Learning",
   due: "Due for review",
-  at_target: "At your target",
+  at_target: "Learned",
   mastered: "Mastered",
   placing: "Checking your level now"
 }
@@ -120,7 +120,7 @@ const shortWords: Record<SkillState, string> = {
   locked: "Locked",
   in_progress: "Learning",
   due: "Due",
-  at_target: "At your target",
+  at_target: "Learned",
   mastered: "Mastered",
   placing: "Checking"
 }

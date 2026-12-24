@@ -30,6 +30,7 @@ import {
   CurrentReader,
   CurrentVisitor,
   describeText,
+  draftCourse,
   DeviceCodes,
   ElicitOutcome,
   getPlan,
@@ -269,6 +270,7 @@ const ServerOnly = Layer.mergeAll(
   openBillingPortal.layer(notServed),
   startCheckout.layer(notServed),
   takeTurn.layer(notServed),
+  draftCourse.layer(notServed),
   proposeMapChanges.layer(notServed),
   describeText.layer(notServed)
 )

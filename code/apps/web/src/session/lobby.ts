@@ -1,11 +1,14 @@
 /** What's round a lesson whoever teaches it: the bar's way out and who's teaching, and the page before it starts. */
 import type { CourseView } from "@tutor/core/views"
-import { ChoiceGroup, stack } from "@tutor/design-system/web"
-import { type SessionBarOptions, teachers, teacherWords } from "@tutor/ui/session-stage/logic"
-import { SessionBar } from "@tutor/ui/session-stage/web"
+import { ChoiceGroup, NavLink, stack } from "@tutor/design-system/web"
+import { exitLink, type SessionBarOptions, teachers, teacherWords } from "@tutor/ui/session-stage/logic"
 import { DataList, LevelRing, PageHeader, Panel as Sheet, Section } from "@tutor/ui/web"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
+import type { AgentList } from "@tutor/core/capabilities/agents"
+import type { PlanSummary } from "@tutor/core/capabilities/billing"
+import { AsyncResult } from "effect/reactivity"
+import { Option } from "effect"
 import { AppRoute } from "../routes.ts"
 import { Panel } from "@tutor/client/sessionModel"
 import { SessionMessage as Message, type SessionModel } from "./definition.ts"
@@ -21,6 +24,29 @@ const wayOut = ({ courseId, title }: CourseView) => ({
   href: AppRoute.Course.href({ params: { courseId } })
 })
 
+/** Where to connect an agent: the steps are open over Today. */
+export const connectHref = AppRoute.Today.href({ search: { connect: "agent" } })
+
+/** What the page before a lesson is made from besides the course. Each is left out when it couldn't be read. */
+export interface Standing {
+  /** Both answers are in. What the page says first shouldn't change under the learner. */
+  readonly known: boolean
+  readonly agents: AgentList["agents"] | undefined
+  readonly plan: PlanSummary | undefined
+}
+
+export const standingOf = ({
+  agents,
+  plan
+}: {
+  readonly agents: AsyncResult.AsyncResult<AgentList, unknown>
+  readonly plan: AsyncResult.AsyncResult<PlanSummary, unknown>
+}): Standing => ({
+  known: !AsyncResult.isInitial(agents) && !AsyncResult.isInitial(plan),
+  agents: Option.getOrUndefined(AsyncResult.value(agents))?.agents,
+  plan: Option.getOrUndefined(AsyncResult.value(plan))
+})
+
 /** The part of the bar that's the same all through a lesson. */
 export const barFor = (model: SessionModel, { course }: LiveCourse) =>
   ({
@@ -28,7 +54,7 @@ export const barFor = (model: SessionModel, { course }: LiveCourse) =>
     exit: wayOut(course),
     teacher: {
       key: "teacher",
-      teacher: model.teacher,
+      teacher: model.teacher ?? "watch",
       agent: course.activeAgent,
       open: model.panel?._tag === "Teacher",
       onToggle: (open) => Message.Toggled({ panel: Panel.Teacher(), open }),
@@ -59,7 +85,8 @@ const Skills = (h: H, { skills }: CourseView): Content =>
 /** Before a lesson: the course, who's to teach it, and what the one picked needs to begin. */
 export const Lobby = (h: H, model: SessionModel, { course }: LiveCourse, start: Content): Content =>
   h.div.class("w-lobby").children(
-    SessionBar(h, { title: "Lesson", exit: wayOut(course) }),
+    // The course heads the page, so the bar is only the way out.
+    h.div.class("c-sess-bar").children(NavLink(h, exitLink(wayOut(course)))),
     stack(h.div.class("w-lobby-column"), { gap: 8 }).children(
       PageHeader(h, {
         title: course.title,
@@ -75,7 +102,7 @@ export const Lobby = (h: H, model: SessionModel, { course }: LiveCourse, start: 
             label: "Who teaches",
             hideLabel: true,
             layout: "segmented",
-            value: model.teacher,
+            value: model.teacher ?? "watch",
             choices: teachers.map((value) => ({
               value,
               label: teacherWords[value].short

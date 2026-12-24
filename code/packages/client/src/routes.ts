@@ -63,6 +63,7 @@ const SharedRoute = Route.union(sharedRoutes)
 
 /** Where a course's screens are, for the parts every app shares. */
 export const courseLinks: CourseLinks = {
+  courses: SharedRoute.Courses.href({ search: {} }),
   course: (courseId) => SharedRoute.Course.href({ params: { courseId } }),
   session: (courseId, review) =>
     SharedRoute.Session.href({ params: { courseId }, ...(review === undefined ? {} : { search: { review } }) }),

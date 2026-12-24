@@ -15,7 +15,7 @@ import {
   type SandboxModel,
   startingModel
 } from "../src/landing/sandbox.logic.ts"
-import { guideFor, SURFACE_TABS, terminalSignIn, tokenConfig } from "../src/landing/surfaces.logic.ts"
+import { guideFor, SURFACE_TABS, terminalSignIn } from "../src/landing/surfaces.logic.ts"
 import { ARCHITECTURE, PLANS, PLEDGES } from "../src/landing/trust.logic.ts"
 
 /** Words between two values with a mark for a separator: Decision 14 asks for each in its own place. */
@@ -139,7 +139,6 @@ describe("the ways in, and the trust section", () => {
     expect(guideFor("claude-code", "https://tutor.example").copy?.text).toBe(
       "claude mcp add --transport http tutor https://tutor.example/mcp"
     )
-    expect(tokenConfig("https://tutor.example/mcp").join("\n")).toContain("Bearer stp_")
     expect(terminalSignIn("https://tutor.example").join("\n")).toContain("tutor.example/device")
   })
 

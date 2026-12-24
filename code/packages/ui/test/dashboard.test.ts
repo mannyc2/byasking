@@ -6,7 +6,7 @@ import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import * as logic from "../src/dashboard.logic.ts"
 import * as dashboardNative from "../src/dashboard.native.ts"
-import { mapDrawing } from "../src/skill-map/skill-map.layout.web.ts"
+import { mapDrawing, plainEdges } from "../src/skill-map/skill-map.layout.web.ts"
 import * as dashboardWeb from "../src/dashboard.web.ts"
 import * as sharedLogic from "../src/logic.ts"
 import * as sharedNative from "../src/native.ts"
@@ -525,6 +525,16 @@ describe("SkillMap, drawn", () => {
     expect(drawing?.places.get(last)?.y).toBeGreaterThan(64 + (drawing?.places.get(first)?.y ?? 0))
     expect(drawing?.lines).toHaveLength(2)
     expect(drawing?.lines[0]?.line).toMatch(/^M[\d. ]+C[\d. ]+/)
+  })
+
+  it("leaves out a line that the ones between already say, so a chain stands straight", () => {
+    const edge = (path: string) => ({ from: path.charAt(0), to: path.charAt(1) })
+    const chain = ["ab", "bc", "cd"].map(edge)
+    expect(plainEdges([...chain, edge("ad"), edge("bd")])).toEqual(chain)
+    // Two ways round are both there to see, and so is a pair that needs each other.
+    const both = ["ab", "ac", "bd", "cd"].map(edge)
+    expect(plainEdges(both)).toEqual(both)
+    expect(plainEdges(["ab", "ba"].map(edge))).toHaveLength(2)
   })
 
   it("draws a map that spreads out with narrower, taller cards, so more of it is in view", () => {

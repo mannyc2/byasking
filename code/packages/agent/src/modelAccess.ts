@@ -1,19 +1,19 @@
 import { Context, Effect, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { AiError, type LanguageModel, type Model } from "effect/ai"
-import { type ByoKey, byoKey as ownKey, noByoKey, type Payer, SpendGovernance } from "@tutor/billing/governance"
+import { type ByoKey, byoKey as ownKey, noByoKey, SpendGovernance } from "@tutor/billing/governance"
 import type { TokenCounts } from "@tutor/billing/pricing"
-import type { SpendSnapshot, SpendSource } from "@tutor/billing/schema"
+import type { Payer, SpendSnapshot, SpendSource } from "@tutor/billing/schema"
 import type { LearnerId } from "@tutor/domain"
 import { ClientMap, keyRef, PlatformKey } from "./clientMap.ts"
 import { type AgentUse, type BudgetExhausted, type ByoKeyProblem, ByoKeyRejected, type NotEntitled } from "./errors.ts"
 
 /** A model to call, and the terms it was granted on. */
 export interface ModelGrant {
-  /** The learner's own key, or our key under their paid plan. */
+  /** The learner's own key, or ours: under their paid plan, or for their free lesson. */
   readonly payer: Payer
   readonly model: Layer.Layer<LanguageModel.LanguageModel | Model.ModelName | Model.ProviderName>
-  /** Asks to spend on one more use: free on the learner's own key, against the plan's budget on ours. */
+  /** Asks to spend on one more use: always granted on the learner's own key, against what's left on ours. */
   readonly charge: (use: AgentUse) => Effect.Effect<void, NotEntitled | BudgetExhausted>
   /** Counts any one call by what it was for. On our key it says where that leaves the month's budget. */
   readonly record: (source: SpendSource, tokens: TokenCounts) => Effect.Effect<Option.Option<SpendSnapshot>>
@@ -61,7 +61,7 @@ const onTheirKey = (model: ModelGrant["model"]): ModelGrant => ({
 /**
  * Grants a model for a hosted call. A learner with their own key always gets that key, and only that key: if it is
  * malformed or the provider refuses it, the call fails with `ByoKeyRejected` and never moves to ours. Only a learner
- * with no key of their own reaches our key, and only through the plan's budget.
+ * with no key of their own reaches our key, and only through the plan's budget or what they have free.
  */
 export class ModelAccess extends Context.Service<
   ModelAccess,

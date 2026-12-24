@@ -47,14 +47,18 @@ export const Section = <M>(h: Html.H<M>, o: SectionOptions, content: View.Input<
     )
 
 export const EmptyState = <M>(h: Html.H<M>, o: EmptyStateOptions<M>) =>
-  h.div
-    .class("c-panel c-empty")
-    .children(
-      o.icon !== undefined && Tile(h, { icon: o.icon }),
-      Heading(h, o.level ?? 3, { role: "subheading" }).children(o.title),
-      Text(h, { tone: "quiet" }).class("c-page-words").children(o.body),
-      o.action !== undefined && Pressable(h, o.action).class("c-page-action")
-    )
+  h.div.class("c-panel c-empty").children(
+    o.icon !== undefined && Tile(h, { icon: o.icon }),
+    Heading(h, o.level ?? 3, { role: "subheading" }).children(o.title),
+    Text(h, { tone: "quiet" }).class("c-page-words").children(o.body),
+    (o.link !== undefined || o.action !== undefined) &&
+      Row(h, { gap: 2, wrap: true })
+        .class("c-page-action")
+        .children(
+          o.link !== undefined && NavLink(h, { ...o.link, emphasis: "primary" }),
+          o.action !== undefined && Pressable(h, o.action)
+        )
+  )
 
 export const ErrorState = <M>(h: Html.H<M>, o: ErrorStateOptions<M>) => {
   const { body, title } = errorWords(o)

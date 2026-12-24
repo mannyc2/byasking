@@ -121,7 +121,8 @@ export const LessonView = (
           agent,
           bar: {
             ...barFor(model, live),
-            title: on.title,
+            // Before the first picture there's only the course to name, which the bar has under this.
+            title: on.title === live.course.title ? "Lesson" : on.title,
             steer: shown.streaming ? undefined : steerMenu(model),
             panel: {
               open: model.inspector,

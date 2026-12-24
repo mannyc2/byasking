@@ -146,7 +146,7 @@ export const closedSpend = SessionDefinition.update("ClosedSpend", ($) => {
  */
 export const pickedTeacher = SessionDefinition.update("PickedTeacher", ($, { teacher }) => {
   const { model } = $
-  if (teacher === model.teacher) return $.evolve({ panel: null })
+  if (teacher === (model.teacher ?? "watch")) return $.evolve({ teacher, panel: null })
   const { live } = $.queries
   const stage = AsyncResult.isSuccess(live) ? live.value.stage : undefined
   const latest = stage?.beats.at(-1)?.beatId ?? null

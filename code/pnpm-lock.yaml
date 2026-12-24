@@ -92,6 +92,9 @@ importers:
       '@tutor/course':
         specifier: workspace:*
         version: link:../../packages/course
+      '@tutor/design-system':
+        specifier: workspace:*
+        version: link:../../packages/design-system
       '@tutor/domain':
         specifier: workspace:*
         version: link:../../packages/domain

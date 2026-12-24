@@ -1,3 +1,8 @@
+import { opacity } from "../tokens.ts"
+
+/** How much of a plain node's own colours is left when it steps back. */
+const dimmed = `${opacity.dimmed * 100}%`
+
 /** The stage's parts, and the words on the text clock. */
 export const stageCss = `/* ---- stage ----------------------------------------------------------- */
 /* The stage: one white panel with a faint dot grid under the picture, faded out at both ends so words sit on clean white. */
@@ -29,7 +34,7 @@ button.p-node:not([data-link], [data-state]):hover { border-color: var(--n-text-
 button.p-node:active { --rise: var(--sh-xs); transform: none; transition-duration: var(--d-quick); }
 .p-node[data-dimmed], .p-code-line[data-dimmed] { opacity: var(--o-dimmed); }
 /* A plain node steps back by its colours, not its opacity, so the board's grid doesn't show through its words. */
-.p-node[data-dimmed]:not([data-link], [data-state]) { --rise: 0 0 #0000; opacity: 1; color: color-mix(in srgb, var(--n-text) 35%, var(--n-surface)); border-color: color-mix(in srgb, var(--n-line-strong) 35%, var(--n-surface)); }
+.p-node[data-dimmed]:not([data-link], [data-state]) { --rise: 0 0 #0000; opacity: 1; color: color-mix(in srgb, var(--n-text) ${dimmed}, var(--n-surface)); border-color: color-mix(in srgb, var(--n-line-strong) ${dimmed}, var(--n-surface)); }
 .p-join { position: relative; height: var(--sp-6); margin: 0 calc(100% / var(--count, 3) / 2); border: 1px solid var(--n-line-strong); border-top: 0; border-radius: 0 0 var(--r-1) var(--r-1); }
 .p-join::after { content: ""; position: absolute; left: 50%; bottom: calc(-1 * var(--sp-4) - 1px); height: var(--sp-4); border-left: 1px solid var(--n-line-strong); }
 .p-track { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-3); position: relative; }

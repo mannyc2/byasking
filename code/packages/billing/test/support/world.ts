@@ -5,7 +5,7 @@ import { Mac, SecureRandom } from "effect/crypto"
 import { LearnerId } from "@tutor/domain"
 import { BillingDbMemory } from "../../src/db/memory.ts"
 import { BillingRepo } from "../../src/db/repo.ts"
-import { ProBudget, SpendGovernance } from "../../src/governance.ts"
+import { type FreeAllowance, FreeUse, ProBudget, SpendGovernance } from "../../src/governance.ts"
 import type { Subscription, SubscriptionStatus } from "../../src/schema.ts"
 import { Stripe } from "../../src/stripe.ts"
 import { StripeConfig } from "../../src/stripeConfig.ts"
@@ -27,9 +27,13 @@ export const settings = {
 export const CryptoTest = Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
 export const Repo = BillingRepo.layer.pipe(Layer.provide(BillingDbMemory))
 
-/** Governance over the repo, with a monthly budget of this many micro-cents on the paid plan. */
-export const governed = (capMicroCents: number) =>
-  SpendGovernance.layer.pipe(Layer.provideMerge(Repo), Layer.provide(Layer.succeed(ProBudget, { capMicroCents })))
+/** Governance over the repo, with a monthly budget of this many micro-cents on the paid plan, and maybe something free. */
+export const governed = (capMicroCents: number, free?: FreeAllowance) =>
+  SpendGovernance.layer.pipe(
+    Layer.provideMerge(Repo),
+    Layer.provide(Layer.succeed(ProBudget, { capMicroCents })),
+    Layer.provide(free === undefined ? Layer.empty : Layer.succeed(FreeUse, free))
+  )
 
 export const Webhook = StripeWebhook.layer.pipe(
   Layer.provideMerge(Repo),

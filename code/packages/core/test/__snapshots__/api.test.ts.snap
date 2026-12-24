@@ -134,6 +134,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
               "turn",
               "beat",
               "grade",
+              "draft",
             ],
             "type": "string",
           },
@@ -519,6 +520,9 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
             ],
             "type": "string",
           },
+          "freeUsed": {
+            "type": "boolean",
+          },
           "status": {
             "enum": [
               "active",
@@ -533,6 +537,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
               "turn",
               "beat",
               "grade",
+              "draft",
             ],
             "type": "string",
           },
@@ -4683,6 +4688,21 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                     "manageable": {
                       "type": "boolean",
                     },
+                    "pays": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "byo",
+                            "platform",
+                            "free",
+                          ],
+                          "type": "string",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
                     "period": {
                       "additionalProperties": false,
                       "properties": {
@@ -4777,6 +4797,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                     "currentPeriodEnd",
                     "cancelAtPeriodEnd",
                     "manageable",
+                    "pays",
                     "period",
                     "spend",
                   ],
@@ -5025,6 +5046,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                               "grader",
                               "beat_writer",
                               "narration",
+                              "course_draft",
                             ],
                             "type": "string",
                           },
@@ -7469,6 +7491,198 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
         ],
         "tags": [
           "manage",
+        ],
+      },
+    },
+    "/api/courses/draft": {
+      "post": {
+        "operationId": "write.draft_course",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "goal": {
+                    "maxLength": 500,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "goal",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "skills": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "maxLength": 128,
+                            "minLength": 1,
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+                            "type": "string",
+                          },
+                          "name": {
+                            "description": "Plain text, at most 120 characters, no links or markup",
+                            "maxLength": 120,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "placement": {
+                            "anyOf": [
+                              {
+                                "maximum": 5,
+                                "minimum": 0,
+                                "type": "integer",
+                              },
+                              {
+                                "type": "null",
+                              },
+                            ],
+                          },
+                          "prerequisites": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string",
+                            },
+                            "maxItems": 50,
+                            "type": "array",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "prerequisites",
+                        ],
+                        "type": "object",
+                      },
+                      "maxItems": 30,
+                      "minItems": 1,
+                      "type": "array",
+                    },
+                    "title": {
+                      "description": "Plain text, at most 120 characters, no links or markup",
+                      "maxLength": 120,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "title",
+                    "skills",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOutEncoded",
+                },
+              },
+            },
+            "description": "SignedOut",
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NotEntitledEncoded",
+                    },
+                    {
+                      "$ref": "#/components/schemas/BudgetExhaustedEncoded",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "NotEntitled | BudgetExhausted",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ScopeMissingEncoded",
+                    },
+                    {
+                      "$ref": "#/components/schemas/CrossOriginEncoded",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "ScopeMissing | CrossOrigin",
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ByoKeyRejectedEncoded",
+                    },
+                    {
+                      "$ref": "#/components/schemas/TextRejectedEncoded",
+                    },
+                  ],
+                },
+              },
+            },
+            "description": "ByoKeyRejected | TextRejected",
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded",
+                },
+              },
+            },
+            "description": "RateLimited",
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelUnavailableEncoded",
+                },
+              },
+            },
+            "description": "ModelUnavailable",
+          },
+        },
+        "security": [
+          {
+            "bearer": [],
+          },
+          {
+            "cookie": [],
+          },
+        ],
+        "tags": [
+          "write",
         ],
       },
     },

@@ -13,7 +13,14 @@ import {
   TutorAgent
 } from "@tutor/agent"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
-import { BillingDb, BillingLive, KnownLearner, proBudgetFromConfig, StripeConfig } from "@tutor/billing"
+import {
+  BillingDb,
+  BillingLive,
+  freeUseFromConfig,
+  KnownLearner,
+  proBudgetFromConfig,
+  StripeConfig
+} from "@tutor/billing"
 import type { Principal } from "@tutor/core"
 import { BeatCheck, CorpusSearchLive, CourseDb, CourseStoreLive, VectorIndex } from "@tutor/course"
 import type { LearnerId } from "@tutor/domain"
@@ -130,8 +137,8 @@ export const HostedStoresLive = Layer.effect(
 
 /**
  * The hosted tutor, drawing on the learner's own stage. Who pays is `ModelAccess`'s to say: a learner with a key
- * of their own runs on that key alone, one on the paid plan runs on the platform's under the month's budget, and anyone
- * else is told to add a key or upgrade. Threads are kept in the isolate. What the studio asks the model is paid for the
+ * of their own runs on that key alone, one on the paid plan runs on the platform's under the month's budget, anyone else
+ * has one lesson on it free, and after that is told to add a key or upgrade. Threads are kept in the isolate. What the studio asks the model is paid for the
  * same way.
  */
 const AgentLive = Layer.mergeAll(TutorAgent.layer, CourseAuthor.layer).pipe(
@@ -150,12 +157,19 @@ const KnownLearnerLive = Layer.effect(
 )
 
 /**
- * Plans, spend, the age gate and the export over billing's database. Stripe's keys and the paid plan's budget come from
- * the environment: a stage with no Stripe sells nothing, and the budget is five dollars unless it says otherwise.
+ * Plans, spend, the age gate and the export over billing's database. Stripe's keys, the paid plan's budget and what is
+ * given away come from the environment: a stage with no Stripe sells nothing, one with no model key gives nothing away,
+ * and the amounts are billing's own unless it says otherwise.
  */
 export const billingOver = (database: D1Database) =>
   BillingLive.pipe(
-    Layer.provide([BillingDb.layerD1(database), StripeConfig.layerConfig, proBudgetFromConfig, KnownLearnerLive])
+    Layer.provide([
+      BillingDb.layerD1(database),
+      StripeConfig.layerConfig,
+      proBudgetFromConfig,
+      freeUseFromConfig,
+      KnownLearnerLive
+    ])
   )
 
 /**

@@ -9,8 +9,13 @@ export const planName = (plan: PlanSummary["plan"]) => (plan === "pro" ? "Hosted
 export const isPaying = ({ plan, status }: Pick<PlanSummary, "plan" | "status">) =>
   plan === "pro" && status !== null && status !== "canceled"
 
-export const statusWords = ({ cancelAtPeriodEnd, plan, status }: PlanSummary): string => {
-  if (plan === "free" || status === null) return "No subscription. The tutor runs on your own model key."
+export const statusWords = ({ cancelAtPeriodEnd, pays, plan, status }: PlanSummary): string => {
+  if (plan === "free" || status === null) {
+    if (pays === "free") return "No subscription. Your first lesson here is free."
+    return pays === "byo"
+      ? "No subscription. The tutor runs on your own model key."
+      : "No subscription. To be taught here, take a plan or add your own model key."
+  }
   switch (status) {
     case "active":
       return cancelAtPeriodEnd ? "Active until the end of this period, then it stops." : "Active."
@@ -65,7 +70,8 @@ export const sourceNames: Record<SpendSource, string> = {
   chat: "Tutoring",
   grader: "Checking answers",
   beat_writer: "Writing beats",
-  narration: "Reading aloud"
+  narration: "Reading aloud",
+  course_draft: "Drafting courses"
 }
 
 /** Tokens in a count people read: "1,240". */

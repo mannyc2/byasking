@@ -157,6 +157,10 @@ describe("IosApp", () => {
     let made: Answer = "offline"
     const { layer } = phone({
       answer: (url, method) => {
+        // Nobody pays for a plan of it, so it starts as one skill.
+        if (url.pathname === "/api/courses/draft") {
+          return Response.json({ _tag: "NotEntitled", use: "draft" }, { status: 402 })
+        }
         if (url.pathname !== "/api/courses") return answers(url, method)
         return method === "POST" ? made : Response.json({ courses: [] })
       },

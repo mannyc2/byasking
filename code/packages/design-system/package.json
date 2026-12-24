@@ -17,6 +17,7 @@
     "./tui": "./src/tui/index.ts",
     "./tokens": "./src/tokens.ts",
     "./contrast": "./src/contrast.ts",
+    "./page-css": "./src/pageCss.ts",
     "./tutor.css": "./css/tutor.css",
     "./tutor-artifact.css": "./css/tutor-artifact.css"
   },

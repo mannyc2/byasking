@@ -15,6 +15,7 @@ import { ApiFailed } from "@tutor/core/client"
 import { HostedTurns } from "../src/session/agentStream.ts"
 import { courses, dueReviews, geometry } from "./support/api.ts"
 import { button, goTo, heading, morning, open, openApp } from "./support/app.ts"
+import { Standing } from "./support/standing.ts"
 import { SessionFeed } from "@tutor/client/stage"
 import { MemoryStage } from "../../../packages/core/test/memoryStage.ts"
 
@@ -110,7 +111,9 @@ const lesson = Effect.gen(function* () {
   })
   yield* store.showBeat(shows(1, "The square"))
   // Built in the test's own scope, so the page stays live after it opens.
-  const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, noTurns, SecureRandom.layerWebCrypto])))
+  const services = yield* Layer.build(
+    sessionLayer.pipe(Layer.provide([feed, noTurns, SecureRandom.layerWebCrypto]), Layer.merge(Standing))
+  )
   const play = yield* HtmlPlay.make(SessionPageNoDeps, { courseId }).pipe(Effect.provide(services))
   // Seven words at 250 a minute.
   yield* TestClock.adjust("2 seconds")

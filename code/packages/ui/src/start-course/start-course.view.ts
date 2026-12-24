@@ -4,8 +4,8 @@ import {
   shownGuesses,
   startButton,
   type StartCourseOptions,
-  StartCourseState,
-  startError
+  startError,
+  startNews
 } from "./start-course.logic.ts"
 
 export const StartCourse = <M>(Ui: ScreenLinkKit<M>, o: StartCourseOptions<M>) => {
@@ -21,6 +21,6 @@ export const StartCourse = <M>(Ui: ScreenLinkKit<M>, o: StartCourseOptions<M>) =
       guesses.length > 0 && (Ui.surface === "web" ? Ui.named(opening, "group", "How the tutor would start") : opening),
       error !== undefined && Ui.StatusLine({ words: error }),
       Ui.Fit(Ui.Pressable(startButton(o))),
-      Ui.Announce({ text: StartCourseState.is("Creating")(o.state) ? "Starting your course" : "" })
+      Ui.Announce({ text: startNews(o) })
     )
 }

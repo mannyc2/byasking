@@ -384,6 +384,7 @@ export const plan = {
   currentPeriodEnd: "2027-01-05T00:00:00.000Z",
   cancelAtPeriodEnd: false,
   manageable: true,
+  pays: "platform",
   period: { monthKey: "2026-12", startsAt: "2026-12-01T00:00:00.000Z", endsAt: "2027-01-01T00:00:00.000Z" },
   spend: {
     monthKey: "2026-12",

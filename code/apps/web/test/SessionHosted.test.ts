@@ -26,6 +26,7 @@ import { SessionMessage } from "../src/session/definition.ts"
 import { draw } from "../src/session/drawing.ts"
 import { logic } from "./support/api.ts"
 import { button, heading, link } from "./support/app.ts"
+import { agentsAre, planWith, sessionScene, Standing } from "./support/standing.ts"
 import { AnswerNotSent, SendAnswer, SessionFeed, type LiveCourse } from "@tutor/client/stage"
 import { MemoryStage } from "../../../packages/core/test/memoryStage.ts"
 
@@ -126,7 +127,7 @@ const argsOf = ({ command }: { readonly command: unknown }) => (command as { rea
 
 /** The page on our own tutor's side, before the first turn. */
 const here = (shown = live()) =>
-  Effect.map(HtmlScene.make(SessionPageNoDeps, props), (s) => {
+  Effect.map(sessionScene(props), (s) => {
     s.loaded("live", shown)
     // Before a lesson it's a choice on the page. During one it's a menu on the bar.
     if (shown.stage.beats.length === 0) s.childEmit(RadioGroup, "teacher:choices", { _tag: "Picked", value: "here" })
@@ -135,6 +136,57 @@ const here = (shown = live()) =>
   })
 /** The same, with the first turn asked for. */
 const asked = (shown = live()) => Effect.map(here(shown), (s) => s.click(button("Start the lesson")))
+
+describe("before a lesson, someone", () => {
+  const lobby = (agents: ReturnType<typeof agentsAre>, plan: ReturnType<typeof planWith>) =>
+    Effect.map(HtmlScene.make(SessionPageNoDeps, props), (s) =>
+      s.loaded("live", live()).loaded("agents", agents).loaded("plan", plan)
+    )
+  const start = button("Start the lesson")
+
+  it.effect("with no agent begins with our own tutor, whose first lesson is free", () =>
+    Effect.gen(function* () {
+      const s = yield* lobby(agentsAre(), planWith("free"))
+      s.expect(teacher("Teach me here")).toHaveAttribute("aria-checked", "true")
+      s.expect(says$("Your first lesson is free")).toExist().expect(start).toExist()
+      // An agent of their own is still a way to learn, with something to do about it.
+      s.childEmit(RadioGroup, "teacher:choices", { _tag: "Picked", value: "watch" })
+      s.expect(says$("Connect it once")).toExist()
+      s.expect(link("Connect an agent")).toHaveAttribute("href", "/?connect=agent")
+      // Asking again who is connected doesn't undo the choice.
+      s.loaded("agents", agentsAre()).expect(teacher("Connected agent")).toHaveAttribute("aria-checked", "true")
+    })
+  )
+
+  it.effect("with an agent begins with that, and is told what to say to it", () =>
+    Effect.gen(function* () {
+      const s = yield* lobby(agentsAre("cursor"), planWith("free"))
+      s.expect(teacher("Connected agent")).toHaveAttribute("aria-checked", "true")
+      s.expect(says$("Ask Cursor")).toExist().expect(link("Connect an agent")).toBeAbsent()
+    })
+  )
+
+  it.effect("nobody pays for is never offered a lesson that would be refused", () =>
+    Effect.gen(function* () {
+      const s = yield* lobby(agentsAre(), planWith(null))
+      s.expect(says$("need the paid plan or your own model key")).toExist().expect(start).toBeAbsent()
+      s.expect(link("Connect an agent")).toExist()
+      s.expect(link("See plans")).toHaveAttribute("href", "/settings?tab=billing")
+      s.expect(link("Use your own model key")).toHaveAttribute("href", "/settings?tab=connections")
+      s.loaded("plan", planWith(null, { plan: "pro", status: "past_due" }))
+      s.expect(says$("Your last payment didn't go through")).toExist().expect(link("Update your card")).toExist()
+    })
+  )
+
+  it.effect("sees nothing to press until it's known who teaches and who pays", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      s.loaded("live", live()).loaded("agents", agentsAre())
+      s.expect(says$("Loading your session.")).toExist().expect(start).toBeAbsent()
+      s.loaded("plan", planWith("free")).expect(start).toExist()
+    })
+  )
+})
 
 describe("a lesson with our own tutor", () => {
   it.effect("starts from a press, or from what the learner wants to work on", () =>
@@ -316,7 +368,7 @@ describe("a turn that doesn't end well", () => {
       const s = yield* asked()
       s.next(RunTurn, failed("ByoKeyRejected", "Anthropic refused your key. Fix: check it in Settings.")).end(RunTurn)
       s.expect(says$("Anthropic refused your key. Check it in Settings.")).toExist()
-      s.expect(link("Open Settings")).toHaveAttribute("href", "/settings?tab=connections")
+      s.expect(link("Use your own model key")).toHaveAttribute("href", "/settings?tab=connections")
       s.expect(button("Send it again")).toExist()
     })
   )
@@ -330,9 +382,7 @@ describe("a turn that doesn't end well", () => {
         s.click(button("Watch connected agent"))
           .expect(teacher("Connected agent"))
           .toHaveAttribute("aria-checked", "true")
-        s.expect(
-          Locator.text("No session right now. Ask your agent to teach this course, and it shows here.")
-        ).toExist()
+        s.expect(Locator.text('Ask Claude Code: "Teach me the next step of Logic." The lesson shows here.')).toExist()
       })
     )
   }
@@ -394,8 +444,8 @@ describe("the month's budget", () => {
         .next(RunTurn, failed("BudgetExhausted", "You've used this month's budget. Fix: add a key."))
         .end(RunTurn)
       s.expect(says$("is used up.")).toExist().expect(says$("Add a key.")).toBeAbsent()
-      s.expect(link("Open Settings")).toBeAbsent().expect(button("Send it again")).toExist()
-      s.click(button("Close")).expect(says$("Add a key.")).toExist().expect(link("Open Settings")).toExist()
+      s.expect(link("Use your own model key")).toHaveCount(1).expect(button("Send it again")).toExist()
+      s.click(button("Close")).expect(says$("Add a key.")).toExist().expect(link("Use your own model key")).toExist()
     })
   )
 })
@@ -432,7 +482,9 @@ const tutored = Effect.gen(function* () {
       )
     }
   })
-  const services = yield* Layer.build(sessionLayer.pipe(Layer.provide([feed, turns, SecureRandom.layerWebCrypto])))
+  const services = yield* Layer.build(
+    sessionLayer.pipe(Layer.provide([feed, turns, SecureRandom.layerWebCrypto]), Layer.merge(Standing))
+  )
   const page = yield* Scope.make()
   const play = yield* HtmlPlay.make(SessionPageNoDeps, props).pipe(Effect.provide(services), Scope.provide(page))
   yield* play.click(teacher("Teach me here"))

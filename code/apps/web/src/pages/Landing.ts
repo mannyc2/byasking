@@ -132,8 +132,8 @@ export const LandingPage = Html.component({
                 .class("l-section-head")
                 .children(
                   Heading(h, 2).attr("id", "try-title").children("Try a lesson from the Meno"),
-                  Text(h, { role: "reading", tone: "quiet" }).children(
-                    "Socrates asks a boy which side doubles a square. Answer on the stage as you would in a session. ",
+                  Text(h, { tone: "quiet" }).children(
+                    "Socrates asks a boy which side doubles a square. Answer on the picture, as you would in a lesson. ",
                     "Nothing here is saved, and nothing you type leaves this page."
                   )
                 ),

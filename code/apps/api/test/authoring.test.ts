@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import type { CourseAuthor, MapRequest, TextRequest } from "@tutor/agent"
+import type { CourseAuthor, DraftRequest, MapRequest, TextRequest } from "@tutor/agent"
 import { SkillId } from "@tutor/domain"
 import { ORIGIN } from "./support/harness.ts"
 import { eventId, startStudio } from "./support/studio.ts"
@@ -12,6 +12,8 @@ const PROOFS = {
   prerequisites: [SkillId.make("tables")],
   after: null
 } as const
+
+const TABLES = { id: SkillId.make("tables"), name: "Read a truth table", prerequisites: [] }
 
 /** The whole app: Ada with a course of her own called "logic", and the Meno in the catalogue as hers. */
 const start = async (author?: CourseAuthor["Service"]) => {
@@ -27,14 +29,41 @@ const start = async (author?: CourseAuthor["Service"]) => {
 
 /** An author that answers the same every time, and keeps what it was asked. */
 const scriptedAuthor = () => {
-  const asked: Array<MapRequest | TextRequest> = []
+  const asked: Array<DraftRequest | MapRequest | TextRequest> = []
   const description = { title: "Meno", author: "Plato", translator: "", edition: "", licence: "" }
   const author: CourseAuthor["Service"] = {
+    draft: (request) => Effect.sync(() => (asked.push(request), { title: "Logic", skills: [TABLES] })),
     propose: (request) => Effect.sync(() => (asked.push(request), { say: "A proof comes next.", changes: [PROOFS] })),
     describe: (request) => Effect.sync(() => (asked.push(request), description))
   }
   return { asked, author, description }
 }
+
+describe("POST /api/courses/draft", () => {
+  const path = "/api/courses/draft"
+
+  it("plans a course from a goal for whoever is signed in, and saves nothing", async () => {
+    const { asked, author } = scriptedAuthor()
+    const { ada, post } = await start(author)
+    expect(await post("ada", path, { goal: " Think clearly " })).toEqual({
+      status: 200,
+      body: { title: "Logic", skills: [TABLES] }
+    })
+    expect(asked).toEqual([{ learnerId: ada.learnerId, goal: "Think clearly" }])
+    expect((await post("nobody", path, { goal: "Think clearly" })).status).toBe(401)
+    expect((await post("ada", path, { goal: "  " })).status).toBe(422)
+    expect((await post("ada", path, { goal: "a".repeat(501) })).status).toBe(422)
+    expect(asked).toHaveLength(1)
+  })
+
+  it("says so when nobody pays for the model", async () => {
+    const { post } = await start()
+    expect(await post("ada", path, { goal: "Think clearly" })).toMatchObject({
+      status: 402,
+      body: { _tag: "NotEntitled", use: "draft" }
+    })
+  })
+})
 
 describe("POST /api/courses/:courseId/map/propose", () => {
   const path = "/api/courses/logic/map/propose"

@@ -53,6 +53,7 @@ export const EmptyState = <M>(h: Native.Tags<M>, o: EmptyStateOptions<M>) =>
       Heading(h, o.level ?? 3, { role: "subheading" }).children(o.title),
       Text(h, { tone: "quiet" }).children(o.body)
     ),
+    o.link !== undefined && NavLink(h, { ...o.link, emphasis: "primary" }),
     o.action !== undefined && Pressable(h, o.action)
   )
 

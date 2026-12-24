@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { contrastFailures, contrastPairs, contrastRatio } from "../src/contrast.ts"
-import { dark, light, themes } from "../src/tokens.ts"
+import { dark, light, opacity, themes } from "../src/tokens.ts"
 
 describe("contrast", () => {
   it("measures the ratio WCAG defines", () => {
@@ -30,6 +30,23 @@ describe("contrast", () => {
           "surface on action 3"
         ])
       )
+    }
+  })
+
+  it("keeps the words of a dimmed part readable on every ground", () => {
+    const blend = (fore: string, back: string) =>
+      `#${[1, 3, 5]
+        .map((i) => {
+          const [f, b] = [fore, back].map((hex) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number]
+          return Math.round(f * opacity.dimmed + b * (1 - opacity.dimmed))
+            .toString(16)
+            .padStart(2, "0")
+        })
+        .join("")}`
+    for (const { neutral } of [light, dark]) {
+      for (const back of [neutral.ground, neutral.surface, neutral.sunken]) {
+        expect(contrastRatio(blend(neutral.text, back), back)).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
 

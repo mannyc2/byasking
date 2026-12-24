@@ -1,6 +1,6 @@
 /**
  * Where a learner's data lives and what the tutor costs. The diagram is effect-diagram's, drawn by the session's own
- * `DiagramScene`, with its words a press away for anyone who'd rather read them. Under it, where a new store is kept
+ * `DiagramScene`, with its words a press away for anyone who'd rather read them. Under it, where a new record is kept
  * can be picked before signing in, and the two plans sit side by side.
  */
 import { ChoiceGroup, Heading, NavLink, Span, Stack, Text } from "@tutor/design-system/web"
@@ -23,7 +23,7 @@ export interface TrustSectionOptions<M> {
   readonly signedIn: boolean
   readonly jurisdiction: Jurisdiction
   readonly onPickJurisdiction: (jurisdiction: Jurisdiction) => M
-  /** Sign-in, asking for a store where the visitor picked. */
+  /** Sign-in, asking for a record kept where the visitor picked. */
   readonly signInHref: string
   /** Each plan's action, by its name. */
   readonly planActions: Readonly<Record<string, PlanAction>>
@@ -33,32 +33,32 @@ export interface TrustSectionOptions<M> {
 const PLEDGE_GLYPHS: ReadonlyArray<GlyphName> = ["vault", "globe", "counts", "export"]
 
 const RESIDENCY: ReadonlyArray<{ readonly value: Jurisdiction; readonly label: string; readonly detail: string }> = [
-  { value: "g", label: "Global", detail: "Your store is made wherever is nearest to you." },
-  { value: "e", label: "EU", detail: "Sign-in asks for your store in Cloudflare's EU jurisdiction." }
+  { value: "g", label: "Global", detail: "Your record is kept wherever is nearest to you." },
+  { value: "e", label: "EU", detail: "Your record is made and kept in the EU." }
 ]
 
 const link = <M>(h: Html.H<M>, { external, href, label }: PlanAction) =>
   NavLink(h, { label, href, emphasis: "plain" }).attr("rel", external ? "external" : undefined)
 
-/** Where a new store is kept: picked before signing in, since a store stays where it's made. */
+/** Where a new record is kept: picked before signing in, since a record stays where it's made. */
 const Residency = <M>(h: Html.H<M>, o: TrustSectionOptions<M>) =>
   h.div.class("l-residency").children(
     Stack(h, { gap: 1 }).children(
-      Heading(h, 3).children("Pick where your store lives"),
+      Heading(h, 3).children("Pick where your record is kept"),
       Text(h, { role: "small", tone: "quiet" }).children(
         RESIDENCY.find(({ value }) => value === o.jurisdiction)?.detail ?? ""
       )
     ),
     ChoiceGroup(h, {
       key: "residency",
-      label: "Where your store is kept",
+      label: "Where your record is kept",
       hideLabel: true,
       layout: "segmented",
       value: o.jurisdiction,
       choices: RESIDENCY.map(({ label, value }) => ({ value, label })),
       onPick: o.onPickJurisdiction
     }),
-    link(h, { label: "Make your store", href: o.signInHref, external: true })
+    link(h, { label: "Sign in with this choice", href: o.signInHref, external: true })
   )
 
 const PlanCard = <M>(h: Html.H<M>, { body, includes, name, price }: Plan, action: PlanAction | undefined) =>
@@ -85,8 +85,8 @@ export const TrustSection = <M>(h: Html.H<M>, o: TrustSectionOptions<M>) =>
         .class("l-section-head")
         .children(
           Heading(h, 2).children("Your learning stays yours"),
-          Text(h, { role: "reading", tone: "quiet" }).children(
-            "Each learner has a store of their own, and every request reaches it through a token that names it."
+          Text(h, { tone: "quiet" }).children(
+            "Your answers, levels and reviews are kept apart from everyone else's, for you and the apps you connect."
           )
         ),
       h.div.class("l-diagram-frame").children(
@@ -120,8 +120,8 @@ export const TrustSection = <M>(h: Html.H<M>, o: TrustSectionOptions<M>) =>
           .class("l-section-head")
           .children(
             Heading(h, 2).children("Free to learn, and open to read"),
-            Text(h, { role: "reading", tone: "quiet" }).children(
-              `${OPEN_SOURCE} Teaching with your own agent is free, and stays free. What's for sale is our model, run for you.`
+            Text(h, { tone: "quiet" }).children(
+              `${OPEN_SOURCE} Learning with your own Claude is free, and stays free. What's for sale is the tutor on this site, run for you.`
             )
           ),
         h.div.class("l-plans").children(PLANS.map((one) => PlanCard(h, one, o.planActions[one.name])))

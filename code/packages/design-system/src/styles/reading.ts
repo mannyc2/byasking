@@ -54,6 +54,8 @@ export const readingCss = `/* ---- icon ----------------------------------------
 .p-disclosure-trigger:hover > .p-icon { color: var(--n-text); }
 .p-disclosure-trigger[aria-expanded="true"] > .p-icon { transform: none; }
 .p-disclosure-panel { padding: var(--sp-1) 0 var(--sp-3); }
+/* Closed, it's hidden until a search finds it, and its padding would still take room. */
+.p-disclosure-panel[hidden] { padding: 0; }
 
 /* ---- link ------------------------------------------------------------ */
 .p-link { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--n-text); text-decoration: underline; text-decoration-color: var(--n-line-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: color var(--d-quick) var(--ease), text-decoration-color var(--d-quick) var(--ease); }

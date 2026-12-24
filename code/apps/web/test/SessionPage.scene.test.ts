@@ -1,18 +1,18 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Predicate, Schema } from "effect"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import * as Text from "@effect-diagram/text/Text"
 import { CourseStage } from "@tutor/core/ports/StageStore"
 import { CourseView } from "@tutor/core/views"
 import { CourseId, EventId, Level } from "@tutor/domain"
-import { SessionPageNoDeps } from "../src/pages/Session.ts"
 import { ApiFailed } from "@tutor/core/client"
 import { BoardUndrawn } from "../src/session/Board.ts"
 import { SessionMessage } from "../src/session/definition.ts"
 import { draw } from "../src/session/drawing.ts"
 import { emptyStage } from "./support/stage.ts"
 import { logic } from "./support/api.ts"
+import { sessionScene } from "./support/standing.ts"
 import { AnswerNotSent, SendAnswer, type LiveCourse } from "@tutor/client/stage"
 
 const props = { courseId: CourseId.make("logic") }
@@ -62,7 +62,7 @@ const seen = (shown: CourseStage, over: Partial<LiveCourse> = {}): LiveCourse =>
 describe("SessionPage", () => {
   it.effect("shows who is teaching and each skill's level while the session goes on", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", { course: { ...course, activeAgent: "claude_code" }, stage, connected: true })
         .expect(HtmlLocator.role("heading", { name: "Logic" }))
         .toExist()
@@ -79,9 +79,9 @@ describe("SessionPage", () => {
 
   it.effect("drops the live dot when no agent is teaching", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", { course, stage, connected: true })
-        .expect(Locator.text("No session right now. Ask your agent to teach this course, and it shows here."))
+        .expect(Locator.text('Ask Claude Code: "Teach me the next step of Logic." The lesson shows here.'))
         .toExist()
         .expect(Locator.text("Live"))
         .toBeAbsent()
@@ -90,7 +90,7 @@ describe("SessionPage", () => {
 
   it.effect("shows the course and who is teaching while the socket connects", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", { course: { ...course, activeAgent: "cursor" }, stage, connected: false })
         .expect(Locator.text("Connecting"))
         .toExist()
@@ -103,7 +103,7 @@ describe("SessionPage", () => {
 
   it.effect("says it's connecting again after a drop, even with nobody teaching", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", { course, stage, connected: true })
         .expect(Locator.text("Connecting"))
         .toBeAbsent()
@@ -117,7 +117,7 @@ describe("SessionPage", () => {
 
   it.effect("explains why it can't show the session", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loadFailed("live", new ApiFailed({ status: 0 }))
         .expect(HtmlLocator.role("heading", { name: "Couldn't load this session" }))
         .toExist()
@@ -136,14 +136,12 @@ const sentBy = ({ pending }: { readonly pending: ReadonlyArray<{ readonly comman
 
 /** The page with this on its stage, and the words of the last beat already out. */
 const opened = (live: LiveCourse) =>
-  Effect.map(HtmlScene.make(SessionPageNoDeps, props), (s) =>
-    s.loaded("live", live).fireDocument("keydown", key("ArrowRight"))
-  )
+  Effect.map(sessionScene(props), (s) => s.loaded("live", live).fireDocument("keydown", key("ArrowRight")))
 
 describe("a lesson on the page", () => {
   it.effect("lets a beat's words out one at a time, pauses on the space bar, and asks once they're all out", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", seen(lesson([beat(1)])))
         .expect(HtmlLocator.role("heading", { name: "Step 1" }))
         .toExist()
@@ -290,7 +288,7 @@ describe("a lesson on the page", () => {
   it.effect("says it's offline once the socket drops, and goes on where it was once it's back", () =>
     Effect.gen(function* () {
       const live = seen(lesson([beat(1)]))
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       const offline = Locator.text("You're offline. The session goes on once you're back.")
       // The first read comes before the socket opens, which is no loss.
       s.loaded("live", { ...live, connected: false })
@@ -319,7 +317,7 @@ describe("a lesson on the page", () => {
         .loaded("live", { course, stage: emptyStage(props.courseId), connected: true })
         .expect(HtmlLocator.role("heading", { name: "Logic" }))
         .toExist()
-        .expect(Locator.text("No session right now. Ask your agent to teach this course, and it shows here."))
+        .expect(Locator.text('Ask Claude Code: "Teach me the next step of Logic." The lesson shows here.'))
         .toExist()
     })
   )
@@ -339,7 +337,7 @@ describe("a diagram on the page", () => {
 
   it.effect("draws it on the board, with its parts there to press", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", live).keepPending("board").fireDocument("keydown", key("ArrowRight")).keepPending("board")
       s.expect(Locator.text("Loading What the proof needs")).toExist()
       const asked = s.queryInfo.find(({ name }) => name === "board")
@@ -362,7 +360,7 @@ describe("a diagram on the page", () => {
 
   it.effect("falls back to the plain graph and its outline when it can't be drawn", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(SessionPageNoDeps, props)
+      const s = yield* sessionScene(props)
       s.loaded("live", live).keepPending("board").fireDocument("keydown", key("ArrowRight")).keepPending("board")
       s.loadFailed("board", new BoardUndrawn({ problem: "too large" }))
         .expect(button("Lemma"))

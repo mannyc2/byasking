@@ -9,6 +9,7 @@ import { AgentStreamEvent } from "@tutor/core/hosted/events"
 import { DrawBoard } from "./Board.ts"
 import { Hosted, nothingYet, settled, Teacher } from "./hosted.ts"
 import { boardSpec } from "./showing.ts"
+import { GetAgents, GetPlan } from "@tutor/client/reads"
 import { freshSession, sessionMessage, sessionModel } from "@tutor/client/sessionModel"
 import { SessionLive } from "@tutor/client/stage"
 
@@ -21,7 +22,8 @@ export const GUESS = "tutor's guess"
 
 export const SessionModel = Schema.Struct({
   ...sessionModel,
-  teacher: Teacher,
+  /** Who the learner picked. `null` until they do, and then it's an agent if they have one. */
+  teacher: Schema.NullOr(Teacher),
   hosted: Hosted,
   /** The diagram is on a live board, to zoom and move. */
   exploring: Schema.Boolean,
@@ -38,7 +40,7 @@ export type SessionModel = typeof SessionModel.Type
 
 export const freshModel: SessionModel = {
   ...freshSession,
-  teacher: "watch",
+  teacher: null,
   hosted: nothingYet,
   exploring: false,
   onControl: false,
@@ -50,6 +52,7 @@ export const freshModel: SessionModel = {
 
 export const SessionMessage = UiSchema.TaggedEnum({
   ...sessionMessage,
+  HeardAgents: {},
   Ticked: { now: Schema.DateTimeZoned },
   Resized: { wide: Schema.Boolean },
   MovedFocus: { onControl: Schema.Boolean },
@@ -104,6 +107,13 @@ export const SessionDefinition = Html.component({
       args: ({ props }) => ({ courseId: props.courseId }),
       onChange: (live) => (AsyncResult.isSuccess(live) ? SessionMessage.Heard() : undefined)
     },
+    agents: {
+      query: GetAgents,
+      args: () => ({}),
+      onChange: (agents) => (AsyncResult.isSuccess(agents) ? SessionMessage.HeardAgents() : undefined)
+    },
+    /** Who pays for our own tutor, so the page never offers a lesson that would be refused. */
+    plan: { query: GetPlan, args: () => ({}) },
     board: {
       query: DrawBoard,
       args: ({ model, queries }) => boardSpec(model, queries.live),

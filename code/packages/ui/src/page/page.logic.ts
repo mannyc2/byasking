@@ -32,6 +32,8 @@ export interface EmptyStateOptions<M> {
   readonly body: string
   /** Of the thing that isn't here yet. */
   readonly icon?: IconName
+  /** The main way on, when that's a page. It goes before the action. */
+  readonly link?: PageLink | undefined
   readonly action?: NoticeAction<M> | undefined
 }
 

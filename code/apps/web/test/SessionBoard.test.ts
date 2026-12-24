@@ -1,6 +1,6 @@
 import * as Text from "@effect-diagram/text/Text"
 import { describe, expect, it } from "@effect/vitest"
-import { dark, light } from "@tutor/design-system/tokens"
+import { dark, light, opacity } from "@tutor/design-system/tokens"
 import { encodeModel, resolveDiagramType } from "@tutor/diagram/engine"
 import { tutorLook } from "@tutor/diagram/look"
 import { DIAGRAM_TYPES, type DiagramSource, type DiagramTypeName } from "@tutor/diagram/types"
@@ -77,7 +77,7 @@ describe("a diagram on the board", () => {
       expect(b?.opacity ?? 1).toBe(1)
       expect(mine).toMatchObject({ fill: "surface", dash: [6, 4] })
       expect(mine?.opacity ?? 1).toBe(1)
-      expect(a?.opacity).toBe(0.35)
+      expect(a?.opacity).toBe(opacity.dimmed)
       expect(paints(yield* drawn(proof))["a"]?.opacity ?? 1).toBe(1)
     })
   )
@@ -190,7 +190,7 @@ describe("every type of diagram", () => {
       const plain = paints(yield* drawn(from(spec)))
       const marked = paints(yield* drawn(from(spec, { signals: { b: { state: "conflict" } } }), { dims: true }))
       expect(marked["b"]?.stroke).not.toBe(plain["b"]?.stroke)
-      expect(marked["a"]?.opacity).toBe(0.35)
+      expect(marked["a"]?.opacity).toBe(opacity.dimmed)
     })
   )
 

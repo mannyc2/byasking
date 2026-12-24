@@ -101,7 +101,7 @@ describe("the phone against the API", () => {
       expect(email).toBe("ada@example.com")
       const back = yield* Effect.promise(async () => {
         const page = await (await server.call(callbackPath, { headers: { cookie: signedInAs("ada") } })).text()
-        return /href="([^"]*)"/.exec(page)![1]!.replaceAll("&#38;", "&")
+        return /href="(byasking:[^"]*)"/.exec(page)![1]!.replaceAll("&#38;", "&")
       })
       device.receiveURL(back)
       yield* shows(Locator.text("Today"))

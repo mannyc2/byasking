@@ -1,5 +1,5 @@
 /**
- * The ways in to one learner's store, as the landing page shows them: Claude Code, claude.ai, the terminal, the
+ * The ways in to one learner's record, as the landing page shows them: Claude Code, claude.ai, the terminal, the
  * iPhone and the browser. Each says what to do in a few steps, with the one thing to copy where there is one.
  */
 import type { Fact } from "@tutor/design-system/options"
@@ -32,19 +32,6 @@ export interface SurfaceGuide {
   readonly facts: ReadonlyArray<Fact<string>>
 }
 
-/** The Claude Code config for a personal token instead of signing in, as it goes in `.mcp.json`. */
-export const tokenConfig = (address: string): ReadonlyArray<string> => [
-  "{",
-  '  "mcpServers": {',
-  '    "tutor": {',
-  '      "type": "http",',
-  `      "url": "${address}",`,
-  '      "headers": { "Authorization": "Bearer stp_1_g_…" }',
-  "    }",
-  "  }",
-  "}"
-]
-
 /** The code `byasking` shows to sign the terminal in, for the preview. A real one is new each time. */
 export const SAMPLE_DEVICE_CODE = "WDJB-MJHT"
 
@@ -53,70 +40,54 @@ export const guideFor = (surface: Surface, origin: string): SurfaceGuide => {
   switch (surface) {
     case "claude-code":
       return {
-        lead: "Add the tutor to Claude Code as an MCP server. Claude teaches in your terminal, and each check lands in your store.",
+        lead: "Add the tutor to Claude Code, and Claude teaches you in your terminal. What you show you know is kept in your account.",
         steps: [
           "Run this in a terminal.",
           "Type /mcp in Claude Code, and sign in.",
           "Ask Claude to teach you something."
         ],
         copy: { label: "Add the tutor to Claude Code", text: connectText({ way: "claude_code", address }) },
-        facts: [
-          { label: "Protocol", value: "MCP 2026-07-28, stateless" },
-          { label: "Signing in", value: "OAuth 2.1, or a personal stp_ token from Settings" }
-        ]
+        facts: [{ label: "What it costs", value: "Nothing here. It runs on the Claude plan you have." }]
       }
     case "claude-ai":
       return {
-        lead: "Add one custom connector. claude.ai signs you in with OAuth, so the address is all there is to paste.",
+        lead: "Add the tutor to claude.ai once, and ask for a lesson in any chat. The address is all there is to paste.",
         steps: [
           "Open Settings in claude.ai, then Connectors.",
           "Add a custom connector with this address.",
           "Sign in, and allow it."
         ],
         copy: { label: "The tutor's address", text: connectText({ way: "claude_ai", address }) },
-        facts: [
-          { label: "Signing in", value: "OAuth 2.1 with PKCE" },
-          { label: "Access", value: "Each scope asked for by name, and revoked in Settings" }
-        ]
+        facts: [{ label: "What it can do", value: "Only what you allow. Take it back in Settings at any time." }]
       }
     case "terminal":
       return {
-        lead: "byasking is the tutor in a terminal, run by the keyboard, with the same reviews and levels.",
+        lead: "byasking is the tutor in a terminal, worked by the keyboard, with the same courses and reviews.",
         steps: [
           "Run byasking.",
           `It shows a code. Type it at ${hostOf(origin)}/device while signed in.`,
           "Start the review it says is due."
         ],
         copy: { label: "Open the tutor in a terminal", text: "byasking" },
-        facts: [
-          { label: "Built with", value: "OpenTUI and Effect UI" },
-          { label: "Signing in", value: "A device code, so no password is typed in the terminal" }
-        ]
+        facts: [{ label: "Signing in", value: "A short code, so nothing secret is typed in the terminal" }]
       }
     case "ios":
       return {
-        lead: "The iPhone app is native, drawn by Effect Native with the system's own tabs, sheets and menus.",
+        lead: "The same courses and reviews on your phone, in an app made for it.",
         steps: [
           "Open the app, and tap Sign in.",
           "The link in the email opens the app, signed in.",
           "Your courses and reviews are there."
         ],
-        facts: [
-          { label: "Built with", value: "Effect Native on UIKit" },
-          { label: "Signing in", value: "A magic link that opens the app" }
-        ]
+        facts: [{ label: "Signing in", value: "A link in your email. There's no password." }]
       }
     case "browser":
       return {
-        lead: "No agent at hand? The tutor teaches on this site's stage, as the lesson above does.",
-        steps: [
-          "Sign in.",
-          "Add your Anthropic key in Settings, or take the hosted plan.",
-          "Open a course, and press Start."
-        ],
+        lead: "No Claude of your own? The tutor teaches on this site, as in the lesson above.",
+        steps: ["Sign in.", "Pick a course, or say what you want to learn.", "Press Start. Your first lesson is free."],
         facts: [
-          { label: "Your own key", value: "Free. It's kept encrypted, and you pay Anthropic for what you use." },
-          { label: "Hosted", value: "Our model, with a monthly budget you can see before each session" }
+          { label: "After that", value: "Take the Hosted plan, with a monthly budget you can see before each session" },
+          { label: "Or your own key", value: "Free here. You pay Anthropic for what you use." }
         ]
       }
   }

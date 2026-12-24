@@ -45,6 +45,7 @@ export type TestEnv = Partial<typeof TEST_ENV> & {
   readonly STRIPE_WEBHOOK_SECRET?: string
   readonly STRIPE_PRO_PRICE_ID?: string
   readonly BILLING_PRO_CAP_CENTS?: string
+  readonly BILLING_FREE_CENTS?: string
 }
 
 export const ConfigTest = (env: TestEnv = {}) => settingsFrom({ ...TEST_ENV, ...env })

@@ -48,12 +48,15 @@ export type Spend =
   | { readonly _tag: "Budget"; readonly used: number; readonly cap: number; readonly words: string }
 
 /** `key` is what the host calls the learner's own key. */
-export const spendOf = ({ spend }: Pick<PlanSummary, "spend">, key = "Your key"): Spend => {
+export const spendOf = ({ pays, spend }: Pick<PlanSummary, "pays" | "spend">, key = "Your key"): Spend => {
   if (spend.byoActive) return { _tag: "Words", words: `${key} runs the tutor, so none of the budget is used.` }
   if (spend.capMicroCents === 0) {
     return {
       _tag: "Words",
-      words: "This plan doesn't pay for the tutor's own model. Add your own Anthropic key, or change plan on the web."
+      words:
+        pays === "free"
+          ? "Your first lesson with our tutor is free. After it, add your own Anthropic key, or change plan on the web."
+          : "This plan doesn't pay for the tutor's own model. Add your own Anthropic key, or change plan on the web."
     }
   }
   return {
@@ -78,7 +81,8 @@ const sourceNames: Record<SpendSource, string> = {
   chat: "Conversation",
   grader: "Grading answers",
   beat_writer: "Writing lessons",
-  narration: "Narration"
+  narration: "Narration",
+  course_draft: "Drafting courses"
 }
 
 /** What spent the month's budget, each source that spent any. */

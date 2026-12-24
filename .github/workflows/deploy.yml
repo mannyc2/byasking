@@ -7,8 +7,13 @@ name: Deploy
 # - pr-<n>: a pull request's own stage, deployed on every push to it and destroyed when it closes. Pull requests from
 #   forks get none: they never see the deploy secrets.
 #
-# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and optionally ANTHROPIC_API_KEY (the platform's model key).
-# Variables: TUTOR_DOMAIN, ALERT_EMAIL, and optionally SCHEDULER and AGENT_MODEL.
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and optionally ANTHROPIC_API_KEY (the platform's model key),
+# and STRIPE_SECRET_KEY with STRIPE_WEBHOOK_SECRET, which sell the paid plan together with the STRIPE_PRO_PRICE_ID variable:
+# all three, or none.
+# Variables: TUTOR_DOMAIN, ALERT_EMAIL, and optionally SCHEDULER, AGENT_MODEL, and what the platform's model key may
+# spend, in cents: BILLING_FREE_CENTS (one account's free lesson, 10 unless set; 0 gives none), BILLING_FREE_MONTH_CENTS
+# (everyone's free use in a month, 2000 unless set) and BILLING_PRO_CAP_CENTS (a paid plan's month). A variable or secret
+# that isn't set reaches the deploy empty, which counts as left out.
 
 on:
   push:
@@ -35,10 +40,16 @@ env:
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+  STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+  STRIPE_PRO_PRICE_ID: ${{ vars.STRIPE_PRO_PRICE_ID }}
   TUTOR_DOMAIN: ${{ vars.TUTOR_DOMAIN }}
   ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
   SCHEDULER: ${{ vars.SCHEDULER }}
   AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+  BILLING_FREE_CENTS: ${{ vars.BILLING_FREE_CENTS }}
+  BILLING_FREE_MONTH_CENTS: ${{ vars.BILLING_FREE_MONTH_CENTS }}
+  BILLING_PRO_CAP_CENTS: ${{ vars.BILLING_PRO_CAP_CENTS }}
   CI: "true"
 
 defaults:

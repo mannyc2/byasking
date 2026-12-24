@@ -32,6 +32,7 @@ export const proPlan = (spend: Record<string, unknown> = {}) => ({
   currentPeriodEnd: "2027-01-05T00:00:00.000Z",
   cancelAtPeriodEnd: false,
   manageable: true,
+  pays: "platform",
   period: { monthKey: "2026-12", startsAt: "2026-12-01T00:00:00.000Z", endsAt: "2027-01-01T00:00:00.000Z" },
   spend: { ...BUDGET, warningAt80: false, exhausted: false, byoActive: false, ...spend }
 })
@@ -43,7 +44,8 @@ const usageOf = (plan: Record<string, unknown>) => ({
     { source: "chat", calls: 12, inputTokens: 40_000, outputTokens: 9_000, microCents: 110_000_000 },
     { source: "grader", calls: 4, inputTokens: 8_000, outputTokens: 1_000, microCents: 40_000_000 },
     { source: "beat_writer", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
-    { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
+    { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
+    { source: "course_draft", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
   ]
 })
 

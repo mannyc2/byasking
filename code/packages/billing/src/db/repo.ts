@@ -4,7 +4,7 @@ import type { AgeAttestation } from "@tutor/core/capabilities/billing"
 import { LearnerId } from "@tutor/domain"
 import { MicroCents, type MonthKey, periodAt, type SourceUsage, type Subscription, type UsageEntry } from "../schema.ts"
 import { BillingDb } from "./client.ts"
-import { ageAttestations, billingEvents, subscriptions, usageLedger } from "./schema.ts"
+import { ageAttestations, billingEvents, freeSpend as freeSpendTable, subscriptions, usageLedger } from "./schema.ts"
 
 /** A Stripe event as the ledger keeps it: which one, about what, and for whom if we know them. */
 export interface LedgerEvent {
@@ -41,10 +41,17 @@ export class BillingRepo extends Context.Service<
      * changes. A change older than the row it lands on is dropped, with the event still recorded.
      */
     readonly applyEvent: (event: LedgerEvent, change: Option.Option<Subscription>) => Effect.Effect<boolean>
-    readonly addUsage: (entry: UsageEntry) => Effect.Effect<void>
+    /** Counts a call against its learner, and a free one against everyone's month as well. */
+    readonly addUsage: (entry: UsageEntry, terms: { readonly free: boolean }) => Effect.Effect<void>
     readonly monthSpend: (learnerId: LearnerId, monthKey: MonthKey) => Effect.Effect<MicroCents>
     /** Only the sources that spent something. */
     readonly monthUsage: (learnerId: LearnerId, monthKey: MonthKey) => Effect.Effect<ReadonlyArray<SourceUsage>>
+    /** All a learner ever used of our key: the drafts by number, and the rest by cost. */
+    readonly freeUseOf: (
+      learnerId: LearnerId
+    ) => Effect.Effect<{ readonly drafts: number; readonly lessonMicroCents: number }>
+    /** What every account's free use came to in a month. */
+    readonly freeSpend: (monthKey: MonthKey) => Effect.Effect<number>
     readonly attestationOf: (learnerId: LearnerId) => Effect.Effect<Option.Option<AgeAttestation>>
     readonly saveAttestation: (learnerId: LearnerId, attestation: AgeAttestation) => Effect.Effect<void>
     /** Erases everything about a learner, for when their account is deleted. Stripe keeps its own records. */
@@ -121,15 +128,21 @@ export class BillingRepo extends Context.Service<
         )
       })
 
-      const addUsage = Effect.fn("BillingRepo.addUsage")(function* (entry: UsageEntry) {
-        yield* db
-          .insert(usageLedger)
-          .values({
-            ...entry,
-            monthKey: periodAt(entry.occurredAt).monthKey,
-            occurredAt: millis(entry.occurredAt)
+      const addUsage = Effect.fn("BillingRepo.addUsage")(function* (
+        entry: UsageEntry,
+        { free }: { readonly free: boolean }
+      ) {
+        const { monthKey } = periodAt(entry.occurredAt)
+        const { microCents } = entry
+        const used = db.insert(usageLedger).values({ ...entry, monthKey, occurredAt: millis(entry.occurredAt) })
+        const given = db
+          .insert(freeSpendTable)
+          .values({ monthKey, microCents })
+          .onConflictDoUpdate({
+            target: freeSpendTable.monthKey,
+            set: { microCents: sql`${freeSpendTable.microCents} + excluded.micro_cents` }
           })
-          .pipe(Effect.orDie)
+        yield* batch(free ? [used, given] : [used]).pipe(Effect.orDie)
       })
 
       const inMonth = (learnerId: LearnerId, monthKey: MonthKey) =>
@@ -158,6 +171,28 @@ export class BillingRepo extends Context.Service<
           .groupBy(usageLedger.source)
           .pipe(Effect.orDie)
         return rows.map((row): SourceUsage => ({ ...row, microCents: MicroCents.make(row.microCents) }))
+      })
+
+      const freeUseOf = Effect.fn("BillingRepo.freeUseOf")(function* (learnerId: LearnerId) {
+        const isDraft = sql`${usageLedger.source} = 'course_draft'`
+        const rows = yield* db
+          .select({
+            drafts: sql<number>`coalesce(sum(${isDraft}), 0)`,
+            lessonMicroCents: sql<number>`coalesce(sum(case when ${isDraft} then 0 else ${usageLedger.microCents} end), 0)`
+          })
+          .from(usageLedger)
+          .where(eq(usageLedger.learnerId, learnerId))
+          .pipe(Effect.orDie)
+        return rows[0] ?? { drafts: 0, lessonMicroCents: 0 }
+      })
+
+      const freeSpend = Effect.fn("BillingRepo.freeSpend")(function* (monthKey: MonthKey) {
+        const rows = yield* db
+          .select({ spent: freeSpendTable.microCents })
+          .from(freeSpendTable)
+          .where(eq(freeSpendTable.monthKey, monthKey))
+          .pipe(Effect.orDie)
+        return rows[0]?.spent ?? 0
       })
 
       const attestationOf = Effect.fn("BillingRepo.attestationOf")(function* (learnerId: LearnerId) {
@@ -207,6 +242,8 @@ export class BillingRepo extends Context.Service<
         addUsage,
         monthSpend,
         monthUsage,
+        freeUseOf,
+        freeSpend,
         attestationOf,
         saveAttestation,
         forget

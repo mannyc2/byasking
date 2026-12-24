@@ -28,7 +28,7 @@ const start = (options: TestAppOptions = {}) => {
   /** Opens the link last mailed, in a browser it signed in as `cookie` says, and gives the app's address on the page. */
   const openLink = async (cookie: string | null = signedInAs("ada")) => {
     const page = await app.call(app.seen.links.at(-1)!.callbackPath, cookie === null ? {} : { headers: { cookie } })
-    const href = /href="([^"]*)"/.exec(await page.text())?.[1]?.replaceAll("&#38;", "&")
+    const href = /href="(byasking:[^"]*)"/.exec(await page.text())?.[1]?.replaceAll("&#38;", "&")
     return { status: page.status, back: href === undefined ? null : new URL(href) }
   }
   const trade = (request: string, code: string) => post(EMAIL_TOKEN_PATH, { request, code })

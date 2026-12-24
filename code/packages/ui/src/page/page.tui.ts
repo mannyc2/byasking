@@ -44,7 +44,13 @@ export const EmptyState = <M>(h: OpenTui.Tags<M>, o: EmptyStateOptions<M>) =>
   Stack(h).children(
     Heading(h, o.level ?? 3).children(o.title),
     Text(h, { tone: "quiet" }).children(o.body),
-    o.action !== undefined && h.box.style({ paddingTop: 1 }).children(Pressable(h, o.action))
+    (o.link !== undefined || o.action !== undefined) &&
+      Row(h, { gap: 3 })
+        .style({ paddingTop: 1 })
+        .children(
+          o.link !== undefined && NavLink(h, { key: `empty:${o.link.href}`, ...o.link, emphasis: "primary" }),
+          o.action !== undefined && Pressable(h, o.action)
+        )
   )
 
 export const ErrorState = <M>(h: OpenTui.Tags<M>, o: ErrorStateOptions<M>) => {

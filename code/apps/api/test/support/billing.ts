@@ -23,15 +23,18 @@ export const seedBilling = Effect.fn("seedBilling")(function* (learnerId: Learne
       asOf: now
     })
   )
-  yield* repo.addUsage({
-    learnerId,
-    source: "chat",
-    inputTokens: 1000,
-    outputTokens: 10,
-    microCents: MicroCents.make(10_500),
-    model: "claude-haiku-5-5",
-    occurredAt: now
-  })
+  yield* repo.addUsage(
+    {
+      learnerId,
+      source: "chat",
+      inputTokens: 1000,
+      outputTokens: 10,
+      microCents: MicroCents.make(10_500),
+      model: "claude-haiku-5-5",
+      occurredAt: now
+    },
+    { free: false }
+  )
   yield* repo.saveAttestation(learnerId, {
     decision: { _tag: "Allowed", countryCode: "US", consentAge: 13 },
     decidedAt: now

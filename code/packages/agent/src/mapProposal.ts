@@ -2,7 +2,7 @@
  * What our model is told about a skill map, and the check of the changes it proposes: each is run on the map the one
  * before it left, by the same decider that takes a saved edit. A list that passes can be applied as it stands.
  */
-import { HashMap, Result, Schema, SchemaIssue } from "effect"
+import { HashMap, Result, Schema } from "effect"
 import type { AuthorMessage } from "@tutor/core/capabilities/authoring"
 import { SkillMapChange } from "@tutor/core/capabilities/skillMap"
 import {
@@ -17,6 +17,7 @@ import {
   type SkillSeed
 } from "@tutor/domain"
 import { decideEditSkillMap, type EditSkillMapError, SkillMapEdit } from "@tutor/domain/deciders/skillMapEdit"
+import { issuesIn } from "./schemaIssues.ts"
 
 export type MapChange = typeof SkillMapChange.Type
 
@@ -100,16 +101,9 @@ const learnerWith = ({ courseId, skills, title, version }: AuthoredMap): Learner
   )
 })
 
-const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1()
-
 /** What is wrong with a change on its own: an id the map doesn't take, a name too long. */
 const asChange = (edit: SkillMapEdit): Result.Result<MapChange, ReadonlyArray<string>> =>
-  Result.mapError(Schema.decodeResult(SkillMapChange)(edit), ({ issue }) =>
-    issuesOf(issue).issues.map(({ message, path = [] }) => {
-      const field = path.map((step) => String(typeof step === "object" ? step.key : step)).join(".")
-      return field === "" ? message : `${field}: ${message}`
-    })
-  )
+  Result.mapError(Schema.decodeResult(SkillMapChange)(edit), issuesIn)
 
 const problemsOf = (error: EditSkillMapError): ReadonlyArray<string> =>
   error._tag === "InvalidSkillMap" ? error.problems : [error.message]

@@ -13,6 +13,8 @@ type Owns = ReadonlyArray<Own>
 
 /** Where an app keeps its screens. */
 export interface CourseLinks {
+  /** The courses there are to start, and the way to start one of one's own. */
+  readonly courses: string
   readonly course: (courseId: CourseId) => string
   /** A session of the course, on one skill's review when it's given. */
   readonly session: (courseId: CourseId, review?: SkillId) => string
@@ -21,11 +23,8 @@ export interface CourseLinks {
   readonly start: (courseId: CourseId) => string
 }
 
-/** What's due in a course, or what's next, in words. */
-const progressOf = ({ due, nextSkill }: Own) => {
-  if (due > 0) return due === 1 ? "1 review due" : `${due} reviews due`
-  return nextSkill === null ? undefined : `Next: ${nextSkill.name}`
-}
+/** What's due in a course, in words. What's next is in the card's description. */
+const progressOf = ({ due }: Own) => (due === 0 ? undefined : due === 1 ? "1 review due" : `${due} reviews due`)
 
 /** The learner's own courses whose title has every word of the query, as the catalogue's search takes one. */
 export const ownMatching = (courses: Owns, query: string): Owns => {

@@ -15,8 +15,8 @@ export interface MastheadOptions {
 /** The page's sections, by their ids. */
 const SECTIONS: ReadonlyArray<{ readonly href: string; readonly label: string }> = [
   { href: "#try", label: "Try it" },
-  { href: "#connect", label: "Surfaces" },
-  { href: "#trust", label: "How it works" },
+  { href: "#connect", label: "Ways to learn" },
+  { href: "#trust", label: "Your data" },
   { href: "#pricing", label: "Pricing" }
 ]
 
@@ -46,10 +46,10 @@ export const Masthead = <M>(h: Html.H<M>, o: MastheadOptions) =>
 
 /** What the tutor does that a chat box doesn't, each in a slot of its own. */
 const CAPABILITIES: ReadonlyArray<{ readonly glyph: GlyphName; readonly name: string; readonly detail: string }> = [
-  { glyph: "stage", name: "Interactive stage", detail: "Answer on the picture" },
-  { glyph: "diagram", name: "Effect diagrams", detail: "Words tied to shapes" },
-  { glyph: "morph", name: "Code morph", detail: "A step at a time" },
-  { glyph: "recall", name: "FSRS-6 recall", detail: "Reviews when you'd forget" }
+  { glyph: "stage", name: "Pictures to answer on", detail: "Not a wall of text" },
+  { glyph: "diagram", name: "Diagrams that explain", detail: "Words tied to shapes" },
+  { glyph: "morph", name: "Code, a step at a time", detail: "See what each line changes" },
+  { glyph: "recall", name: "Reviews that stick", detail: "Just before you'd forget" }
 ]
 
 export interface HeroOptions<M> {
@@ -65,19 +65,19 @@ export const Hero = <M>(h: Html.H<M>, o: HeroOptions<M>) =>
       .class("l-hero-words")
       .children(
         Heading(h, 1).class("l-hero-title").children("Teaches by ", h.em.class("l-hero-em").children("asking.")),
-        Text(h, { role: "reading" })
+        Text(h)
           .class("l-lede")
           .children(
-            "Interactive diagrams, code that morphs step by step, and spaced recall that actually sticks. ",
-            "Run it in the browser, or connect Claude Code and learn where you work."
+            "It draws the idea, asks you a question, and waits for your answer. Then it brings each idea back just before ",
+            "you'd forget it. Learn here in the browser, or with the Claude you already use."
           ),
         Row(h, { gap: 3, wrap: true, align: "center" })
           .class("l-ctas")
           .children(
-            Pressable(h, { label: "Try the Meno puzzle", emphasis: "primary", onPress: o.onTry }),
-            Pressable(h, { label: "Connect Claude Code", onPress: o.onConnect }),
+            Pressable(h, { label: "Try a lesson here", emphasis: "primary", onPress: o.onTry }),
             !o.signedIn &&
-              NavLink(h, { label: "Sign in", href: o.signInHref, emphasis: "bare" }).attr("rel", "external")
+              NavLink(h, { label: "Start free", href: o.signInHref, emphasis: "plain" }).attr("rel", "external"),
+            Pressable(h, { label: "Connect Claude Code", emphasis: "bare", onPress: o.onConnect })
           ),
         h.ul
           .class("l-capabilities")

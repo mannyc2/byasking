@@ -56,9 +56,19 @@ export const WebAppLive = Layer.effect(
 const setting = (name: string) =>
   Config.option(Config.String(name)).pipe(Config.map(Option.filter((value) => value.trim() !== "")))
 
+/** An optional amount of money, by its name. Anything but a whole number of cents stops the deploy. */
+const cents = Effect.fnUntraced(function* (name: string) {
+  const value = yield* setting(name)
+  if (Option.isSome(value) && !/^\d+$/.test(value.value)) {
+    return yield* Effect.die(new Error(`${name} is "${value.value}", and must be a whole number of cents.`))
+  }
+  return Option.match(value, { onNone: () => ({}), onSome: (amount) => ({ [name]: amount }) })
+})
+
 /**
- * What billing runs on: Stripe's two secrets and the paid plan's price, all three or none, and the plan's monthly budget
- * in cents if it isn't the default. Half of Stripe would sell a plan that never starts, so a deploy with it stops.
+ * What billing runs on: Stripe's two secrets and the paid plan's price, all three or none, and what our model may cost
+ * where that isn't the default: a paid plan's month, one account's free lesson, and everyone's free use in a month. Half
+ * of Stripe would sell a plan that never starts, so a deploy with it stops.
  */
 const billingSettings = Effect.gen(function* () {
   const stripe = {
@@ -70,10 +80,6 @@ const billingSettings = Effect.gen(function* () {
   if (missing.length === 1 || missing.length === 2) {
     return yield* Effect.die(new Error(`Stripe needs ${missing.join(" and ")} as well. Set all three, or none.`))
   }
-  const cap = yield* setting("BILLING_PRO_CAP_CENTS")
-  if (Option.isSome(cap) && !/^\d+$/.test(cap.value)) {
-    return yield* Effect.die(new Error(`BILLING_PRO_CAP_CENTS is "${cap.value}", and must be a whole number of cents.`))
-  }
   return {
     ...Option.match(Option.all(stripe), {
       onNone: () => ({}),
@@ -83,7 +89,9 @@ const billingSettings = Effect.gen(function* () {
         STRIPE_PRO_PRICE_ID
       })
     }),
-    ...Option.match(cap, { onNone: () => ({}), onSome: (cents) => ({ BILLING_PRO_CAP_CENTS: cents }) })
+    ...(yield* cents("BILLING_PRO_CAP_CENTS")),
+    ...(yield* cents("BILLING_FREE_CENTS")),
+    ...(yield* cents("BILLING_FREE_MONTH_CENTS"))
   }
 })
 

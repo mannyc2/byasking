@@ -100,7 +100,11 @@ const everyTenSeconds = Stream.fromEffect(Effect.sleep("10 seconds")).pipe(
 export const TodayLogic = Component.define({
   name: "TodayScreen",
   /** The learner's time, in their zone. `null` while the app is still opening. */
-  props: Schema.Struct({ now: Schema.NullOr(Schema.DateTimeZoned) }),
+  props: Schema.Struct({
+    now: Schema.NullOr(Schema.DateTimeZoned),
+    /** A link here for connecting an agent opens the dialog with the page. */
+    connect: Schema.optional(Schema.Literal("agent"))
+  }),
   model: TodayModel,
   message: TodayMessage,
   queries: {
@@ -109,7 +113,12 @@ export const TodayLogic = Component.define({
     agents: { query: GetAgents, args: () => ({}) }
   }
 }).logic({
-  init: () => ({ all: false, connecting: false, way: "claude_code", copied: false }),
+  init: ({ props: { connect } }) => ({
+    all: false,
+    connecting: connect !== undefined,
+    way: "claude_code",
+    copied: false
+  }),
   onPropsChange: ({ now }) => (now === null ? undefined : TodayMessage.Ticked({ now })),
   update: {
     // The next review has come due, so the screen that said nothing was is out of date.
@@ -193,9 +202,10 @@ export const todayShows = (
       agent: agents && (agents.agents[0] ?? null),
       all: model.all,
       onShowAll: TodayMessage.ShowedAll(),
-      onConnect: TodayMessage.PressedConnect()
+      onConnect: TodayMessage.PressedConnect(),
+      coursesHref: to.courses
     },
-    // How the first agent gets in, and what to do once it has: go back to it and make a course.
+    // How the first agent gets in, and what to do once it has: go back to it, for a course or for a lesson in one.
     connect: agents && {
       key: "connect",
       open: model.connecting,
@@ -203,7 +213,11 @@ export const todayShows = (
       address: agents.address,
       copied: model.copied,
       agent: agents.agents[0],
-      next: { words: "Tell it what you want to learn. The course shows here once it's made." },
+      next: {
+        words: hasCourse
+          ? "Ask it to teach you one of your courses. The lesson shows on the course's session page."
+          : "Tell it what you want to learn. The course shows here once it's made."
+      },
       onPick: (way) => TodayMessage.PickedWay({ way }),
       onCopy: TodayMessage.PressedCopy(),
       onClose: TodayMessage.ClosedConnect()

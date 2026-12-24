@@ -238,8 +238,11 @@ export type Space = keyof typeof space
 export const radius = { 0: 0, 1: 6, 2: 12, 3: 20 } as const
 export type Radius = keyof typeof radius
 
-/** How far a part steps back: one the tutor isn't pointing at, or a control that can't be used. */
-export const opacity = { dimmed: 0.35, disabled: 0.45 } as const
+/**
+ * How far a part steps back: one the tutor isn't pointing at, or a control that can't be used. A dimmed part is still
+ * there to read, so its words keep 4.5:1 on every ground.
+ */
+export const opacity = { dimmed: 0.62, disabled: 0.45 } as const
 
 /**
  * Ink at less than full strength, for shapes and hairlines that belong to

@@ -21,6 +21,7 @@ export {
   MicroCents,
   MonthKey,
   MonthlyUsage,
+  Payer,
   PlanId,
   PlanSummary,
   SourceUsage,
@@ -31,6 +32,8 @@ export {
 
 export const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const MICRO_CENTS_PER_CENT = 1_000_000
+/** How many times our model drafts a course for an account that pays nothing. Each is a tenth of a cent or so. */
+export const FREE_DRAFTS = 10
 /** The budget month `now` falls in. */
 export const periodAt = (now: DateTime.Utc): BillingPeriod => {
   const startsAt = DateTime.startOf(now, "month")

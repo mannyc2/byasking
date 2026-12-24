@@ -9,7 +9,7 @@ import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import { SubscriptionStatus } from "../capabilities/billing.ts"
 
 /** What the hosted tutor spends model tokens on. */
-export const AgentUse = Schema.Literals(["turn", "beat", "grade"])
+export const AgentUse = Schema.Literals(["turn", "beat", "grade", "draft"])
 export type AgentUse = typeof AgentUse.Type
 
 /** Why the learner's own key was refused. */
@@ -35,18 +35,28 @@ export class ByoKeyRejected extends Refusal<ByoKeyRejected, { readonly brand: un
     `Your own model key was refused: ${byoWords[problem]}. Nothing was sent with any other key. Fix: replace the key in Settings, or remove it to use your plan.`
 ) {}
 
-/** The learner has no key of their own and no plan that pays for our model now. */
+/** The learner has no key of their own, no plan that pays for our model now, and nothing free left. */
 export class NotEntitled extends Refusal<NotEntitled, { readonly brand: unique symbol }>()(
   "NotEntitled",
   {
     use: AgentUse,
     /** Their subscription, when they have one that isn't paid up. */
-    status: Schema.optionalKey(SubscriptionStatus)
+    status: Schema.optionalKey(SubscriptionStatus),
+    /** They had it free, and have used it. */
+    freeUsed: Schema.optionalKey(Schema.Boolean)
   },
-  ({ status, use }) =>
-    status === "past_due"
-      ? `Your last payment didn't go through. Our model's ${use}s are paused until it does. Fix: update your card in Settings, or add your own model key.`
-      : `The hosted tutor isn't part of this plan. Our model's ${use}s come with the paid plan or your own key. Fix: add your own model key in Settings, or connect your own agent, which is free.`
+  ({ freeUsed, status, use }) => {
+    if (status === "past_due") {
+      return `Your last payment didn't go through. Our model's ${use}s are paused until it does. Fix: update your card in Settings, or add your own model key.`
+    }
+    const what =
+      freeUsed !== true
+        ? "The hosted tutor isn't part of this plan"
+        : use === "draft"
+          ? "Your free course drafts are used up"
+          : "Your free lesson is used up"
+    return `${what}. Our model's ${use}s come with the paid plan or your own key. Fix: add your own model key in Settings, or connect your own agent, which is free.`
+  }
 ) {}
 
 /** The month's budget for our model is spent. */

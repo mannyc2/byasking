@@ -163,6 +163,42 @@ describe("CourseAuthor.propose", () => {
   })
 })
 
+describe("CourseAuthor.draft", () => {
+  const course = (over: object = {}) => ({
+    title: "Clear thinking",
+    skills: [
+      { id: "claims", name: "Tell a claim from its reasons", prerequisites: [] },
+      { id: "fallacies", name: "Spot a bad reason", prerequisites: ["claims"] }
+    ],
+    ...over
+  })
+  const draft = CourseAuthor.use((author) => author.draft({ learnerId: caller.learnerId, goal: "Think clearly" }))
+
+  test("plans a course from the goal alone, paid for and counted as a draft", function* () {
+    const charged = yield* Ref.make<ReadonlyArray<string>>([])
+    const { layer, sent, spent } = yield* world(
+      { generate: [json({ title: "Clear thinking", skills: [] }), json(course())] },
+      { charge: (use) => Ref.update(charged, (all) => [...all, use]) }
+    )
+    expect(yield* draft.pipe(Effect.provide(layer))).toEqual(course())
+    expect(wordsOf((yield* Ref.get(sent))[0]?.prompt)).toContain("Think clearly")
+    expect(yield* Ref.get(charged)).toEqual(["draft"])
+    expect(yield* Ref.get(spent)).toBe(30)
+  })
+
+  test("gives no course when two tries can't be used, and tells the model why the first couldn't", function* () {
+    const loop = course({
+      skills: [
+        { id: "a", name: "One", prerequisites: ["b"] },
+        { id: "b", name: "Two", prerequisites: ["a"] }
+      ]
+    })
+    const { layer, sent } = yield* world({ generate: [json(loop), json(course({ title: "" }))] })
+    expect(yield* draft.pipe(Effect.provide(layer), Effect.flip)).toMatchObject({ _tag: "ModelUnavailable" })
+    expect(wordsOf((yield* Ref.get(sent))[1]?.prompt)).toContain("the prerequisites form a cycle")
+  })
+})
+
 describe("CourseAuthor.describe", () => {
   const said = (over: Partial<TextDescription> = {}): TextDescription => ({
     title: "Meno",

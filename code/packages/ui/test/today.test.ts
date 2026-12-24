@@ -60,6 +60,7 @@ const today = (o: Partial<TodayScreenOptions<Sent>>): TodayScreenOptions<Sent> =
   agent: "claude_code",
   onShowAll: send("showed all"),
   onConnect: send("connect"),
+  coursesHref: "/courses",
   ...o
 })
 
@@ -114,21 +115,22 @@ describe("what Today says first", () => {
 })
 
 describe("the first course", () => {
-  it("offers to connect an agent only once it's known there is none", () => {
-    expect(firstCourse(today({ agent: null }))).toMatchObject({
-      level: 2,
-      action: { label: "Connect an agent", emphasis: "primary", onPress: send("connect") }
-    })
-    expect(firstCourse(today({ agent: "claude_code" })).body).toBe(
-      "Tell Claude Code what you want to learn. The course shows here once it's made."
-    )
-    expect(firstCourse(today({ agent: "hosted" })).body).toContain("Tell the hosted tutor")
+  it("starts with nothing set up, and offers to connect an agent only once it's known there is none", () => {
+    for (const agent of [null, undefined, "claude_code"] as const) {
+      expect(firstCourse(today({ agent }))).toMatchObject({
+        level: 2,
+        link: { label: "Choose a course", href: "/courses" }
+      })
+    }
+    expect(firstCourse(today({ agent: null })).action).toEqual({ label: "Connect an agent", onPress: send("connect") })
+    expect(firstCourse(today({ agent: "claude_code" })).body).toContain("You can also tell Claude Code")
+    expect(firstCourse(today({ agent: "hosted" })).body).toContain("tell the hosted tutor")
   })
 
   it("claims no agent while nobody knows yet", () => {
     const unknown = firstCourse(today({ agent: undefined }))
     expect(unknown.action).toBeUndefined()
-    expect(unknown.body).not.toMatch(/Tell|Connect/)
+    expect(unknown.body).not.toMatch(/tell|connect/)
   })
 })
 

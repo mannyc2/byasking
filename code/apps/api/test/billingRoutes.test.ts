@@ -126,7 +126,8 @@ describe("GET /api/billing/usage", () => {
       { source: "chat", calls: 1, inputTokens: 3000, outputTokens: 0, microCents: 30_000 },
       { source: "grader", calls: 1, inputTokens: 2000, outputTokens: 0, microCents: 20_000 },
       { source: "beat_writer", calls: 1, inputTokens: 1000, outputTokens: 0, microCents: 10_000 },
-      { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
+      { source: "narration", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 },
+      { source: "course_draft", calls: 0, inputTokens: 0, outputTokens: 0, microCents: 0 }
     ])
     expect(json.spend.usedMicroCents).toBe(60_000)
   })

@@ -106,6 +106,10 @@ describe("Courses", () => {
   it.effect("starts the learner's own from their goal while a shared link is open", () => {
     const { layer, tutor } = on("/courses?start=logic", {
       "GET /api/catalogue/logic": () => ({ course: wire.sharedCourse, sources: [], versions: [] }),
+      "POST /api/courses/draft": () => ({
+        title: "Greek",
+        skills: [{ id: "alphabet", name: "Read the letters", prerequisites: [] }]
+      }),
       "POST /api/courses": () => refused(500)
     })
     return Effect.gen(function* () {

@@ -5,15 +5,15 @@ import { CourseView } from "@tutor/core/views"
 import { CourseId, SkillId } from "@tutor/domain"
 import { DateTime, Effect, Schema } from "effect"
 import { Router } from "effect/ui"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { SessionPageNoDeps } from "../src/pages/Session.ts"
 import { TurnLost } from "@tutor/client/hostedTurn"
 import { RunTurn } from "../src/session/agentStream.ts"
 import { SessionMessage } from "../src/session/definition.ts"
 import { emptyStage } from "./support/stage.ts"
 import { logic } from "./support/api.ts"
 import { heading } from "./support/app.ts"
+import { sessionScene } from "./support/standing.ts"
 import { type LiveCourse } from "@tutor/client/stage"
 
 const courseId = CourseId.make("logic")
@@ -34,7 +34,7 @@ const live = (dueAt: string | null): LiveCourse => ({
 })
 /** The page once it knows the course and the time. It has dropped the review from its address by then. */
 const opened = (dueAt: string | null) =>
-  Effect.map(HtmlScene.make(SessionPageNoDeps, { courseId, review }), (s) => {
+  Effect.map(sessionScene({ courseId, review }), (s) => {
     s.loaded("live", live(dueAt)).expect(Locator.text("Starting your review.")).toExist()
     return s.subscription("now", SessionMessage.Ticked({ now })).resolve(Router.Replace, "navigated")
   })

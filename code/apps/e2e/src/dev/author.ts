@@ -1,6 +1,7 @@
 /**
- * The dev server's stand-in for what the studio asks the model, so its pages can be clicked through: it adds the skill a
- * message asks for, and reads a text's own "Title:" and "Translated by" lines. It understands nothing else.
+ * The dev server's stand-in for what pages ask the model, so they can be clicked through: it plans every course the same
+ * way, adds the skill a message asks for, and reads a text's own "Title:" and "Translated by" lines. It understands
+ * nothing else.
  */
 import { Option, Schema } from "effect"
 
@@ -24,6 +25,22 @@ const MapBrief = Schema.fromJsonString(
   })
 )
 const TextBrief = Schema.fromJsonString(Schema.Struct({ fileName: Schema.String, opening: Schema.String }))
+
+const GoalBrief = Schema.fromJsonString(Schema.Struct({ goal: Schema.String }))
+
+/** A plan that fits any goal: the same seven steps, two of which can be learnt in either order. */
+const plan = ({ goal }: typeof GoalBrief.Type) => ({
+  title: goal.replace(/[\s.!?]+$/u, "").slice(0, 60),
+  skills: [
+    { id: "goal", name: "Say what you want to be able to do, and why", prerequisites: [] },
+    { id: "words", name: "Explain the main words in your own words", prerequisites: ["goal"] },
+    { id: "example", name: "Follow a worked example step by step", prerequisites: ["words"] },
+    { id: "simple", name: "Solve a simple case without help", prerequisites: ["example"] },
+    { id: "mistakes", name: "Spot the usual mistakes in someone else's work", prerequisites: ["example"] },
+    { id: "harder", name: "Solve a harder case and explain each step", prerequisites: ["simple", "mistakes"] },
+    { id: "own", name: "Use it on something of your own", prerequisites: ["harder"] }
+  ]
+})
 
 /** What a message asks to add: the words after "add a skill about". None when it asks for nothing new. */
 const wanted = (message: string): string | undefined => {
@@ -84,8 +101,13 @@ const description = ({ opening }: typeof TextBrief.Type) => ({
   licence: lineOf(opening, "licen[cs]e") || (/\bpublic domain\b/iu.exec(opening)?.[0] ?? "")
 })
 
-/** The model's answer to a question from the studio, as JSON text. None for any other call. */
+/** The model's answer to a question from a page, as JSON text. None for any other call. */
 export const authorReply = (body: string): Option.Option<string> => {
+  if (body.includes("You plan a course for one learner")) {
+    return Option.map(Option.flatMap(briefOf(body), Schema.decodeUnknownOption(GoalBrief)), (brief) =>
+      JSON.stringify(plan(brief))
+    )
+  }
   if (body.includes("You help an author shape the skill map")) {
     return Option.map(Option.flatMap(briefOf(body), Schema.decodeUnknownOption(MapBrief)), (brief) =>
       JSON.stringify(proposal(brief))

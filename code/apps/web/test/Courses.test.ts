@@ -111,10 +111,33 @@ describe("Courses", () => {
     }).pipe(Effect.provide(layer))
   })
 
-  it.effect("starts a course of the learner's own on a page that asks only what they want to learn", () => {
+  const planned = {
+    title: "Plato on virtue",
+    skills: [
+      { id: "question", name: "Say what Meno asks", prerequisites: [] },
+      { id: "answer", name: "Follow Socrates' answer", prerequisites: ["question"] }
+    ]
+  }
+  it.effect.each([
+    {
+      title: "plans it first",
+      draft: Response.json(planned),
+      id: /^plato-on-virtue-[0-9a-f]{4}$/,
+      skills: planned.skills
+    },
+    {
+      title: "starts it from the goal when nobody pays for a plan",
+      draft: Response.json({ _tag: "NotEntitled", use: "draft" }, { status: 402 }),
+      id: /^platos-meno-[0-9a-f]{4}$/,
+      skills: [{ id: "start", name: "Plato's Meno", prerequisites: [] }]
+    }
+  ])("starts a course of the learner's own on a page that asks only what they want to learn, and $title", (row) => {
     const created = { courseId: "platos-meno-0000", version: 1, nextSkill: null }
     const { api, layer } = open("/courses", {
-      answers: { "/api/courses": (method) => (method === "POST" ? Response.json(created) : Response.json(courses)) }
+      answers: {
+        "/api/courses/draft": () => row.draft.clone(),
+        "/api/courses": (method) => (method === "POST" ? Response.json(created) : Response.json(courses))
+      }
     })
     return Effect.gen(function* () {
       yield* TestClock.setTime(morning)
@@ -124,10 +147,13 @@ describe("Courses", () => {
       yield* play.expect(heading("What do you want to learn?")).toExist()
       yield* play.type(HtmlLocator.label("What do you want to learn?"), "Plato's Meno")
       yield* play.click(button("Start course"))
-      // Its page opens next, under an id made from the goal.
+      // Its page opens next, under an id made from the title.
       yield* play.expect(heading("Couldn't find this course")).toExist()
-      expect(api.requests.filter(({ method, path }) => method === "POST" && path === "/api/courses")).toHaveLength(1)
-      expect(api.requests.some(({ path }) => /^\/api\/courses\/platos-meno-[0-9a-f]{4}$/.test(path))).toBe(true)
+      const made = api.requests.filter(({ method, path }) => method === "POST" && path === "/api/courses")
+      expect(made.map(({ body }) => body)).toMatchObject([
+        { courseId: expect.stringMatching(row.id), skills: row.skills }
+      ])
+      expect(api.requests.some(({ path }) => row.id.test(path.slice("/api/courses/".length)))).toBe(true)
     }).pipe(Effect.provide(layer))
   })
 })

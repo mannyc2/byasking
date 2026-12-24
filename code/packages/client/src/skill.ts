@@ -24,7 +24,7 @@ import { GetCourse, GetSkillHistory } from "./reads.ts"
 export const inWords = (code: string) => asLabel(code.replaceAll("_", " "))
 
 const TOP = levelMeanings.length - 1
-/** A prerequisite counts as learned from the level where it's used unaided. */
+/** A skill counts as learned from the level where it's used unaided. */
 const LEARNED = 3
 const DAY = 24 * 60 * 60 * 1000
 
@@ -32,6 +32,7 @@ const DAY = 24 * 60 * 60 * 1000
 const skillState = (skill: SkillView, skills: ReadonlyArray<SkillView>, now: DateTime.DateTime): SkillState => {
   if (skill.level >= TOP) return "mastered"
   if (skill.dueAt !== null && DateTime.isLessThanOrEqualTo(skill.dueAt, now)) return "due"
+  if (skill.level >= LEARNED) return "at_target"
   const needs = skills.filter(({ skillId }) => skill.prerequisites.includes(skillId))
   return skill.level === 0 && needs.some(({ level }) => level < LEARNED) ? "locked" : "in_progress"
 }

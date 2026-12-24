@@ -44,7 +44,7 @@ export const getCourse = defineContract("get_course", {
   mcp: { exposed: true }
 })
 
-const NewSkill = Schema.Struct({
+export const NewSkill = Schema.Struct({
   id: SkillId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/u)),
   name: Name,
   prerequisites: Schema.Array(SkillId).check(Schema.isMaxLength(50)),
