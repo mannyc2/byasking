@@ -6,9 +6,9 @@ Last updated Dec 24, 2026
 
 The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty-one workspaces, fourteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
 
-Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is on `wave8/effect-refactor` and listed under [Wave 8](#wave-8), and so is [a new learner's first lesson](#a-new-learners-first-lesson). `main` still holds v2.
+Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, was on `wave8/effect-refactor` and is listed under [Wave 8](#wave-8), and so is [a new learner's first lesson](#a-new-learners-first-lesson). All of it has been on `main` since 2026-12-24.
 
-The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never been deployed, so nothing below has been seen on Cloudflare. It is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
+The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has not been deployed. Its first tries on 2026-12-24 found two mistakes in how the stack was built, both fixed, and now stop because the repo has no deploy settings ([the README](../../code/README.md#deploy) lists them). So nothing below has been seen on Cloudflare. It is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
 
 ## What is built
 
@@ -35,7 +35,7 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never
 | End-to-end tests | `apps/e2e` | The Worker's own code over in-memory databases, M0 to M5, and the dev server the web app runs against |
 | Infrastructure | `apps/infra` | One Alchemy stack: one hostname per stage, email sending, queues, alerts |
 
-Written and tested in `packages/domain`, but not connected: lowering a level by itself after two wrong unprompted checks on different days (`shouldDemote`), and BKT for the history view. Until the first is connected, a level goes down only when an agent or the learner asks. The final a week after a course is finished is offered by the terminal app only; no server rule asks for it.
+Written and tested in `packages/domain`, but not connected: BKT for the history view. The final a week after a course is finished is offered by the terminal app only; no server rule asks for it.
 
 ## Waves 3 to 6
 
@@ -67,7 +67,7 @@ A refactor that adds no features. Production code went from 90,797 lines to 82,3
 - **One of each:** one diagram engine, one vector search, one structured model call, one deletion path, one in-memory D1 for tests, and one set of skill map rules, which the studio now shares with the server. Today, the start form, the session run and D1's bookmark are shared by the apps in `packages/client`.
 - **Fixed on the way:** simple diagrams keep who made each part and what it signals, the unsubscribe link in a reminder works, a session idle for over two hours stays closed, the landing page's link starts the Meno course, and a skill placed at level 3 or above gets a first review (it had no review date, so it never came back).
 - **The hosted tutor's prompt is cached.** Every model call sent about 60,000 characters of instructions and tools at full price. The shared part and the talk are now read from Anthropic's cache, which our estimate puts at 60 to 75% off a session on Haiku 5.5.
-- **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 4. A local object made by an earlier build has to be deleted first.
+- **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 5. A local object made by an earlier build has to be deleted first.
 
 ## A new learner's first lesson
 
@@ -79,16 +79,16 @@ The review of decisions 35 and 36 kept the look and found that someone new, with
 - **Today and the landing page speak to someone new.** Today offers a course first and an agent second. The landing page has no protocol names, and its body text is out of the serif that is kept for the tutor's words.
 - **Signing in and approving an app** look like the rest of the app. The API writes those pages itself from the design system's tokens.
 - **Smaller fixes:** dimmed parts of a picture are readable (at least 4.7:1), each course in the library has a cover of its own, a skill map leaves out the lines that others already imply, and a skill at level 3 counts as learned.
+- **A level comes down by itself** after two wrong unprompted answers on different days with no unprompted right one between them. Removing one of those answers puts the level back. The tutor is told, the lesson page says so, and the skill's history gives the reason.
+- **The first load is less than half the size.** Only pages that draw load the drawing library. Compressed, Today went from 829 kB to 356 kB, a course from 839 to 510, a lesson from 852 to 604 and the landing page from 844 to 590.
 
 ## Next
 
-1. Merge the waves to `main`, which makes the first deploy of v3, to the `dev` stage.
+1. Make the first deploy of v3, to the `dev` stage: add the repo's deploy settings ([the README](../../code/README.md#deploy) lists them) and run the Deploy workflow again. The stage still holds v2, so read what the plan would replace.
 2. Check on that stage what a stand-in can't show: what a hosted lesson costs, and whether the drafted skill maps are any good. Then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
 3. Run the iOS app in a simulator and on a phone. Its date, time and slider fields need Swift modules, which take a Mac to build.
-4. Decide when a stage moves to FSRS-6 (`SCHEDULER=fsrs6`); the ladder is what it gets by default.
-5. Connect the rule that lowers a level by itself, or decide to leave lowering to the agent and the learner.
-6. Set the Hosted plan's price and open it: a price in Stripe, then its id and Stripe's two secrets in the repo's settings.
-7. Make the web app's first load lighter. Every page loads the drawing library (1.1 MB, 430 kB compressed), because the API's diagram contracts import its schemas.
+4. Move a stage to FSRS-6 (`SCHEDULER=fsrs6`) once it has a few months of real reviews to compare the two on. Until then it stays on the ladder.
+5. Set the Hosted plan's price and open it: a price in Stripe, then its id and Stripe's two secrets in the repo's settings.
 
 [The milestones](system-design.md#milestones) have the detail.
 

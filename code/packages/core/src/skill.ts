@@ -70,7 +70,8 @@ missing: gather it, don't argue.
 ## Levels
 
 ${levelMeanings.map((meaning, level) => `${level} ${meaning}`).join(", ")}.
-Move up one level at a time; move down whenever answers show a gap.
+Move up one level at a time; move down whenever answers show a gap. Two unprompted misses on different days, with no
+unprompted correct answer between them, lower a level by themselves; \`record_check\` says when.
 
 ## The stage
 

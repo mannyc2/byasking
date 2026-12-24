@@ -7,7 +7,7 @@ import {
   EventId,
   HintCount,
   Level,
-  LevelChangeReason,
+  LevelMoveReason,
   MisconceptionCode,
   Outcome,
   SkillId
@@ -92,7 +92,7 @@ export const CheckView = Schema.Struct({
 
 export const SkillHistory = Schema.Struct({
   checks: Schema.Array(CheckView),
-  levelChanges: Schema.Array(Schema.Struct({ at: Instant, from: Level, to: Level, reason: LevelChangeReason })),
+  levelChanges: Schema.Array(Schema.Struct({ at: Instant, from: Level, to: Level, reason: LevelMoveReason })),
   /** Send it as `before` for the next page; null on the last one. */
   nextBefore: Schema.NullOr(Schema.Int)
 })

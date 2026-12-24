@@ -126,6 +126,7 @@ describe("a tutoring session", () => {
       level: 0,
       dueAt: "1970-01-02T00:00:00.000Z",
       misconceptions: ["mixes_up_or"],
+      loweredFrom: null,
       raiseEligible: false,
       missing: ["1 more correct check"]
     })

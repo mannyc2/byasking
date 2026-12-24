@@ -1,6 +1,7 @@
 import { Array as Arr, DateTime, HashMap, Match, Option, Order } from "effect"
 import { type Card, newCard, type ScheduleNext } from "./card.ts"
 import { Level } from "./check.ts"
+import { shouldDemote } from "./deciders/demotion.ts"
 import type { CheckRecorded, Enrolled, EventRecord, SkillSeed, TutorEvent } from "./events.ts"
 import { type Actor, type CourseId, type CourseVersion, type SessionHandle, type SkillId, SkillKey } from "./ids.ts"
 import { defaultMasteryRules, type Evidence, localDay, type MasteryRules, rating } from "./policy.ts"
@@ -63,9 +64,10 @@ export const emptyProjection: LearnerProjection = {
 }
 
 /** Raised when the fold changes, so stored projections are rebuilt from the events. */
-export const PROJECTION_VERSION = 4
+export const PROJECTION_VERSION = 5
 
-const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
+/** A skill nobody has worked on yet. */
+export const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
   courseId,
   skillId: seed.id,
   name: seed.name,
@@ -86,13 +88,14 @@ const updateMisconceptions = (open: ReadonlyArray<MisconceptionCode>, check: Che
 /** A skill's version only goes up: a late check folded in its place, before later ones, still counts as the latest. */
 const touched = (skill: SkillState, record: EventRecord) => Math.max(skill.version, record.seq)
 
+/** Records the check, then lowers the level if that makes one miss too many. Voiding the check puts the level back. */
 const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord, rules: RuleSet): SkillState => {
   const day = localDay(record.occurredAt, check.timeZone ?? rules.defaultTimeZone)
   const rate = rating(check, skill.level)
   // One rating per local day moves the card, so cramming can't push intervals out.
   // A lapse still counts, so a wrong answer is never hidden by an earlier right one.
   const moves = skill.lastRatedDay !== day || rate === "again"
-  return {
+  const checked: SkillState = {
     ...skill,
     card: moves ? rules.schedule(skill.card, rate, record.occurredAt) : skill.card,
     lastRatedDay: moves ? day : skill.lastRatedDay,
@@ -104,6 +107,10 @@ const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord
     misconceptions: updateMisconceptions(skill.misconceptions, check),
     version: touched(skill, record)
   }
+  return Option.match(shouldDemote(checked, checked.evidence), {
+    onNone: () => checked,
+    onSome: ({ to }) => applyLevel(checked, to, record, rules)
+  })
 }
 
 /**
@@ -239,9 +246,16 @@ const foldOrder = Order.combineAll([
  * holds for a check imported from before the learner enrolled, too: the enrolment is folded first.
  */
 export const project = (records: ReadonlyArray<EventRecord>, rules: RuleSet): LearnerProjection => {
+  const { ordered, step } = foldOf(records, rules)
+  return ordered.reduce(step, emptyProjection)
+}
+
+/** The events in fold order, and the step that takes them one at a time. */
+export const foldOf = (records: ReadonlyArray<EventRecord>, rules: RuleSet) => {
   const voided = new Set(records.flatMap((r) => (r.event._tag === "CheckVoided" ? [r.event.checkId] : [])))
-  const step = stepFor(rules, voided)
-  return Arr.sort(records, foldOrder).reduce((state, record) => step(record.event)(state, record), emptyProjection)
+  const stepOf = stepFor(rules, voided)
+  const step: Step = (state, record) => stepOf(record.event)(state, record)
+  return { ordered: Arr.sort(records, foldOrder), step }
 }
 
 export const findSkill = (p: LearnerProjection, courseId: CourseId, skillId: SkillId): Option.Option<SkillState> =>

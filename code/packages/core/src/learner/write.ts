@@ -41,8 +41,9 @@ const append = <A>(events: ReadonlyArray<TutorEvent>, reply: LearnerDecision<A>[
 const otherAgentOn = (snapshot: LearnerSnapshot, courseId: CourseId): Agent | null =>
   activeSessions(snapshot, courseId).find(({ actor }) => actor.tokenId !== snapshot.actor.tokenId)?.actor.agent ?? null
 
-const recorded = (skill: SkillState, rules: MasteryRules): CheckRecordedView => ({
+const recorded = (skill: SkillState, before: SkillState, rules: MasteryRules): CheckRecordedView => ({
   ...standing(skill),
+  loweredFrom: skill.level < before.level ? before.level : null,
   ...(skill.level >= rules.raises.length
     ? { raiseEligible: false, missing: [] }
     : Result.match(canRaise(skill.level, skill.evidence, rules), {
@@ -128,7 +129,7 @@ export const recordCheck = (input: RecordCheck, grade: Grade, rules: MasteryRule
       grader: grade.grader
     })
     const skill = yield* sessionSkill(before.projection, input.sessionId, input.skillId)
-    return append(events, (after) => recorded(latest(after, skill), rules))
+    return append(events, (after) => recorded(latest(after, skill), skill, rules))
   })
 
 export const voidCheck =

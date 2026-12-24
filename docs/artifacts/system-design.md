@@ -412,7 +412,7 @@ Everything that crosses the object's RPC stub is Schema-encoded (settled 2026-12
 Built:
 
 - **Levels 0 to 5**, with one meaning each in `levelMeanings` (decision 30). A raise needs two correct checks since the last change, at least one unprompted. Level 4 and up also needs a correct check on a different day; level 5 needs a correct edge case and a teachback. `record_check` says whether a raise is earned and what's missing.
-- **Lowering** is always allowed, by any amount, through `request_level_change`.
+- **Lowering** is always allowed, by any amount, through `request_level_change`. A level also comes down one by itself after two wrong unprompted checks on different days, at least 12 hours apart, with no unprompted correct one between them (`shouldDemote`). The projection does it, so there is no event for it: voiding one of the checks puts the level back, and `get_skill_history` lists it as `missed_checks`.
 - **The ladder**: 1, 3, 7, 14, 30 and 60 days.
 - **Rating map:** wrong is again; partial or prompted is hard; high confidence asked at or above the current level is easy; otherwise good.
 - **One rating per skill per local day**, using the check's optional time zone, or the learner's own setting when the check has none, so cramming doesn't push intervals out. A wrong answer always counts.
@@ -421,7 +421,6 @@ Built:
 For M4:
 
 - **FSRS-6** through ts-fsrs 5.x, pinned. Retention 0.90, intervals capped at 365 days. Built, and behind the same service as the ladder, which a stage runs unless `SCHEDULER` is `fsrs6`.
-- **Demotion by the server** after two wrong unprompted checks on different days. The rule is written and tested (`shouldDemote` in `packages/domain`), but nothing calls it yet: today the agent is told to lower a level when answers show a gap.
 - **The delayed final**, 7 days after every skill in a course is mastered.
 - **BKT and Elo** for the history view only. They never decide a level.
 

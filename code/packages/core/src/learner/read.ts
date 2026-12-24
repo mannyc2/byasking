@@ -7,6 +7,7 @@ import {
   type EventRecord,
   findSkill,
   isDue,
+  levelMoves,
   localDay,
   type MasteryRules,
   nextSkill,
@@ -200,9 +201,7 @@ export const skillHistory = (
         resolvedMisconceptions: event.resolvedMisconceptions,
         voided: voided.has(event.checkId)
       })),
-      levelChanges: newestFirst.flatMap(({ event, occurredAt: at }) =>
-        event._tag === "LevelChanged" ? [{ at, from: event.from, to: event.to, reason: event.reason }] : []
-      ),
+      levelChanges: levelMoves(newestFirst, { courseId, skillId }, snapshot.settings.timeZone).toReversed(),
       nextBefore: checks.length > limit ? (page.at(-1)?.seq ?? null) : null
     }
   })

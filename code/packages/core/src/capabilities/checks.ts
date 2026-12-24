@@ -36,6 +36,8 @@ export type RecordCheck = typeof RecordCheck.Type
 
 export const CheckRecordedView = Schema.Struct({
   ...SkillStanding.fields,
+  /** The level before, when this check was one unprompted miss too many. */
+  loweredFrom: Schema.NullOr(Level),
   raiseEligible: Schema.Boolean,
   /** What the next level still needs, in words. */
   missing: Schema.Array(Schema.String)
@@ -44,11 +46,13 @@ export type CheckRecordedView = typeof CheckRecordedView.Type
 
 /** A few short lines: the agent wrote the check, so it only needs what changed because of it. */
 export const recordedText = (
-  { dueAt, level, misconceptions, missing, raiseEligible }: CheckRecordedView,
+  { dueAt, level, loweredFrom, misconceptions, missing, raiseEligible }: CheckRecordedView,
   opening = "Recorded."
 ) =>
   [
-    `${opening} Level ${level}.`,
+    loweredFrom === null
+      ? `${opening} Level ${level}.`
+      : `${opening} Level ${level}, down from ${loweredFrom} for unprompted misses on two days.`,
     raiseEligible && `Level ${level + 1} is earned: call request_level_change.`,
     missing.length > 0 && `For level ${level + 1}: ${missing.join("; ")}.`,
     // The whole instant, in UTC: a date alone would be the UTC one, a day off for a learner far from it.

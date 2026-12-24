@@ -2,8 +2,8 @@ import { DateTime, HashMap, Option, Result, Schema } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { DataPage } from "@tutor/core/capabilities/data"
 import { bktMastery } from "@tutor/domain/bkt"
-import { canMarkMastered, delayedFinalDueAt, shouldDemote } from "@tutor/domain/deciders/demotion"
-import { type Evidence, type EventRecord, Level, localDay, project, type SkillState } from "@tutor/domain"
+import { canMarkMastered, delayedFinalDueAt } from "@tutor/domain/deciders/demotion"
+import { type Evidence, type EventRecord, localDay, project, type SkillState } from "@tutor/domain"
 import { fsrs6Schedule } from "@tutor/scheduler"
 import { makeStack, type Stack, START } from "../src/harness.ts"
 import { agentOf, ev } from "./support/agent.ts"
@@ -207,36 +207,36 @@ describe("M4: the rules a level answers to over time", () => {
   })
   afterAll(() => stack.dispose())
 
-  it("lowers a level only for unprompted misses on two days, at least 12 hours apart", async () => {
+  it("lowers a level by itself, for unprompted misses on two days, at least 12 hours apart", async () => {
     await me.study("diagonal", "correct", { kind: "practice" })
     await me.study("diagonal", "correct", { kind: "practice", prompted: true })
     const raised = await me.changeLevel("diagonal", 0, 1)
     expect(raised.structuredContent).toMatchObject({ level: 1 })
-    const demotion = async () => shouldDemote({ level: Level.make(1) }, await me.evidenceOf("diagonal"))
+    const level = async () => (await me.course()).skills.find((s: any) => s.skillId === "diagonal").level
 
     const day0 = START - 9 * HOUR // Midnight UTC on the first day.
     await me.goTo(day0 + 16 * HOUR)
     await me.study("diagonal", "wrong")
     await me.study("diagonal", "wrong", { prompted: true, hintCount: 2 })
-    expect(Option.isNone(await demotion())).toBe(true)
+    expect(await level()).toBe(1)
     await me.goTo(day0 + 23.5 * HOUR)
     await me.study("diagonal", "wrong")
     // Two misses, but on one day.
-    expect(Option.isNone(await demotion())).toBe(true)
+    expect(await level()).toBe(1)
     await me.goTo(day0 + 25 * HOUR)
     await me.study("diagonal", "wrong")
     // Two days now, but the first and last misses are 9 hours apart: a midnight isn't a second day.
-    expect(Option.isNone(await demotion())).toBe(true)
+    expect(await level()).toBe(1)
     await me.goTo(day0 + 34 * HOUR)
-    await me.study("diagonal", "wrong")
-    const due = await demotion()
-    expect(Option.getOrNull(due)).toMatchObject({ from: 1, to: 0 })
+    expect(await me.study("diagonal", "wrong")).toMatchObject({ level: 0, loweredFrom: 1 })
 
-    // The agent acts on it, and the server keeps the change.
-    const lowered = await me.changeLevel("diagonal", 1, 0)
-    expect(lowered.structuredContent).toMatchObject({ level: 0 })
+    // Nobody asked for it, and the skill's history says why.
+    expect(await level()).toBe(0)
     const { levelChanges } = await me.history("diagonal")
-    expect(levelChanges.map((c: any) => `${c.from}->${c.to}`)).toEqual(["0->1", "1->0"])
+    expect(levelChanges.map((c: any) => `${c.from}->${c.to} ${c.reason}`)).toEqual([
+      "0->1 requested",
+      "1->0 missed_checks"
+    ])
     // After the change the slate is clean: nothing more to lower.
     expect(await me.evidenceOf("diagonal")).toEqual([])
   })

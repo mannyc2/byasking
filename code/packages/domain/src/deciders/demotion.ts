@@ -4,7 +4,7 @@ import type { Evidence } from "../policy.ts"
 
 /** What lowers a level by itself. Agents may still lower one any time through `request_level_change`. */
 export interface DemotionRules {
-  /** Wrong unprompted checks needed since the last level change. */
+  /** Wrong unprompted checks needed since the last level change or unprompted correct answer. */
   readonly wrong: number
   /** Distinct local days those checks fall on. */
   readonly days: number
@@ -29,8 +29,9 @@ const HOUR_MS = 3_600_000
 
 /**
  * Whether a skill's level should come down one, from its checks since the last level change (a `SkillState`'s
- * `evidence`). Prompted misses don't count: the learner was being helped. Level 0 has nowhere to go. Pure, so the
- * projection can ask after each check and a replay gives the same answer.
+ * `evidence`, oldest first). Prompted misses don't count: the learner was being helped. An unprompted correct answer
+ * starts the count again: a skill reviewed for a year misses now and then, and each time was got back. Level 0 has
+ * nowhere to go. Pure: the projection asks after each check, and a replay gives the same answer.
  */
 export const shouldDemote = (
   skill: { readonly level: Level },
@@ -38,7 +39,9 @@ export const shouldDemote = (
   rules: DemotionRules = defaultDemotionRules
 ): Option.Option<Demotion> => {
   if (skill.level <= 0) return Option.none()
-  const misses = evidence.filter((e) => e.outcome === "wrong" && !e.prompted)
+  const unprompted = evidence.filter((e) => !e.prompted)
+  const sinceCorrect = unprompted.slice(unprompted.findLastIndex((e) => e.outcome === "correct") + 1)
+  const misses = sinceCorrect.filter((e) => e.outcome === "wrong")
   const days = [...new Set(misses.map((e) => e.day))].sort()
   if (misses.length < rules.wrong || days.length < rules.days) return Option.none()
   const times = misses.map((e) => DateTime.toEpochMillis(e.at))

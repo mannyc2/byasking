@@ -6425,6 +6425,18 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                       "minimum": 0,
                       "type": "integer",
                     },
+                    "loweredFrom": {
+                      "anyOf": [
+                        {
+                          "maximum": 5,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                    },
                     "misconceptions": {
                       "items": {
                         "description": "A short snake_case code, such as confuses_area_with_side",
@@ -6453,6 +6465,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                     "level",
                     "dueAt",
                     "misconceptions",
+                    "loweredFrom",
                     "raiseEligible",
                     "missing",
                   ],
@@ -27886,6 +27899,7 @@ exports[`the wire > is the same OpenAPI as before 1`] = `
                               "placement",
                               "requested",
                               "learner",
+                              "missed_checks",
                             ],
                             "type": "string",
                           },
@@ -32230,6 +32244,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
                     "placement",
                     "requested",
                     "learner",
+                    "missed_checks",
                   ],
                   "type": "string",
                 },
@@ -34030,6 +34045,18 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
             "minimum": 0,
             "type": "integer",
           },
+          "loweredFrom": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
           "misconceptions": {
             "items": {
               "description": "A short snake_case code, such as confuses_area_with_side",
@@ -34058,6 +34085,7 @@ exports[`the wire > is the same tool schemas as before, in JSON Schema draft 7 1
           "level",
           "dueAt",
           "misconceptions",
+          "loweredFrom",
           "raiseEligible",
           "missing",
         ],
