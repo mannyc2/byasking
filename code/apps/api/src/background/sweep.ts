@@ -1,6 +1,6 @@
 import { AccountDirectory, type LearnerAlarm } from "@tutor/auth"
 import { Effect, Option } from "effect"
-import { recordFailure } from "../errorReporter.ts"
+import { orRecord } from "../errorReporter.ts"
 import { Learners } from "../services.ts"
 
 /** How many learners one sweep takes on, and how many of their objects it works on at once. The rest wait. */
@@ -27,22 +27,13 @@ export const wakeDue = Effect.fn("wakeDue")(function* ({ batch, concurrency }: t
   const directory = yield* AccountDirectory
   const alarms = yield* directory
     .listDueAlarms(batch)
-    .pipe(
-      Effect.catchCause((cause) =>
-        Effect.as(recordFailure("sweep_alarms", "The sweep couldn't read the directory")(cause), [])
-      )
-    )
+    .pipe(orRecord([], "sweep_alarms", "The sweep couldn't read the directory"))
   const outcomes = yield* Effect.forEach(
     alarms,
     (alarm) =>
       wake(alarm).pipe(
         Effect.as("woken" as const),
-        Effect.catchCause((cause) =>
-          Effect.as(
-            recordFailure("sweep_wake", "A learner's object didn't wake", { learnerId: alarm.learnerId })(cause),
-            "failed" as const
-          )
-        )
+        orRecord("failed", "sweep_wake", "A learner's object didn't wake", { learnerId: alarm.learnerId })
       ),
     { concurrency }
   )

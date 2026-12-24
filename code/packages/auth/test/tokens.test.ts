@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Exit, Layer, Option, Redacted } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { Digest } from "effect/crypto"
 import { LearnerId } from "@tutor/domain"
 import { hashToken, TokenEdgeVerifier, TokenKeyRing } from "../src/index.ts"
@@ -112,43 +112,10 @@ describe("key rotation", () => {
     })
   )
 
-  it.effect("reads the ring from the environment, with TOKEN_EDGE_KEY standing in for v1", () =>
+  it.effect.each([0, -1, 1.5, 10_000])("refuses version %s, which no token can name", (version) =>
     Effect.gen(function* () {
-      const env = (record: Record<string, string>) =>
-        TokenEdgeVerifier.layerWebCrypto.pipe(
-          Layer.provide(TokenKeyRing.layerConfig),
-          Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(record)))
-        )
-      const old = yield* mint().pipe(Effect.provide(env({ TOKEN_EDGE_KEY: "key-one-0123456789abcdef0123456789" })))
-      const rotated = env({
-        TOKEN_EDGE_KEY_VERSION: "2",
-        TOKEN_EDGE_KEY_V1: "key-one-0123456789abcdef0123456789",
-        TOKEN_EDGE_KEY_V2: "key-two-0123456789abcdef0123456789"
-      })
-      const current = yield* mint().pipe(Effect.provide(rotated))
-      expect(current.token.startsWith("stp_2_")).toBe(true)
-      expect(Option.isSome(yield* verify(old.token).pipe(Effect.provide(rotated)))).toBe(true)
-
-      const missing = yield* Effect.exit(mint().pipe(Effect.provide(env({ TOKEN_EDGE_KEY_VERSION: "3" }))))
-      expect(Exit.isFailure(missing)).toBe(true)
-    })
-  )
-
-  it.effect.each(["0", "-1", "10000", "2147483647"])("refuses version %s before looking any key up", (version) =>
-    Effect.gen(function* () {
-      const looked: Array<string> = []
-      const env = ConfigProvider.fromEnvRecord({ TOKEN_EDGE_KEY_VERSION: version, TOKEN_EDGE_KEY: "key-one" })
-      const watched = ConfigProvider.make((path) => {
-        looked.push(path.join("_"))
-        return env.load(path)
-      })
-      const error = yield* Layer.build(TokenKeyRing.layerConfig).pipe(
-        Effect.provide(ConfigProvider.layer(watched)),
-        Effect.scoped,
-        Effect.flip
-      )
-      expect(error._tag).toBe("TokenKeyRingInvalid")
-      expect(looked.filter((name) => name !== "TOKEN_EDGE_KEY_VERSION")).toEqual([])
+      const error = yield* Effect.flip(TokenKeyRing.make(version, [[version, secret("k")]]))
+      expect(error.reason).toContain("isn't a whole number")
     })
   )
 

@@ -39,7 +39,7 @@ describe("global D1 migrations", () => {
     )
     expect(indexes.map((i) => i.name)).toEqual(["learner_alarms_due", "learners_delete_after"])
     expect(indexes[1]?.sql).toContain("WHERE delete_after IS NOT NULL")
-    const applied = yield* query<{ name: string }>("SELECT name FROM __drizzle_migrations")
+    const applied = yield* query<{ name: string }>("SELECT name FROM __alchemy_migrations")
     expect(applied.map((m) => m.name)).toEqual([expect.stringMatching(/^\d{14}_directory$/)])
   })
 })
@@ -74,7 +74,7 @@ describe("AccountDirectory", () => {
     const undone = Option.getOrThrow(yield* dir.undoDeletion(learnerId))
     expect(undone).toMatchObject({ status: "active", deleteAfter: Option.none() })
     expect(yield* dir.listDueDeletions(10)).toEqual([])
-    expect(yield* dir.scheduleDeletion(LearnerId.make("lrn_unknown"))).toEqual(Option.none())
+    expect(yield* dir.scheduleDeletion(LearnerId.make("lrn_unknown"), Duration.days(7))).toEqual(Option.none())
   })
 
   test("throttles alarm writes within 15 minutes of the stored time", function* () {

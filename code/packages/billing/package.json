@@ -20,7 +20,6 @@
     "effect": "4.2.1"
   },
   "devDependencies": {
-    "@effect/sql-sqlite-node": "4.2.1",
     "drizzle-kit": "1.0.0-rc.5"
   }
 }

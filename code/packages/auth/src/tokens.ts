@@ -1,4 +1,4 @@
-import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { LearnerId } from "@tutor/domain"
@@ -54,7 +54,7 @@ export class TokenKeyRingInvalid extends Schema.TaggedError<TokenKeyRingInvalid,
   }
 ) {
   override get message() {
-    return `The token key ring can't be built. ${this.reason}. Fix: set TOKEN_EDGE_KEY_V<n> for the active version.`
+    return `The token key ring can't be built. ${this.reason}. Fix: set TOKEN_EDGE_KEY to the key of the version TOKEN_EDGE_KEY_VERSION names.`
   }
 }
 
@@ -89,29 +89,6 @@ export class TokenKeyRing extends Context.Service<
 
   static readonly layer = (active: number, secrets: Iterable<readonly [number, Redacted.Redacted<string>]>) =>
     Layer.effect(TokenKeyRing, TokenKeyRing.make(active, secrets))
-
-  /**
-   * From the environment: `TOKEN_EDGE_KEY_VERSION` (default 1) is the active version, and `TOKEN_EDGE_KEY_V<n>` the
-   * key of each version up to it (`TOKEN_EDGE_KEY` stands in for v1). Rotate by adding the next version and raising
-   * the active one; retire a version by removing its key, which stops its tokens at the edge.
-   */
-  static readonly layerConfig = Layer.effect(
-    TokenKeyRing,
-    Effect.gen(function* () {
-      const active = yield* Config.Int("TOKEN_EDGE_KEY_VERSION").pipe(Config.withDefault(1))
-      // Checked before the loop, which would otherwise look up as many keys as a mistyped version says.
-      yield* checkVersion(active)
-      const secrets: Array<readonly [number, Redacted.Redacted<string>]> = []
-      for (let version = 1; version <= active; version++) {
-        const named = Config.Redacted(`TOKEN_EDGE_KEY_V${version}`)
-        const secret = yield* Config.option(
-          version === 1 ? Config.orElse(named, () => Config.Redacted("TOKEN_EDGE_KEY")) : named
-        )
-        if (Option.isSome(secret)) secrets.push([version, secret.value])
-      }
-      return yield* TokenKeyRing.make(active, secrets)
-    })
-  )
 }
 
 /** Mints personal tokens and checks them at the edge: pure CPU, no I/O, no Durable Object. */

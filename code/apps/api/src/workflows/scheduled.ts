@@ -1,9 +1,10 @@
 import { Console, DateTime, Effect } from "effect"
 import { AccountDirectory } from "@tutor/auth"
 import type { LearnerId } from "@tutor/domain"
-import { runAccountDeletion } from "../background/deleteAccount.ts"
 import { countOf, SWEEP, wakeDue } from "../background/sweep.ts"
-import { recordFailure } from "../errorReporter.ts"
+import { orRecord, recordFailure } from "../errorReporter.ts"
+import { deleteAccountWorkflow } from "./deleteAccountWorkflow.ts"
+import { inlineSteps, WorkflowSteps } from "./steps.ts"
 
 /** The sweep's schedule: hourly, on the hour. */
 export const SWEEP_CRON = "0 * * * *"
@@ -27,16 +28,12 @@ export interface ScheduledReport {
   readonly failed: number
 }
 
-/** Deletes the account here, since its workflow couldn't be started. */
+/** Runs the deletion here, since its workflow couldn't be started. Left halfway, it's still due at the next sweep. */
 const deleteHere = (learnerId: LearnerId) =>
-  runAccountDeletion(learnerId).pipe(
-    Effect.map((outcome) => (outcome === "deleted" ? ("inline" as const) : ("skipped" as const))),
-    Effect.catchCause((cause) =>
-      Effect.as(
-        recordFailure("account_deletion", "An account deletion stopped partway", { learnerId })(cause),
-        "failed" as const
-      )
-    )
+  deleteAccountWorkflow({ learnerId }).pipe(
+    Effect.provideService(WorkflowSteps, inlineSteps),
+    Effect.map(({ outcome }) => (outcome === "deleted" ? ("inline" as const) : ("skipped" as const))),
+    orRecord("failed", "account_deletion", "An account deletion stopped partway", { learnerId })
   )
 
 const handOver = (learnerId: LearnerId, startDeletion: StartDeletion) =>
@@ -62,11 +59,7 @@ export const scheduledSweep = Effect.fn("scheduledSweep")(function* (fire: CronF
   const directory = yield* AccountDirectory
   const due = yield* directory
     .listDueDeletions(SWEEP.batch)
-    .pipe(
-      Effect.catchCause((cause) =>
-        Effect.as(recordFailure("cron_deletions", "The sweep couldn't read the directory")(cause), [])
-      )
-    )
+    .pipe(orRecord([], "cron_deletions", "The sweep couldn't read the directory"))
   const handed = yield* Effect.forEach(due, ({ learnerId }) => handOver(learnerId, startDeletion), {
     concurrency: SWEEP.concurrency
   })

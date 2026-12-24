@@ -1,13 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Console, Effect, Layer, Ref } from "effect"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
+import { catalogueD1 } from "@tutor/course/db/memory"
 import { STARTER_LIBRARY } from "@tutor/course/seeds/library/index"
 import { FailureCounter, type FailurePoint } from "../src/errorReporter.ts"
-import { catalogueOver } from "../src/services.ts"
+import { CryptoLive, catalogueOver } from "../src/services.ts"
 import { libraryInstanceId, startLibrary, starterLibraryWorkflow } from "../src/workflows/starterLibraryWorkflow.ts"
 import { memorySteps, StepJournal } from "../src/workflows/steps.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
-import { catalogueD1 } from "./support/harness.ts"
 
 const NOON = Date.UTC(2026, 11, 23, 12)
 const HOUR = 3_600_000

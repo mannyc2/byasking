@@ -9,7 +9,7 @@ export class OAuthStore extends Cloudflare.DurableObject<OAuthStore, KvBackend>(
 /** The OAuth library's storage. Sharding by user is the next step if one object ever becomes the bottleneck. */
 export const OAUTH_STORE_NAME = "oauth"
 
-/** Webhook endpoints and which reminders already went out, in an object of their own. */
+/** Which reminders already went out, in an object of their own. */
 export const NOTIFICATIONS_STORE_NAME = "notifications"
 
 export default OAuthStore.make(

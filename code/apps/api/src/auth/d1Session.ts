@@ -3,6 +3,7 @@ import { SecureRandom } from "effect/crypto"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { AccountDirectory, AuthDb } from "@tutor/auth"
 import type { User } from "../services.ts"
+import { requestUrl } from "./request.ts"
 
 /** Carries how far a client's view of D1 has got, so a read after its own write never lands on an older replica. */
 export const BOOKMARK_HEADER = "x-d1-bookmark"
@@ -41,8 +42,6 @@ const openSession = (database: D1Database, sent: string | undefined) =>
         )
       )
 
-const isApiPath = (url: string) => new URL(url, "https://tutor").pathname.startsWith("/api/")
-
 /**
  * Opens one D1 session for the request from its bookmark header, and sends the newer bookmark back on `/api/*`. It is a
  * header and not a cookie, so only the web app's own calls carry it and pages stay cacheable.
@@ -57,7 +56,7 @@ export const D1SessionMiddleware = HttpRouter.middleware<{ provides: D1Session }
         const response = yield* Effect.provideService(effect, D1Session, sessionDatabase(database, session))
         const bookmark = session.getBookmark()
         // A 101 holds a live socket and has to go back untouched.
-        return bookmark !== null && response.status !== 101 && isApiPath(request.url)
+        return bookmark !== null && response.status !== 101 && requestUrl(request).pathname.startsWith("/api/")
           ? HttpServerResponse.setHeader(response, BOOKMARK_HEADER, bookmark)
           : response
       })

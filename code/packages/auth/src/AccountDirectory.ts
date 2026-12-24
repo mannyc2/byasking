@@ -28,8 +28,6 @@ export interface LearnerAlarm {
 
 /** An alarm write within this of the stored time is skipped, so a busy learner doesn't write D1 on every call. */
 export const ALARM_THROTTLE = Duration.minutes(15)
-/** How long a deletion can be undone. */
-export const DELETION_GRACE = Duration.days(30)
 
 const toRow = (r: typeof learners.$inferSelect): LearnerDirectoryRow => ({
   learnerId: LearnerId.make(r.learnerId),
@@ -59,7 +57,7 @@ export class AccountDirectory extends Context.Service<
     /** Starts the grace period; none for an unknown learner. */
     readonly scheduleDeletion: (
       learnerId: LearnerId,
-      grace?: Duration.Duration
+      grace: Duration.Duration
     ) => Effect.Effect<Option.Option<LearnerDirectoryRow>, AuthDbError>
     readonly undoDeletion: (learnerId: LearnerId) => Effect.Effect<Option.Option<LearnerDirectoryRow>, AuthDbError>
     /** Learners whose grace has run out, oldest first. */
@@ -125,7 +123,7 @@ export class AccountDirectory extends Context.Service<
 
     const scheduleDeletion = Effect.fn("AccountDirectory.scheduleDeletion")(function* (
       learnerId: LearnerId,
-      grace: Duration.Duration = DELETION_GRACE
+      grace: Duration.Duration
     ) {
       return yield* setDeletion(learnerId, "deleting", (yield* nowMs) + Duration.toMillis(grace))
     })

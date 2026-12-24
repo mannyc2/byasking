@@ -6,9 +6,8 @@ import { LearnerId } from "@tutor/domain"
 import { neededScope } from "../src/auth/middleware.ts"
 import { isCrossSite } from "../src/auth/request.ts"
 import { TokenVerifierLive } from "../src/auth/tokenKeys.ts"
+import { CryptoLive } from "../src/services.ts"
 import { agentOf, COURSE, ev } from "./support/agent.ts"
-import { bookmarkAt } from "../src/testing/sqlite.ts"
-import { CryptoLive } from "../src/testing/bindings.ts"
 import { appForTest, ConfigTest, makeTestApp, ORIGIN } from "./support/harness.ts"
 
 const base64Name = (name: string) => `=?base64?${Buffer.from(name).toString("base64")}?=`
@@ -175,7 +174,7 @@ describe("the D1 bookmark on /api/*", () => {
     const first = await call("/api/whoami", { headers: ada })
     expect(first.status).toBe(200)
     const bookmark = first.headers.get("x-d1-bookmark")
-    expect(bookmark).toBe(bookmarkAt(seen.d1.queries))
+    expect(bookmark).toBe(seen.d1.bookmark())
     const second = await call("/api/whoami", { headers: { ...ada, "x-d1-bookmark": bookmark! } })
     expect(second.headers.get("x-d1-bookmark")! > bookmark!).toBe(true)
     expect(seen.d1.opened).toEqual(["first-unconstrained", bookmark])

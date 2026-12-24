@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Effect } from "effect"
-import { UnsubscribeTokens } from "../src/mail.ts"
-import { appForTest } from "./support/harness.ts"
+import { Mailer, type MailMessage } from "../src/mail.ts"
+import { KvTable, tableBackend } from "../src/oauthStore.ts"
+import { NotificationsConsumer, NotificationStore } from "../src/queues/notifications.ts"
+import { nodeSql } from "../src/testing/sqlite.ts"
+import { appForTest, ORIGIN } from "./support/harness.ts"
+import { batchOf } from "./support/queue.ts"
 
 const NOW = Date.UTC(2026, 11, 19, 12)
 const KEY = `sk-ant-api03-${"k".repeat(80)}TAIL`
@@ -107,14 +111,24 @@ describe("the settings page's calls", () => {
     expect((await page("/api/account/delete/undo", { method: "POST" })).json).toEqual(active)
   })
 
-  it("turn reminders off from the link in one, with no sign-in, and nothing else", async () => {
+  it("turn reminders off from the link in the mail that brings one, with no sign-in, and nothing else", async () => {
     const { ask, learnerFor, page, runtime } = appForTest()
     await page("/api/settings", { method: "PATCH", body: { nudgesEnabled: true } })
     const { learnerId } = await learnerFor("ada")
-    const token = await runtime.runPromise(Effect.flatMap(UnsubscribeTokens, (tokens) => tokens.sign(learnerId)))
-    expect((await ask(`/api/unsubscribe?token=${token}x`, { headers: { "sec-fetch-site": "none" } })).status).toBe(400)
+    const mail: Array<MailMessage> = []
+    const reminder = { dedupeKey: "r1", learnerId, dueAt: "2026-12-19T08:00:00.000Z", dueCount: 3 }
+    await runtime.runPromise(
+      NotificationsConsumer(batchOf([{ _tag: "ReviewDue", ...reminder }]).stream).pipe(
+        Effect.provideService(Mailer, { send: (message) => Effect.sync(() => void mail.push(message)) }),
+        Effect.provideService(NotificationStore, tableBackend(new KvTable(nodeSql())))
+      )
+    )
+    const link = /<(.+)>/.exec(mail[0]?.headers?.["List-Unsubscribe"] ?? "")?.[1] ?? ""
+    expect(link).toContain(`${ORIGIN}/api/unsubscribe?token=`)
+    expect(mail[0]?.text).toContain(link)
+    expect((await ask(`${link}x`, { headers: { "sec-fetch-site": "none" } })).status).toBe(400)
     expect((await page("/api/settings")).json.nudgesEnabled).toBe(true)
-    const clicked = await ask(`/api/unsubscribe?token=${encodeURIComponent(token)}`, {
+    const clicked = await ask(link, {
       method: "POST",
       headers: { "sec-fetch-site": "cross-site" }
     })

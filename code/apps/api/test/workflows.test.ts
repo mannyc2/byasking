@@ -4,8 +4,10 @@ import { Duration, Effect, Exit, Layer, Option, Ref } from "effect"
 import { Digest } from "effect/crypto"
 import { TestClock } from "effect/testing"
 import { AccountDirectory } from "@tutor/auth"
+import { directoryD1 } from "@tutor/auth/db/memory"
 import { CorpusSearch, SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
+import { catalogueD1 } from "@tutor/course/db/memory"
 import { CourseId, LearnerId, SkillId } from "@tutor/domain"
 import { catalogueOver } from "../src/services.ts"
 import { signInRecordsOver } from "../src/workflows/bindings.ts"
@@ -15,7 +17,6 @@ import { onCron, scheduledSweep, SWEEP_CRON } from "../src/workflows/scheduled.t
 import { memorySteps, StepJournal, WorkflowSteps } from "../src/workflows/steps.ts"
 import { billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { seedShown, shownNames } from "./support/catalogue.ts"
-import { catalogueD1, directoryD1 } from "./support/harness.ts"
 
 const NOW = Date.UTC(2026, 11, 20, 3)
 
@@ -118,6 +119,25 @@ describe("the account deletion workflow", () => {
     }
   )
 
+  it.effect("keeps the account due while the sign-in records that hold their address can't be forgotten", () => {
+    const { layer, seen, broken } = backgroundWorld(COUNTS)
+    return Effect.gen(function* () {
+      const directory = yield* AccountDirectory
+      const learnerId = yield* dueLearner("user_dee")
+      yield* Ref.set(broken, ["user_dee"])
+      for (const _attempt of [1, 2]) {
+        expect(Exit.isFailure(yield* Effect.exit(deleteAccountWorkflow({ learnerId })))).toBe(true)
+        expect(yield* directory.isTombstoned(learnerId)).toBe(false)
+        expect((yield* directory.listDueDeletions(10)).map((due) => due.learnerId)).toEqual([learnerId])
+      }
+
+      yield* Ref.set(broken, [])
+      expect((yield* deleteAccountWorkflow({ learnerId })).outcome).toBe("deleted")
+      expect(seen.forgotten).toEqual(["user_dee"])
+      expect(yield* directory.isTombstoned(learnerId)).toBe(true)
+    }).pipe(Effect.provide(Layer.mergeAll(memorySteps, layer)))
+  })
+
   it.effect("stops at the first step for a learner who undid it or isn't due, and touches nothing", () => {
     const { layer, seen } = backgroundWorld(COUNTS)
     return Effect.gen(function* () {
@@ -167,6 +187,7 @@ describe("the hourly sweep", () => {
       const learnerId = yield* dueLearner("user_c")
       yield* onCron({ cron: SWEEP_CRON, scheduledTime: NOW }, () => Effect.die(new Error("workflows are down")))
       expect(seen.calls).toEqual([`wipeAll ${learnerId}`])
+      expect(seen.forgotten).toEqual(["user_c"])
       expect(seen.points.map((point) => point.blobs?.[0])).toEqual(["deletion_workflow"])
       expect(JSON.parse(seen.lines.at(-1) ?? "{}")).toMatchObject({ deletedInline: 1, deletionsStarted: 0 })
       expect(seen.lines.join("\n")).not.toMatch(/user_c/)

@@ -79,10 +79,9 @@ describe("the wire", () => {
       "open_billing_portal",
       "delete_account",
       "undo_account_deletion",
-      "submit_import",
       "ingest_turns"
     ])
-    expect(tools.filter((name) => !endpoints.includes(name))).toEqual(["import_session", "configure_byo_key"])
+    expect(tools.filter((name) => !endpoints.includes(name))).toEqual(["configure_byo_key"])
   })
 })
 
@@ -121,25 +120,16 @@ layer(serverFor(everything))("TutorApi", (it) => {
     })
   )
 
-  it.effect("stores a transcript once and starts an import from it", () =>
+  it.effect("stores a transcript once, and answers for a job that isn't there", () =>
     Effect.gen(function* () {
-      const { jobs } = yield* makeClient
       const turn = { turnId: "t1", role: "learner", text: "It's <b>false</b>", occurredAt: "2026-12-19T10:00:00.000Z" }
       const turns = { externalSessionId: "chat-1", source: "claude-code-hook", turns: [turn] }
       expect(yield* send("POST", "/api/transcripts/turns", turns)).toEqual({ status: 200, body: { stored: 1 } })
       expect(yield* send("POST", "/api/transcripts/turns", turns)).toEqual({ status: 200, body: { stored: 0 } })
-      const elsewhere = { ...turns, externalSessionId: "chat-2" }
-      expect(yield* send("POST", "/api/imports", { ...elsewhere, eventId: uuid(21), courseId: "nope" })).toEqual({
+      expect(yield* send("GET", "/api/jobs/job_none")).toEqual({
         status: 404,
-        body: { _tag: "UnknownCourse", courseId: "nope" }
+        body: { _tag: "UnknownJob", jobId: "job_none" }
       })
-      // Refused before anything was stored: these turns are still new.
-      expect(yield* send("POST", "/api/transcripts/turns", elsewhere)).toEqual({ status: 200, body: { stored: 1 } })
-      expect((yield* send("POST", "/api/courses", { ...newCourse, eventId: uuid(22) })).status).toBe(200)
-      const submitted = yield* send("POST", "/api/imports", { ...turns, eventId: uuid(20), courseId: "logic" })
-      expect(submitted).toMatchObject({ status: 200, body: { kind: "ImportSession", status: "working" } })
-      const job = yield* jobs.get_job({ params: { jobId: submitted.body.jobId } })
-      expect(job.status).toBe("working")
     })
   )
 

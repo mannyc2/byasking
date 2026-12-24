@@ -21,7 +21,6 @@ describe("agentTools", () => {
       "get_passage",
       "get_skill_history",
       "guide_diagram",
-      "import_session",
       "list_courses",
       "patch_diagram",
       "read_answer",

@@ -1,13 +1,10 @@
+/** The directory in memory, for tests and local tools only: import it by path (`@tutor/auth/db/memory`), never from the Worker. */
 import { fileURLToPath } from "node:url"
-import * as MemoryStore from "@tutor/d1/memory"
-import { Layer } from "effect"
+import { fakeD1 } from "@tutor/d1/memory"
+import { Effect, Layer } from "effect"
 import { AuthDb } from "./client.ts"
 
-/** The generated migrations: the same files a deploy applies to D1. */
-export const AUTH_MIGRATIONS_DIR = fileURLToPath(new URL("../../drizzle", import.meta.url))
+/** A D1 of its own for each call, with the generated migrations: the same files a deploy applies. */
+export const directoryD1 = () => fakeD1(fileURLToPath(new URL("../../drizzle", import.meta.url)))
 
-/** The directory in memory, for tests and local tools only: import it by path (`@tutor/auth/db/memory`), never from the Worker. */
-export const AuthDbMemory = Layer.effect(AuthDb, MemoryStore.make(AUTH_MIGRATIONS_DIR)).pipe(
-  Layer.provide(MemoryStore.layerClient),
-  Layer.orDie
-)
+export const AuthDbMemory = Layer.unwrap(Effect.sync(() => AuthDb.layerD1(directoryD1().d1)))

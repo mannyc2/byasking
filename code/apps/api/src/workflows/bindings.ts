@@ -1,21 +1,14 @@
 import { OAuthAuthorizationServer } from "@cloudflare/workers-oauth-provider"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { GlobalDatabase } from "../auth/d1Session.ts"
 import { grantUses } from "../auth/grants.ts"
 import { OAuthPlatform } from "../auth/oauthServer.ts"
-import { WebSessions } from "../auth/stepUp.ts"
 import { AccountAccess, revokeAllGrants } from "../background/deleteAccount.ts"
 import { WorkerConfig } from "../config.ts"
 import { kvNamespace } from "../oauthStore.ts"
 import { siteOrigin } from "../site.ts"
 import { SourceUploads } from "./corpusIngestWorkflow.ts"
 import { SignInRecords } from "./deleteAccountWorkflow.ts"
-
-/**
- * The cookie Better Auth keeps a web session in: its prefix (betterAuth.ts) and its name. The value is the session's
- * token, a dot, and Better Auth's signature over it.
- */
-const SESSION_COOKIE = "__Host-tutor.session_token"
 
 /** A statement D1 refused. Only a missing table is an answer (there is nothing in it); anything else is a defect. */
 class D1Refused extends Schema.TaggedError<D1Refused, { readonly brand: unique symbol }>()("D1Refused", {
@@ -76,33 +69,6 @@ export const AccountAccessLive = Layer.effect(
     })
   })
 )
-
-/**
- * When the signed-in session began, from Better Auth's own row for the token its cookie carries. The routes that ask
- * are behind the web sign-in, which has already checked the cookie's signature for this request; a row that can't be
- * read is no sign-in, so the step-up refuses.
- */
-export const webSessionsOver = (database: D1Database) =>
-  WebSessions.fromSession((headers) => {
-    const cookie = (headers.get("cookie") ?? "")
-      .split(/;\s*/)
-      .find((pair) => pair.startsWith(`${SESSION_COOKIE}=`))
-      ?.slice(SESSION_COOKIE.length + 1)
-    if (cookie === undefined) return Effect.succeed(null)
-    const token = decodeURIComponent(cookie).split(".")[0] ?? ""
-    return Effect.tryPromise({
-      try: () =>
-        database
-          .prepare(`SELECT "createdAt" FROM "session" WHERE "token" = ?`)
-          .bind(token)
-          .first<{ createdAt: unknown }>(),
-      catch: (cause) => new D1Refused({ cause })
-    }).pipe(Effect.map((row) => (row === null ? null : { session: { createdAt: dateOf(row.createdAt) } })))
-  })
-
-/** Better Auth keeps times as text or as epoch milliseconds, by driver: either is read as an instant. */
-const dateOf = (value: unknown): unknown =>
-  typeof value === "number" ? DateTime.formatIso(DateTime.makeUnsafe(value)) : value
 
 /** The calls on an R2 bucket that keeping an upload, reading it and removing it need. */
 export interface UploadBucket {

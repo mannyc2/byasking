@@ -1,25 +1,13 @@
 import { ConfigProvider, DateTime, Effect, Layer, Option, Redacted } from "effect"
-import { Digest, Mac, SecureRandom } from "effect/crypto"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
-import { CsrfService } from "../auth/csrf.ts"
 import { GlobalDatabase } from "../auth/d1Session.ts"
-import { OAuthPlatform, OAuthServer } from "../auth/oauthServer.ts"
-import { WebSessions } from "../auth/stepUp.ts"
-import { TokenVerifierLive } from "../auth/tokenKeys.ts"
+import { OAuthPlatform } from "../auth/oauthServer.ts"
 import { WorkerConfig } from "../config.ts"
 import { learnerContactsOver } from "../contacts.ts"
-import { ErrorReporterLive, FailureCounter, type FailurePoint } from "../errorReporter.ts"
+import { FailureCounter, type FailurePoint } from "../errorReporter.ts"
 import { UnsubscribeTokens } from "../mail.ts"
 import { KvTable, tableBackend } from "../oauthStore.ts"
-import {
-  AgentLive,
-  AgentSettingsLive,
-  directoryOver,
-  EdgeLimiter,
-  Learners,
-  type User,
-  WebAccounts
-} from "../services.ts"
+import { directoryOver, EdgeLimiter, Learners, type User, WebAccounts } from "../services.ts"
 import { CorpusIngestStarter, type CorpusIngestParams, SourceUploads } from "../workflows/corpusIngestWorkflow.ts"
 import type { learnerObjects } from "./learnerObjects.ts"
 import { nodeSql } from "./sqlite.ts"
@@ -47,7 +35,7 @@ export interface Fakes {
   /** Everyone who can sign in, by the name their test cookie gives. */
   readonly users: Readonly<Record<string, User>>
   /** When the user of a request with this cookie signed in, in epoch milliseconds. */
-  readonly signedInAt: (user: User, cookie: string) => Effect.Effect<number | undefined>
+  readonly signedInAt: (user: User, cookie: string) => Effect.Effect<number>
 }
 
 const execution = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} }
@@ -77,17 +65,14 @@ export const fakeBindings = ({ d1, objects, outside, signedInAt, users }: Fakes)
       live: () => Effect.succeed(HttpServerResponse.text("forwarded"))
     }),
     Layer.succeed(WebAccounts, {
-      currentUser: Effect.map(cookies, userOf),
-      sendMagicLink: (link) => Effect.sync(() => void outside.links.push(link)),
-      routes: Effect.succeed(HttpServerResponse.text("auth"))
-    }),
-    Layer.succeed(WebSessions, {
-      startedAt: Effect.gen(function* () {
+      currentUser: Effect.gen(function* () {
         const cookie = yield* cookies
         const user = userOf(cookie)
-        const at = Option.isSome(user) ? yield* signedInAt(user.value, cookie) : undefined
-        return Option.map(Option.fromUndefinedOr(at), DateTime.makeUnsafe)
-      })
+        if (Option.isNone(user)) return Option.none()
+        return Option.some({ ...user.value, signedInAt: DateTime.makeUnsafe(yield* signedInAt(user.value, cookie)) })
+      }),
+      sendMagicLink: (link) => Effect.sync(() => void outside.links.push(link)),
+      routes: Effect.succeed(HttpServerResponse.text("auth"))
     }),
     learnerContactsOver(d1),
     UnsubscribeTokens.layer(Redacted.make("unsubscribe-test-secret")),
@@ -103,20 +88,6 @@ export const fakeBindings = ({ d1, objects, outside, signedInAt, users }: Fakes)
     })
   )
 }
-
-/** The services the Worker answers its routes with, over its bindings: all but the Turnstile check, which calls out. */
-export const RouteServices = Layer.mergeAll(
-  ErrorReporterLive,
-  OAuthServer.layer,
-  CsrfService.layer,
-  TokenVerifierLive,
-  AgentLive,
-  AgentSettingsLive
-)
-
-export const CryptoLive = Layer.mergeAll(Mac.layerWebCrypto, Digest.layerWebCrypto).pipe(
-  Layer.provideMerge(SecureRandom.layerWebCrypto)
-)
 
 /** The Worker's settings, and every other one a service reads, from `env` and never the machine's own. */
 export const settingsFrom = (env: Readonly<Record<string, string>>) =>

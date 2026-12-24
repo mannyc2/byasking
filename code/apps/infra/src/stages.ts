@@ -20,9 +20,6 @@ export const stageKind = (stage: string): Option.Option<StageKind> => {
   return LOCAL.test(stage) ? Option.some("local") : Option.none()
 }
 
-/** A pull request's stage. */
-export const previewStage = (pullRequest: number): string => `pr-${pullRequest}`
-
 /** Why a stage name is refused, as the deploy says it. */
 export const unknownStage = (stage: string): string =>
   `Unknown stage "${stage}". Deploy to prod, dev, pr-<n> (a pull request's) or your own dev_<name>.`

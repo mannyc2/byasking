@@ -10,8 +10,6 @@ import {
   getDueReviews,
   getJob,
   getSkillHistory,
-  ImportSession,
-  importSession,
   Levels,
   listCourses,
   requestLevelChange,
@@ -74,7 +72,6 @@ const hostedCore = [
   startSession,
   requestLevelChange,
   endSession,
-  importSession,
   cancelJob
 ] as const
 
@@ -123,7 +120,6 @@ export const AgentCapabilities = Layer.mergeAll(
   Sessions,
   Levels,
   FollowJobs,
-  ImportSession,
   RecordAnswerLive,
   DiagramCapabilities,
   StageCapabilities,

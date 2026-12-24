@@ -34,6 +34,12 @@ export const recordFailure =
       counter.writeDataPoint({ indexes: [kind], blobs: [kind], doubles: [1] })
     })
 
+/** Goes on with `fallback` when the work fails in any way, once {@link recordFailure} has recorded it. */
+export const orRecord =
+  <const B>(fallback: B, ...failure: Parameters<typeof recordFailure>) =>
+  <A, E, R>(work: Effect.Effect<A, E, R>) =>
+    Effect.catchCause(work, (cause) => Effect.as(recordFailure(...failure)(cause), fallback))
+
 /**
  * Records each failure twice, because the owner chose both alerts: one JSON line in Workers Logs, and one data point in
  * Analytics Engine. Effect leaves out errors marked `ErrorReporter.ignore`, which every expected domain error is, and

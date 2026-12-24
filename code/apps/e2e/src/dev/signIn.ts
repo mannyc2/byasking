@@ -1,7 +1,6 @@
 import { Clock, DateTime, Effect, Layer, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { safeReturn } from "@tutor/api/auth/signInRoutes"
-import { WebSessions } from "@tutor/api/auth/stepUp"
 import { type User, WebAccounts } from "@tutor/api/services"
 import { type globalDatabase, USERS } from "../directory.ts"
 
@@ -21,42 +20,35 @@ export const cookieFor = (email: string, at: number) => `${COOKIE}=${encodeURICo
 const signedIn = Effect.map(HttpServerRequest.HttpServerRequest, ({ headers }) => {
   const held = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(headers.cookie ?? "")?.[1]
   const [email = "", at] = decodeURIComponent(held ?? "").split(" ")
-  return email.includes("@") ? Option.some({ user: userOf(email), at: Number(at) }) : Option.none()
+  return Option.map(
+    Option.filter(DateTime.make(Number(at)), () => email.includes("@")),
+    (signedInAt) => ({ ...userOf(email), signedInAt })
+  )
 })
 
 const cookieLine = (value: string, seconds: number) => `${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}`
 
 /** Signing in with no mail and no Better Auth: a cookie, and the rows the rest of the API reads about who signed in. */
 export const devSignIn = (global: ReturnType<typeof globalDatabase>) =>
-  Layer.mergeAll(
-    Layer.succeed(WebAccounts, {
-      currentUser: Effect.map(
-        signedIn,
-        Option.map(({ at, user }) => {
-          global.recordSignIn(user, at)
-          return user
-        })
-      ),
-      sendMagicLink: () => Effect.void,
-      routes: Effect.gen(function* () {
-        const { url } = yield* HttpServerRequest.HttpServerRequest
-        const { pathname, searchParams } = new URL(url, "https://tutor")
-        if (pathname === ENTER) {
-          const cookie = cookieFor(searchParams.get("email") ?? "", yield* Clock.currentTimeMillis)
-          return HttpServerResponse.empty({
-            status: 303,
-            headers: { location: safeReturn(searchParams.get("to") ?? "/"), "set-cookie": cookieLine(cookie, 604_800) }
-          })
-        }
-        return pathname === "/auth/sign-out"
-          ? HttpServerResponse.jsonUnsafe({ success: true }, { headers: { "set-cookie": cookieLine(`${COOKIE}=`, 0) } })
-          : HttpServerResponse.empty({ status: 404 })
+  Layer.succeed(WebAccounts, {
+    currentUser: Effect.tap(signedIn, (user) =>
+      Effect.sync(() => {
+        if (Option.isSome(user)) global.recordSignIn(user.value, DateTime.toEpochMillis(user.value.signedInAt))
       })
-    }),
-    Layer.succeed(WebSessions, {
-      startedAt: Effect.map(
-        signedIn,
-        Option.flatMap(({ at }) => DateTime.make(at))
-      )
+    ),
+    sendMagicLink: () => Effect.void,
+    routes: Effect.gen(function* () {
+      const { url } = yield* HttpServerRequest.HttpServerRequest
+      const { pathname, searchParams } = new URL(url, "https://tutor")
+      if (pathname === ENTER) {
+        const cookie = cookieFor(searchParams.get("email") ?? "", yield* Clock.currentTimeMillis)
+        return HttpServerResponse.empty({
+          status: 303,
+          headers: { location: safeReturn(searchParams.get("to") ?? "/"), "set-cookie": cookieLine(cookie, 604_800) }
+        })
+      }
+      return pathname === "/auth/sign-out"
+        ? HttpServerResponse.jsonUnsafe({ success: true }, { headers: { "set-cookie": cookieLine(`${COOKIE}=`, 0) } })
+        : HttpServerResponse.empty({ status: 404 })
     })
-  )
+  })
