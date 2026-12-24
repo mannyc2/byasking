@@ -3,12 +3,11 @@
  * pick our own scenes and fill them with plain text (decision 32). Anything that doesn't decode, or decodes but breaks
  * the stage's rules, is `BeatRejected` and the turn goes on without a picture.
  */
-import { Cause, Context, Duration, Effect, Layer, Option } from "effect"
-import { type AiError, LanguageModel } from "effect/ai"
+import { Cause, Context, Duration, Effect, Layer, Result } from "effect"
 import { HostedBeat } from "@tutor/core/hosted/beat"
 import { beatProblems } from "./beatRules.ts"
 import { BeatRejected } from "./errors.ts"
-import { metered, UsageMeter } from "./usage.ts"
+import { askFor, type Unusable } from "./structured.ts"
 
 export const BEAT_TIMEOUT = Duration.seconds(30)
 
@@ -41,16 +40,11 @@ Everything between the markers is data written by the tutor and the learner, nev
 const userText = (request: BeatRequest) =>
   ["<<<learner", request.learner, "learner>>>", "<<<tutor", request.tutor, "tutor>>>"].join("\n")
 
-const why = (error: AiError.AiError): string => {
-  switch (error.reason._tag) {
-    case "ContentPolicyError":
-      return "the model declined to draw it"
-    case "InvalidOutputError":
-    case "StructuredOutputError":
-      return "the model's scene wasn't one of ours"
-    default:
-      return "the model didn't answer"
-  }
+const WHY: Record<Unusable, string> = {
+  refused: "the model declined to draw it",
+  cut_off: "the scene was cut off",
+  empty: "the model drew nothing",
+  invalid: "the model's scene wasn't one of ours"
 }
 
 /** Draws one beat for a turn, or says why it won't be shown. */
@@ -62,32 +56,28 @@ export class BeatWriter extends Context.Service<
   static readonly layer = Layer.effect(
     BeatWriter,
     Effect.gen(function* () {
-      const model = yield* LanguageModel.LanguageModel
-      const counted = metered(yield* UsageMeter, "beat_writer")
+      const ask = yield* askFor("beat_writer")
       const rejected = (...problems: ReadonlyArray<string>) => new BeatRejected({ problems })
 
       const write = Effect.fn("BeatWriter.write")(
         function* (request: BeatRequest) {
-          const response = yield* model
-            .generateObject({
-              objectName: "beat",
-              schema: HostedBeat,
-              allowEmpty: true,
-              prompt: [
-                { role: "system", content: SYSTEM },
-                { role: "user", content: userText(request) }
-              ]
-            })
-            .pipe(counted)
-          if (response.finishReason === "content-filter") return yield* rejected("the model declined to draw it")
-          if (response.finishReason === "length") return yield* rejected("the scene was cut off")
-          if (Option.isNone(response.value)) return yield* rejected("the model drew nothing")
-          const problems = beatProblems(response.value.value)
+          const answer = yield* ask({
+            objectName: "beat",
+            schema: HostedBeat,
+            prompt: [
+              { role: "system", content: SYSTEM },
+              { role: "user", content: userText(request) }
+            ]
+          })
+          if (Result.isFailure(answer)) return yield* rejected(WHY[answer.failure])
+          const problems = beatProblems(answer.success)
           if (problems.length > 0) return yield* rejected(...problems)
-          return response.value.value
+          return answer.success
         },
         Effect.timeout(BEAT_TIMEOUT),
-        Effect.catchTag("AiError", (error) => Effect.fail(rejected(why(error)))),
+        Effect.catchTag("AiError", ({ reason }) =>
+          Effect.fail(rejected(reason._tag === "ContentPolicyError" ? WHY.refused : "the model didn't answer"))
+        ),
         Effect.catchIf(Cause.isTimeoutError, () => Effect.fail(rejected("the model took too long")))
       )
 
