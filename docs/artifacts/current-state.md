@@ -65,9 +65,9 @@ A refactor that adds no features. Production code went from 90,797 lines to 82,3
 - **Unused code is gone:** the voice providers, book and HTML import, diagram stories and the agent's own verbs, the engine that served a saved beat in place of a new one, and its reuse report, reminders by webhook, and the components and primitives no app drew. Code morph stays, since the landing page shows it.
 - **Transcript import isn't offered.** `import_session` and `submit_import` are still written in `packages/core`, but no surface lists them until something reads what they store.
 - **One of each:** one diagram engine, one vector search, one structured model call, one deletion path, one in-memory D1 for tests, and one set of skill map rules, which the studio now shares with the server. Today, the start form, the session run and D1's bookmark are shared by the apps in `packages/client`.
-- **Fixed on the way:** simple diagrams keep who made each part and what it signals, the unsubscribe link in a reminder works, a session idle for over two hours stays closed, and the landing page's link starts the Meno course.
+- **Fixed on the way:** simple diagrams keep who made each part and what it signals, the unsubscribe link in a reminder works, a session idle for over two hours stays closed, the landing page's link starts the Meno course, and a skill placed at level 3 or above gets a first review (it had no review date, so it never came back).
 - **The hosted tutor's prompt is cached.** Every model call sent about 60,000 characters of instructions and tools at full price. The shared part and the talk are now read from Anthropic's cache, which our estimate puts at 60 to 75% off a session on Haiku 5.5.
-- **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 3. A local object made by an earlier build has to be deleted first.
+- **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 4. A local object made by an earlier build has to be deleted first.
 
 ## Next
 

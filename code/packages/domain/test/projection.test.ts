@@ -142,6 +142,25 @@ describe("project", () => {
     expect(skill(stateOf([enrolled, started, check(), raised]))).toMatchObject({ level: 1, evidence: [], version: 4 })
   })
 
+  it("gives a skill that is ready with no check behind it a first review, since nobody will teach it again", () => {
+    const to = (n: number): TutorEvent => ({
+      _tag: "LevelChanged",
+      courseId: course,
+      skillId: a,
+      from: level(0),
+      to: level(n),
+      reason: "placement"
+    })
+    const due = (...events: ReadonlyArray<TutorEvent>) => skill(stateOf([enrolled, started, ...events])).card.due
+    expect(due(to(2))).toBeNull()
+    expect(due(to(3))).toEqual(day(2))
+    // A check's own date stands, unless the check was voided.
+    const raisedLater = [record(1, enrolled), record(2, started), record(3, check()), record(4, to(3), day(5))]
+    expect(skill(project(raisedLater, rules)).card.due).toEqual(day(2))
+    const voided: TutorEvent = { _tag: "CheckVoided", checkId: check().checkId, courseId: course, skillId: a }
+    expect(due(check(), to(3), voided)).toEqual(day(2))
+  })
+
   it("uses the check's own time zone for its day, and the learner's otherwise", () => {
     const late = record(3, check({ timeZone: "Asia/Tokyo" }), day(2, 20))
     const plain = record(4, check({ checkId: uuid(2) }), day(2, 21))

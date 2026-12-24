@@ -63,7 +63,7 @@ export const emptyProjection: LearnerProjection = {
 }
 
 /** Raised when the fold changes, so stored projections are rebuilt from the events. */
-export const PROJECTION_VERSION = 3
+export const PROJECTION_VERSION = 4
 
 const seedSkill = (courseId: CourseId, seed: SkillSeed, version: number): SkillState => ({
   courseId,
@@ -103,6 +103,20 @@ const applyCheck = (skill: SkillState, check: CheckRecorded, record: EventRecord
     lastEvidenceAt: record.occurredAt,
     misconceptions: updateMisconceptions(skill.misconceptions, check),
     version: touched(skill, record)
+  }
+}
+
+/**
+ * A new level starts evidence over. From readyLevel up nobody teaches a skill again, so only a review brings it back:
+ * one that gets there with no review date, such as one a diagnostic placed, has the level count as a first good answer.
+ */
+const applyLevel = (skill: SkillState, to: Level, record: EventRecord, rules: RuleSet): SkillState => {
+  const moved = { ...skill, level: to, evidence: [], version: touched(skill, record) }
+  if (to < defaultMasteryRules.readyLevel || skill.card.due !== null) return moved
+  return {
+    ...moved,
+    card: rules.schedule(skill.card, "good", record.occurredAt),
+    lastRatedDay: localDay(record.occurredAt, rules.defaultTimeZone)
   }
 }
 
@@ -198,8 +212,7 @@ const stepFor = (rules: RuleSet, voided: ReadonlySet<string>) =>
               onSkill(e, (skill, record) => applyCheck(skill, e, record, rules))
             ),
       CheckVoided: (e): Step => onSkill(e, (skill, record) => ({ ...skill, version: touched(skill, record) })),
-      LevelChanged: (e): Step =>
-        onSkill(e, (skill, record) => ({ ...skill, level: e.to, evidence: [], version: touched(skill, record) })),
+      LevelChanged: (e): Step => onSkill(e, (skill, record) => applyLevel(skill, e.to, record, rules)),
       DiagramShown: (e): Step => touchSession(e.session),
       DiagramPatched: (e): Step => touchSession(e.session),
       BoardActionRecorded: (e): Step => touchSession(e.session)
