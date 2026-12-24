@@ -477,15 +477,6 @@ importers:
       '@effect-diagram/core':
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/doc':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/render':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
-      '@effect-diagram/scene':
-        specifier: 3.0.0
-        version: 3.0.0(effect@4.2.1)
       '@effect-diagram/text':
         specifier: 3.0.0
         version: 3.0.0(effect@4.2.1)
@@ -507,6 +498,10 @@ importers:
       effect:
         specifier: 4.2.1
         version: 4.2.1
+    devDependencies:
+      '@effect-diagram/doc':
+        specifier: 3.0.0
+        version: 3.0.0(effect@4.2.1)
 
   packages/course:
     dependencies:

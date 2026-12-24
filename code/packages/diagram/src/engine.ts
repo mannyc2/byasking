@@ -8,16 +8,16 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
+import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
-import type { LayoutError } from "@effect-diagram/scene/Solver"
+import * as Scene from "@effect-diagram/scene/Scene"
 import type { TextMetrics } from "@effect-diagram/text/Text"
 import * as Types from "@effect-diagram/types/Types"
 import { layout } from "@tutor/design-system/tokens"
-import { Effect, Option, Result, Schema } from "effect"
+import { Effect, Option, Predicate, Result, Schema } from "effect"
 import { tutorLook } from "./look.ts"
 import { outlineOf } from "./outline.ts"
 import { fromEnginePatch, toEnginePatch } from "./patch.ts"
@@ -113,43 +113,61 @@ const drawOptions = ({ look, width }: DiagramDrawOptions) => ({
   ...(width === undefined ? {} : { width })
 })
 
-/** A drawing that failed, as a refusal: the model was sound, so its shape or size is what the engine can't lay out. */
-const refusedDraw =
-  (type: DiagramTypeName) =>
-  (error: Diagram.DrawError | LayoutError): DiagramRefused =>
-    refusedFor(type, "not-drawn", "", `it can't be drawn (${error.reason}): ${error.detail ?? "no layout fits it"}`)
+/** A diagram checked: what was found, and its model's JSON, mended as far as certain fixes go. */
+export interface CheckedDiagram {
+  /** Undefined when the text names no type. */
+  readonly model: unknown
+  readonly report: DiagramCheckReport
+}
+
+export interface DiagramCheckOptions extends DiagramDrawOptions {
+  /** The diagram's title, over the source's own. */
+  readonly title?: string | undefined
+}
 
 /**
  * Everything the engine finds in a diagram: its model's problems, then its drawing's (words that overlap, a label cut
  * short). A model with errors is also mended as far as certain fixes go, and the report carries what that left. For a
  * compact diagram the problems' paths, and the patches that fix them, address the flowchart it becomes.
  */
-export const checkDiagram = (
+export const inspectDiagram = (
   source: DiagramSource,
-  options: DiagramDrawOptions = {}
-): Effect.Effect<DiagramCheckReport, never, TextMetrics> =>
+  { title, ...options }: DiagramCheckOptions = {}
+): Effect.Effect<CheckedDiagram, never, TextMetrics> =>
   Effect.gen(function* () {
     const read = readSource(source)
     if (Result.isFailure(read)) {
       const { problems } = read.failure
-      return { ok: false, type: null, problems, outline: [], summary: summaryOf("The text", problems) }
+      const report = { ok: false, type: null, problems, outline: [], summary: summaryOf("The text", problems) }
+      return { model: undefined, report }
     }
-    const { input, problems: said, type } = read.success
+    const { problems: said, type } = read.success
+    const written = read.success.input
+    const input = title !== undefined && Predicate.isObject(written) ? { ...written, title } : written
     const diagram = resolveDiagramType(type)
     const found = Diagram.problems(diagram, input)
     const { applied, model } = Diagram.salvage(diagram, input)
     const sound = !found.some(Problem.isError)
     const drawn = sound ? yield* Diagram.drawTotal(diagram, model, drawOptions(options)) : undefined
     const problems = toProblems([...said, ...found, ...(drawn?.problems ?? [])])
-    return {
+    const mended = encodeModel(type, model)
+    const report = {
       ok: !problems.some(({ severity }) => severity === "error"),
       type,
       problems,
       outline: outlineOf(diagram, model),
       summary: summaryOf(`The ${type} diagram`, problems),
-      ...(sound && applied.length === 0 ? {} : { salvaged: encodeModel(type, model) })
+      ...(sound && applied.length === 0 ? {} : { salvaged: mended })
     }
+    return { model: mended, report }
   })
+
+/** What `inspectDiagram` finds, for whoever sent the diagram. */
+export const checkDiagram = (
+  source: DiagramSource,
+  options?: DiagramDrawOptions
+): Effect.Effect<DiagramCheckReport, never, TextMetrics> =>
+  Effect.map(inspectDiagram(source, options), ({ report }) => report)
 
 const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`
 
@@ -166,19 +184,16 @@ const summaryOf = (subject: string, problems: ReadonlyArray<DiagramProblem>): st
   return `${subject} has ${counts}. First${first.at === "" ? "" : `, at ${first.at}`}: ${first.message}`
 }
 
-/** A model after a patch, the patch that takes it back, and what checking the result found. */
-export interface PatchedDiagram {
-  readonly model: unknown
+/** A diagram after a patch, checked again, and the patch that takes it back. */
+export interface PatchedDiagram extends CheckedDiagram {
   readonly undo: DiagramPatch
-  readonly report: DiagramCheckReport
 }
 
 /** Applies a patch to a model's JSON, whole or not at all. Paths name parts by id (`/nodes/a/label`) or by index. */
 export const patchDiagram = (
   type: DiagramTypeName,
   model: unknown,
-  patch: DiagramPatch,
-  options?: DiagramDrawOptions
+  patch: DiagramPatch
 ): Effect.Effect<PatchedDiagram, DiagramRefused, TextMetrics> =>
   Effect.gen(function* () {
     const diagram = resolveDiagramType(type)
@@ -192,27 +207,52 @@ export const patchDiagram = (
       Effect.fromResult(Result.mapError(made, refusedBy(type)))
     const next = yield* engine(Patch.apply(diagram)(before, ops))
     const undo = yield* engine(Patch.invert(diagram)(before, ops))
-    const after = encodeModel(type, next)
-    const report = yield* checkDiagram({ _tag: "Model", type, model: after }, options)
-    return { model: after, undo: fromEnginePatch(undo), report }
+    const checked = yield* inspectDiagram({ _tag: "Model", type, model: encodeModel(type, next) })
+    return { ...checked, undo: fromEnginePatch(undo) }
   })
+
+/** A kept model, mended as far as certain fixes go: it may have been stored before the engine read it as it does now. */
+const keptModel = (type: DiagramTypeName, model: unknown): unknown =>
+  Diagram.salvage(resolveDiagramType(type), model).model
+
+/** A kept model's JSON as Mermaid text. */
+export const writeMermaid = (type: DiagramTypeName, model: unknown): string =>
+  Mermaid.write(codecOf(type))(keptModel(type, model)).text
+
+/** A kept model's drawing, whatever has become of it: one that can't be drawn is a scene that says why. */
+const drawKept = (
+  type: DiagramTypeName,
+  model: unknown,
+  options: DiagramDrawOptions = {}
+): Effect.Effect<Scene.Scene, never, TextMetrics> =>
+  Effect.map(
+    Diagram.drawTotal(resolveDiagramType(type), keptModel(type, model), drawOptions(options)),
+    ({ scene }) => scene
+  )
 
 export interface DiagramSvgOptions extends DiagramDrawOptions {
   /** One scheme's colours, or both behind the reader's own setting. */
   readonly scheme?: Look.Scheme | undefined
-  /** The width attribute: the drawing's own (`natural`), all the room there is (`fill`), or none. */
-  readonly size?: Svg.Options["size"]
 }
 
-/** A diagram as SVG text, its title and description inside for a screen reader. */
+/** A kept model as SVG text, its title and description inside for a screen reader. */
 export const drawDiagramSvg = (
-  source: DiagramSource,
-  { scheme, size, ...options }: DiagramSvgOptions = {}
-): Effect.Effect<string, DiagramRefused, TextMetrics> =>
-  Effect.gen(function* () {
-    const { diagram, model, type } = yield* Effect.fromResult(parseDiagramSource(source))
-    const { scene } = yield* Effect.mapError(Diagram.draw(diagram, model, drawOptions(options)), refusedDraw(type))
-    return Svg.write(scene, { scheme, size })
+  type: DiagramTypeName,
+  model: unknown,
+  { scheme, ...options }: DiagramSvgOptions = {}
+): Effect.Effect<string, never, TextMetrics> =>
+  Effect.map(drawKept(type, model, options), (scene) => Svg.write(scene, { scheme }))
+
+/** The keys of the parts a kept model holds and its drawing shows, such as `nodes/a` and `edges/a->b`. */
+export const diagramPartKeys = (
+  type: DiagramTypeName,
+  model: unknown
+): Effect.Effect<ReadonlySet<string>, never, TextMetrics> =>
+  Effect.map(drawKept(type, model), (scene) => {
+    const held = resolveDiagramType(type).collections.flatMap((collection) =>
+      Part.keyed(model, collection).map(([id]) => Part.key({ collection: collection.key, id }))
+    )
+    return new Set([...held, ...Scene.parts(scene).map(({ part }) => part)])
   })
 
 /** A diagram drawn for one range of widths. */

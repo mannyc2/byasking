@@ -75,11 +75,8 @@ describe("signals", () => {
     Effect.gen(function* () {
       const draw = (signals: Record<string, Signal>) =>
         drawDiagramSvg(
-          {
-            _tag: "Model",
-            type: "flowchart",
-            model: { nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }] }
-          },
+          "flowchart",
+          { nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }] },
           { look: Look.merge(tutorLook, { rules: signalRules(signals) }) }
         )
       const plain = yield* draw({})

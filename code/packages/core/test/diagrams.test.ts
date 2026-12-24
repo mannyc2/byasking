@@ -2,11 +2,13 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Result, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer, McpTest, Tool } from "effect/ai"
 import { HttpApiTest } from "effect/http-api"
+import * as Layers from "@effect-diagram/board/Layers"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Types from "@effect-diagram/types/Types"
 import { toToolkit } from "@tutor/capability"
 import { CourseId, SessionHandle, SkillId } from "@tutor/domain"
-import { DiagramCheckReport } from "@tutor/diagram/types"
+import { makeTutorBoard } from "@tutor/diagram/board"
+import { DiagramBody, DiagramCheckReport } from "@tutor/diagram/types"
 import { DiagramCapabilities, diagramHttpContracts, diagramToolContracts } from "../src/capabilities/diagrams.ts"
 import {
   CreateCourse,
@@ -170,6 +172,50 @@ describe("show_diagram", () => {
       source: { _tag: "Mermaid", text: sequence }
     })
     expect(tagOf(elsewhere)).toEqual({ kind: "failure", tag: "UnknownSkill" })
+  })
+})
+
+describe("a compact diagram, shown and read back", () => {
+  const paradox = (mine: "learner" | "tutor") => ({
+    _tag: "Simple",
+    label: "What is virtue?",
+    nodes: [
+      { id: "said", text: "Virtue is knowledge", madeBy: "source" },
+      { id: "mine", text: "No one teaches it", madeBy: mine }
+    ],
+    edges: [{ from: "mine", to: "said", against: true }],
+    signals: { said: { link: "link1", state: "conflict" }, "mine>said": { state: "attention" } }
+  })
+  const shown = Effect.fn(function* (mine: "learner" | "tutor") {
+    const { call, sessionId } = yield* tutoring
+    const base = { eventId: uuid(10), sessionId, courseId: "logic", skillId: "tables" }
+    yield* call("show_diagram", { ...base, source: paradox(mine) })
+    const read = yield* call("get_diagram", { diagramId: `dgm_${uuid(10)}`, format: "svg" })
+    return yield* Schema.decodeUnknownEffect(Schema.Struct({ body: DiagramBody, svg: Schema.String }))(
+      read.structuredContent
+    )
+  })
+
+  test("says who made each part and what it signals, and draws the learner's own as theirs", function* () {
+    const { body, svg } = yield* shown("learner")
+    expect(body.model).toMatchObject({
+      nodes: [
+        { id: "said", class: "sig-link1 sig-conflict made-source" },
+        { id: "mine", class: "made-learner" }
+      ],
+      edges: [{ from: "mine", to: "said", head: "cross", class: "sig-attention against" }]
+    })
+    // Dashed means the learner's own, and only that.
+    expect(svg).toContain("stroke-dasharray")
+    expect((yield* shown("tutor")).svg).not.toContain("stroke-dasharray")
+  })
+
+  test("keeps what the text says as it is on the learner's board", function* () {
+    const { body } = yield* shown("learner")
+    const board = yield* makeTutorBoard(body.type, body.model).pipe(Effect.provide(Layers.headless))
+    const reword = (id: string) => board.edit([{ op: "replace", path: `/nodes/${id}/label`, value: "Changed" }])
+    expect(JSON.stringify(yield* Effect.flip(reword("said")))).toContain("is what the text says")
+    yield* reword("mine")
   })
 })
 

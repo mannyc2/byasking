@@ -5,12 +5,15 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { Effect, Option, Result, Schema } from "effect"
 import {
   checkDiagram,
+  diagramPartKeys,
   diagramTypeNamed,
   drawDiagramResponsive,
   drawDiagramSvg,
+  inspectDiagram,
   parseDiagramSource,
   patchDiagram,
-  resolveDiagramType
+  resolveDiagramType,
+  writeMermaid
 } from "../src/engine.ts"
 import { DiagramRefused } from "../src/problem.ts"
 import { simpleToFlowchart } from "../src/simple.ts"
@@ -189,15 +192,39 @@ layer(Layers.test)("with fonts", (it) => {
     })
   )
 
+  it.effect("titles a diagram over its source's own title", () =>
+    Effect.gen(function* () {
+      for (const source of [paradox, { _tag: "Mermaid", text: "flowchart LR\n  a --> b" }] as const) {
+        const { model, report } = yield* inspectDiagram(source, { title: "Meno's paradox" })
+        expect(model).toMatchObject({ title: "Meno's paradox" })
+        expect(report.outline[0]?.text).toContain("Meno's paradox")
+      }
+    })
+  )
+
   it.effect("draws an SVG in the tutor's look, in either scheme", () =>
     Effect.gen(function* () {
-      const light = yield* drawDiagramSvg(paradox)
-      const dark = yield* drawDiagramSvg(paradox, { scheme: "dark" })
+      const light = yield* drawDiagramSvg("flowchart", simpleToFlowchart(paradox))
+      const dark = yield* drawDiagramSvg("flowchart", simpleToFlowchart(paradox), { scheme: "dark" })
       expect(light).toMatch(/^<svg/)
       expect(light).toContain("Can virtue be taught?")
       expect(dark).not.toBe(light)
-      const refused = yield* Effect.flip(drawDiagramSvg({ _tag: "Mermaid", text: "hello" }))
-      expect(refused).toBeInstanceOf(DiagramRefused)
+    })
+  )
+
+  it.effect("draws what is left of a kept model that no longer reads, and never fails", () =>
+    Effect.gen(function* () {
+      const kept = { nodes: [{ id: "a", label: "Virtue" }], edges: [{ from: "a", to: "ghost" }] }
+      expect(yield* drawDiagramSvg("flowchart", kept)).toContain("Virtue")
+      expect(yield* drawDiagramSvg("flowchart", "nonsense")).toMatch(/^<svg/)
+      expect(writeMermaid("flowchart", kept)).toContain("Virtue")
+    })
+  )
+
+  it.effect("names every part a kept model holds, by its key", () =>
+    Effect.gen(function* () {
+      const keys = yield* diagramPartKeys("flowchart", simpleToFlowchart(paradox))
+      expect([...keys]).toEqual(expect.arrayContaining(["nodes/know", "nodes/mine", "edges/know->need"]))
     })
   )
 

@@ -1,10 +1,9 @@
 import { Effect, Match, Option } from "effect"
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
-import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Types from "@effect-diagram/types/Types"
+import { diagramTypeNamed, encodeModel, resolveDiagramType, writeMermaid } from "@tutor/diagram/engine"
 import type { DiagramTypeName } from "@tutor/diagram/types"
-import { codecOf, diagramOf, encodeModel, folderOf } from "./diagramSource.ts"
 import type { DiagramGuide, DiagramTypeAdvice, GuideDiagram } from "./diagramViews.ts"
 
 // The guide to the 33 types, from effect-diagram's own, told in terms of the tutor's tools.
@@ -22,13 +21,12 @@ const WRITE_ADVICE =
 /** effect-diagram's ranking, by the folder names the tutor's tools use; a type not built in is left out. */
 const advised = (types: ReadonlyArray<{ readonly type: string; readonly use: string; readonly avoid: string }>) =>
   types.flatMap(({ avoid, type, use }): ReadonlyArray<DiagramTypeAdvice> =>
-    Option.match(folderOf(type), { onNone: () => [], onSome: (folder) => [{ type: folder, use, avoid }] })
+    Option.match(diagramTypeNamed(type), { onNone: () => [], onSome: (folder) => [{ type: folder, use, avoid }] })
   )
 
 const exampleOf = (folder: DiagramTypeName) => {
-  const diagram = diagramOf(folder)
-  const example: unknown = diagram.guide.example
-  return { model: encodeModel(diagram, example), mermaid: Mermaid.write(codecOf(folder))(example).text }
+  const model = encodeModel(folder, resolveDiagramType(folder).guide.example)
+  return { model, mermaid: writeMermaid(folder, model) }
 }
 
 /** Ranks the types for a need, or teaches one type; with neither, lists them all. */
@@ -38,17 +36,17 @@ export const guideWith = (input: GuideDiagram): Effect.Effect<DiagramGuide> =>
       ? input.need === undefined
         ? {}
         : { need: input.need }
-      : { type: diagramOf(input.type).name }
+      : { type: resolveDiagramType(input.type).name }
   ).pipe(
     Effect.provideService(Diagram.Types, Types.all),
     Effect.map(
       Match.valueTags({
         Types: ({ types }): DiagramGuide => ({ advice: PICK_ADVICE, types: advised(types), detail: null }),
         Type: ({ codes, schema, type }): DiagramGuide =>
-          Option.match(folderOf(type), {
+          Option.match(diagramTypeNamed(type), {
             onNone: () => ({ advice: PICK_ADVICE, types: [], detail: null }),
             onSome: (folder) => {
-              const { avoid, use } = diagramOf(folder).guide
+              const { avoid, use } = resolveDiagramType(folder).guide
               return {
                 advice: WRITE_ADVICE,
                 types: [{ type: folder, use, avoid }],

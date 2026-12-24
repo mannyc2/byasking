@@ -14,9 +14,6 @@
     "@effect-diagram/agent": "3.0.0",
     "@effect-diagram/board": "3.0.0",
     "@effect-diagram/core": "3.0.0",
-    "@effect-diagram/doc": "3.0.0",
-    "@effect-diagram/render": "3.0.0",
-    "@effect-diagram/scene": "3.0.0",
     "@effect-diagram/text": "3.0.0",
     "@effect-diagram/types": "3.0.0",
     "effect": "4.2.1",
@@ -24,5 +21,8 @@
     "@tutor/diagram": "workspace:*",
     "@tutor/domain": "workspace:*",
     "@tutor/scheduler": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect-diagram/doc": "3.0.0"
   }
 }
