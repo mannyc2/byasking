@@ -95,6 +95,14 @@ describe("the skill map's rules", () => {
     expect(splitChanges(sums, id("add"), "Same", "Same")._tag).toBe("Refused")
   })
 
+  it("leaves the map alone for a change the server would refuse, such as a skill added after one that isn't there", () => {
+    const refused: ReadonlyArray<Change> = [
+      { _tag: "AddSkill", skillId: id("carry"), name: "Carrying", prerequisites: [], after: id("nowhere") },
+      { _tag: "UpdatePrerequisites", skillId: id("count"), prerequisites: [id("columns")] }
+    ]
+    for (const change of refused) expect(applyChanges(sums, [change])).toEqual(sums)
+  })
+
   it("puts changes in words, naming the skills that earlier ones add, and marks the skills they touch", () => {
     const changes: ReadonlyArray<Change> = [
       { _tag: "AddSkill", skillId: id("carry"), name: "Carrying", prerequisites: [id("add")], after: null },

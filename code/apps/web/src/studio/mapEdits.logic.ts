@@ -1,13 +1,14 @@
 /**
  * The rules for changing a skill map, apart from any screen. What the owner asks for becomes the `edit_skill_map`
  * changes that make it, checked here first, so a change the server would refuse is refused before anything is sent. The
- * map shown is the saved one with the changes still to save applied the way the domain's decider applies them.
+ * map shown is the saved one with the changes still to save applied by the domain, as the server applies them.
  */
 import { SkillMapChange, type SkillMapView } from "@tutor/core/capabilities/skillMap"
 import type { CourseView } from "@tutor/core/views"
 import { Name, SkillId, type SkillSeed } from "@tutor/domain"
+import { applySkillMapEdit, defaultSkillMapLimits } from "@tutor/domain/deciders/skillMapEdit"
 import { listed } from "@tutor/ui/logic"
-import { Option, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 
 export type Change = typeof SkillMapChange.Type
 export type Seeds = ReadonlyArray<SkillSeed>
@@ -21,9 +22,6 @@ const changes = (list: ReadonlyArray<Change>): Outcome => ({ _tag: "Changes", ch
 const refuse = (reason: string): Outcome => ({ _tag: "Refused", reason })
 
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/
-
-/** The most prerequisites `edit_skill_map` takes for one skill. */
-export const MOST_NEEDS = 50
 
 /** A new skill's id from its name, as `create_course` takes ids, and unlike every id already taken. */
 export const slugFor = (name: string, taken: ReadonlySet<string>): SkillId => {
@@ -48,53 +46,9 @@ const BAD_NAME = "A skill's name needs a few words, at most 120 characters, with
 
 const nameAt = (skills: Seeds, id: string): string => skills.find((s) => s.id === id)?.name ?? id
 
-/** The same skills in an order that teaches every prerequisite first, moving as little as it can. */
-const teachable = (skills: Seeds): Seeds => {
-  const ids = new Set(skills.map((s) => s.id))
-  const placed = new Set<string>()
-  const ordered: Array<SkillSeed> = []
-  let rest = skills
-  while (rest.length > 0) {
-    const next = rest.findIndex((s) => s.prerequisites.every((p) => placed.has(p) || !ids.has(p)))
-    const skill = rest[next]
-    if (skill === undefined) return [...ordered, ...rest]
-    ordered.push(skill)
-    placed.add(skill.id)
-    rest = rest.filter((_, i) => i !== next)
-  }
-  return ordered
-}
-
-/** The map after one change, as the decider makes it. A change it would refuse leaves the map as it was. */
-export const applyChange = (skills: Seeds, edit: Change): Seeds => {
-  const at = "skillId" in edit ? skills.findIndex((s) => s.id === edit.skillId) : -1
-  switch (edit._tag) {
-    case "AddSkill": {
-      const after = edit.after === null ? skills.length : skills.findIndex((s) => s.id === edit.after) + 1
-      const added = { id: edit.skillId, name: edit.name, prerequisites: edit.prerequisites }
-      return [...skills.slice(0, after), added, ...skills.slice(after)]
-    }
-    case "RenameSkill":
-      return skills.map((s, i) => (i === at ? { ...s, name: edit.name } : s))
-    case "UpdatePrerequisites":
-      return teachable(skills.map((s, i) => (i === at ? { ...s, prerequisites: edit.prerequisites } : s)))
-    case "SplitSkill": {
-      const whole = skills[at]
-      if (whole === undefined) return skills
-      const ids = edit.into.map((p) => p.id)
-      const parts = edit.into.map(({ id, name }) => ({ id, name, prerequisites: whole.prerequisites }))
-      const repoint = (s: SkillSeed): SkillSeed =>
-        s.prerequisites.includes(whole.id)
-          ? { ...s, prerequisites: [...new Set(s.prerequisites.flatMap((p) => (p === whole.id ? ids : [p])))] }
-          : s
-      return teachable([...skills.slice(0, at).map(repoint), ...parts, ...skills.slice(at + 1).map(repoint)])
-    }
-    case "ReorderSkills": {
-      const byId = new Map(skills.map((s) => [s.id, s]))
-      return edit.order.flatMap((id) => Option.toArray(Option.fromUndefinedOr(byId.get(id))))
-    }
-  }
-}
+/** The map after one change, as the server makes it. A change it would refuse leaves the map as it was. */
+const applyChange = (skills: Seeds, edit: Change): Seeds =>
+  Result.getOrElse(applySkillMapEdit(skills, edit), () => skills)
 
 export const applyChanges = (skills: Seeds, list: ReadonlyArray<Change>): Seeds => list.reduce(applyChange, skills)
 
@@ -219,7 +173,8 @@ const edit = (skills: Seeds, skillId: SkillId, name: string, draft: Draft): Outc
 export const draftChanges = (skills: Seeds, id: SkillId | null, draft: Draft): Outcome => {
   const name = nameOf(draft.name)
   if (Option.isNone(name)) return refuse(BAD_NAME)
-  if (draft.needs.length > MOST_NEEDS) return refuse(`A skill can build on at most ${MOST_NEEDS} others.`)
+  const most = defaultSkillMapLimits.maxPrerequisites
+  if (draft.needs.length > most) return refuse(`A skill can build on at most ${most} others.`)
   return id === null ? add(skills, name.value, draft) : edit(skills, id, name.value, draft)
 }
 
