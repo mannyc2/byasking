@@ -80,10 +80,10 @@ export const FadeCopied = Command.make("FadeCopied", { mode: "switch" }, () =>
 )
 
 /** Reads what's due and the courses again. The last answers stay up meanwhile. */
-export const ReadTodayAgain = readAgain("ReadAgain", ListCourses, GetDueReviews)
+const ReadTodayAgain = readAgain("ReadAgain", ListCourses, GetDueReviews)
 
 /** Asks who is connected. Out of sight it doesn't: the cache asks by itself once the app is shown again. */
-export const AskForAgents = Command.make("AskForAgents", {}, () =>
+const AskForAgents = Command.make("AskForAgents", {}, () =>
   Effect.gen(function* () {
     const shown = yield* Query.Visibility
     if (shown.get()) yield* GetAgents.invalidate()

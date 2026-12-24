@@ -12,12 +12,13 @@ import { CourseHeader, SkillMap } from "@tutor/ui/dashboard/native"
 import { EmptyState, Section } from "@tutor/ui/native"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { go, goBack } from "../navigation.ts"
 import { courseMap } from "@tutor/client/skill"
 import { courseLinks } from "@tutor/client/routes"
 import { IosRoute } from "../routes.ts"
-import { PlayHaptic } from "../services/haptics.ts"
+import { felt, PlayHaptic } from "../services/haptics.ts"
+import { pulled, PullToRefresh } from "../services/refresh.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 import { GetCourse, ReadsLive } from "@tutor/client/reads"
 
@@ -47,28 +48,23 @@ export const CourseScreen = Native.component({
   name: "CourseScreen",
   props: Schema.Struct({ courseId: CourseId, now: Schema.NullOr(Schema.DateTimeZoned) }),
   /** A phone is narrow, so the list is the first look; the map is a tap away. */
-  model: Schema.Struct({ layout: MapLayout, refreshing: Schema.Boolean }),
+  model: Schema.Struct({ layout: MapLayout }),
   message: CourseMessage,
   queries: { course: { query: GetCourse, args: ({ props }) => ({ courseId: props.courseId }) } }
 })
   .make({
-    init: () => ({ layout: "outline", refreshing: false }),
+    init: () => ({ layout: "outline" }),
     update: {
-      PressedStart: ($) =>
-        $.run(
-          go(IosRoute.Session({ params: { courseId: $.props.courseId } })),
-          PlayHaptic.make({ kind: "select" }).pipe(Command.asNoop)
-        ),
-      PickedLayout: ($, { layout }) =>
-        $.evolve({ layout }).run(PlayHaptic.make({ kind: "select" }).pipe(Command.asNoop)),
+      PressedStart: ($) => $.run(go(IosRoute.Session({ params: { courseId: $.props.courseId } })), felt("select")),
+      PickedLayout: ($, { layout }) => $.evolve({ layout }).run(felt("select")),
       PressedRetry: ($) => $.run(ReadAgain.make()),
       PressedBack: ($) => $.run(goBack()),
-      PulledToRefresh: ($) => $.evolve({ refreshing: true }).run(ReadAgain.make())
+      PulledToRefresh: ($) => $.run(pulled("Course"))
     },
     view: (h, model) => {
       const { now } = h.props
       const { course: read } = h.queries
-      const refresh = { refreshing: model.refreshing && read.waiting, onRefresh: CourseMessage.PulledToRefresh() }
+      const refresh = { refreshing: h.isRunning(PullToRefresh), onRefresh: CourseMessage.PulledToRefresh() }
       const chrome = { onBack: CourseMessage.PressedBack(), refresh }
       return AsyncResult.match(read, {
         onInitial: () => Screen(h, { header: "Course", ...chrome })(Loading(h, "Loading this course.", 6)),
@@ -116,4 +112,4 @@ export const CourseScreen = Native.component({
       })
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(ReadsLive, PlayHaptic.layer)))
+  .pipe(Component.provide(Layer.mergeAll(ReadsLive, PlayHaptic.layer, PullToRefresh.layer)))

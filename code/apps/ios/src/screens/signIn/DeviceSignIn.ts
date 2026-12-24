@@ -11,7 +11,7 @@ import { DeviceCode } from "@tutor/ui/account/native"
 import { Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { RenewSignIn } from "../../services/freshSignIn.ts"
-import { PlayHaptic } from "../../services/haptics.ts"
+import { felt, PlayHaptic } from "../../services/haptics.ts"
 import { DeviceGrant, DevicePoll, PollDeviceCode, StartDeviceCode } from "../../services/signIn.ts"
 
 const DeviceMessage = UiSchema.TaggedEnum({
@@ -77,9 +77,7 @@ export const DeviceSignIn = Native.component({
           case "Pending":
             return $.model.grant === null ? $.model : $.run(poll($.model.grant, answer.interval, $.props.renew))
           case "Approved":
-            return $.evolve({ state: "Approved" })
-              .run(PlayHaptic.make({ kind: "success" }).pipe(Command.asNoop))
-              .emit(DeviceEvents.SignedIn())
+            return $.evolve({ state: "Approved" }).run(felt("success")).emit(DeviceEvents.SignedIn())
           default:
             return $.evolve({ state: answer._tag })
         }

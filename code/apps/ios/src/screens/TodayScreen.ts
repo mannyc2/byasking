@@ -7,15 +7,16 @@ import { Native } from "@effect/ui-native"
 import { Share } from "@effect/ui-native/kit"
 import { statusOf } from "@tutor/client/failures"
 import { ReadsLive } from "@tutor/client/reads"
-import { AskForAgents, FadeCopied, ReadTodayAgain, TodayLogic, TodayMessage, todayShows } from "@tutor/client/today"
+import { FadeCopied, TodayLogic, TodayMessage, todayShows } from "@tutor/client/today"
 import { Stack } from "@tutor/design-system/native"
 import { connectText } from "@tutor/ui/logic"
 import { ConnectAgent, TodayScreen as TodayView } from "@tutor/ui/native"
-import { Layer, Option, Schema } from "effect"
+import { Layer, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { courseLinks } from "@tutor/client/routes"
 import { felt, PlayHaptic } from "../services/haptics.ts"
+import { pulled, PullToRefresh } from "../services/refresh.ts"
 import { Failure, Loading, Screen } from "./parts.ts"
 
 const ScreenMessage = UiSchema.TaggedEnum({ PulledToRefresh: {} })
@@ -24,15 +25,10 @@ const ScreenMessage = UiSchema.TaggedEnum({ PulledToRefresh: {} })
 const isBroken = (read: AsyncResult.AsyncResult<unknown, unknown>) =>
   AsyncResult.isFailure(read) && Option.isNone(read.previousSuccess) && statusOf(read.cause) !== 401
 
-export const TodayScreen = Native.component(TodayLogic, {
-  message: ScreenMessage,
-  model: Schema.Struct({ refreshing: Schema.Boolean })
-})
+export const TodayScreen = Native.component(TodayLogic, { message: ScreenMessage })
   .make({
-    init: () => ({ refreshing: false }),
     update: {
-      PulledToRefresh: ($) =>
-        $.evolve({ refreshing: true }).run(ReadTodayAgain.make(), AskForAgents.make(), felt("select")),
+      PulledToRefresh: ($) => $.run(pulled("Today"), felt("select")),
       // iOS has no clipboard module of ours: the share sheet has Copy, and AirDrop to the computer.
       PressedCopy: ($) =>
         Option.match(AsyncResult.value($.queries.agents), {
@@ -45,11 +41,7 @@ export const TodayScreen = Native.component(TodayLogic, {
         })
     },
     view: (h, model) => {
-      const { courses, due } = h.queries
-      const refresh = {
-        refreshing: model.refreshing && (courses.waiting || due.waiting),
-        onRefresh: ScreenMessage.PulledToRefresh()
-      }
+      const refresh = { refreshing: h.isRunning(PullToRefresh), onRefresh: ScreenMessage.PulledToRefresh() }
       const frame = Screen(h, { header: "Today", refresh })
       const shows = todayShows(courseLinks, model, h.props.now, h.queries, { isBroken, later: false })
       if (shows._tag === "Loading") return frame(Loading(h, "Loading your courses."))
@@ -65,4 +57,4 @@ export const TodayScreen = Native.component(TodayLogic, {
       )
     }
   })
-  .pipe(Component.provide(Layer.mergeAll(ReadsLive, PlayHaptic.layer)))
+  .pipe(Component.provide(Layer.mergeAll(ReadsLive, PlayHaptic.layer, PullToRefresh.layer)))
