@@ -22,6 +22,7 @@ const isExhibit = (value: unknown): value is Exhibit =>
 /** The exhibits in the files named this way. One that isn't in the registry yet is still found. */
 export const exhibitsIn = async (prefix: string): Promise<ReadonlyArray<Exhibit>> => {
   const files = readdirSync(exhibitsDir).filter((name) => name.startsWith(prefix) && name.endsWith(".exhibit.ts"))
+  if (files.length === 0) throw new Error(`No exhibit's file starts with "${prefix}"`)
   const modules = await Promise.all(files.map((name): Promise<object> => import(new URL(name, exhibitsDir).href)))
   return modules.flatMap((module) => Object.values(module).filter(isExhibit))
 }

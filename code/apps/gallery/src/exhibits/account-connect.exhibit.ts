@@ -48,7 +48,7 @@ const deviceCode = (ctx: Ctx): DeviceCodeOptions<Sync> => {
   }
 }
 
-export const contAccountDeviceCodeExhibit = defineExhibit({
+export const accountDeviceCodeExhibit = defineExhibit({
   id: "cont-account-device-code",
   title: "DeviceCode",
   group: "Screens",

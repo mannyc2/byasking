@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import type { RecallPoint, RetentionState } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { RetentionCurve } from "@tutor/ui/dashboard/web"

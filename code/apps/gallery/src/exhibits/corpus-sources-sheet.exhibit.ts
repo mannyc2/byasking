@@ -5,7 +5,7 @@ import { SourcesSheet } from "@tutor/ui/corpus/web"
 import { Schema } from "effect"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawnBehind } from "../core/draw.ts"
-import { menoDetails, menoPhrases, menoUnits } from "./cont-corpus-passage.exhibit.ts"
+import { menoDetails, menoPhrases, menoUnits } from "./corpus-passage.exhibit.ts"
 
 const isState = Schema.is(SourcesSheetState)
 

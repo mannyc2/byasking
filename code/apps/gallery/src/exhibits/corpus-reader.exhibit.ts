@@ -4,7 +4,7 @@ import { Reader } from "@tutor/ui/corpus/web"
 import { Result } from "effect"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { menoDetails, menoHighlights, menoPhrases, menoUnits } from "./cont-corpus-passage.exhibit.ts"
+import { menoDetails, menoHighlights, menoPhrases, menoUnits } from "./corpus-passage.exhibit.ts"
 
 const guideUnits: ReadonlyArray<RefUnit> = [
   {

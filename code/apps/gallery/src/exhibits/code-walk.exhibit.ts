@@ -1,7 +1,8 @@
 import * as Ios from "@tutor/design-system/native"
 import type { Signal, TokenKind } from "@tutor/design-system/options"
-import { Code, CodeLine, Pressable, Row, Stack, Token } from "@tutor/design-system/web"
-import { defineExhibit } from "../core/define.ts"
+import * as Web from "@tutor/design-system/web"
+import { defineExhibit, type Sync } from "../core/define.ts"
+import { composed } from "../core/draw.ts"
 
 const codeLines: ReadonlyArray<ReadonlyArray<readonly [TokenKind, string]>> = [
   [
@@ -46,6 +47,9 @@ const codeSignalsFor = (state: string): Readonly<Record<number, Signal>> =>
         ? { 3: { state: "conflict" } }
         : {}
 
+/** The state after each, for the button under the code. The last goes back to the first. */
+const nextOf: Readonly<Record<string, string>> = { none: "line-2", "line-2": "pair", pair: "conflict" }
+
 export const codeWalkExhibit = defineExhibit({
   id: "code-walk",
   title: "CodeWalk",
@@ -62,42 +66,32 @@ export const codeWalkExhibit = defineExhibit({
     conflict: ["Conflict line", "Line four struck through with conflict state."]
   },
   defaultViewport: "desktop",
-  renderWeb: (h, ctx) => {
+  ...composed(({ Pressable, Row, Stack, draw }, ctx) => {
     const signals = codeSignalsFor(ctx.state)
     const focusing = Object.keys(signals).length > 0
-    const nextState =
-      ctx.state === "none" ? "line-2" : ctx.state === "line-2" ? "pair" : ctx.state === "pair" ? "conflict" : "none"
-    return Stack(h, { gap: 3 }).children(
-      Code(h, "Counting what is due").children(
-        codeLines.map((tokens, index) =>
-          CodeLine(h, { number: index + 1, signal: signals[index], dimmed: focusing && signals[index] === undefined })
+    return Stack({ gap: 3 }).children(
+      draw(Web.Code<Sync>, Ios.Code, "Counting what is due").children(
+        codeLines.map((tokens, index) => {
+          const options = {
+            number: index + 1,
+            signal: signals[index],
+            dimmed: focusing && signals[index] === undefined
+          }
+          return draw(Web.CodeLine<Sync>, Ios.CodeLine, options)
             .key(String(index))
-            .children(tokens.map(([kind, value], j) => Token(h, kind, value).key(`${index}-${j}`)))
-        )
+            .children(
+              tokens.map(([kind, value], j) => draw(Web.Token<Sync>, Ios.Token, kind, value).key(`${index}-${j}`))
+            )
+        })
       ),
-      Row(h, { gap: 3 }).children(
-        Pressable(h, {
+      Row({ gap: 3 }).children(
+        Pressable({
           label: "Next highlight",
           emphasis: "plain",
           size: "small",
-          onPress: ctx.to(nextState)
+          onPress: ctx.to(nextOf[ctx.state] ?? "none")
         })
       )
     )
-  },
-  renderNative: (h, ctx) => {
-    const signals = codeSignalsFor(ctx.state)
-    const focusing = Object.keys(signals).length > 0
-    return Ios.Code(h, "Counting what is due").children(
-      codeLines.map((tokens, index) =>
-        Ios.CodeLine(h, {
-          number: index + 1,
-          signal: signals[index],
-          dimmed: focusing && signals[index] === undefined
-        })
-          .key(String(index))
-          .children(tokens.map(([kind, value], j) => Ios.Token(h, kind, value).key(`${index}-${j}`)))
-      )
-    )
-  }
+  })
 })

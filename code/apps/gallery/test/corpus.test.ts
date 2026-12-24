@@ -6,7 +6,7 @@ import type { Exhibit } from "../src/core/exhibit.ts"
 import { SurfaceView, VariantSheet } from "../src/frame/SurfaceView.ts"
 import { alone, byId, casesOf, exhibitsIn, expectDeclared, play, type Shown, wordsOf } from "./support.ts"
 
-const exhibits = await exhibitsIn("cont-corpus-")
+const exhibits = await exhibitsIn("corpus-")
 const exhibitOf = (id: string): Exhibit => {
   const found = exhibits.find((exhibit) => exhibit.id === id)
   if (found === undefined) throw new Error(`No exhibit is called ${id}`)

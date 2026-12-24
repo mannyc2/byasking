@@ -1,10 +1,9 @@
-import "@tutor/ui/dashboard.css"
 import type { NavOptions } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { Nav } from "@tutor/ui/dashboard/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { navItems } from "./cont-dashboard-samples.ts"
+import { navItems } from "./dashboard-samples.ts"
 
 const due: Record<string, number> = { due: 4, none: 0, many: 140 }
 

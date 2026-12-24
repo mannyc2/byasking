@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import type { Filter, FilterBarOptions } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { FilterBar } from "@tutor/ui/dashboard/web"

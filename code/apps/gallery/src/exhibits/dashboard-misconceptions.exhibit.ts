@@ -1,9 +1,8 @@
-import "@tutor/ui/dashboard.css"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { Misconceptions } from "@tutor/ui/dashboard/web"
 import { defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { misconceptions } from "./cont-dashboard-samples.ts"
+import { misconceptions } from "./dashboard-samples.ts"
 import { now } from "./samples.ts"
 
 export const misconceptionsExhibit = defineExhibit({

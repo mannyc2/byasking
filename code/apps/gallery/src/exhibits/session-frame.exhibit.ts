@@ -18,7 +18,7 @@ import {
   reading,
   STAGE_STATES,
   stageStateOf
-} from "./cont-session-samples.ts"
+} from "./session-samples.ts"
 
 const premiseAxis = pickAxis("picked", "Pressed", [
   { value: "p1", label: "Premise 1" },

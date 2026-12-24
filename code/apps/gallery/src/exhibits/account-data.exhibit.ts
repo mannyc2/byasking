@@ -12,7 +12,7 @@ const exportStates: Record<string, DataExportState> = {
   failed: { _tag: "Failed", message: "The export didn't come through. Try again." }
 }
 
-export const contAccountDataExportExhibit = defineExhibit({
+export const accountDataExportExhibit = defineExhibit({
   id: "cont-account-data-export",
   title: "DataExport",
   group: "Components",
@@ -40,7 +40,7 @@ const deleteStates: Record<string, DeleteAccountState> = {
   undone: { _tag: "Undone" }
 }
 
-export const contAccountDeleteAccountExhibit = defineExhibit({
+export const accountDeleteAccountExhibit = defineExhibit({
   id: "cont-account-delete-account",
   title: "DeleteAccount",
   group: "Components",

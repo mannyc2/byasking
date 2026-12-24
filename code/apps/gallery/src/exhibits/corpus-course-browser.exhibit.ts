@@ -4,7 +4,7 @@ import { CourseBrowser, CourseSearch } from "@tutor/ui/corpus/web"
 import { Schema } from "effect"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { composed } from "../core/draw.ts"
-import { menoCourse } from "./cont-corpus-course-card.exhibit.ts"
+import { menoCourse } from "./corpus-course-card.exhibit.ts"
 
 const courses: ReadonlyArray<CourseResult> = [
   { key: "meno", ...menoCourse },

@@ -11,7 +11,7 @@ import * as Ios from "@tutor/ui/session-stage/native"
 import { ArtifactScene, DiagramScene, type DiagramSceneWebOptions } from "@tutor/ui/session-stage/web"
 import { axis, type Ctx, defineExhibit, type Sync } from "../core/define.ts"
 import { drawn } from "../core/draw.ts"
-import { menuOf, pickAxis, pickedIn, picking } from "./cont-session-samples.ts"
+import { menuOf, pickAxis, pickedIn, picking } from "./session-samples.ts"
 
 const diagram: DiagramModel = {
   _tag: "Diagram",

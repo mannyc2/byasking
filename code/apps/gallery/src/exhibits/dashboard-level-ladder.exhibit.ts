@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import { Level } from "@tutor/domain"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { LevelLadder } from "@tutor/ui/dashboard/web"

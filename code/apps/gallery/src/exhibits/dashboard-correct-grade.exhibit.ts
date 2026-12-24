@@ -1,4 +1,3 @@
-import "@tutor/ui/dashboard.css"
 import type { CorrectGradeState, GradeDraft } from "@tutor/ui/dashboard/logic"
 import * as IosUi from "@tutor/ui/dashboard/native"
 import { CorrectGrade } from "@tutor/ui/dashboard/web"

@@ -6,7 +6,7 @@ import { HtmlLocator, HtmlPlay, TestMediaQueries } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { defaultState, defaultVariants, type Exhibit, ExhibitMeta } from "../src/core/exhibit.ts"
 import { EXHIBIT_GROUPS, EXHIBITS } from "../src/exhibits/registry.ts"
-import { codeMorphExhibit, narrationBarExhibit } from "../src/exhibits/wave4-morph-narration.exhibit.ts"
+import { codeMorphExhibit, narrationBarExhibit } from "../src/exhibits/morph-narration.exhibit.ts"
 import { ExhibitPage } from "../src/frame/ExhibitPage.ts"
 import { combinations, proseOf, SEPARATOR } from "./support.ts"
 
@@ -75,7 +75,7 @@ describe.each([
   )
 
   it("names no class the gallery doesn't style", () => {
-    const file = readFileSync(new URL("../src/exhibits/wave4-morph-narration.exhibit.ts", import.meta.url), "utf8")
+    const file = readFileSync(new URL("../src/exhibits/morph-narration.exhibit.ts", import.meta.url), "utf8")
     expect(file).not.toMatch(/(?<![\w-])g-[a-z]/)
   })
 })
