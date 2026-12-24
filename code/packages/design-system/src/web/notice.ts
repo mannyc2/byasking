@@ -1,4 +1,5 @@
 import type { Html } from "effect/ui/html"
+import { closeButton } from "../options/action.ts"
 import type { BandOptions, NoticeOptions } from "../options/notice.ts"
 import { Pressable } from "./action.ts"
 import { glyph } from "./icon.ts"
@@ -22,17 +23,11 @@ export const Notice = <M>(h: Html.H<M>, o: NoticeOptions<M>) =>
 
 /** One line across the top of a session. Screen readers hear its words, and not its buttons, when they change. */
 export const Band = <M>(h: Html.H<M>, o: BandOptions<M>) =>
-  h.div.class("p-band").children(
-    h.span.class("p-band-text").children(o.text),
-    o.action !== undefined && Pressable(h, { size: "small", ...o.action }),
-    o.onClose !== undefined &&
-      Pressable(h, {
-        label: "Close",
-        icon: "close",
-        iconOnly: true,
-        size: "small",
-        emphasis: "bare",
-        onPress: o.onClose
-      }),
-    Announce(h, { key: "band", text: o.text })
-  )
+  h.div
+    .class("p-band")
+    .children(
+      h.span.class("p-band-text").children(o.text),
+      o.action !== undefined && Pressable(h, { size: "small", ...o.action }),
+      o.onClose !== undefined && Pressable(h, closeButton(o.onClose, "small")),
+      Announce(h, { key: "band", text: o.text })
+    )

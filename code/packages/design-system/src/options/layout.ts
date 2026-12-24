@@ -3,6 +3,23 @@ import type { Radius, Space } from "../tokens.ts"
 
 export type Align = "start" | "center" | "end" | "stretch" | "baseline"
 export type Justify = "start" | "center" | "end" | "between"
+
+/** What each word is in flexbox, which every surface lays out with. */
+export const flexAlign = {
+  start: "flex-start",
+  center: "center",
+  end: "flex-end",
+  stretch: "stretch",
+  baseline: "baseline"
+} as const satisfies Record<Align, string>
+
+export const flexJustify = {
+  start: "flex-start",
+  center: "center",
+  end: "flex-end",
+  between: "space-between"
+} as const satisfies Record<Justify, string>
+
 export type Axis = "horizontal" | "vertical"
 
 /** Children in a column, `gap` apart. */

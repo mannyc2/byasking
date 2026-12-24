@@ -5,14 +5,14 @@
 import type { Native } from "@effect/ui-native"
 import { Array as Arr } from "effect"
 import type { View } from "effect/ui"
-import type {
-  Align,
-  BoxOptions,
-  DividerOptions,
-  GridOptions,
-  Justify,
-  RowOptions,
-  StackOptions
+import {
+  type BoxOptions,
+  type DividerOptions,
+  flexAlign,
+  flexJustify,
+  type GridOptions,
+  type RowOptions,
+  type StackOptions
 } from "../options/layout.ts"
 import { layout, radius, space, type } from "../tokens.ts"
 import { color } from "./theme.ts"
@@ -32,31 +32,16 @@ export interface Decorator<O> {
 // builder type comes back. The shorthand overload holds because a shorthand is a callable builder.
 export const decorator = <O>(f: (el: El, o: O | undefined) => El): Decorator<O> => f as unknown as Decorator<O>
 
-const alignItems = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  stretch: "stretch",
-  baseline: "baseline"
-} as const satisfies Record<Align, Native.LayoutStyle["alignItems"]>
-
-const justifyContent = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  between: "space-between"
-} as const satisfies Record<Justify, Native.LayoutStyle["justifyContent"]>
-
 export const stack = decorator<StackOptions>((el, o = {}) =>
-  el.style({ flexDirection: "column", gap: space[o.gap ?? 0], alignItems: alignItems[o.align ?? "stretch"] })
+  el.style({ flexDirection: "column", gap: space[o.gap ?? 0], alignItems: flexAlign[o.align ?? "stretch"] })
 )
 
 export const row = decorator<RowOptions>((el, o = {}) =>
   el.style({
     flexDirection: "row",
     gap: space[o.gap ?? 0],
-    alignItems: alignItems[o.align ?? "center"],
-    justifyContent: justifyContent[o.justify ?? "start"],
+    alignItems: flexAlign[o.align ?? "center"],
+    justifyContent: flexJustify[o.justify ?? "start"],
     flexWrap: o.wrap === true ? "wrap" : "nowrap"
   })
 )

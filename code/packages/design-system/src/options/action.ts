@@ -28,6 +28,16 @@ export interface PressableOptions<M> {
   readonly iconOnly?: boolean
 }
 
+/** The cross that closes what it's in. */
+export const closeButton = <M>(onPress: M, size: PressSize = "regular"): PressableOptions<M> => ({
+  label: "Close",
+  icon: "close",
+  iconOnly: true,
+  size,
+  emphasis: "bare",
+  onPress
+})
+
 /** What every field has: a label, always, and room for words underneath. */
 export interface FieldOptions {
   /** Stable, and unique in the component that draws it, so the field keeps its focus. */

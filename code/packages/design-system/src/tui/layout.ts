@@ -5,14 +5,14 @@
 import type { OpenTui } from "@effect/ui-opentui"
 import { Array as Arr } from "effect"
 import type { View } from "effect/ui"
-import type {
-  Align,
-  BoxOptions,
-  DividerOptions,
-  GridOptions,
-  Justify,
-  RowOptions,
-  StackOptions
+import {
+  type BoxOptions,
+  type DividerOptions,
+  flexAlign,
+  flexJustify,
+  type GridOptions,
+  type RowOptions,
+  type StackOptions
 } from "../options/layout.ts"
 import { layout } from "../tokens.ts"
 import { color, columns, rows } from "./theme.ts"
@@ -29,20 +29,8 @@ export interface Decorator<O> {
 // back. The shorthand overload holds because a shorthand is a callable builder.
 const decorator = <O>(f: (el: El, o: O | undefined) => El): Decorator<O> => f as unknown as Decorator<O>
 
-const alignItems = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  stretch: "stretch",
-  baseline: "flex-start"
-} as const satisfies Record<Align, string>
-
-const justifyContent = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  between: "space-between"
-} as const satisfies Record<Justify, string>
+/** A terminal has no baseline to line text up on. */
+const alignItems = { ...flexAlign, baseline: "flex-start" } as const
 
 export const stack = decorator<StackOptions>((el, o = {}) =>
   el.style({ flexDirection: "column", rowGap: rows(o.gap), alignItems: alignItems[o.align ?? "stretch"] })
@@ -53,7 +41,7 @@ export const row = decorator<RowOptions>((el, o = {}) =>
     flexDirection: "row",
     columnGap: columns(o.gap),
     alignItems: alignItems[o.align ?? "center"],
-    justifyContent: justifyContent[o.justify ?? "start"],
+    justifyContent: flexJustify[o.justify ?? "start"],
     flexWrap: o.wrap === true ? "wrap" : "no-wrap"
   })
 )
