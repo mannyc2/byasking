@@ -1,12 +1,10 @@
 import { Clock, Effect, Layer, ManagedRuntime } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import * as D1Client from "@effect/sql-d1/D1Client"
 import { onTestFinished } from "vitest"
 import { CourseAuthor, TutorAgent } from "@tutor/agent"
-import { AccountDirectory, AuthDb } from "@tutor/auth"
-import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
-import { BILLING_MIGRATIONS_DIR } from "@tutor/billing/db/memory"
-import { COURSE_MIGRATIONS_DIR } from "@tutor/course/db/memory"
+import { directoryD1 } from "@tutor/auth/db/memory"
+import { billingD1 } from "@tutor/billing/db/memory"
+import { catalogueD1 } from "@tutor/course/db/memory"
 import type { LearnerId } from "@tutor/domain"
 import { AppRoutes } from "../../src/app.ts"
 import { learnerOf } from "../../src/auth/d1Session.ts"
@@ -14,6 +12,7 @@ import { TurnstileVerifier } from "../../src/auth/turnstile.ts"
 import {
   billingOver,
   catalogueOver,
+  directoryOver,
   EdgeLimiter,
   type LearnerAddress,
   Learners,
@@ -21,7 +20,6 @@ import {
 } from "../../src/services.ts"
 import { CryptoLive, fakeBindings, nothingYet, RouteServices, settingsFrom } from "../../src/testing/bindings.ts"
 import { learnerObjects } from "../../src/testing/learnerObjects.ts"
-import { fakeD1, migrated } from "../../src/testing/sqlite.ts"
 import { fakeHttp } from "../../../../packages/domain/test/fakeHttp.ts"
 import { ORIGIN } from "./connector.ts"
 
@@ -48,14 +46,6 @@ export type TestEnv = Partial<typeof TEST_ENV> & {
 }
 
 export const ConfigTest = (env: TestEnv = {}) => settingsFrom({ ...TEST_ENV, ...env })
-
-/** A fake D1 with the generated migrations in `directory`. */
-const migratedD1 = (directory: string) => () => fakeD1(migrated(directory))
-export const directoryD1 = migratedD1(AUTH_MIGRATIONS_DIR)
-/** The shared catalogue's. */
-export const catalogueD1 = migratedD1(COURSE_MIGRATIONS_DIR)
-/** Billing's. */
-export const billingD1 = migratedD1(BILLING_MIGRATIONS_DIR)
 
 const USERS: Record<string, User> = {
   ada: { id: "user_ada", email: "ada@example.com" },
@@ -184,9 +174,9 @@ export const makeTestApp = (options: TestAppOptions = {}) => {
   const device = (token: string, path: string, { headers, ...init }: Ask = {}) =>
     ask(path, { ...init, headers: { authorization: `Bearer ${token}`, ...headers } })
 
-  const Directory = AccountDirectory.layer.pipe(Layer.provide(AuthDb.layer), Layer.provide(D1Client.layer({ db: d1 })))
   /** The learner a user signs in as. */
-  const learnerFor = (user: "ada" | "bob") => runtime.runPromise(Effect.provide(learnerOf(USERS[user]!), Directory))
+  const learnerFor = (user: "ada" | "bob") =>
+    runtime.runPromise(Effect.provide(learnerOf(USERS[user]!), directoryOver(d1)))
   const dispose = async () => {
     await runtime.dispose()
     await learners.dispose()

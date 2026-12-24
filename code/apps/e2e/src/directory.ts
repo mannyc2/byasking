@@ -1,6 +1,5 @@
-import { AUTH_MIGRATIONS_DIR } from "@tutor/auth/db/memory"
+import { directoryD1 } from "@tutor/auth/db/memory"
 import type { User } from "@tutor/api/services"
-import { fakeD1, migrated } from "@tutor/api/testing/sqlite"
 
 /** The people who sign in, by the name a test calls them. */
 export const USERS = {
@@ -27,7 +26,7 @@ CREATE TABLE "account" ("id" text PRIMARY KEY, "accountId" text NOT NULL, "provi
  * and Better Auth's sign-in tables beside them. `sql` reads it directly, for what a test has to see for itself.
  */
 export const globalDatabase = () => {
-  const sql = migrated(AUTH_MIGRATIONS_DIR)
+  const { d1, sql } = directoryD1()
   sql.exec(SIGN_IN_TABLES)
 
   /** What Better Auth writes when a person signs in by magic link: them, the email account, and a new session. */
@@ -50,5 +49,5 @@ export const globalDatabase = () => {
       count(`SELECT count(*) AS n FROM "account" WHERE "userId" = ?`)
     )
   }
-  return { d1: fakeD1(sql).d1, sql, recordSignIn, signInRows }
+  return { d1, sql, recordSignIn, signInRows }
 }

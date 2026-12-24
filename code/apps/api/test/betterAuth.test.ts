@@ -1,10 +1,9 @@
-import { DatabaseSync } from "node:sqlite"
+import { directoryD1 } from "@tutor/auth/db/memory"
 import { betterAuth } from "better-auth"
 import { getMigrations } from "better-auth/db/migration"
 import { DateTime, Duration, Option } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { signedInUser, webAuthOptions } from "../src/auth/betterAuth.ts"
-import { fakeD1 } from "../src/testing/sqlite.ts"
 import { ORIGIN } from "./support/harness.ts"
 
 afterEach(() => void vi.useRealTimers())
@@ -15,7 +14,7 @@ const setup = async () => {
   const options = {
     ...webAuthOptions(ORIGIN, ({ url }) => Promise.resolve(void mailed.push(url))),
     secret: "a-test-secret-of-at-least-32-characters",
-    database: fakeD1(new DatabaseSync(":memory:")).d1
+    database: directoryD1().d1
   }
   await (await getMigrations(options)).runMigrations()
   const auth = betterAuth(options)

@@ -1,6 +1,5 @@
 import { Context, type DateTime, Effect, Layer, Option } from "effect"
 import type { HttpServerRequest, HttpServerResponse } from "effect/http"
-import * as D1Client from "@effect/sql-d1/D1Client"
 import {
   agentSettingsFromConfig,
   ByoKeys,
@@ -90,7 +89,7 @@ export class LearnerContacts extends Context.Service<
 
 /** The learner directory over a database, outside any request: for the cron, the workflows and the hosted agent. */
 export const directoryOver = (database: D1Database) =>
-  AccountDirectory.layer.pipe(Layer.provide(AuthDb.layer), Layer.provide(D1Client.layer({ db: database })))
+  AccountDirectory.layer.pipe(Layer.provide(AuthDb.layerD1(database)))
 
 /**
  * The learner's own Anthropic key, from the vault in their object. The directory says which jurisdiction holds it. A
@@ -152,9 +151,10 @@ const KnownLearnerLive = Layer.effect(
  * Plans, spend, the age gate and the export over billing's database. Stripe's keys and the paid plan's budget come from
  * the environment: a stage with no Stripe sells nothing, and the budget is five dollars unless it says otherwise.
  */
-export const billingWith = <E, R>(database: Layer.Layer<BillingDb, E, R>) =>
-  BillingLive.pipe(Layer.provide([database, StripeConfig.layerConfig, proBudgetFromConfig, KnownLearnerLive]))
-export const billingOver = (database: D1Database) => billingWith(BillingDb.layerD1(database))
+export const billingOver = (database: D1Database) =>
+  BillingLive.pipe(
+    Layer.provide([BillingDb.layerD1(database), StripeConfig.layerConfig, proBudgetFromConfig, KnownLearnerLive])
+  )
 
 /**
  * The shared catalogue over its D1 database: courses, their texts, the index over them and the check of what beats cite.

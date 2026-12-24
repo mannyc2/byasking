@@ -42,7 +42,7 @@ describe("migrations", () => {
       "shared_beats",
       "sources"
     ])
-    const applied = yield* query<{ name: string }>("SELECT name FROM __drizzle_migrations ORDER BY name")
+    const applied = yield* query<{ name: string }>("SELECT name FROM __alchemy_migrations ORDER BY name")
     expect(applied.map(({ name }) => name.slice(15))).toEqual(["catalogue", "chunks_fts", "course_learners"])
   })
 

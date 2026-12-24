@@ -4,8 +4,10 @@ import { Duration, Effect, Exit, Layer, Option, Ref } from "effect"
 import { Digest } from "effect/crypto"
 import { TestClock } from "effect/testing"
 import { AccountDirectory } from "@tutor/auth"
+import { directoryD1 } from "@tutor/auth/db/memory"
 import { CorpusSearch, SourceId } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
+import { catalogueD1 } from "@tutor/course/db/memory"
 import { CourseId, LearnerId, SkillId } from "@tutor/domain"
 import { catalogueOver } from "../src/services.ts"
 import { signInRecordsOver } from "../src/workflows/bindings.ts"
@@ -15,7 +17,6 @@ import { onCron, scheduledSweep, SWEEP_CRON } from "../src/workflows/scheduled.t
 import { memorySteps, StepJournal, WorkflowSteps } from "../src/workflows/steps.ts"
 import { billingOf, NO_BILLING, SEEDED_BILLING, seedBilling } from "./support/billing.ts"
 import { seedShown, shownNames } from "./support/catalogue.ts"
-import { catalogueD1, directoryD1 } from "./support/harness.ts"
 
 const NOW = Date.UTC(2026, 11, 20, 3)
 

@@ -1,9 +1,8 @@
 import { Console, type Context, Effect, Layer, References } from "effect"
-import { BillingDbMemory } from "@tutor/billing/db/memory"
-import { BeatCheck, CorpusSearchLive, CourseStoreLive, VectorIndex } from "@tutor/course"
-import { CourseDbMemory } from "@tutor/course/db/memory"
+import { billingD1 } from "@tutor/billing/db/memory"
+import { catalogueD1 } from "@tutor/course/db/memory"
 import { siteOrigin } from "@tutor/api/site"
-import { billingWith } from "@tutor/api/services"
+import { billingOver, catalogueOver } from "@tutor/api/services"
 import { TurnstileVerifier } from "@tutor/api/auth/turnstile"
 import { AccountAccessLive, signInRecordsOver } from "@tutor/api/workflows/bindings"
 import { type globalDatabase, USERS } from "./directory.ts"
@@ -88,21 +87,19 @@ const bindings = ({ global, objects, outside, signedIn }: StackParts) => {
   )
 }
 
-/** The shared catalogue on SQLite, as the Worker has it on D1, with no vector index bound. */
-const Catalogue = BeatCheck.layer.pipe(
-  Layer.provideMerge(CourseStoreLive),
-  Layer.provideMerge(CorpusSearchLive),
-  Layer.provide([CourseDbMemory, VectorIndex.none])
+/** The catalogue and billing as the Worker has them, each on a D1 of its own in memory. */
+const Databases = Layer.unwrap(
+  Effect.sync(() => Layer.merge(catalogueOver(catalogueD1().d1), billingOver(billingD1().d1)))
 )
 
 /**
- * Every service the Worker runs its routes and background work with, over the fakes, on the stack's clock. Billing is on
- * SQLite as the Worker has it on D1, and calls Stripe through the outside world. `instead` gives some of the bindings in
- * place of the fakes, as the dev server does for signing in and the live socket.
+ * Every service the Worker runs its routes and background work with, over the fakes, on the stack's clock. Billing calls
+ * Stripe through the outside world. `instead` gives some of the bindings in place of the fakes, as the dev server does
+ * for signing in and the live socket.
  */
 export const stackServices = (parts: StackParts, instead: Layer.Layer<never> = Layer.empty) =>
   Layer.mergeAll(RouteServices, TurnstileVerifier.layer, AccountAccessLive).pipe(
-    Layer.provideMerge(Layer.mergeAll(Catalogue, billingWith(BillingDbMemory))),
+    Layer.provideMerge(Databases),
     Layer.provideMerge(Layer.mergeAll(bindings(parts), instead)),
     Layer.provideMerge(Layer.mergeAll(settingsFrom({ ...ENV, ...parts.env }), CryptoLive, parts.world.layer)),
     Layer.provideMerge(Layer.succeedContext(parts.clock))

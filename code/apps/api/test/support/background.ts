@@ -1,5 +1,6 @@
 import { Console, Effect, Layer, Ref } from "effect"
 import { AccountDirectory } from "@tutor/auth"
+import { directoryD1 } from "@tutor/auth/db/memory"
 import type { LearnerId } from "@tutor/domain"
 import { learnerClient, type WireResult } from "@tutor/learner-store"
 import { AccountAccess } from "../../src/background/deleteAccount.ts"
@@ -10,7 +11,6 @@ import { directoryOver, Learners } from "../../src/services.ts"
 import { BillingMemory } from "./billing.ts"
 import { CatalogueMemory } from "./catalogue.ts"
 import { CryptoLive } from "../../src/testing/bindings.ts"
-import { directoryD1 } from "./harness.ts"
 
 /** What the fakes saw: calls to objects by learner, what was revoked and forgotten by user, log lines, failure points. */
 interface Seen {

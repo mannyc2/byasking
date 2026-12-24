@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",
-    "@effect/sql-sqlite-node": "4.2.1",
     "@tutor/agent": "workspace:*",
     "@tutor/api": "workspace:*",
     "@tutor/auth": "workspace:*",
@@ -23,7 +22,6 @@
     "@tutor/domain": "workspace:*",
     "@tutor/learner-store": "workspace:*",
     "@tutor/scheduler": "workspace:*",
-    "drizzle-orm": "1.0.0-rc.5",
     "effect": "4.2.1"
   }
 }
