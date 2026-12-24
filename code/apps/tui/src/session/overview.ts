@@ -8,13 +8,13 @@ import { agentNames } from "@tutor/ui/logic"
 import { KeyHints } from "@tutor/ui/session-stage/tui"
 import { AnswerBar, PageHeader, Section } from "@tutor/ui/tui"
 import { BACK, HELP } from "../keys.ts"
-import { toolWords } from "@tutor/client/hostedTurn"
+import { isHere, toolWords } from "@tutor/client/hostedTurn"
 import { inWords } from "@tutor/client/skill"
 import { SessionMessage as Message, type SessionModel, type Turn } from "./definition.ts"
 import { Final } from "./ended.ts"
 import type { FinalStage } from "./final.ts"
 import { Sources, SOURCES_KEY, sourcesKey } from "./sources.ts"
-import { BEGIN, isGoing, isHere } from "./talk.ts"
+import { BEGIN, isGoing } from "./talk.ts"
 import { ANSWER } from "./update.ts"
 import { type LiveCourse } from "@tutor/client/stage"
 
@@ -24,7 +24,7 @@ const ANSWER_KEY = { key: "a", label: "Type to the tutor" } as const
 
 /** Where the session stands, in a sentence or two. */
 const standing = (agent: Agent | null) =>
-  agent === null || agent === "web" || agent === "hosted"
+  isHere(agent)
     ? "Nobody is teaching this course right now. Start with the tutor here, or ask your own agent to teach it, and the lesson shows here."
     : `${agentNames[agent]} is teaching this course. What it shows you comes up here.`
 

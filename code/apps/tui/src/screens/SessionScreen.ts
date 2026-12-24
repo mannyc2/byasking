@@ -8,7 +8,7 @@ import { freshModel, SessionDefinition, SessionMessage as Message, type Turn } f
 import { Ended } from "../session/ended.ts"
 import { finalStageOf } from "../session/final.ts"
 import { Overview } from "../session/overview.ts"
-import { hasEnded } from "../session/run.ts"
+import { hasEnded } from "@tutor/client/sessionRun"
 import { liveNow, showing } from "../session/showing.ts"
 import { update } from "../session/update.ts"
 import { LessonView } from "../session/view.ts"

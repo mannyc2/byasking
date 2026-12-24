@@ -1,5 +1,6 @@
 import { TestDevice } from "@effect/ui-native/testing"
 import { describe, expect, it } from "@effect/vitest"
+import { SessionHandle } from "@tutor/domain"
 import { Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { Locator } from "effect/ui/testing"
@@ -243,6 +244,16 @@ describe("the hosted tutor on the phone", () => {
     )
   )
 
+  it.effect.each([null, "hosted", "web"])("is there to ask when %s teaches the course", (agent) =>
+    lesson(
+      ({ play }) => play.expect(named("Ask the tutor")).toExist(),
+      ({ state }) =>
+        Effect.sync(() => {
+          state.course = geometry(agent)
+        })
+    )
+  )
+
   it.effect("says in words what the tutor is doing, and starts a new sentence after it", () => {
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
     const reply = writable.getWriter()
@@ -412,6 +423,29 @@ describe("the end of a session on the phone", () => {
         yield* play.expect(Locator.text("You worked on Area.")).toExist()
         yield* play.expect(Locator.text("Levels that changed")).toExist()
         yield* play.expect(named("Done")).toExist()
+      })
+    )
+  )
+
+  it.effect("compares a second session with the levels as it began, and not as the first one did", () =>
+    lesson(({ play, state, store, tell }) =>
+      Effect.gen(function* () {
+        yield* tell(store.showBeat(shows(1, "The square")))
+        yield* play.expect(Locator.text("The square")).toExist()
+        state.closed = true
+        state.course = geometry("cursor", 4)
+        yield* tell(Effect.void)
+        yield* TestClock.adjust("1 minute")
+        yield* play.expect(Locator.text("Levels that changed")).toExist()
+
+        state.closed = false
+        state.session = SessionHandle.make("session-2")
+        yield* tell(Effect.void)
+        yield* play.expect(Locator.text("The square")).toExist()
+        state.closed = true
+        yield* tell(Effect.void)
+        yield* play.expect(Locator.text("You worked on Area.")).toExist()
+        yield* play.expect(Locator.text("Levels that changed")).toBeAbsent()
       })
     )
   )

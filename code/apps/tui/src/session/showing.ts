@@ -4,7 +4,8 @@ import type { Beat } from "@tutor/ui/session-stage/logic"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import type { SessionModel, Turn } from "./definition.ts"
-import { isHere, lessonOf, turnNow } from "./talk.ts"
+import { isHere } from "@tutor/client/hostedTurn"
+import { lessonOf, turnNow } from "./talk.ts"
 import { type LiveCourse } from "@tutor/client/stage"
 
 export interface Showing extends Shown {

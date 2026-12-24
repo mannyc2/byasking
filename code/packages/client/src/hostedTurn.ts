@@ -6,9 +6,14 @@
 import { MAX_MESSAGE, type TakeTurn } from "@tutor/core/capabilities/hosted"
 import { ApiClient, asApiFailed } from "@tutor/core/client"
 import { AgentStreamEvent } from "@tutor/core/hosted/events"
+import type { Agent } from "@tutor/domain"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Sse } from "effect/encoding"
 import { HttpClientResponse } from "effect/http"
+
+/** Whether our own tutor teaches the course, as it does when nobody else is. `web` is a session begun on the website. */
+export const isHere = (agent: Agent | null): agent is "web" | "hosted" | null =>
+  agent === null || agent === "web" || agent === "hosted"
 
 /** Why these words can't be said to it, if they can't. */
 export const whyNotSaid = (words: string): string | undefined =>

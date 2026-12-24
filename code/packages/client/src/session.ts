@@ -3,11 +3,10 @@
  * component, since what it reads and how our own tutor's turns reach it differ, and builds it from these.
  */
 import type { CourseView } from "@tutor/core/views"
-import type { EventId, SessionHandle, SkillId } from "@tutor/domain"
+import type { EventId, SessionHandle } from "@tutor/domain"
 import { type AnswerContent, AnswerText, type BeatId, NodeId, type SteerSignal } from "@tutor/domain/beat"
 import { type PassageState, pressUnit } from "@tutor/ui/corpus/logic"
-import type { SessionSummaryContent } from "@tutor/ui/session-stage/logic"
-import { DateTime, Equal, Schema } from "effect"
+import { Equal, Schema } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
 import {
@@ -267,35 +266,5 @@ export const sessionUpdates = <M extends SessionCore, T>(
     Toggled: ($: Changing<M, T>, { open, panel }: { readonly open: boolean; readonly panel: Panel }) =>
       open ? $.evolve({ panel }) : Equal.equals($.model.panel, panel) ? $.evolve({ panel: null }) : same($, undefined),
     ToggledOutline: ($: Changing<M, T>, { open }: { readonly open: boolean }) => $.evolve({ outline: open })
-  }
-}
-
-const minutesBetween = (from: DateTime.DateTime, to: DateTime.DateTime) =>
-  Math.max(1, Math.round((DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 60_000))
-
-/** What the session came to, from what the screen saw of it and the course as it is now. */
-export const summaryOf = (
-  ran: {
-    readonly skills: ReadonlyArray<SkillId>
-    readonly checks: number
-    readonly firstAt: DateTime.DateTime | null
-    readonly lastAt: DateTime.DateTime | null
-    /** The levels when the screen first saw the session. */
-    readonly before: Levels
-  },
-  course: CourseView
-): SessionSummaryContent => {
-  const covered = course.skills.filter(({ skillId }) => ran.skills.includes(skillId))
-  return {
-    covered: covered.map(({ name }) => name),
-    struggled: covered.filter(({ misconceptions }) => misconceptions.length > 0).map(({ name }) => name),
-    next: course.nextSkill === null ? undefined : `Next time starts with ${course.nextSkill.name}.`,
-    reviews: covered.flatMap(({ dueAt, name }) => (dueAt === null ? [] : [{ skill: name, at: dueAt }])),
-    levels: course.skills.flatMap(({ level, name, skillId }) => {
-      const from = ran.before[skillId]
-      return from === undefined || from === level ? [] : [{ skill: name, from, to: level }]
-    }),
-    checks: ran.checks,
-    minutes: ran.firstAt === null || ran.lastAt === null ? 0 : minutesBetween(ran.firstAt, ran.lastAt)
   }
 }

@@ -17,7 +17,9 @@ import {
   whyNotSent,
   whyNotText
 } from "@tutor/client/session"
+import { isHere } from "@tutor/client/hostedTurn"
 import { Panel } from "@tutor/client/sessionModel"
+import { runOf } from "@tutor/client/sessionRun"
 import { type LiveCourse, SendAnswer, SessionLive } from "@tutor/client/stage"
 import { reviewAsked } from "@tutor/core/hosted/review"
 import { focusField } from "@tutor/design-system/tui"
@@ -25,9 +27,8 @@ import { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
 import { askForFinal, done } from "./closing.ts"
 import { SessionDefinition, SessionMessage as Message, type SessionModel } from "./definition.ts"
-import { runOf } from "./run.ts"
 import { liveNow, showing, shownIn, talksHere } from "./showing.ts"
-import { BEGIN, inWords, isGoing, isHere, lessonOf, saying, sayingAgain, steerWords, told } from "./talk.ts"
+import { BEGIN, inWords, isGoing, lessonOf, saying, sayingAgain, steerWords, told } from "./talk.ts"
 
 /** The field the learner answers in. The shell's answer bar names it. */
 export const ANSWER = "answer"

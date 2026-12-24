@@ -1,5 +1,5 @@
 /** The lesson with the tutor here: each exchange as it goes, and the beats of it that the stage doesn't keep. */
-import type { Agent, Confidence } from "@tutor/domain"
+import type { Confidence } from "@tutor/domain"
 import type { SteerSignal } from "@tutor/domain/beat"
 import type { AgentStreamEvent } from "@tutor/core/hosted/events"
 import type { Beat } from "@tutor/ui/session-stage/logic"
@@ -9,9 +9,6 @@ import { type Draft, emptyDraft } from "@tutor/client/sessionModel"
 import { diagramScene, type OnStage, onStage } from "@tutor/client/sessionStage"
 import type { SessionModel, Turn } from "./definition.ts"
 import { type LiveCourse } from "@tutor/client/stage"
-
-/** The tutor here teaches when nobody else does, so the learner can talk to it. */
-export const isHere = (agent: Agent | null) => agent === null || agent === "web" || agent === "hosted"
 
 export const isGoing = ({ talk }: SessionModel) => talk.at(-1)?.state === "going"
 

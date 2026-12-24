@@ -23,7 +23,8 @@ import { Failure, Loading } from "./parts.ts"
 import { tookLong, wordClock } from "@tutor/client/sessionModel"
 import { freshModel, SessionDefinition, SessionMessage, type SessionModel } from "./session/model.ts"
 import { Ended, Overview } from "./session/overview.ts"
-import { hasEnded, showing } from "./session/showing.ts"
+import { hasEnded } from "@tutor/client/sessionRun"
+import { showing } from "./session/showing.ts"
 import { update } from "./session/update.ts"
 import { LessonView, TopBar } from "./session/view.ts"
 import { type LiveCourse, RemoveOwnNode, SendSteer } from "@tutor/client/stage"
@@ -66,7 +67,7 @@ const content = (h: H, model: SessionModel, live: AsyncResult.AsyncResult<LiveCo
         })
       ),
     onSuccess: ({ value }) => {
-      if (hasEnded(model, value)) return Ended(h, model, value)
+      if (hasEnded(model.run, value)) return Ended(h, model, model.run, value.course)
       const shown = showing(model, value)
       return shown === undefined ? Overview(h, model, value) : LessonView(h, model, shown)
     }

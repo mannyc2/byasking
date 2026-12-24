@@ -89,13 +89,15 @@ export const tutorApi = Effect.gen(function* () {
     course: geometry("cursor"),
     offline: false,
     closed: false,
+    /** The course's session, as the stage names it. */
+    session: sessionId,
     turn: sse([{ _tag: "TextDelta", text: "Good question." }, { _tag: "Done" }]) as string | ReadableStream<Uint8Array>,
     turns: [] as Array<string>,
     requests: [] as Array<{ readonly path: string; readonly method: string; readonly headers: Record<string, string> }>
   }
   const stage = Effect.map(Effect.orDie(store.courseStage({ courseId })), (now) =>
     // As the server does: a closed session shows no beats.
-    json(CourseStage, state.closed ? { ...now, sessionId: null, beats: [] } : now)
+    json(CourseStage, state.closed ? { ...now, sessionId: null, beats: [] } : { ...now, sessionId: state.session })
   )
   const answer = (path: string, method: string, body: string | undefined): Reply => {
     switch (path) {

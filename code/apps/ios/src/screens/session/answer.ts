@@ -4,7 +4,7 @@
  * there's no network. With nobody else teaching, it's a turn with the hosted
  * tutor, whose reply streams in.
  */
-import { beforeTool, whyNotSaid } from "@tutor/client/hostedTurn"
+import { beforeTool, isHere, whyNotSaid } from "@tutor/client/hostedTurn"
 import { reviewAsked } from "@tutor/core/hosted/review"
 import { AsyncResult } from "effect/reactivity"
 import { Command } from "effect/ui"
@@ -13,7 +13,7 @@ import { SendAnswer } from "../../services/stage.ts"
 import { chosenWords, contentOf, isAnswer, pointedAt, whyNotText } from "@tutor/client/session"
 import { type Draft, emptyDraft } from "@tutor/client/sessionModel"
 import { SessionDefinition, SessionMessage as Message, type SessionModel } from "./model.ts"
-import { isHosted, type Showing, shownIn } from "./showing.ts"
+import { type Showing, shownIn } from "./showing.ts"
 
 export const HELD = "No connection. Your answer will send when you're back."
 
@@ -45,7 +45,7 @@ export const send = SessionDefinition.update(($) => {
   const { live } = $.queries
   if (!AsyncResult.isSuccess(live) || model.sending || model.turn?.state === "thinking") return model
   const shown = shownIn(model, live)
-  if (isHosted(live.value.course)) {
+  if (isHere(live.value.course.activeAgent)) {
     const asked = turnMessage(model.draft, shown)
     if (asked === "") return model
     const error = whyNotSaid(asked)
@@ -77,7 +77,7 @@ export const openedReview = SessionDefinition.update(($) => {
   const { live } = $.queries
   if (model.opening === null || model.now === null || !AsyncResult.isSuccess(live)) return model
   const { course } = live.value
-  const asked = isHosted(course) ? reviewAsked(course, model.opening, model.now) : undefined
+  const asked = isHere(course.activeAgent) ? reviewAsked(course, model.opening, model.now) : undefined
   return $.evolve({ opening: null, ...(asked === undefined ? {} : startTurn(model, asked.message)) })
 })
 

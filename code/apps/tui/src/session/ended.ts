@@ -9,7 +9,7 @@ import type { DateTime } from "effect"
 import { BACK, HELP } from "../keys.ts"
 import { SessionMessage as Message, type SessionModel } from "./definition.ts"
 import type { FinalStage } from "./final.ts"
-import { type SessionRun, summaryOf } from "./run.ts"
+import { type SessionRun, summaryOf } from "@tutor/client/sessionRun"
 
 type H = OpenTui.H<Message>
 

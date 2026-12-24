@@ -1,6 +1,6 @@
 /** The session while there's a lesson on the stage. */
 import type { Native } from "@effect/ui-native"
-import { toolWords } from "@tutor/client/hostedTurn"
+import { isHere, toolWords } from "@tutor/client/hostedTurn"
 import { partsOf } from "@tutor/client/sessionStage"
 import {
   answerBarProps,
@@ -22,7 +22,7 @@ import { DateTime } from "effect"
 import { selectionOf } from "./answer.ts"
 import { SessionMessage as Message, type SessionModel, type Turn } from "./model.ts"
 import { SceneView } from "./scene.ts"
-import { isHosted, type Showing } from "./showing.ts"
+import type { Showing } from "./showing.ts"
 
 type H = Native.H<Message>
 
@@ -38,7 +38,7 @@ const choices = (h: H, model: SessionModel, shown: Showing) => {
   return Stack(h, { gap: 4 }).children(
     choice !== undefined && ChoiceAnswer(h, choice),
     // The hosted tutor reads words, so how sure they are goes unasked there.
-    sure !== undefined && !isHosted(shown.live.course) && ConfidencePicker(h, sure),
+    sure !== undefined && !isHere(shown.live.course.activeAgent) && ConfidencePicker(h, sure),
     error !== null && Text(h).props({ role: "alert" }).children(error)
   )
 }
