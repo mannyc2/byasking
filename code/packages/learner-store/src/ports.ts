@@ -71,7 +71,7 @@ export const learnerPorts = (client: LearnerClient, principal: Principal) => {
     settings: SettingsStore.of({ get: client.preferences({}), update: client.updatePreferences }),
     grades: GradeBook.of({ correctGrade: forCaller(client.correctGrade) }),
     /** The object is the learner's, so no call to the stage names one: its methods are the store's own. */
-    stage: StageStore.of(client),
+    stage: StageStore.of({ ...client, exportStage: client.exportStage({}) }),
     diagrams: DiagramStore.of({
       show: forCaller(client.showDiagram),
       patch: forCaller(client.patchDiagram),

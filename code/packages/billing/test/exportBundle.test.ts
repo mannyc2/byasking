@@ -46,9 +46,7 @@ const Export = ExportBundler.layer.pipe(
 )
 
 const beat = {
-  eventId: uuid(10),
   skillId: "tables",
-  title: "AND",
   scene: {
     _tag: "ArgumentMap",
     label: "AND",
@@ -60,7 +58,7 @@ const beat = {
   ask: { _tag: "Words", says: { text: "What is true AND false?" } }
 }
 
-/** A learner with a course, a session, two graded answers, a beat answered on the stage, a diagram and a paid plan. */
+/** A learner with a course, a session, two graded answers, two beats answered on the stage, a steer, a diagram and a paid plan. */
 const taught = Effect.gen(function* () {
   yield* TestClock.setTime(NOON * 1000)
   const store = yield* LearnerStore
@@ -95,9 +93,15 @@ const taught = Effect.gen(function* () {
   const services = yield* Layer.build(Layer.merge(stage, Settings))
   yield* Effect.gen(function* () {
     const stages = yield* StageStore
-    const shown = yield* stages.showBeat(yield* Schema.decodeUnknownEffect(ShowBeat)({ ...beat, sessionId }))
-    const answer = { eventId: uuid(11), sessionId, beatId: shown.beatId, text: `False. My key is ${PASTED}` }
-    yield* stages.submitAnswer(yield* Schema.decodeEffect(SubmitAnswer)(answer))
+    const answered = Effect.fnUntraced(function* (n: number, title: string, text: string) {
+      const shown = { ...beat, eventId: uuid(n), title, sessionId }
+      const { beatId } = yield* stages.showBeat(yield* Schema.decodeUnknownEffect(ShowBeat)(shown))
+      const answer = { eventId: uuid(n + 1), sessionId, beatId, text }
+      yield* stages.submitAnswer(yield* Schema.decodeEffect(SubmitAnswer)(answer))
+    })
+    yield* answered(10, "AND", `False. My key is ${PASTED}`)
+    yield* answered(12, "OR", "True.")
+    yield* stages.steerSession({ sessionId, signal: "harder" })
   }).pipe(Effect.provide(services))
   yield* subscribe(subscription("active", { learnerId }))
   yield* SpendGovernance.use((governance) =>
@@ -137,8 +141,9 @@ describe("ExportBundler", () => {
     expect(sections.courses.map(({ courseId }) => courseId)).toEqual([course])
     expect(sections.skillStates.map(({ skillId }) => skillId).sort()).toEqual([proofs, tables])
     expect(sections.preferences).toEqual(preferences)
-    expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND"])
-    expect(sections.stage.answers).toHaveLength(1)
+    expect(sections.stage.beats.map(({ title }) => title)).toEqual(["AND", "OR"])
+    expect(sections.stage.answers.map(({ text }) => text)).toEqual(["False. My key is [key removed]", "True."])
+    expect(sections.stage.steers.map(({ signal }) => signal)).toEqual(["harder"])
     expect(sections.diagrams.map(({ body }) => body.title)).toEqual(["AND"])
     expect(sections.billing.plan).toMatchObject({ plan: "pro", status: "active" })
     expect(sections.billing.thisMonth.sources[0]).toMatchObject({ source: "chat", calls: 1, microCents: 20_000 })
@@ -160,7 +165,7 @@ describe("ExportBundler", () => {
       "skillStates",
       "stage"
     ])
-    expect(bundle.notIncluded.join(" ")).toContain("they are secrets")
+    expect(bundle.notIncluded).toEqual([expect.stringContaining("they are secrets")])
   })
 
   test("is the same archive for the same data, and has another digest once anything in it changes", function* () {

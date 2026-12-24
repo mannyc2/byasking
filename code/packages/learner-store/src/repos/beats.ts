@@ -9,14 +9,6 @@ import { sessions, skillState, stageAnswers, stageBeats, stageOwnNodes, stageSte
 import { nowMs } from "../db/time.ts"
 import { isOpen } from "./sessions.ts"
 
-/** A learner's stages, whole. */
-export interface StageExport {
-  readonly beats: ReadonlyArray<StageBeat>
-  readonly answers: ReadonlyArray<LearnerAnswer>
-  readonly ownNodes: ReadonlyArray<OwnNode>
-  readonly steers: ReadonlyArray<StageSteer>
-}
-
 /** Reads and writes the `body` a stage's row keeps its value in. */
 const bodies = <A, I>(value: Schema.Codec<A, I>) => {
   const decode = Schema.decodeUnknownEffect(value)
@@ -32,13 +24,7 @@ const [own, steer] = [bodies(OwnNode), bodies(StageSteer)]
  * A learner's stages: each session's beats, what they answered, and what of theirs stays on a course's maps. Whether a
  * session is open, it reads from `sessions`.
  */
-export class BeatsRepo extends Context.Service<
-  BeatsRepo,
-  StageRows & {
-    /** Every row of every stage, oldest first, for the learner's export. */
-    readonly exportAll: Effect.Effect<StageExport>
-  }
->()("@tutor/learner-store/repos/beats/BeatsRepo") {
+export class BeatsRepo extends Context.Service<BeatsRepo, StageRows>()("@tutor/learner-store/repos/beats/BeatsRepo") {
   static readonly layer = Layer.effect(
     BeatsRepo,
     Effect.gen(function* () {
@@ -129,7 +115,7 @@ export class BeatsRepo extends Context.Service<
         }
       }, Effect.orDie)
 
-      const exportAll = Effect.gen(function* () {
+      const all = Effect.gen(function* () {
         const { sessionId, seq } = stageBeats
         const beats = yield* db.select().from(stageBeats).orderBy(asc(sessionId), asc(seq))
         const answers = yield* db.select().from(stageAnswers).orderBy(asc(stageAnswers.seq))
@@ -141,10 +127,10 @@ export class BeatsRepo extends Context.Service<
           ownNodes: yield* own.read(nodes),
           steers: yield* steer.read(steers)
         }
-      }).pipe(Effect.orDie, Effect.withSpan("BeatsRepo.exportAll"))
+      }).pipe(Effect.orDie, Effect.withSpan("BeatsRepo.all"))
 
       return BeatsRepo.of({
-        exportAll,
+        all,
         atomic: (write) => dieOnDbError(transaction(write)),
         load,
         save,

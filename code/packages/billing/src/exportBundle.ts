@@ -10,9 +10,8 @@ import { CourseView, LearnerStore } from "@tutor/core"
 import { AgeAttestation, MonthlyUsage, PlanSummary } from "@tutor/core/capabilities/billing"
 import { LearnerPreferences, SettingsStore } from "@tutor/core/capabilities/settings"
 import { DiagramStore, StoredDiagram } from "@tutor/core/ports/DiagramStore"
-import { StageStore } from "@tutor/core/ports/StageStore"
-import { CourseId, EventRecord, LearnerId, Level, MisconceptionCode, type SessionHandle, SkillId } from "@tutor/domain"
-import { LearnerAnswer, OwnNode, StageBeat } from "@tutor/domain/beat"
+import { StageExport, StageStore } from "@tutor/core/ports/StageStore"
+import { CourseId, EventRecord, LearnerId, Level, MisconceptionCode, SkillId } from "@tutor/domain"
 import { canonicalJson, isList } from "./canonicalJson.ts"
 import { BillingRepo } from "./db/repo.ts"
 import { type ByoKey, SpendGovernance } from "./governance.ts"
@@ -39,11 +38,7 @@ export const ExportSections = Schema.Struct({
   courses: Schema.Array(ExportCourse),
   skillStates: Schema.Array(SkillState),
   preferences: LearnerPreferences,
-  stage: Schema.Struct({
-    beats: Schema.Array(StageBeat),
-    answers: Schema.Array(LearnerAnswer),
-    ownNodes: Schema.Array(OwnNode)
-  }),
+  stage: StageExport,
   diagrams: Schema.Array(StoredDiagram),
   billing: Schema.Struct({
     plan: PlanSummary,
@@ -65,8 +60,7 @@ export const ExportBundle = Schema.Struct({
 export type ExportBundle = typeof ExportBundle.Type
 
 const NOT_INCLUDED: ReadonlyArray<string> = [
-  "Your model key and your agents' tokens: they are secrets, and an export is easy to share by accident.",
-  "Earlier answers on the stage: only the last answer of each open session is kept in a form we can export. What your answers were graded as is in the events."
+  "Your model key and your agents' tokens: they are secrets, and an export is easy to share by accident."
 ]
 
 /** Every key we or our providers hand out starts in one of these ways. */
@@ -125,27 +119,6 @@ const allEvents = Effect.gen(function* () {
 
 const eachOf = { concurrency: 4 } as const
 
-/** What the stage holds for a learner's sessions and courses. */
-const stageOf = Effect.fnUntraced(function* (
-  sessions: ReadonlyArray<SessionHandle>,
-  courses: ReadonlyArray<CourseView>
-) {
-  const stage = yield* StageStore
-  const beats = yield* Effect.forEach(sessions, (sessionId) => stage.listBeats({ sessionId }), eachOf)
-  const answers = yield* Effect.forEach(
-    sessions,
-    // A closed session no longer answers, which is why only open ones have one here.
-    (sessionId) =>
-      Effect.map(
-        Effect.option(stage.readAnswer({ sessionId })),
-        Option.flatMapNullishOr((r) => r.answer)
-      ),
-    eachOf
-  )
-  const ownNodes = yield* Effect.forEach(courses, ({ courseId }) => stage.listOwnNodes({ courseId }), eachOf)
-  return { beats: beats.flat(), answers: answers.flatMap(Option.toArray), ownNodes: ownNodes.flat() }
-})
-
 /** Reads everything about the learner in context, and makes the archive of it. */
 export class ExportBundler extends Context.Service<
   ExportBundler,
@@ -180,9 +153,6 @@ export class ExportBundler extends Context.Service<
             eachOf
           )
           const courses = read.flatMap(Option.toArray)
-          const sessions = [
-            ...new Set(events.flatMap(({ event }) => (event._tag === "SessionStarted" ? [event.session] : [])))
-          ]
           const sections: ExportSections = {
             learnerId,
             events,
@@ -197,7 +167,7 @@ export class ExportBundler extends Context.Service<
               }))
             ),
             preferences: yield* SettingsStore.use((settings) => settings.get),
-            stage: yield* stageOf(sessions, courses),
+            stage: yield* StageStore.use((stage) => stage.exportStage),
             diagrams: (yield* Effect.forEach(
               courses,
               ({ courseId }) => diagrams.listForCourse(courseId),

@@ -59,8 +59,6 @@ export class DiagramsRepo extends Context.Service<
     readonly storeFor: (principal: Principal) => DiagramStore["Service"]
     readonly get: DiagramStore["Service"]["get"]
     readonly listForCourse: DiagramStore["Service"]["listForCourse"]
-    /** Every diagram the learner has, oldest first, for their export. */
-    readonly listAll: Effect.Effect<ReadonlyArray<StoredDiagram>>
   }
 >()("@tutor/learner-store/repos/diagrams/DiagramsRepo") {
   static readonly layer = Layer.effect(
@@ -177,8 +175,7 @@ export class DiagramsRepo extends Context.Service<
             listForCourse
           }),
         get,
-        listForCourse,
-        listAll: allStored(db.select().from(diagrams).orderBy(diagrams.updatedAt, diagrams.diagramId))
+        listForCourse
       })
     })
   )

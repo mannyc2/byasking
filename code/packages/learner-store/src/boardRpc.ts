@@ -15,7 +15,6 @@ import {
 import {
   BeatNotCurrent,
   BeatRejected,
-  LearnerAnswer,
   OwnNode,
   StageBeat,
   StageFull,
@@ -40,6 +39,7 @@ import {
   InSession,
   LatestAnswer,
   RemoveOwnNode,
+  StageExport,
   SteerSession,
   SubmitAnswer
 } from "@tutor/core/ports/StageStore"
@@ -48,20 +48,7 @@ import { method } from "./wire.ts"
 const InCourse = Schema.Struct({ courseId: CourseId })
 const withInput = <S extends Schema.Top>(input: S) => Schema.Struct({ principal: Principal, input })
 
-/** Everything a learner has on their stages and boards, for their export: the rows, whole. */
-export const BoardExport = Schema.Struct({
-  beats: Schema.Array(StageBeat),
-  answers: Schema.Array(LearnerAnswer),
-  ownNodes: Schema.Array(OwnNode),
-  steers: Schema.Array(StageSteer),
-  diagrams: Schema.Array(StoredDiagram)
-})
-export type BoardExport = typeof BoardExport.Type
-
-/**
- * The learner's stage, diagrams and skill maps: what `StageStore`, `DiagramStore` and
- * `SkillMapEditor` need of the object, and the export of all of it.
- */
+/** The learner's stage, diagrams and skill maps: what `StageStore`, `DiagramStore` and `SkillMapEditor` need of the object. */
 export const BoardMethods = {
   showBeat: method(ShowBeat, StageBeat, [SessionClosed, UnknownSkill, IdempotencyConflict, BeatRejected, StageFull]),
   updateStage: method(UpdateStage, StageUpdated, [SessionClosed, UnknownBeat, BeatNotCurrent, UnknownNode, StageFull]),
@@ -79,6 +66,7 @@ export const BoardMethods = {
   listOwnNodes: method(InCourse, Schema.Array(OwnNode)),
   removeOwnNode: method(RemoveOwnNode, OwnNode, [SessionClosed, UnknownNode]),
   courseStage: method(InCourse, CourseStage),
+  exportStage: method(Schema.Struct({}), StageExport),
   showDiagram: method(withInput(ShowDiagramInput), StoredDiagram, [
     UnknownCourse,
     UnknownSkill,
@@ -109,6 +97,5 @@ export const BoardMethods = {
     InvalidSkillMap,
     TextRejected,
     WriteRefused
-  ]),
-  exportBoard: method(Schema.Struct({}), BoardExport)
+  ])
 }

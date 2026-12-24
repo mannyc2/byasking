@@ -25,6 +25,7 @@ export const makeBoardMethods = (
     const armed = <A, E>(write: Effect.Effect<A, E>) => Effect.tap(write, () => arm)
     const handlers: HandlersOf<typeof BoardMethods> = {
       ...stage,
+      exportStage: () => stage.exportStage,
       showDiagram: ({ input, principal }) => armed(diagrams.storeFor(principal).show(input)),
       patchDiagram: ({ input, principal }) => armed(diagrams.storeFor(principal).patch(input)),
       recordBoardAction: ({ input, principal }) => armed(diagrams.storeFor(principal).recordAction(input)),
@@ -41,12 +42,7 @@ export const makeBoardMethods = (
                 reply: () => ({ courseId: input.courseId, version, skills })
               }))
           )
-          .pipe(announcing(changed)),
-      exportBoard: () =>
-        Effect.map(Effect.all([beats.exportAll, diagrams.listAll], { concurrency: 1 }), ([stages, all]) => ({
-          ...stages,
-          diagrams: all
-        }))
+          .pipe(announcing(changed))
     }
     return handlers
   })

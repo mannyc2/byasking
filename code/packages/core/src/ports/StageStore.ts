@@ -80,6 +80,16 @@ export const CourseStage = Schema.Struct({
 })
 export type CourseStage = typeof CourseStage.Type
 
+/** Everything kept of a learner's stages, a session at a time and oldest first: closed sessions are in it too. */
+export const StageExport = Schema.Struct({
+  beats: Schema.Array(StageBeat),
+  answers: Schema.Array(LearnerAnswer),
+  ownNodes: Schema.Array(OwnNode),
+  /** The last way they steered each session. */
+  steers: Schema.Array(StageSteer)
+})
+export type StageExport = typeof StageExport.Type
+
 type Call<I, A, E = never> = (input: I) => Effect.Effect<A, E>
 
 /** One learner's stage, bound to the caller: no call names a learner. A course or session not theirs reads as empty. */
@@ -111,6 +121,7 @@ export class StageStore extends Context.Service<
     readonly removeOwnNode: Call<RemoveOwnNode, OwnNode, SessionClosed | UnknownNode>
     /** The stage of the course's open session, the one seen last if there are more. */
     readonly courseStage: Call<{ readonly courseId: CourseId }, CourseStage>
+    readonly exportStage: Effect.Effect<StageExport>
   }
 >()("@tutor/core/ports/StageStore") {
   /** A stage over wherever its rows are kept. `changed` hears which beat is up after each write that went through. */
@@ -148,6 +159,7 @@ export interface StageRows {
   /** The course's open session, the one seen last if there are more. */
   readonly openSession: (courseId: CourseId) => Effect.Effect<Option.Option<SessionHandle>>
   readonly ownNodes: (courseId: CourseId) => Effect.Effect<ReadonlyArray<OwnNode>>
+  readonly all: Effect.Effect<StageExport>
 }
 
 /** The last answer, and the steer if it came while this beat was up. */
@@ -233,15 +245,14 @@ const storeOver = (rows: StageRows, changed: (current: StageBeat) => Effect.Effe
         const { answer, answered, steer } = latestOf(state)
         const { beats, ownNodes } = state
         return { courseId, sessionId: open.value, beats, ownNodes, pendingAnswer: answered ? answer : null, steer }
-      })
+      }),
+    exportStage: rows.all
   }
 }
 
-type Kept = Omit<KeptStage, "session" | "steer"> & { readonly steers: ReadonlyArray<StageSteer> }
-
 const rowsInMemory = Effect.fnUntraced(function* (sessions: ReadonlyArray<StageSession>) {
   const lock = yield* Semaphore.make(1)
-  const kept = yield* Ref.make<Kept>({ beats: [], answers: [], ownNodes: [], steers: [] })
+  const kept = yield* Ref.make<StageExport>({ beats: [], answers: [], ownNodes: [], steers: [] })
   const rows: StageRows = {
     atomic: (write) => lock.withPermit(write),
     load: (sessionId) =>
@@ -253,10 +264,10 @@ const rowsInMemory = Effect.fnUntraced(function* (sessions: ReadonlyArray<StageS
           beats: beats.filter(here),
           answers: answers.filter(here),
           ownNodes: ownNodes.filter(({ courseId }) => Option.exists(session, (open) => open.courseId === courseId)),
-          steer: Option.fromNullishOr(steers.findLast(here))
+          steer: Option.fromNullishOr(steers.find(here))
         }
       }),
-    save: (_, { answer, beat, ownNodes = [], removed, steer }) =>
+    save: (sessionId, { answer, beat, ownNodes = [], removed, steer }) =>
       Ref.update(kept, (now) => ({
         beats:
           beat === undefined
@@ -266,17 +277,13 @@ const rowsInMemory = Effect.fnUntraced(function* (sessions: ReadonlyArray<StageS
         ownNodes: [...now.ownNodes, ...ownNodes.filter((own) => !now.ownNodes.includes(own))].filter(
           ({ nodeId }) => nodeId !== removed
         ),
-        steers: steer === undefined ? now.steers : [...now.steers, steer]
+        steers: steer === undefined ? now.steers : [...now.steers.filter((s) => s.sessionId !== sessionId), steer]
       })),
     openSession: (courseId) =>
-      Effect.succeed(
-        Option.map(
-          Option.fromNullishOr(sessions.findLast((open) => open.courseId === courseId)),
-          ({ sessionId }) => sessionId
-        )
-      ),
+      Effect.succeed(Option.fromNullishOr(sessions.findLast((open) => open.courseId === courseId)?.sessionId)),
     ownNodes: (courseId) =>
-      Effect.map(Ref.get(kept), ({ ownNodes }) => ownNodes.filter((own) => own.courseId === courseId))
+      Effect.map(Ref.get(kept), ({ ownNodes }) => ownNodes.filter((own) => own.courseId === courseId)),
+    all: Ref.get(kept)
   }
   return rows
 })
