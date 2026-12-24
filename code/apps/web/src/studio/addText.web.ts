@@ -26,7 +26,7 @@ import { storedText } from "@tutor/core/corpus/markings"
 const AddTextEvents = UiSchema.TaggedEnum({ Closed: {} })
 
 /** Why the server didn't add it, from its status. */
-export const addFailureWords = (status: number): string => {
+const addFailureWords = (status: number): string => {
   switch (status) {
     case 0:
       return "The tutor couldn't be reached. Nothing was added. Try again."

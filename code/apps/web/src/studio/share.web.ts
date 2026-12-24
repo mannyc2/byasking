@@ -63,7 +63,7 @@ type H = Html.H<ShareMessage>
 const ShareEvents = UiSchema.TaggedEnum({ Closed: {} })
 
 /** Why the server didn't share it, from its status. */
-export const shareFailureWords = (status: number): string => {
+const shareFailureWords = (status: number): string => {
   switch (status) {
     case 0:
       return "The tutor couldn't be reached. Nothing was shared. Try again."

@@ -6,6 +6,7 @@
 import { SkillMapChange, type SkillMapView } from "@tutor/core/capabilities/skillMap"
 import type { CourseView } from "@tutor/core/views"
 import { Name, SkillId, type SkillSeed } from "@tutor/domain"
+import { listed } from "@tutor/ui/logic"
 import { Option, Schema } from "effect"
 
 export type Change = typeof SkillMapChange.Type
@@ -252,11 +253,7 @@ export const splitChanges = (skills: Seeds, skillId: SkillId, rawFirst: string, 
   ])
 }
 
-/** Names joined as a sentence says them: "A", "A and B", "A, B and C". */
-const andList = (names: ReadonlyArray<string>): string =>
-  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`
-
-const onWords = (skills: Seeds, needs: ReadonlyArray<string>) => andList(needs.map((id) => nameAt(skills, id)))
+const onWords = (skills: Seeds, needs: ReadonlyArray<string>) => listed(needs.map((id) => nameAt(skills, id)))
 
 /** One change, as the owner reads it before it's saved. */
 const wordsFor = (skills: Seeds, change: Change): string => {
@@ -268,7 +265,7 @@ const wordsFor = (skills: Seeds, change: Change): string => {
     case "RenameSkill":
       return `Rename ${nameAt(skills, change.skillId)} to ${change.name}`
     case "SplitSkill":
-      return `Split ${nameAt(skills, change.skillId)} into ${andList(change.into.map(({ name }) => name))}`
+      return `Split ${nameAt(skills, change.skillId)} into ${listed(change.into.map(({ name }) => name))}`
     case "UpdatePrerequisites":
       return change.prerequisites.length === 0
         ? `Let ${nameAt(skills, change.skillId)} build on nothing`

@@ -60,7 +60,7 @@ export const firstWords = (text: string, count = 8): string => {
 export const MOST_FILE_BYTES = 2 * 1024 * 1024
 
 /** The kinds of file read as text, by name, for a browser that gives no type. */
-export const TEXT_EXTENSIONS: ReadonlyArray<string> = [".txt", ".md", ".json"]
+const TEXT_EXTENSIONS: ReadonlyArray<string> = [".txt", ".md", ".json"]
 
 /** A web page's markup would be stored as passage text, so these are refused. */
 const PAGE_EXTENSIONS: ReadonlyArray<string> = [".html", ".htm", ".xhtml"]
