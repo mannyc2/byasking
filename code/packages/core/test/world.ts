@@ -13,6 +13,7 @@ import {
   LearnerId,
   SkillId,
   TokenId,
+  UnknownCourse,
   UnknownJob
 } from "@tutor/domain"
 import {
@@ -52,7 +53,6 @@ import {
   SettingsStore,
   SignedOut,
   SkillMapEditor,
-  StageStore,
   startCheckout,
   StepUpRequired,
   takeTurn,
@@ -64,6 +64,7 @@ import {
   WebApp
 } from "../src/index.ts"
 import { MemoryDiagrams } from "./memoryDiagrams.ts"
+import { MemoryStage } from "./memoryStage.ts"
 import { MemoryGrades, MemoryTx } from "./memoryStore.ts"
 
 export const uuid = (n: number) => EventId.make(`00000000-0000-4000-8000-${String(n).padStart(12, "0")}`)
@@ -181,7 +182,7 @@ const NoSkillMapEdits = Layer.succeed(
 
 /**
  * The services a request brings, for one caller, all in memory: their store, diagrams and grade book over one
- * transaction, their jobs, transcripts, stage, settings and keys.
+ * transaction, their jobs, transcripts, stage and settings. Nothing here asks for their model key.
  */
 export const requestServices = (caller: Principal) =>
   Layer.effect(
@@ -195,10 +196,10 @@ export const requestServices = (caller: Principal) =>
         Layer.succeed(CurrentPrincipal, caller),
         MemoryJobs,
         MemoryTranscripts,
-        StageStore.inMemory([]),
+        MemoryStage([]),
         MemorySettings,
         NoSkillMapEdits,
-        KeyVault.inMemory
+        Layer.mock(KeyVault, {})
       )
     )
   )
@@ -250,12 +251,13 @@ const nobody = Context.make(CurrentReader, { reader: null }).pipe(
 
 export const Site = Layer.succeed(WebApp, { url: (path) => `https://tutor.test${path}` })
 
-/** One shared catalogue, with its search and digests. */
-export const CatalogueMemory = CourseStore.inMemory.pipe(
-  Layer.provideMerge(CorpusSearch.inMemory),
-  Layer.provideMerge(Digest.layerWebCrypto)
+/** A shared catalogue with nothing in it. packages/course connects with the real one, and tests its tools there. */
+const NoCatalogue = Layer.mergeAll(
+  Layer.mock(CourseStore, { getSharedCourse: ({ courseId }) => Effect.fail(new UnknownCourse({ courseId })) }),
+  Layer.mock(CorpusSearch, {}),
+  Digest.layerWebCrypto
 )
-export const AppServices = Layer.mergeAll(Grader.reported, Site, CatalogueMemory)
+export const AppServices = Layer.mergeAll(Grader.reported, Site, NoCatalogue)
 
 const notServed = () => Effect.die("only apps/api serves this")
 /** What a server has to bring of its own. */
@@ -345,18 +347,20 @@ const overMcp = (request: McpSchema.McpRequestContext["Service"]): ClientInterac
 export interface Connection {
   readonly caller: Principal
   readonly capabilities?: ConstructorParameters<typeof McpSchema.ClientCapabilities>[0]
+  /** In place of the empty one. */
+  readonly catalogue?: typeof NoCatalogue
 }
 type RequestServices = Layer.Success<ReturnType<typeof requestServices>> | ClientInteraction
 
 /** An MCP client on the real registrations, as one caller with one client's capabilities. */
-export const connect = ({ caller, capabilities = {} }: Connection) =>
+export const connect = ({ caller, capabilities = {}, catalogue = NoCatalogue }: Connection) =>
   Effect.gen(function* () {
     const services = yield* Layer.build(requestServices(caller))
     const PerRequest = McpServer.middleware<{ provides: RequestServices }>()((effect, { requestContext }) =>
       effect.pipe(Effect.provideService(ClientInteraction, overMcp(requestContext)), Effect.provideContext(services))
     )
     const client = yield* McpTest.makeClient(
-      TutorRegistrations.pipe(Layer.provide(PerRequest.layer), Layer.provide(AppServices)),
+      TutorRegistrations.pipe(Layer.provide(PerRequest.layer), Layer.provide([AppServices, catalogue])),
       {
         protocols: [McpProtocol.v2026_07_28],
         clientInfo: { name: "test-client", version: "1.2.3" },

@@ -6,14 +6,14 @@ import { BillingRepo } from "@tutor/billing/db/repo"
 import { noByoKey, ProBudget, SpendGovernance } from "@tutor/billing/governance"
 import type { Subscription } from "@tutor/billing/schema"
 import { LearnerStoreLive, type Principal } from "@tutor/core"
-import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
-import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import { StageStore } from "@tutor/core/ports/StageStore"
 import type { SessionHandle } from "@tutor/domain"
 import { MemoryDiagrams } from "../../../core/test/memoryDiagrams.ts"
+import { MemoryStage } from "../../../core/test/memoryStage.ts"
 import { MemoryTx } from "../../../core/test/memoryStore.ts"
 import { Site } from "../../../core/test/world.ts"
+import { catalogue } from "../../../course/test/support.ts"
 import { ClientMap, PlatformKey } from "../../src/clientMap.ts"
 import { HostedStores } from "../../src/hostedStores.ts"
 import { ByoKeys, ModelAccess } from "../../src/modelAccess.ts"
@@ -83,11 +83,6 @@ const governedWith = (model: Effect.Success<ReturnType<typeof scripted>>["layer"
     Layer.provide(fakeHttp(() => new Response(null, { status: 500 })).layer)
   )
 
-const Catalogue = CourseStore.inMemory.pipe(
-  Layer.provideMerge(CorpusSearch.inMemory),
-  Layer.provideMerge(Digest.layerWebCrypto)
-)
-
 /** The whole tutor on a script, for one open session: what the model was sent, and whose stores the turn asked for. */
 export const staged = (
   sessionId: SessionHandle,
@@ -106,7 +101,7 @@ export const staged = (
           return { diagrams, stage }
         }
       }))
-    ).pipe(Layer.provideMerge(StageStore.inMemory([{ sessionId, courseId: course, skills: [tables, proofs] }])))
+    ).pipe(Layer.provideMerge(MemoryStage([{ sessionId, courseId: course, skills: [tables, proofs] }])))
     const layer = TutorAgent.layer.pipe(
       Layer.provideMerge(
         Layer.mergeAll(
@@ -114,7 +109,8 @@ export const staged = (
           Layer.succeed(ByoKeys, { keyOf: () => Effect.succeed(byoKey) }),
           ChatThreadStore.memory,
           stores,
-          Catalogue,
+          catalogue(),
+          Digest.layerWebCrypto,
           Site
         )
       )

@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
+import { Context, DateTime, type Effect, Option, Schema } from "effect"
 import { CourseId, type LearnerId, Refusal } from "@tutor/domain"
 import { Instant } from "../views.ts"
 
@@ -177,35 +177,7 @@ export class CorpusSearch extends Context.Service<
     /** The closest passages first, each reference unit at most once. */
     readonly search: (request: SearchCorpusRequest) => Effect.Effect<ReadonlyArray<CorpusHit>>
   }
->()("@tutor/core/ports/CorpusSearch") {
-  /** For tests: ranks a chunk by how many of the question's words it has. */
-  static readonly inMemory = Layer.effect(
-    CorpusSearch,
-    Effect.gen(function* () {
-      const index = yield* Ref.make<ReadonlyMap<SourceId, ReadonlyArray<CorpusChunk>>>(new Map())
-      return CorpusSearch.of({
-        indexChunks: (sourceId, chunks) => Ref.update(index, (all) => new Map(all).set(sourceId, chunks)),
-        search: ({ courseId, limit, query, sourceIds }) =>
-          Effect.map(Ref.get(index), (all) => {
-            const words = searchWords(query)
-            const best = new Map<string, CorpusHit>()
-            for (const [sourceId, chunks] of all) {
-              if (sourceIds !== undefined && !sourceIds.includes(sourceId)) continue
-              for (const { courseId: of, ref, text } of chunks) {
-                const score = words.filter((word) => text.toLowerCase().includes(word)).length / words.length
-                const key = `${sourceId} ${ref}`
-                if (of !== courseId || !(score > (best.get(key)?.score ?? 0))) continue
-                best.set(key, { sourceId, ref, score, snippet: snippetOf(text, words) })
-              }
-            }
-            return Array.from(best.values())
-              .toSorted((a, b) => b.score - a.score)
-              .slice(0, limit)
-          })
-      })
-    })
-  )
-}
+>()("@tutor/core/ports/CorpusSearch") {}
 
 export class UnknownSource extends Refusal<UnknownSource, { readonly brand: unique symbol }>()(
   "UnknownSource",

@@ -9,6 +9,7 @@ import { DiagramStore } from "@tutor/core/ports/DiagramStore"
 import { StageStore, SubmitAnswer } from "@tutor/core/ports/StageStore"
 import { Level } from "@tutor/domain"
 import { MemoryDiagrams } from "../../core/test/memoryDiagrams.ts"
+import { MemoryStage } from "../../core/test/memoryStage.ts"
 import { MemoryTx } from "../../core/test/memoryStore.ts"
 import { course, newCourse, principal, proofs, tables, uuid } from "../../core/test/world.ts"
 import { canonicalJson } from "../src/canonicalJson.ts"
@@ -89,7 +90,7 @@ const taught = Effect.gen(function* () {
     skillId: tables,
     body: { version: 3, type: "flowchart", title: "AND", model: { nodes: [] }, outline: [] }
   })
-  const stage = StageStore.inMemory([{ sessionId, courseId: course, skills: [tables, proofs] }])
+  const stage = MemoryStage([{ sessionId, courseId: course, skills: [tables, proofs] }])
   const services = yield* Layer.build(Layer.merge(stage, Settings))
   yield* Effect.gen(function* () {
     const stages = yield* StageStore
@@ -197,7 +198,7 @@ describe("ExportBundler", () => {
         return Effect.succeed({ events, nextAfterSeq: rest.length > limit ? (events.at(-1)?.seq ?? null) : null })
       }
     })
-    const stage = yield* Layer.build(Layer.merge(StageStore.inMemory([]), Settings))
+    const stage = yield* Layer.build(Layer.merge(MemoryStage([]), Settings))
     const { bundle } = yield* ExportBundler.use((bundler) => bundler.export(learnerId, noByoKey)).pipe(
       Effect.provideService(LearnerStore, paged),
       Effect.provide(stage)

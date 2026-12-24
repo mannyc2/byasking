@@ -109,6 +109,7 @@ describe("the learner's secrets", () => {
     expect(yield* vault.keyStatus).toEqual(status)
     expect(Option.map(yield* vault.getAnthropicKey, Redacted.value)).toEqual(Option.some(Redacted.value(KEY)))
     expect(yield* vault.deleteAnthropicKey).toBe(true)
+    expect(yield* vault.deleteAnthropicKey).toBe(false)
     expect(yield* vault.getAnthropicKey).toEqual(Option.none())
   })
 })

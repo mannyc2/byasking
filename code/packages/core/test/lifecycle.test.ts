@@ -22,32 +22,16 @@ import {
   updateSettings
 } from "../src/capabilities/settings.ts"
 import { editSkillMap, type EditSkillMap, SkillMapEditor, SkillMaps } from "../src/capabilities/skillMap.ts"
-import { isAnthropicKey, KeyVault, lastFourOf } from "../src/ports/KeyVault.ts"
+import { isAnthropicKey } from "../src/ports/KeyVault.ts"
 import { ClientInteraction, CurrentPrincipal, LearnerStore, LearnerStoreLive, type Principal } from "../src/index.ts"
 import { MemoryGrades, MemoryTx } from "./memoryStore.ts"
 import { course, everything, newCourse, requestServices, send, serverFor, tables, uuid } from "./world.ts"
 
 const KEY = Redacted.make(`sk-ant-api03-${"x".repeat(80)}WXYZ`)
 
-describe("KeyVault.inMemory", () => {
-  it.effect("keeps the key, and shows nothing of it but its last four", () =>
-    Effect.gen(function* () {
-      const vault = yield* KeyVault
-      expect(yield* vault.keyStatus).toEqual({ configured: false, lastFour: null, updatedAt: null })
-      const status = yield* vault.putAnthropicKey(KEY)
-      expect(status).toMatchObject({ configured: true, lastFour: "WXYZ" })
-      expect(JSON.stringify(status)).not.toContain("sk-ant")
-      expect(JSON.stringify({ key: KEY })).not.toContain("sk-ant")
-      expect(Option.map(yield* vault.getAnthropicKey, Redacted.value)).toEqual(Option.some(Redacted.value(KEY)))
-      expect(yield* vault.deleteAnthropicKey).toBe(true)
-      expect(yield* vault.deleteAnthropicKey).toBe(false)
-      expect(yield* vault.getAnthropicKey).toEqual(Option.none())
-    }).pipe(Effect.provide(KeyVault.inMemory))
-  )
-
+describe("isAnthropicKey", () => {
   it("tells an Anthropic key by its shape", () => {
     expect(isAnthropicKey(KEY)).toBe(true)
-    expect(lastFourOf(KEY)).toBe("WXYZ")
     for (const bad of ["", "sk-ant-short", `sk-proj-${"x".repeat(40)}`, `sk-ant-${"x".repeat(30)} `]) {
       expect(isAnthropicKey(Redacted.make(bad))).toBe(false)
     }

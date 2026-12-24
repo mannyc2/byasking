@@ -1,10 +1,10 @@
-import { CorpusSearch } from "@tutor/core/ports/CorpusSearch"
 import { CourseStore } from "@tutor/core/ports/CourseStore"
 import { CourseId, LearnerId, SkillId } from "@tutor/domain"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
+import { catalogue } from "../../../../packages/course/test/support.ts"
 
 /** An empty catalogue, for what only has to take a learner off it. */
-export const CatalogueMemory = CourseStore.inMemory.pipe(Layer.provide(CorpusSearch.inMemory))
+export const CatalogueMemory = catalogue()
 
 const [courseId, owner] = [CourseId.make("shown-on"), LearnerId.make("lrn_owner")]
 const skillId = SkillId.make("tables")
