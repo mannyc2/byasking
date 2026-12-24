@@ -1,6 +1,4 @@
 /** Plans, Stripe, spend governance, the age gate and the learner's data export. */
-export const BILLING_PACKAGE = "@tutor/billing" as const
-
 export * from "./ageGate.ts"
 export * from "./db/client.ts"
 export * from "./db/repo.ts"

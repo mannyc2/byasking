@@ -74,7 +74,7 @@ describe("AccountDirectory", () => {
     const undone = Option.getOrThrow(yield* dir.undoDeletion(learnerId))
     expect(undone).toMatchObject({ status: "active", deleteAfter: Option.none() })
     expect(yield* dir.listDueDeletions(10)).toEqual([])
-    expect(yield* dir.scheduleDeletion(LearnerId.make("lrn_unknown"))).toEqual(Option.none())
+    expect(yield* dir.scheduleDeletion(LearnerId.make("lrn_unknown"), Duration.days(7))).toEqual(Option.none())
   })
 
   test("throttles alarm writes within 15 minutes of the stored time", function* () {
