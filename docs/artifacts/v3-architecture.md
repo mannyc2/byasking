@@ -12,7 +12,7 @@ v3 is greenfield. There are no users to migrate, so nothing below keeps a v1 or 
 4. **MCP is stateless on protocol `2026-07-28` only.** Elicitation uses a signed `requestState` round trip, not a held session.
 5. **Every surface comes from one contract.** `defineContract` produces the MCP tool, the HTTP endpoint and the service layer, and only `packages/capability` calls the surface builders.
 6. **Domain logic is pure.** Deciders return `Result`, projections are exhaustive folds, and errors describe themselves.
-7. **Side effects leave through the outbox.** Review reminders and pseudonymous analytics facts go from the object's `outbox` to Queues, then to a `NotificationRouter` and an `AnalyticsSink`.
+7. **Side effects leave through the outbox.** Review reminders and pseudonymous analytics facts go from the object's `outbox` to Queues, then to the `Mailer` and an `AnalyticsSink`.
 8. **Migrations are lazy and per object.** `Cloudflare.SqlMigrations` and Drizzle apply them atomically when an object activates, and Vitest runs the same SQL on `:memory:`.
 9. **Effect 4.2.1 throughout:** `Context.Service`, `Context.Reference`, `Layer`, `Layer.unwrap`, `LayerMap`, `Effect.fn`, `Schema.TaggedError`, `Schema.TaggedUnion`, `Match.tagsExhaustive`, `Result`, `Option`, `DateTime`, `Clock`, `ErrorReporter`, `Metric`, `HttpRouter`, `HttpApi`, `HttpClient`, `effect/crypto` (`Mac`, `Digest`, `SecureRandom`, `Aead`) and `effect/ai` (`McpServer`, `McpProtocol`, `McpSchema`, `Tool`, `Toolkit`). Effect's own lint stack (`@effect/tsgo` and Oxlint) enforces the code rules, and `scripts/lint.ts` the repo's architectural boundaries.
 
@@ -46,7 +46,7 @@ A package imports only the packages listed against it. `scripts/lint.ts` (`LAYER
 | --- | --- | --- |
 | `@tutor/domain` | none | Pure: IDs, text codecs, check primitives, errors, events, deciders, policy, projection, analytics facts |
 | `@tutor/design-system` | none | Tokens, and each primitive's options with its web, iOS and terminal views |
-| `@tutor/diagram` | domain, design-system | The tutor's diagrams on `@effect-diagram/*` 3.0.0: the look, engine, story, board, web views and the agent's verbs |
+| `@tutor/diagram` | domain, design-system | The tutor's diagrams on `@effect-diagram/*` 3.0.0: the look, engine, board and web views |
 | `@tutor/media` | domain, design-system, diagram | Code morph and narration on one clock (Wave 4) |
 | `@tutor/ui` | domain, design-system, diagram, media | The components: one logic file, and a web, an iOS and a terminal view of it |
 | `@tutor/scheduler` | domain | FSRS-6 through ts-fsrs 5.4.2, and the older ladder |
@@ -110,16 +110,17 @@ The pure core (domain, scheduler, capability, core) imports no adapters: no `nod
   - `ClientInteraction`: `askForm` and `askUrl`, returning `Effect<ElicitOutcome<A>, McpSchema.InputRequired | ElicitationUnsupported>`. `ElicitOutcome<A>` is a generic `Data.TaggedEnum`: `Accepted { value } | Declined | Cancelled`.
   - `JobRunner`: `start`, `get`, `list`, `cancel` and `submitInput` over `JobView`.
   - `TranscriptStore`: `appendTurns` and `listTurns`.
-  - `NotificationRouter`: `dispatchDue`, `registerEndpoint` and `disableEndpoint`.
+  - `ReviewDue`: the job a reminder is sent from. It says how many reviews wait and never which.
   - `AnalyticsSink`: `writeFacts(facts: ReadonlyArray<AnalyticsFact>)`.
   - `Grader`: `grade(check)`, with `Grader.reported` as the default layer.
   - `LearnerStore` and `LearnerTx`: the typed store and its atomic boundary.
 - **Capabilities (`capabilities/`),** one small file per capability or coherent group:
   - Read: `whoami`, `list_courses`, `get_course`, `get_due_reviews`, `get_skill_history`, `get_job`.
-  - Write: `create_course`, `start_session`, `record_check`, `request_level_change`, `end_session`, `import_session`, `cancel_job`. `record_check` carries `misconceptions` and `resolvedMisconceptions` and has a terse `toModelOutput`, with no `question` or `answerSummary`. `end_session` takes an optional `focusNext` and an optional `nextStep` of at most 120 characters.
+  - Write: `create_course`, `start_session`, `record_check`, `request_level_change`, `end_session`, `cancel_job`. `record_check` carries `misconceptions` and `resolvedMisconceptions` and has a terse `toModelOutput`, with no `question` or `answerSummary`. `end_session` takes an optional `focusNext` and an optional `nextStep` of at most 120 characters.
   - Manage: `delete_course` (confirms through `askForm`), `void_check`, `export_my_data`, `configure_byo_key` (always through `askUrl`, never a form, so a key never passes through the client).
-  - HTTP only: `ingest_turns` (`POST /api/transcripts/turns`) and `submit_import` (`POST /api/imports`).
-  - Added in Wave 3 and ED3, 44 contracts in all with 38 of them MCP tools: the catalogue, courses and corpora (`search_corpus` among them), the session stage (`show_beat`, `update_stage`, `list_beats`, and `read_answer` for an answer given on the page, which the page itself sends with the HTTP-only `submit_answer`), diagrams (source, patch, engine, views and a guide), grades, levels, the skill map, settings and a learner's own key.
+  - HTTP only: `ingest_turns` (`POST /api/transcripts/turns`).
+  - Not offered: `import_session` and `submit_import` (`POST /api/imports`), until something reads imports.
+  - Added in Wave 3 and ED3, bringing the MCP tools to 37 (Wave 8): the catalogue, courses and corpora (`search_corpus` among them), the session stage (`show_beat`, `update_stage`, `list_beats`, and `read_answer` for an answer given on the page, which the page itself sends with the HTTP-only `submit_answer`), diagrams (source, patch, engine, views and a guide), grades, levels, the skill map, settings and a learner's own key.
 - **`mcp.ts`:** `TutorRegistrations` (the toolkits gated by `McpGate`, plus `McpServer.skill`) and `SERVER_INFO`. MCP `2026-07-28` only.
 - **`api.ts`:** the browser-safe `TutorApi`, projected from `toHttpApi`.
 
@@ -160,7 +161,7 @@ Parse by fixed widths, never by splitting on `_`. The base64url alphabet itself 
 
 ### Learner Durable Object: SQLite
 
-- **Tables:** `learner` (one row: `learner_id`, `time_zone`, `projection_version`, `nudges_enabled`, counters), `credentials`, `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `jobs`, `transcript_turns` and `outbox`.
+- **Tables:** `learner` (one row: `learner_id`, `time_zone`, `projection_version`, `nudges_enabled`, counters), `credentials`, `events`, `enrolments`, `skill_state`, `sessions`, `idempotency`, `rate_buckets`, `diagrams`, `stage_beats`, `stage_answers`, `stage_own_nodes`, `stage_steers`, `jobs`, `transcript_turns`, `outbox`, `learner_secrets` and `grade_corrections`.
 - **Schema and migrations:** `packages/learner-store/src/db/schema.ts`, with migrations generated into `packages/learner-store/drizzle/`.
 - **Lazy, per-object migrations:** the migration SQL is bundled into the object through `Cloudflare.SqlMigrations` and applied with `Drizzle.DurableObject` when the object activates, atomically and before it serves any method. An object that is never touched is never migrated, and no fleet-wide migration step exists. Vitest applies the same generated SQL on `:memory:` through `drizzle-orm/effect-sqlite-node` and its migrator.
 - **Repositories (`src/repos/`):** learner settings (time zone, nudges), credentials, the event journal, sessions, idempotency (`Digest.sha256` and `Equal`), the GCRA rate gate, jobs, transcripts (idempotent on `(externalSessionId, turnId)`) and the outbox.
@@ -169,7 +170,7 @@ Parse by fixed widths, never by splitting on `_`. The base64url alphabet itself 
 ### Asynchronous work
 
 - The `outbox` has two channels, `"notification"` and `"analytics"`, each row with a unique `dedupe_key`. Rows are written in the same transaction as the events that cause them and drained after commit, so a fact is never sent for a write that didn't happen.
-- **Notifications:** the `NotificationsQueue` (with a dead-letter queue) carries `ReviewDue` jobs to `NotificationsConsumer`. That consumer dispatches through `NotificationRouter`: an MCP event webhook signed with `Mac.hmacSha256` and retried with `HttpClient.retryTransient` and `retryAfterAtMost`, or email as the fallback.
+- **Notifications:** the `NotificationsQueue` (with a dead-letter queue) carries `ReviewDue` jobs to `NotificationsConsumer`. That consumer mails each reminder once, with a signed link that turns reminders off, and remembers which it sent.
 - **Analytics:** the `AnalyticsQueue` (with a dead-letter queue) carries `AnalyticsFact` batches to `AnalyticsConsumer`, which writes them through `AnalyticsSink`. The default sink writes NDJSON batches to an R2 bucket (`AnalyticsBucket`). Because the sink is a port, a Postgres sink can replace it later without touching producers. Facts are pseudonymous: `cohortId = HMAC(ANALYTICS_KEY, learnerId)`, with no personal data and no free text.
 
 ## The Worker (`apps/api`)
@@ -186,7 +187,7 @@ Parse by fixed widths, never by splitting on `_`. The base64url alphabet itself 
 - Every page but Today is its own lazy chunk (`Component.lazy`), so the first load carries only the shell and Today.
 - The shell (`AppShell`) holds the nav, the account menu and the signed-out and offline banners. `/welcome` is drawn without it: a visitor has no pages yet, and the landing page has its own header and footer.
 - **The landing page** (`pages/Landing.ts`, `landing/**`) runs entirely in the browser. Its lesson is the Meno's doubled square: the figure is an effect-diagram `Scene` drawn by `TutorDiagramView`, the answer goes through the real `StatedGuess`, `ItemMenu`, `WhyPanel` and `LevelMeter`, and the record shows the rating `rating()` gives and the first FSRS-6 interval `@tutor/scheduler` would set. Nothing is sent or saved. Below it, a tab for each way in (Claude Code, claude.ai, the terminal, the iPhone, the browser) and an architecture diagram drawn with `DiagramScene`.
-- `services/apiClient.ts` is `HttpApiClient.make(TutorApi)` with an `HttpClient` middleware that carries the `x-d1-bookmark` header, as described under read replication.
+- The typed client and the shared queries are in `@tutor/client`, made from `TutorApi`. `services/bookmarkedHttp.ts` gives them an `HttpClient` that carries the `x-d1-bookmark` header, as described under read replication.
 - The web Worker (`forward.ts`) sends `/api/*`, `/mcp`, the OAuth and `.well-known` paths, `/authorize`, `/sign-in` and `/auth/*` to the API Worker, and everything else, `/device` included, to the built app.
 - In dev only (`import.meta.env.DEV`), `@effect/ui-devtools` and `effect/ui/MessageLog` are wired in. `apps/api/src/dev.ts` wires `effect/devtools` (`DevTools.layer`) and `Logger.pretty` for local work.
 

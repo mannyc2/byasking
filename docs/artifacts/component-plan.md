@@ -1,10 +1,12 @@
 # Socratic tutor: component plan
 
-Written Dec 15, 2026. Last updated Dec 19, 2026
+Written Dec 15, 2026. Last updated Dec 24, 2026
 
 The tutor needs 90 components across the app shell and ten screens, built from the design system's primitives. Every component is one contract with a view per surface: a logic file that imports no renderer, and a web and an iOS view of it. The terminal views come after both (decision 25). The owner's answers of December 16 are folded in: full apps on iOS and in the terminal, course editing in the app, a page for browsing public courses, and correcting a grade instead of rating your own recall.
 
-**Where it stands.** Of the 90, 81 are built: 79 on the web and iOS, and two emails. Five became part of something else, one was dropped, and three belong to a single surface and come later. [Components built so far](#components-built-so-far-2026-12-19) lists them. The screens come next, in Wave 3.
+**Where it stands.** Of the 90, 81 are built: 79 on the web and iOS, and two emails. Five became part of something else, one was dropped, and three belong to a single surface and come later. [Components built so far](#components-built-so-far-2026-12-19) lists them. The screens followed in Waves 3 to 7.
+
+**Removed in Wave 8.** No app drew SourceList, AddSource, SavedBeats, VersionNotice, ReportCourse or ConsentScreen, so they are gone, and their rows below are kept only as the plan. The studio has its own list of texts and its own dialog to add one, the API Worker draws the consent page itself, and a course is reported through `report_course`, which no page offers yet. The primitives StepList, Toast, Selectable, DragArea and FileDrop went with them.
 
 **How to read the tables.** They are the plan of December 15, and they still say what each component holds, which options it has and which states it goes through. What changed since is how it's put together: the plan gave each component named parts, and the code has one function that takes options (decision 29). So read "Parts" as what is in the component, not as names you can import. The code examples show the real functions.
 
@@ -44,10 +46,10 @@ The plan kept six primitive modules, moved the session module to components, and
 
 In `code/packages/design-system`, on web and iOS unless noted, each with an exhibit in the gallery:
 
-- **General:** Icon, Time, Meter, Facts, StepList, Notice, Band, Command, Kbd, Skeleton, Disclosure, NavLink, Tabs, Scroll, Announce, and `shortcuts` (web only).
+- **General:** Icon, Time, Meter, Facts, Notice, Band, Command, Kbd, Skeleton, Disclosure, NavLink, Tabs, Scroll, Announce, and `shortcuts` (web only).
 - **Action:** Pressable and TextField, as planned, except that a link that looks like a button is a `NavLink` with `emphasis`.
-- **Fields:** ChoiceGroup, Switch, Checkbox, SecretField and CodeField. SelectField, DateField, TimeField, Slider and FileDrop are web only until there's a Swift module for the system's pickers.
-- **Overlays:** Dialog, Sheet, Peek, Menu and Toast. The plan's `overlay` became these five.
+- **Fields:** ChoiceGroup, Switch, Checkbox, SecretField and CodeField. SelectField, DateField and Slider are web only until there's a Swift module for the system's pickers.
+- **Overlays:** Dialog, Sheet, Peek and Menu. The plan's `overlay` became these four.
 - **Charts and graph:** LinePlot, BarPlot and Graph. The plan's `Plot` became the first two, and `Edge` is part of `Graph`.
 
 Left to the components, and how each came out:
@@ -82,7 +84,7 @@ As planned on December 15; [Built so far](#built-so-far-2026-12-19) has the name
 | `part` | Names a part so styles, tests and per-surface views can find it | Every component | Not built (decision 29) |
 | `Icon` | One small fixed set of icons, sized to the text role, hidden from screen readers unless labelled | ItemMenu, Nav, AgentMark, MissingEvidence, CopyField | Inline SVG |
 | `Time` | A date or time in the learner's zone: relative ("in 3 days"), day ("Friday"), date or clock, with the exact time for screen readers | Due, Provenance, EvidenceList, DataExport, RetentionCurve | `<time datetime>` |
-| `overlay` | The surface of anything that floats: popover, dialog, sheet, toast; elevation, scrim and motion | WhyPanel, Citation, ConfirmDialog, SourcesSheet, Notice | Built as `Peek`, `Dialog`, `Sheet`, `Menu` and `Toast`, over the kit |
+| `overlay` | The surface of anything that floats: popover, dialog, sheet, toast; elevation, scrim and motion | WhyPanel, Citation, ConfirmDialog, SourcesSheet, Notice | Built as `Peek`, `Dialog`, `Sheet` and `Menu`, over the kit |
 | `Meter` | A value against a range, continuous or in steps, with its words for screen readers | LevelMeter, CourseProgress, AddSource | Kit Meter and Progress |
 | `Plot` | Small chart parts: frame with scales, line, area, cells, rule and a labelled mark | RetentionCurve, ReviewForecast | Built as `LinePlot` and `BarPlot` (decision 28) |
 | `Edge` and `graph` | Connects any two stage nodes, and lays out a small directed graph | ArgumentMap, SkillMap | Built as `Graph`: SVG paths over a layered layout |
@@ -107,7 +109,7 @@ All ten keep one set of options on every surface, with a label always present an
 | `Switch` | Switch | Nudges |
 | `Checkbox` | Checkbox | ShareCourse rights answer |
 | `SelectField` | The browser's own `<select>` | FilterBar |
-| `FileDrop` | FileDrop | AddSource |
+| `FileDrop` | FileDrop | AddSource. Removed in Wave 8 |
 | `SecretField` | Input over `Schema.Redacted`; starts empty, shows only the last four once saved | TutorKey |
 | `DateField` | DateField | AgeGate |
 | `TimeField` | The browser's own time input | Nudges |
@@ -148,16 +150,16 @@ Wave 2 adds four sets. Each has its own barrels (`@tutor/ui/<set>/{logic,web,nat
 
 | Set | Branch | Components |
 | --- | --- | --- |
-| `corpus` | `cont/corpus-ui-docs` | Passage, PassageNote, SourcesSheet, Reader, SourceList, AddSource, SavedBeats, ShareCourse, VersionNotice, CourseCard, CourseBrowser, ReportCourse, StartCourse |
+| `corpus` | `cont/corpus-ui-docs` | Passage, PassageNote, SourcesSheet, Reader, ShareCourse, CourseCard, CourseBrowser, StartCourse |
 | `dashboard` | `cont/dashboard-ui` | AppShell, Nav, AccountMenu, LiveStatus, FilterBar, CourseHeader, SkillMap, LevelLadder, RaiseLevel, RetentionCurve, EvidenceList, Misconceptions, CorrectGrade, HistoryList |
 | `session-stage` | `cont/session-stage` | SessionShell, SessionBar, SteerMenu, ReplayBanner, TutorWaiting, LeaseNotice, KeyHints, Stage, ArgumentMap, Timeline, CodeWalk, DiagramScene, ArtifactScene, ChoiceAnswer, ConfidencePicker, LevelChange, SessionSummary, FinalCheck |
-| `account` | `cont/account-auth-ui` | SignInForm, CheckEmail, MagicLinkLanding, AgeGate, ConsentScreen, DeviceCode, StepUpPrompt, Profile, ConnectedAgents, Tokens, DataExport, DeleteAccount, Nudges, Appearance, TutorKey, MagicLinkEmail, NudgeEmail |
+| `account` | `cont/account-auth-ui` | SignInForm, CheckEmail, MagicLinkLanding, AgeGate, DeviceCode, StepUpPrompt, Profile, ConnectedAgents, Tokens, DataExport, DeleteAccount, Nudges, Appearance, TutorKey, and the two emails (`magicLinkEmail`, `nudgeEmail`) |
 
-The `corpus` set also has `passage/refs.logic.ts`, which splits a source by Stephanus page or heading, reads `[[Meno 82b]]`, and refuses a quote that isn't in the text it cites.
+The `corpus` set also has `passage/refs.logic.ts`, which finds a typed reference in a text and names a range of them. Texts are split in `packages/core/src/corpus`, and `packages/course/src/citations.ts` reads `[[Meno 82b]]` and refuses a quote that isn't in the text it cites.
 
 Not built, and why:
 
-- **CopyField** is the `Command` primitive, and **Notice** is `Notice`, `Band` and `Toast`.
+- **CopyField** is the `Command` primitive, and **Notice** is `Notice` and `Band`.
 - **AgentMark** is a name in `agentNames`. A badge can come if a name alone turns out to be hard to spot.
 - **DueReviews** and **CourseProgress** are parts of TodayScreen, since nothing else shows them.
 - **ReviewForecast** was dropped from Today as agreed (decision 33).
@@ -244,16 +246,6 @@ Six components cover web sign-in by magic link, the age gate, the OAuth consent 
 | DeviceCode | Root, Code, Address, Status | side: show (terminal), enter (web) | Waiting, Approved, Expired | `text` (code role), `CodeField`, `CopyField`, `Announce` |
 
 ```ts
-ConsentScreen(h, {
-  request: "connect",
-  state: { _tag: "Idle" },
-  clientId: "https://claude.ai/oauth/client.json",   // it shows the host this proves, never a name the app gives itself
-  redirectUri,                                       // and warns when it goes back to an app on this computer
-  scopes: ["tutor:read", "tutor:write"],             // in plain words: "See your courses and levels"
-  onApprove: Approved,
-  onDeny: Denied
-})
-
 DeviceCode(h, { key: "device", side: "show", code: "WDJB-MJHT", address: "tutor.example/device", state, copied, onCopy, onRestart })
 ```
 
@@ -371,7 +363,7 @@ SessionShell(h, {
 
 ## Course and corpus
 
-Ten components cover a course: its skill map, its sources, saved beats, sharing and versions, and finding public courses. All are built; the catalogue behind most of them comes with M3.
+Ten components cover a course: its skill map, its sources, saved beats, sharing and versions, and finding public courses. All were built, and Wave 8 removed SourceList, AddSource, SavedBeats, VersionNotice and ReportCourse, which no app drew.
 
 | Component | Parts | Variants | States | Primitives |
 | --- | --- | --- | --- | --- |
@@ -388,21 +380,6 @@ Ten components cover a course: its skill map, its sources, saved beats, sharing 
 
 ```ts
 SkillMap(h, { key: "map", label: "Skills in Meno's paradox", layout: "graph", mode: "view", now, skills, edges, menu })
-
-AddSource(h, {
-  key: "add",
-  state,                      // Idle, Searching, Guessed, Ingesting, Reused, Ready or Failed
-  input: "search",            // or an address, or a file
-  value,
-  title: "Meno",
-  guess: { lead: "I'll add", value: "jowett", readings: editions, onChange: PickedEdition },
-  onInput, onUpdate, onFind, onAdd, onAgain, onRetry, onDone
-})
-
-SourceList(h, { key: "sources", sources: [
-  { key: "meno", title: "Meno", state: SourceState.Ready(), edition: "Third edition, 1892", translator: "Benjamin Jowett", licence: "Public domain" }
-] })
-// each fact in its own place: Edition, Translator, Licence
 
 ShareCourse(h, share)         // private, by link or public, with the rights question before anything is published
 CourseBrowser(h, browse)      // a search field over CourseCards
@@ -425,7 +402,7 @@ Reader(h, {
   layout: "full",
   state: ReaderState.AtReference({ ref: "82b" }),
   title: "Meno",
-  text: { units, phrases, highlights, notes, onPress: PressedUnit },   // units from splitByStephanus
+  text: { units, phrases, highlights, notes, onPress: PressedUnit },   // units from the source, as the server split it
   hrefOf: (ref) => readerHref("meno", ref),                            // the contents link to each page
   contents: { open, onToggle: ToggledContents },
   jump: { value, error, onUpdate: TypedReference, onSubmit: Jumped }   // "Jump to a reference, e.g. 82b"
@@ -604,7 +581,7 @@ The owner answered the six open questions on December 16. What each answer chang
 1. **iOS app: full.** All 22 session components get native views, on Effect's native host.
 2. **Terminal app: full.** The terminal gets the full set too, sessions included, drawn in text. (The companion option meant a smaller terminal app that only shows progress while Claude Code tutors in another window; it is no longer in the plan.)
 3. **Course editing in the app: yes.** SkillMap's `editing` mode stays, with dragging, adding and splitting skills, and pinning beats.
-4. **Public course browsing: yes.** CourseBrowser, CourseCard and ReportCourse ship in the first release.
+4. **Public course browsing: yes.** CourseBrowser and CourseCard ship in the first release. Reporting a course is an API call with no page yet.
 5. **Self-rating: no.** Learners can change or remove a grade the agent gave (the new CorrectGrade component) and otherwise talk to the agent.
 6. **Session pieces: components.** Caption, StatedGuess, ItemMenu, StepDots and AnswerBar each mean something in the tutor and each need options and states, so they are components. What they are built from stays primitive: `Word` and `revealedAt` for timed words, `Node` and `Mark` for the stage, `Pressable`, `ChoiceGroup` and `TextField` for input. The test: a primitive would make sense in any app; a component only makes sense in this one.
 

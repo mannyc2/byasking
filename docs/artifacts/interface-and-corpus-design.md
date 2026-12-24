@@ -48,7 +48,7 @@ Around the session sit the pages the system design already plans, renamed around
 
 **Controls.** Space plays and pauses a beat; arrow keys step back and forward through its steps; earlier beats replay from the rail. Every visual is a pure function of (beat, step), as in Effect Institute, so scrubbing and replay come free.
 
-**Text clock.** A beat's words reveal at reading pace (about 250 words a minute, adjustable) or as fast as the agent streams them, whichever is slower, and a step fires when its trigger word is revealed. Narration later swaps the clock for audio with word timings (ElevenLabs returns timings with the audio, as Effect Institute does) without changing beats.
+**Text clock.** A beat's words reveal at reading pace (about 250 words a minute, adjustable) or as fast as the agent streams them, whichever is slower, and a step fires when its trigger word is revealed. Narration later swaps the clock for audio with word timings (ElevenLabs returns timings with the audio, as Effect Institute does; Wave 8 removed our unused adapters for it) without changing beats.
 
 ## What the stage shows
 

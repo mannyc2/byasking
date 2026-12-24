@@ -25,12 +25,12 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 - **The web Worker** (`apps/web/src/forward.ts`). `API_ROUTES` lists what goes to the API Worker: `/api/*`, `/auth/*`, `/oauth/*`, `/mcp`, `/.well-known/*`, `/authorize` and `/sign-in`. Everything else is the app. One origin means first-party cookies, no CORS, and one address for a learner to give an agent.
 - **`/mcp`, the MCP endpoint.** Stateless, and protocol `2026-07-28` only: each request builds one short-lived `McpServer`, and nothing is kept between calls. There is no lane for older protocol versions and no session object. The middleware checks the token, the edge rate limit and the scope the tool needs before the server runs. The learner id only ever comes from the token; no tool takes one.
 - **`/authorize`, `/oauth/*` and `/.well-known/*`, the authorization server.** OAuth 2.1 through `workers-oauth-provider`, with CIMD and DCR. The API Worker draws the sign-in, check-your-email and consent pages itself, as escaped server-rendered HTML.
-- **`OAuthStore`**, one Durable Object class with SQLite storage. The object named `oauth` holds every OAuth client, grant and token, through a KV-shaped adapter passed to the library as `OAUTH_KV`. A second object, `notifications`, holds webhook endpoints and which reminders were sent. It can be split by key prefix later if one object's throughput becomes the limit (settled 2026-12-16).
+- **`OAuthStore`**, one Durable Object class with SQLite storage. The object named `oauth` holds every OAuth client, grant and token, through a KV-shaped adapter passed to the library as `OAUTH_KV`. A second object, `notifications`, holds which reminders were sent. It can be split by key prefix later if one object's throughput becomes the limit (settled 2026-12-16).
 - **`/api/*`, the web API.** An `HttpApi` projected from the same contracts, with cookie sessions, plus three routes that aren't tutoring tools: `/api/me`, `/api/agents` and the live socket `/api/live?course=<id>`.
 - **Learner Durable Object, one per learner.** The only place learner data lives: events, levels, sessions, personal tokens, settings, jobs, transcripts and an outbox. One writer per learner, so writes are serialized for free.
 - **Global D1, a directory.** `learners`, `learner_alarms` and `tombstones`, beside Better Auth's tables. No tokens, no time zones and no learning data. The course catalogue sits beside it, through `packages/course/src/db` (Wave 3).
-- **Course content.** R2 holds source texts and saved beat bodies, keyed by SHA-256; a Vectorize index holds chunk embeddings. An ingestion queue splits each added source along its reference units and embeds the chunks with Workers AI. The code is in `packages/course` (Wave 3), and the stack's Vectorize index and ingestion queue come with the Wave 4 operations lane.
-- **Background work.** Each learner's object sets its own alarm for the next due review and drains its outbox to two queues, each with a dead-letter queue: notifications (a signed webhook, or email through Cloudflare Email Sending) and pseudonymous analytics facts (NDJSON in R2). An hourly sweep for lost alarms and account deletion are built (`apps/api/src/background/`, Wave 3).
+- **Course content.** The catalogue's D1 database holds each course, its texts split along their reference units, the full-text index over them, and saved beats. A text sent as a file waits in R2 until the ingest Workflow has read it. Search goes by words: `VectorIndex` in `packages/course` can add search by meaning, and no stage binds one yet.
+- **Background work.** Each learner's object sets its own alarm for the next due review and drains its outbox to two queues, each with a dead-letter queue: notifications (email through Cloudflare Email Sending) and pseudonymous analytics facts (NDJSON in R2). An hourly sweep for lost alarms and account deletion are built (`apps/api/src/background/`, Wave 3).
 
 **One `record_check`, end to end:**
 
@@ -71,7 +71,7 @@ Each stage has one hostname: `tutor.<domain>` for prod and `tutor-<stage>.<domai
 | Diagrams | `@effect-diagram/*` 3.0.0 from npm, behind `@tutor/diagram`, for the stage's diagrams; the design system's `Graph` for our own maps | Released; its `Board` and Effect UI views are marked experimental | `DiagramScene` draws any of its 33 types or Mermaid on the web, in a look made from our tokens. Skill maps, argument maps and iOS use `Graph`, coloured from the signal tokens |
 | Code on the stage | Our own code morph renderer over the design system's `Code`, `CodeLine` and `Token`, in `@tutor/media` | Ours; the morph and narration are Wave 4 | Lines with stable ids, slot values per step, tokens made on the server, a keyed diff with a CSS transition |
 | Design system | `packages/design-system` (tokens and primitives) and `packages/ui` (components), each with a web and an iOS view | Ours | Every screen; [component plan](component-plan.md) and [component gallery](component-gallery.md) |
-| Corpus search | D1 full-text search plus Vectorize, in `@tutor/course` | GA; search and citation checks built, embeddings in Wave 4 | `search_corpus`, `get_passage`, checking citations in beats |
+| Corpus search | D1 full-text search, in `@tutor/course`, with room for a vector index beside it | GA; search and citation checks built, no vector index bound | `search_corpus`, `get_passage`, checking citations in beats |
 
 Why a Durable Object per learner: the data is megabytes per learner, nearly every query is about one learner, and there are two to five writers. One object gives a single writer for the cross-course review queue and rate limits, structural isolation, EU storage by jurisdiction and cheap deletes. Limits are 10 GB per object and 8 MB per row, so nothing needs splitting per course. Postgres stays a one-Layer fallback behind `LearnerStore`; cross-learner analytics are a one-way pseudonymous export.
 
@@ -92,7 +92,7 @@ code/
         auth/            middleware, OAuth server, consent, Better Auth, CSRF, Turnstile, token keys
         http/            api.ts (TutorApi), webRoutes.ts (/api/me, /api/agents, /api/live)
         queues/          outbox, notifications and analytics consumers
-        OAuthStore.do.ts the OAuth and webhook store
+        OAuthStore.do.ts the store for OAuth, and for which reminders were sent
         resources.ts     D1, the queues, the analytics bucket and the failures dataset
         site.ts          every address, from TUTOR_DOMAIN and the stage
     web/                 the Effect UI app: pages, queries, the live session, the landing page, forward.ts
@@ -109,7 +109,7 @@ code/
     learner-store/       the Learner object: schema, repositories, RPC, live socket; drizzle/ migrations
     auth/                stp_ tokens and the D1 directory; drizzle/ migrations
     design-system/       tokens, and each primitive's options with its web, iOS and terminal views
-    diagram/             effect-diagram 3: the look, engine, story, board, web views and agent verbs
+    diagram/             effect-diagram 3: the look, engine, board and web views
     media/               code morph and narration on one clock (Wave 4)
     ui/                  the components screens are made of: one logic file and a view per surface
     course/              shared courses, the catalogue, corpora, search, citations and seeds
@@ -211,9 +211,9 @@ The v3 record lists every service, port and repository with its file. This secti
 | `Grader` | App | `Grader.reported`; the Decision layer comes with the hosted agent | Reported layer built |
 | `ReviewScheduler` | App | `Layer.unwrap` on the `SCHEDULER` config, which accepts only `ladder` today | Ladder built |
 | `JobRunner`, `TranscriptStore` | Per request | The Learner object | Built |
-| `NotificationRouter`, `AnalyticsSink` | App | Webhook and email; NDJSON in R2 | Built |
+| `Mailer`, `AnalyticsSink` | App | Cloudflare Email Sending; NDJSON in R2 | Built |
 | `AccountDirectory`, `TokenEdgeVerifier`, `TokenKeyRing` | App | Global D1; the token keys | Built |
-| `CourseStore`, `CorpusSearch`, `BeatCheck` | App | D1, R2 and Vectorize | Built |
+| `CourseStore`, `CorpusSearch`, `BeatCheck` | App | D1 | Built |
 | `TutorAgent`, `ClientMap`, `BeatWriter` | App | `@effect/ai-anthropic`, one client per learner's own key | Built |
 
 ### Schemas
@@ -391,9 +391,10 @@ One object per learner, addressed by the learner's id and created in the learner
 | `sessions` | Course, token, agent, when it was last seen, `focus_next`, `next_step` | An open session is how a second agent learns that another is teaching |
 | `idempotency` | Key, argument hash, stored result | Same key, different arguments is a conflict |
 | `rate_buckets` | GCRA state per learner and per token | Every exact limit lives here, rather than in Effect's `RateLimiter` (settled 2026-12-16) |
-| `diagrams` | One picture: its course and skill, its body and a revision | Schema and events are in place; no tool shows one yet |
+| `diagrams` | One picture: its course and skill, its body and a revision | Written by `show_diagram` and `patch_diagram` |
+| `stage_beats`, `stage_answers`, `stage_own_nodes`, `stage_steers` | What each session showed, what the learner answered on it, the nodes they added and how they steered | Added by the `stage` migration (Wave 8) |
 | `jobs` | Long work such as an import, with its status and progress | `get_job` and `cancel_job` read and stop them |
-| `transcript_turns` | Turns an agent uploads, keyed by its own session and turn ids | Only through `ingest_turns` and `submit_import`; a retried upload lands once |
+| `transcript_turns` | Turns an agent uploads, keyed by its own session and turn ids | Only through `ingest_turns`; a retried upload lands once. Nothing reads them yet |
 | `outbox` | Reminders and analytics facts waiting to leave | Written in the transaction, drained after commit, unique `dedupe_key` |
 
 Added in Waves 3 and 4: the learner's own edits to a course's map, and their `own` nodes. The hosted agent's chat history is not kept, on purpose (see [Privacy](#privacy-and-data-ownership)). Still planned: which saved beats they have seen.
@@ -435,14 +436,14 @@ For M4:
 ### Background work
 
 - **Alarms:** each object arms one alarm for its next due review. When it fires, the object writes a reminder to its outbox and drains it.
-- **The outbox** sends to `NotificationsQueue` and `AnalyticsQueue`, each with a dead-letter queue. A reminder goes to the webhook an agent registered, signed, or by email through Cloudflare Email Sending. Nudges are off by default.
+- **The outbox** sends to `NotificationsQueue` and `AnalyticsQueue`, each with a dead-letter queue. A reminder goes by email through Cloudflare Email Sending, with a link that turns reminders off. Nudges are off by default.
 - **Analytics facts** are pseudonymous (a keyed hash in place of the learner id, codes only) and land as NDJSON in R2.
 - An hourly cron sweeps `learner_alarms` to wake a learner whose alarm was lost, and starts the **account deletion** Workflow for each account whose grace is over: the object, the D1 rows and the grants, ending in a tombstone.
 - The same cron asks for the **starter library** Workflow, which publishes each starter course as its own durable step. Its instance is named for the library's digest and the day, so Cloudflare runs it once a day at most, a changed library goes out within the hour, and a run that failed is tried again the next day.
 
 ## Courses, corpora and beats
 
-The [interface design](interface-and-corpus-design.md) makes the tutor a frontend that any agent can drive. This section is the server side of it: the course catalogue, the stage's payloads, and how beats get made. In v3 today a course lives in one learner's object: `create_course` makes it with its skill map, `delete_course` removes it, and nothing is shared. The catalogue, corpora and saved beats below are settled designs for M3. Their screens exist in `@tutor/ui`: `CourseCard`, `CourseBrowser`, `StartCourse`, `ShareCourse`, `SourceList`, `AddSource`, `Reader`, `SavedBeats` and more.
+The [interface design](interface-and-corpus-design.md) makes the tutor a frontend that any agent can drive. This section is the server side of it: the course catalogue, the stage's payloads, and how beats get made. In v3 today a course lives in one learner's object: `create_course` makes it with its skill map, `delete_course` removes it, and nothing is shared. The catalogue, corpora and saved beats below are settled designs for M3. Their screens exist in `@tutor/ui`: `CourseCard`, `CourseBrowser`, `StartCourse`, `ShareCourse`, `Reader` and more.
 
 ### Courses
 
@@ -456,9 +457,9 @@ The [interface design](interface-and-corpus-design.md) makes the tutor a fronten
 
 ### Corpora
 
-- `add_source` takes pasted text, an upload, or a URL that the server fetches. The ingestion queue stores the text in R2, splits it into chunks along its reference units (Stephanus pages for Plato, line or section numbers elsewhere), indexes the chunks for full-text search in D1 and embeds them with Workers AI into Vectorize, where metadata filters keep a search inside one course or source. We chunk ourselves rather than use AI Search, so chunks follow the reference units.
-- The splitter and the citation checker exist as pure functions in `packages/ui/src/passage/refs.logic.ts`: `splitByStephanus`, `splitByHeading`, `parseCitationRefs` and `validateQuotedExcerpt`, which refuses a quote that isn't in the text it cites. They import no host, so M3 can move them to `packages/domain` and use them at ingestion and in `BeatCheck`.
-- `search_corpus` merges full-text and vector hits by rank. `get_passage` returns a passage by its reference, such as `Meno 82b`.
+- `add_source` takes pasted text, and the studio also takes a file. The text is split into chunks along its reference units (Stephanus pages for Plato, Bekker lines for Aristotle, headings elsewhere) and the chunks are stored and indexed for full-text search in D1. A file is read by the ingest Workflow, a step at a time. We chunk ourselves rather than use AI Search, so chunks follow the reference units.
+- The splitters are pure functions in `packages/core/src/corpus`, so the studio's preview cuts a text the way the server does. The citation checks are in `packages/course/src/citations.ts`, and `BeatCheck` uses them to refuse a quote that isn't in the text it cites.
+- `search_corpus` ranks full-text hits, and merges vector hits by rank where a vector index is bound. `get_passage` returns a passage by its reference, such as `Meno 82b`.
 - A citation written as `[[Meno 82b]]` in a caption must resolve to a chunk of the course's corpus, or the beat is refused. The learner sees the passage when they press the citation (`Citation`, then `SourcesSheet`, then `Reader`).
 - Source text is untrusted input, like everything under [Injection defenses](#injection-defenses).
 - The catalogue starts with public-domain translations that have standard reference units, such as Jowett's Plato with Stephanus numbers, so citations work from the first day.
@@ -534,13 +535,14 @@ Seventeen tools are built. Nineteen contracts exist, because two answer only ove
 | `record_check` | write | Idempotent on `eventId`. Opens and closes misconceptions by code. No question or answer text |
 | `request_level_change` | write | Up one earned level or down any amount, with `expectedLevel` |
 | `end_session` | write | Optionally `focusNext`, or a `nextStep` of at most 120 characters. No summary |
-| `import_session`, `cancel_job` | write | An import runs as a job |
+| `cancel_job` | write | Stops a job |
 | `delete_course` | manage | Asks the learner first |
 | `void_check` | manage | Takes one check out of the record |
 | `export_my_data` | manage | Every event, a page at a time |
 | `configure_byo_key` | manage | Sends the learner to the website, so a key never passes through the chat |
 | `ingest_turns` (`POST /api/transcripts/turns`) | write | HTTP only: a client that keeps transcripts uploads turns |
-| `submit_import` (`POST /api/imports`) | write | HTTP only |
+
+`import_session` and `submit_import` (`POST /api/imports`) are written but not offered until something reads imports.
 
 Built with the stage and the catalogue: `show_beat`, `update_stage`, `find_beats`, `search_corpus`, `get_passage`, `add_source`, `copy_course` and `edit_skill_map`.
 
@@ -616,7 +618,7 @@ const web = yield* Cloudflare.Website.EffectUI("Web", {
 
 State lives in `Cloudflare.state({ workerName: "socratic-tutor-state" })`, a store of our own, because the account's shared one serves stacks on older Alchemy releases.
 
-M3 adds `packages/course/src/resources.ts`:
+M3 planned these in `packages/course/src/resources.ts`. None was built: the catalogue is in D1, and Wave 8 removed the unused Workers AI embedder:
 
 ```ts
 // sketch
@@ -653,7 +655,6 @@ Design system rules that apply across the app:
 - **Selected:** a 2 px ink ring, the same for a pressed node, a choice, a share option or a pressed toggle.
 - **Dashed:** means own and nothing else. A target level is a notch, a locked skill is muted text, an unshared source is a lock glyph with "Not shared", and an empty state is a sentence.
 - **Danger:** only on the confirm button of something that can't be undone. Menu rows and anything with Undo stay ink.
-- **Toasts:** the inverse surface, two lines (the action, then the item), Undo on the right, one at a time.
 - **Live:** a word says it, such as Live or Connecting. No dot, and nothing blinks.
 - **Code:** monochrome by default, so a link hue on a code line stands out.
 - **iOS:** the system's own tab view, sheets, menus and pickers, with our type, colour and radii inside them. The web never imitates iOS chrome.
@@ -670,7 +671,7 @@ apps/web/src
   App.ts         the shell and which page a route shows
   routes.ts      Today, Course, Session, Settings, NotFound
   pages/         one file per page, and the parts they share
-  services/      apiClient.ts (the typed client), queries.ts, GetMe, GetAgents, Bookmark
+  services/      what the browser gives the app: HTTP with D1's bookmark, the live socket, appearance, the clipboard
   session/       SessionFeed (the socket) and SessionLive (the query that follows it)
   forward.ts     the Worker entry that passes the API's paths on
 ```
@@ -686,12 +687,12 @@ export const AppRoute = Route.union({
 })
 ```
 
-`services/apiClient.ts` is `HttpApiClient.make(TutorApi)`, so a field added to a contract shows up in the app's types without anyone writing a client. It carries D1's bookmark in the `x-d1-bookmark` header, so a learner reads their own writes from a replica.
+The typed client and the queries the apps share are in `packages/client/src` (`api.ts`, `reads.ts`), made from `TutorApi`, so a field added to a contract shows up in the app's types without anyone writing a client. `bookmark.ts` there carries D1's bookmark in the `x-d1-bookmark` header, so a learner reads their own writes from a replica.
 
 Components never copy fetched data into their model; they read queries from `h.queries` as an `AsyncResult`:
 
 ```ts
-// apps/web/src/services/queries.ts
+// sketch
 export class GetCourse extends Query.Service<GetCourse>()("tutor/web/GetCourse", {
   args: { courseId: CourseId },
   success: CourseView,
@@ -813,7 +814,7 @@ When the stage ships, the skill gains a part on showing beats: one scene at a ti
 
 ## Privacy and data ownership
 
-- **Codes, not conversations.** Checks are stored as outcomes and short codes. Questions, answers and summaries never are. A transcript is stored only when a client uploads one for an import.
+- **Codes, not conversations.** Checks are stored as outcomes and short codes. Questions, answers and summaries never are. A transcript is stored only when a client uploads one.
 - **One store per learner**, so isolation is structural, not a `WHERE` clause. EU storage by jurisdiction when chosen.
 - **Courses stay apart from learners.** A course is private until its owner shares it, and nothing a learner writes reaches the course or its owner. Owners see counts only: how many learners are enrolled, active this week and finished. They never see a learner's answers or levels.
 - The tutor is open core: the code has the MIT licence, so anyone can run their own copy and keep their data with them, and we sell the hosted service.
@@ -849,7 +850,7 @@ When the stage ships, the skill gains a part on showing beats: one scene at a ti
 The v3 rebuild changed the order: one clean backend first, then the components for every screen on web and iOS (decision 25), then the screens. The milestones keep their numbers.
 
 1. **M0, the core, with claude.ai.** Built in v3: the Worker, the Learner object with events and projections, read and write tools over courses, the ladder, SKILL.md from the server, OAuth 2.1 with CIMD, DCR and the consent page, magic-link sign-in, and the stack. Settings makes personal tokens since Wave 3. Done when a course started in Claude Code resumes in a fresh chat two days later with reviews due, a claude.ai connector signed in through OAuth carries on the same course, and a repeated `event_id` records one check.
-2. **M1, any agent.** Built: the manage tools, paged export, alarms, reminders by webhook and email. The fresh sign-in for manage actions, the export to download, the deletion Workflow and the sweep for lost alarms followed in Waves 3 and 4. Done when an export downloads and an account can be deleted from Settings.
+2. **M1, any agent.** Built: the manage tools, paged export, alarms, reminders by email. The fresh sign-in for manage actions, the export to download, the deletion Workflow and the sweep for lost alarms followed in Waves 3 and 4. Done when an export downloads and an account can be deleted from Settings.
 3. **M2, the web app and the stage.** Built: every page, the live socket and the stage, with `show_beat`, `update_stage` and `read_answer` (Wave 3), the public landing page (Wave 4), and the MCP App that shows a beat inline in the chat. Done when an agent in Claude Code shows a beat on the open Session page, the learner answers there, and the agent records the check.
 4. **M3, courses and beats.** Courses with versions, enrolments and copying; corpora with `add_source`, search and citations; Passage scenes; the first public-domain texts; sharing by link or in public, with counts for owners; saved beats and `find_beats`; the paid plan that covers our model's beats; our hosted agent, which grades answers through the `Grader`'s Decision layer, with `BeatWriter`. The components and the citation checker are built. Done when a second learner enrols in a shared course and gets a saved beat with no model call.
 5. **M4, smarter tutoring.** FSRS-6 is built (Wave 3), and so is the rule for demotion by the server, which isn't connected yet. To come: that connection, the delayed final, BKT as advisory.

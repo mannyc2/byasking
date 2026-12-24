@@ -6,7 +6,7 @@ Last updated Dec 24, 2026
 
 The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of twenty-one workspaces, fourteen packages and seven apps, all on Effect 4.2.1, with `effect-diagram` 3.0.0 from npm. An agent connects over MCP, tutors a course, and every check, level and review lands in that learner's own Durable Object. Reviews are scheduled by FSRS-6 or by the older ladder of fixed intervals: a deployed stage runs the ladder unless its `SCHEDULER` variable says `fsrs6`, which the dev server uses. The web app, the terminal app and the iOS app all run against one typed API.
 
-Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is under way on `wave8/effect-refactor`. `main` still holds v2.
+Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, is on `wave8/effect-refactor` and listed under [Wave 8](#wave-8). `main` still holds v2.
 
 The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never been deployed, so nothing below has been seen on Cloudflare. It is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
 
@@ -15,22 +15,22 @@ The last deploy on record is v2, to the `dev` stage, on 2026-12-17. v3 has never
 | Part | Where | What works |
 | --- | --- | --- |
 | Domain | `packages/domain` | Ids, text checks, events, deciders, level rules and the projection, all pure |
-| Contracts and tools | `packages/capability`, `packages/core` | 73 contracts: 38 are MCP tools and 71 are HTTP endpoints, most of the tools being both. The web, terminal and iOS clients are made from the same contracts, and so is the skill text an agent follows |
+| Contracts and tools | `packages/capability`, `packages/core` | 75 contracts: 37 are MCP tools and 74 are HTTP endpoints, most of the tools being both. The web, terminal and iOS clients are made from the same contracts, and so is the skill text an agent follows |
 | D1 | `packages/d1` | One way to open Drizzle on a D1 database, with typed errors and batches, for accounts, billing and courses, and an in-memory one for tests |
 | Reviews | `packages/scheduler` | FSRS-6 through ts-fsrs 5.4.2, at 0.9 retention with no fuzz, beside the old ladder of 1, 3, 7, 14, 30 and 60 days |
 | Learner store | `packages/learner-store` | One Durable Object per learner, SQLite through Drizzle, an outbox, live updates, the diagram repo |
 | Accounts | `packages/auth`, `apps/api` | `stp_` tokens with a keyed HMAC, OAuth 2.1 for agents, magic-link sign-in with a choice of EU storage, device codes for the terminal, an email link that opens the iOS app, and a D1 directory. Settings, a key vault for a learner's own Anthropic key, step-up, an hourly sweep and account deletion |
-| MCP and API | `apps/api` | Stateless MCP `2026-07-28` at `/mcp`, `/api` for a cookie or a bearer token, the live socket, reminders and analytics queues, and three Workflows: account deletion, corpus ingest and the starter library |
+| MCP and API | `apps/api` | Stateless MCP `2026-07-28` at `/mcp`, `/api` for a cookie or a bearer token, the live socket, queues for reminders by email and for analytics, and three Workflows: account deletion, corpus ingest and the starter library |
 | Courses | `packages/course` | Shared courses, the corpus engine with search, citation checks, the catalogue API, and a starter library that each stage publishes for itself within an hour of a deploy |
 | Hosted agent | `packages/agent` | Our own tutor agent on the session page, the beat writer, a Decision grader, entitlement and model access, and the grader's rules. A conversation lasts only as long as the Worker that holds it; the checks are what is kept |
-| Diagrams | `packages/diagram` | effect-diagram 3: the tutor's look, engine, story, board, web views and the agent's verbs, with deciders, MCP and HTTP contracts and a store behind them |
+| Diagrams | `packages/diagram` | effect-diagram 3: the tutor's look, engine, board and web views, with deciders, MCP and HTTP contracts and a store behind them |
 | Web app | `apps/web` | Today, Courses, Course, Skill, History, Reader, every Settings tab, the Session page with its live stage, the course studio at `/studio`, and `/device`, where a terminal's code is typed. `/welcome` is the public landing page, with a lesson to try and no account. A content security policy goes out with every page |
-| Design system | `packages/design-system` | Tokens, and the primitives on the web, iOS and the terminal, with Selectable, DragArea and editable code lines |
-| Components | `packages/ui` | 94 component folders, with 100 web views, 98 iOS views and 68 terminal views. [The plan](component-plan.md) lists the ones it set out to build |
-| Gallery | `apps/gallery` | 132 exhibits, drawn with the real web and iOS views; terminal frames are mock-ups |
+| Design system | `packages/design-system` | Tokens, and the primitives on the web, iOS and the terminal, with editable code lines |
+| Components | `packages/ui` | 87 component folders, each with a web and an iOS view, and a terminal view where the terminal app draws it. [The plan](component-plan.md) lists the ones it set out to build |
+| Gallery | `apps/gallery` | 119 exhibits, drawn with the real web and iOS views. The terminal's views have tests of their own and no frame here |
 | Terminal app | `apps/tui` | `byasking` on OpenTUI, signed in by device code: Today, courses, skills, sessions, the reader and settings. History waits on an [open question](#open-questions) |
 | iOS app | `apps/ios` | Signed in by an email link or a device code, with the same pages and account management. Tested with the native views under Node, never yet in a simulator or on a phone |
-| Media | `packages/media` | Code morph and narration on one clock, for the web and iOS |
+| Media | `packages/media` | Code morph and the narration player on one clock, for the web and iOS. No voice provider is connected, so a beat is read in silence |
 | Billing | `packages/billing` | Plans, Stripe checkout and webhooks, spend limits, the age gate and the export of everything we hold |
 | End-to-end tests | `apps/e2e` | The Worker's own code over in-memory databases, M0 to M4, and the dev server the web app runs against |
 | Infrastructure | `apps/infra` | One Alchemy stack: one hostname per stage, email sending, queues, alerts |
@@ -57,6 +57,16 @@ All are merged; the commits say what each one did.
 - **A content security policy** for the web app: scripts from our own files only (`apps/web/public/_headers`).
 - **The starter library publishes itself** through a Workflow the hourly cron starts, once for each version of the library and day.
 - **One set of test fakes** in `apps/api/src/testing`, used by the API's tests, the end-to-end tests and the dev server.
+
+## Wave 8
+
+A refactor that adds no features. Production code went from 90,797 lines to 82,317.
+
+- **Unused code is gone:** the voice providers, book and HTML import, diagram stories and the agent's own verbs, the engine that served a saved beat in place of a new one, and its reuse report, reminders by webhook, and the components and primitives no app drew. Code morph stays, since the landing page shows it.
+- **Transcript import isn't offered.** `import_session` and `submit_import` are still written in `packages/core`, but no surface lists them until something reads what they store.
+- **One of each:** one diagram engine, one vector search, one structured model call, one deletion path, one in-memory D1 for tests, and one set of skill map rules, which the studio now shares with the server. Today, the start form, the session run and D1's bookmark are shared by the apps in `packages/client`.
+- **Fixed on the way:** simple diagrams keep who made each part and what it signals, the unsubscribe link in a reminder works, a session idle for over two hours stays closed, and the landing page's link starts the Meno course.
+- **A new migration, `stage`,** adds the four `stage_*` tables to each learner's object, and the projection is at version 3. A local object made by an earlier build has to be deleted first.
 
 ## Next
 

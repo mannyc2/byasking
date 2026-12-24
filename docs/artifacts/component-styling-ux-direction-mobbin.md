@@ -2,6 +2,8 @@
 
 Dec 16, 2026
 
+> SourceList, AddSource, SavedBeats, VersionNotice, ReportCourse, ConsentScreen, step lists and toasts were removed in Wave 8, because no app drew them. What this doc says of them is direction for when one is needed again.
+
 ## Summary
 
 The best learning, agent and reading apps mostly confirm the tutor's design system: one ink primary per view, colour only where something is pointed at, serif for what is read, and text-first empty states. Where they disagree with it, they use brand colour on progress, cards for everything, celebration screens and values joined by dots, and this doc keeps our rules in each of those cases. Eight gaps needed a decision because the system had no answer for them. The owner took all eight picks on 16 December, and they are now decisions 15 to 22 in DECISIONS.md.

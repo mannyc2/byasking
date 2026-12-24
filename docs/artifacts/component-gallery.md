@@ -24,12 +24,12 @@ Dark, reduced motion, "Show parts" and colour vision apply to every frame in eve
 | Web, desktop | 1024 × 768 | Live |
 | Web, phone | 390 × 844 | Live |
 | MCP App in claude.ai | 540 × 730 | Live |
-| Terminal | 660 × 440, 80 columns | Mock-up |
 | iOS | 390 × 844 | Live, drawn by a browser |
 
 - **Live** runs the component itself.
 - **Live, drawn by a browser** is the real iOS view, for every iOS frame. An exhibit that lists iOS has to give one, with `renderNative`. A native view is a tree of data, so `src/frame/NativeView.ts` writes that tree as HTML. Layout, colours, type and presses are the view's own. The system's own controls and sheets are drawn to look like it in `src/frame/nativeControls.ts` and `frame.css`, so only their place, words and presses are true. How iOS breaks lines, how its sheets move, menus and haptics still need a simulator. A style or control the drawing doesn't know throws, so nothing goes missing quietly.
-- **Mock-up** is HTML made to look like a surface we haven't built the view for yet. It shows the intended design and proves nothing about a real terminal. That's every terminal frame, and nothing else.
+
+The terminal has no frame here. Its views are drawn and tested in `packages/ui` and `apps/tui`.
 
 The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole session stage, our tallest screen, because a frame in the thread can't be scrolled.
 
@@ -39,7 +39,7 @@ The sizes are in `src/core/surfaces.ts`. They're tall enough for the whole sessi
 2. Add it to `src/exhibits/loaders.ts` and run `pnpm --filter @tutor/gallery manifest`. Run that again whenever its title, states or variants change.
 3. Run `pnpm --filter @tutor/gallery test`, then look at all four views, in light and dark.
 
-Exhibits named `kit-*` are the parts the other components are put together from (`Panel`, `Badge`, `Emblem` and so on). Exhibits named `cont-*` come from the Wave 2 lanes. Each lane's own test (`test/cont-<set>.test.ts`) draws them in every state, option and surface, and Wave 3 adds them to the list.
+Exhibits named `kit-*` are the parts the other components are put together from (`Panel`, `Badge`, `Emblem` and so on). Every other exhibit is named for what it shows. Its `id` may be older than its file's name, since the id is in the address.
 
 | Field | Rule |
 | --- | --- |
@@ -54,7 +54,6 @@ Exhibits named `kit-*` are the parts the other components are put together from 
 | `code` | Optional. The shortest real use of it. |
 | `renderWeb` | Required. Web and MCP both use it. |
 | `renderNative` | The real iOS view, from `@tutor/design-system/native`, `@tutor/ui/native` or a set's own `@tutor/ui/<set>/native`. If `surfaces` lists iOS it needs one. |
-| `renderTerminal` | A mock-up. If `surfaces` lists the terminal it needs one. |
 | `renderMatrix` | Optional. Without it, the Variants sheet is made from `states` and `variants`. |
 
 Rules for the render functions:
