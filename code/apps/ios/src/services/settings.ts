@@ -5,19 +5,12 @@
  */
 import { readAgain } from "@tutor/client/readAgain"
 import { ApiFailed } from "@tutor/core/client"
-import { EventRecord } from "@tutor/domain"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { calling } from "@tutor/client/api"
 import * as Settings from "@tutor/client/settings"
 import { Command, Router } from "effect/ui"
 import { IosRoute } from "../routes.ts"
-import { allEvents, GetMe, GetSettings } from "@tutor/client/reads"
-
-const encodeEvents = Schema.encodeSync(Schema.toCodecJson(Schema.Array(EventRecord)))
-
-/** The export as a file's text: every event, oldest first, as the API keeps them. */
-export const exportText = (events: ReadonlyArray<EventRecord>, at: DateTime.Utc) =>
-  JSON.stringify({ exportedAt: DateTime.formatIso(at), events: encodeEvents(events) }, null, 2)
+import { allEvents, exportText, GetMe, GetSettings } from "@tutor/client/reads"
 
 /** How long a prepared copy is offered before the section asks for a new one. */
 const KEPT = { hours: 1 }

@@ -4,7 +4,8 @@ import { Appearance } from "@tutor/ui/account/tui"
 import { Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
-import { DEFAULT_LOOK, GetLook, KeepLook, Look } from "../../look.ts"
+import { DEFAULT_LOOK, Look } from "@tutor/client/look"
+import { GetLook, KeepLook } from "../../look.ts"
 import { Problem } from "../parts.ts"
 
 const Message = UiSchema.TaggedEnum({

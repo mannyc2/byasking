@@ -3,7 +3,8 @@ import { TestOpenTuiEvents } from "@effect/ui-opentui/testing"
 import { Effect, Layer, Option } from "effect"
 import { Locator } from "effect/ui/testing"
 import { KeptFiles } from "../src/config.ts"
-import { CurrentLook, DEFAULT_LOOK, themeOf } from "../src/look.ts"
+import { DEFAULT_LOOK } from "@tutor/client/look"
+import { CurrentLook, themeOf } from "../src/look.ts"
 import { at, open, pass, signedIn } from "./support/app.ts"
 import { type Answer, fakeTutor, refused } from "./support/tutor.ts"
 import * as wire from "./support/wire.ts"
@@ -194,6 +195,25 @@ describe("Connected agents", () => {
       yield* play.click("Revoke access")
       yield* pass("1 second")
       expect(tutor.to("DELETE", "/api/tokens/token-1")).toHaveLength(1)
+    }).pipe(Effect.provide(layer), Effect.scoped)
+  })
+})
+
+describe("The Anthropic key", () => {
+  it.effect("is said to be there still when it couldn't be removed, and can be removed again", () => {
+    const { layer, tutor } = on("/settings?tab=key", {
+      "GET /api/whoami": () => wire.manager,
+      "GET /api/keys/anthropic": () => ({ configured: true, lastFour: "wxyz", updatedAt: null }),
+      "DELETE /api/keys/anthropic": () => refused(500)
+    })
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.click("Remove key")
+      yield* pass("1 second")
+      expect(play.root.text()).toContain("The key is still here. Try again.")
+      yield* play.click("Remove key")
+      yield* pass("1 second")
+      expect(tutor.to("DELETE", "/api/keys/anthropic")).toHaveLength(2)
     }).pipe(Effect.provide(layer), Effect.scoped)
   })
 })

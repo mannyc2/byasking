@@ -1,19 +1,11 @@
 /** How the app looks in this terminal: the theme, and whether words come out one by one. */
-import { Context, Effect, Layer, Ref, Schema, Stream, SubscriptionRef } from "effect"
+import { DEFAULT_LOOK, Look } from "@tutor/client/look"
+import { Context, Effect, Layer, Ref, Stream, SubscriptionRef } from "effect"
 import { Command, Query } from "effect/ui"
 import { KeptFiles, keptJson, NotKept } from "./config.ts"
 
-export const Look = Schema.Struct({
-  theme: Schema.Literals(["light", "dark", "system"]),
-  motion: Schema.Literals(["device", "reduce", "full"])
-})
-export type Look = typeof Look.Type
-
 export type Theme = Look["theme"]
 export const THEMES: ReadonlyArray<Theme> = Look.fields.theme.literals
-
-/** Light, as decision 4 wants: dark only when someone asks for it, in Settings or with `--theme`. */
-export const DEFAULT_LOOK: Look = { theme: "light", motion: "device" }
 
 /** What a theme comes to here. `system` follows the terminal's own background. */
 export const themeOf = (theme: Theme, background: "light" | "dark"): "light" | "dark" =>

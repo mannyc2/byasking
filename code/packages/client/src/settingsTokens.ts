@@ -7,7 +7,15 @@ import { type DateTime, Redacted, Schema } from "effect"
 import { Command, Component, UiSchema } from "effect/ui"
 import { GetTokens } from "./reads.ts"
 import { CreateToken, RevokeToken } from "./settings.ts"
-import { notRevoking, Revoking, revokeState, type SettingsHost, settingsProps, without } from "./settingsHost.ts"
+import {
+  notRevoking,
+  Revoking,
+  revokeState,
+  type SettingsHost,
+  settingsProps,
+  wasNotRevoked,
+  wasRevoked
+} from "./settingsHost.ts"
 
 /** What a new token may do: see, or see and record. */
 const TokenScope = Schema.Literals(["read", "write"])
@@ -30,7 +38,7 @@ export const TokensMessage = UiSchema.TaggedEnum({
   PressedConfirm: {},
   PressedCancel: {},
   Revoked: { key: Schema.String },
-  FailedRevoke: { error: Schema.String },
+  FailedRevoke: { key: Schema.String, error: Schema.String },
   PressedRetry: {}
 })
 
@@ -140,6 +148,7 @@ export const tokensLogic = (host: SettingsHost) =>
                 error.status === 404
                   ? TokensMessage.Revoked({ key })
                   : TokensMessage.FailedRevoke({
+                      key,
                       error: host.failed(error, {
                         tab: "connections",
                         said: "The token wasn't revoked. Try again.",
@@ -150,13 +159,8 @@ export const tokensLogic = (host: SettingsHost) =>
           )
         )
       },
-      Revoked: ($, { key }) =>
-        $.evolve({
-          confirming: null,
-          revoking: without($.model.revoking, key),
-          revoked: [...$.model.revoked, key]
-        }),
-      FailedRevoke: ($, { error }) => $.evolve({ error, revoking: [] }),
+      Revoked: ($, message) => $.evolve(wasRevoked($.model, message)),
+      FailedRevoke: ($, message) => $.evolve(wasNotRevoked($.model, message)),
       PressedRetry: ($) => $.run(ReadTokens.make())
     }
   })

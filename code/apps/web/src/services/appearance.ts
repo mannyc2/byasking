@@ -1,15 +1,6 @@
+import { DEFAULT_LOOK, Look } from "@tutor/client/look"
 import { Effect, Option, Result, Schema } from "effect"
 import { Command, Component } from "effect/ui"
-
-/** How the app looks in this browser: the theme, and whether things move. */
-export const Look = Schema.Struct({
-  theme: Schema.Literals(["light", "dark", "system"]),
-  motion: Schema.Literals(["device", "reduce", "full"])
-})
-export type Look = typeof Look.Type
-
-/** Light, as decision 4 asks: dark only ever on request. */
-export const DEFAULT_LOOK: Look = { theme: "light", motion: "device" }
 
 /** Where the look is kept, so the next visit opens in it. */
 export const LOOK_KEY = "tutor:appearance"

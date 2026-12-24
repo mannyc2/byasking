@@ -1,9 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import { Look } from "@tutor/client/look"
 import { zoneName } from "@tutor/ui/account/logic"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Deferred, Effect, Option, Schema } from "effect"
 import { Locator, TestHost } from "effect/ui/testing"
 import type { SettingsTab } from "../src/routes.ts"
-import { Look, LOOK_KEY } from "../src/services/appearance.ts"
+import { LOOK_KEY } from "../src/services/appearance.ts"
 import { Auth } from "../src/services/auth.ts"
 import { Preferences } from "../src/services/storage.ts"
 import { type Answers, button, named, tab, TOKEN } from "./support/phone.ts"
@@ -251,6 +252,29 @@ describe("SettingsScreen", () => {
     )
   })
 
+  it.live("says the key is still there when it couldn't be removed, and offers it again", () => {
+    const server = settingsServer()
+    server.state.key = { configured: true, lastFour: "wxyz", updatedAt: null }
+    let refuses = true
+    const answer: Answers = (url, method, body, token) =>
+      refuses && method === "DELETE" && url.pathname === "/api/keys/anthropic"
+        ? new Response(null, { status: 500 })
+        : server.answer(url, method, body, token)
+    return inSettings({ answer }, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        yield* open(opened, "Anthropic key")
+        yield* play.fire(button("Remove key"), "press", tap)
+        yield* play.expect(Locator.text("The key is still here. Try again.")).toExist()
+        refuses = false
+        yield* play.fire(button("Remove key"), "press", tap)
+        yield* play.expect(button("Save key")).toExist()
+        yield* play.expect(Locator.text("The key is still here. Try again.")).toBeAbsent()
+        expect(server.state.key.configured).toBe(false)
+      })
+    )
+  })
+
   it.live("asks in an alert before deleting, keeps the learner in for the 7 days, and cancels the deletion", () => {
     const server = settingsServer()
     return inSettings(server, (opened) =>
@@ -394,6 +418,36 @@ describe("SettingsScreen", () => {
         yield* play.expect(Locator.text("No agents connected")).toExist()
         expect(tries).toBe(2)
         expect(server.state.grants).toEqual([])
+      })
+    )
+  })
+
+  it.live("keeps a second token's revoke working when the first one fails", () => {
+    const server = settingsServer()
+    const [laptop] = server.state.tokens
+    server.state.tokens.push({ ...laptop, tokenId: "tok_script", name: "script" })
+    const fails = Deferred.makeUnsafe<void>()
+    const answer: Answers = (url, method, body, token) => {
+      if (method !== "DELETE") return server.answer(url, method, body, token)
+      return url.pathname === "/api/tokens/tok_laptop"
+        ? Effect.as(Deferred.await(fails), new Response(null, { status: 500 }))
+        : Effect.never
+    }
+    return inSettings({ answer }, (opened) =>
+      Effect.gen(function* () {
+        const { play } = opened
+        const first = Locator.make("the first Revoke", (root) => button("Revoke").all(root).slice(0, 1))
+        yield* open(opened, "Access tokens")
+        yield* play.fire(first, "press", tap)
+        yield* play.fire(button("Revoke token"), "press", tap)
+        // The first one's row can't be pressed while it's working, so this is the second's.
+        yield* play.fire(first, "press", tap)
+        yield* play.fire(button("Revoke token"), "press", tap)
+        yield* play.expect(first).toBeAbsent()
+        yield* Deferred.succeed(fails, undefined)
+        yield* play.expect(first).toExist()
+        yield* play.expect(Locator.text("The token wasn't revoked. Try again.")).toExist()
+        yield* play.expect(button("Revoking")).toExist()
       })
     )
   })

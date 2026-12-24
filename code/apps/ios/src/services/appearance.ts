@@ -3,27 +3,16 @@
  * since each one is a light and dark pair; the rest is read by the screens.
  */
 import { Appearance } from "@effect/ui-native/kit"
-import { Effect, Layer, Schema } from "effect"
+import { DEFAULT_LOOK, Look } from "@tutor/client/look"
+import { Effect, Layer } from "effect"
 import { Command } from "effect/ui"
 import { Preferences, readSaved, writeSaved } from "./storage.ts"
-
-export const Theme = Schema.Literals(["light", "dark", "system"])
-export type Theme = typeof Theme.Type
-
-export const Look = Schema.Struct({
-  theme: Theme,
-  motion: Schema.Literals(["device", "reduce", "full"])
-})
-export type Look = typeof Look.Type
-
-/** Light, as decision 4 asks: dark only ever on request. */
-export const DEFAULT_LOOK: Look = { theme: "light", motion: "device" }
 
 /** Where the look is kept, so the next launch opens in it. */
 export const LOOK_KEY = "tutor:appearance"
 
 /** What iOS is told: a theme of the app's own, or the system's. */
-export const schemeOf = (theme: Theme): "light" | "dark" | "auto" => (theme === "system" ? "auto" : theme)
+export const schemeOf = (theme: Look["theme"]): "light" | "dark" | "auto" => (theme === "system" ? "auto" : theme)
 
 /** The look this phone keeps, or the default. */
 export const savedLook = readSaved(Look, LOOK_KEY, DEFAULT_LOOK)
