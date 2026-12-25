@@ -19,6 +19,7 @@ import { inspectLocally } from "./dev.ts"
 import { FailureCounter } from "./errorReporter.ts"
 import { Mailer, UnsubscribeTokens } from "./mail.ts"
 import OAuthStoreLive, { NOTIFICATIONS_STORE_NAME, OAUTH_STORE_NAME, OAuthStore } from "./OAuthStore.do.ts"
+import { namedEachCall } from "./oauthStore.ts"
 import { AnalyticsConsumer, analyticsSinkR2, FactFiles } from "./queues/analytics.ts"
 import { DeadLetterConsumer } from "./queues/deadLetters.ts"
 import { NotificationsConsumer, NotificationStore } from "./queues/notifications.ts"
@@ -152,14 +153,16 @@ export default Api.make(
       sourceUploadsOver(inWorker(uploads.raw)),
       Layer.unwrap(Effect.map(unsubscribeSecret, UnsubscribeTokens.layer)),
       Layer.succeed(EdgeLimiter, { allow: within(edge), allowMail: within(signInMail) }),
-      // An object can be named only in the running Worker, so these two wait until the layer is built there.
-      Layer.sync(OAuthPlatform, () => ({
-        kv: stores.getByName(OAUTH_STORE_NAME),
+      Layer.succeed(OAuthPlatform, {
+        kv: namedEachCall(() => stores.getByName(OAUTH_STORE_NAME)),
         // SAFETY: both types are workerd's ExecutionContext. Alchemy's imports it, and the library's is the global one,
         // which this project's DOM types make look different.
         execution: Effect.map(Cloudflare.WorkerExecutionContext, (event) => event.raw as unknown as ExecutionContext)
-      })),
-      Layer.sync(NotificationStore, () => stores.getByName(NOTIFICATIONS_STORE_NAME)),
+      }),
+      Layer.succeed(
+        NotificationStore,
+        namedEachCall(() => stores.getByName(NOTIFICATIONS_STORE_NAME))
+      ),
       Layer.succeed(FactFiles, {
         put: (path, contents) =>
           bucket.put(path, contents, { httpMetadata: { contentType: "application/x-ndjson" } }).pipe(

@@ -143,6 +143,18 @@ export const tableBackend = (table: KvTable): KvBackend => ({
   list: (options) => Effect.map(nowSeconds, (now) => table.list(options, now))
 })
 
+/**
+ * A backend over a Durable Object, named again by every call. A handle on an object belongs to the request that made
+ * it, and Cloudflare refuses one kept for the next, so a service that outlives a request can't hold one.
+ */
+export const namedEachCall = (object: () => KvBackend): KvBackend => ({
+  get: (key) => Effect.suspend(() => object().get(key)),
+  getWithMetadata: (key) => Effect.suspend(() => object().getWithMetadata(key)),
+  put: (key, value, options) => Effect.suspend(() => object().put(key, value, options)),
+  delete: (key) => Effect.suspend(() => object().delete(key)),
+  list: (options) => Effect.suspend(() => object().list(options))
+})
+
 const readAs = (value: string | null, options: unknown): unknown => {
   const type = Predicate.hasProperty(options, "type") ? options.type : options
   if (value === null) return null

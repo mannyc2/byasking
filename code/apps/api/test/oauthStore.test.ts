@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { Clock, Effect } from "effect"
-import { KvTable, kvNamespace, tableBackend } from "../src/oauthStore.ts"
+import { type KvBackend, KvTable, kvNamespace, namedEachCall, tableBackend } from "../src/oauthStore.ts"
 import { nodeSql } from "../src/testing/sqlite.ts"
 
 const setup = () => {
@@ -97,4 +97,36 @@ describe("OAuth store in a Durable Object", () => {
     await kv.put("axb:1", "y")
     expect((await kv.list({ prefix: "a%b:" })).keys.map((k) => k.name)).toEqual(["a%b:1"])
   })
+})
+
+describe("namedEachCall", () => {
+  it.effect("names the object again for every call, as Cloudflare refuses a handle kept from another request", () =>
+    Effect.gen(function* () {
+      const table = tableBackend(new KvTable(nodeSql()))
+      let request = 0
+      /** A handle that works only during the request that made it. */
+      const handle = (): KvBackend => {
+        const madeIn = request
+        const here = <A>(effect: Effect.Effect<A>) =>
+          Effect.suspend(() => (madeIn === request ? effect : Effect.die("I/O on behalf of a different request")))
+        return {
+          get: (key) => here(table.get(key)),
+          getWithMetadata: (key) => here(table.getWithMetadata(key)),
+          put: (key, value, options) => here(table.put(key, value, options)),
+          delete: (key) => here(table.delete(key)),
+          list: (options) => here(table.list(options))
+        }
+      }
+      const kv = namedEachCall(handle)
+      request++
+      yield* kv.put("client:a", "1")
+      request++
+      expect(yield* kv.get("client:a")).toBe("1")
+      expect((yield* kv.getWithMetadata("client:a")).value).toBe("1")
+      request++
+      expect((yield* kv.list()).keys).toHaveLength(1)
+      yield* kv.delete("client:a")
+      expect(yield* kv.get("client:a")).toBe(null)
+    })
+  )
 })
