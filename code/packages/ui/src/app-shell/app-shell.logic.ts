@@ -9,6 +9,8 @@ import type { PageLink } from "../page/page.logic.ts"
 export type ShellLayout = "web" | "phone" | "session"
 
 export type ShellState =
+  /** The server hasn't said who this is yet. The frame is a signed-out visitor's, so no nav comes and goes. */
+  | { readonly _tag: "Unknown" }
   | { readonly _tag: "SignedIn" }
   /** Nobody is signed in, so there's nowhere to go but in. */
   | { readonly _tag: "SignedOut"; readonly signIn: PageLink }
@@ -35,6 +37,8 @@ export const OFFLINE_DETAIL = "What's here may be out of date, and changes wait 
 
 /** What the shell draws around the page in each layout and state. */
 export interface ShellParts {
+  /** The app's name along the top and nothing else, for someone who isn't signed in as far as anyone knows. */
+  readonly plain: boolean
   readonly nav: boolean
   /** Where the nav goes, when there is one. */
   readonly orientation: NavOrientation
@@ -46,11 +50,13 @@ export interface ShellParts {
 }
 
 export const shellParts = <M>({ layout, state }: Pick<AppShellOptions<M>, "layout" | "state">): ShellParts => {
-  const nav = layout !== "session" && state._tag !== "SignedOut"
+  const plain = state._tag === "SignedOut" || state._tag === "Unknown"
+  const nav = layout !== "session" && !plain
   return {
+    plain,
     nav,
     orientation: layout === "phone" ? "tabBar" : "vertical",
-    status: layout !== "session" && state._tag !== "SignedOut",
+    status: nav,
     skip: nav && layout === "web",
     offline: state._tag === "Offline",
     signIn: state._tag === "SignedOut" ? state.signIn : undefined

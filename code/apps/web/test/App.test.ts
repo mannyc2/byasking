@@ -1,16 +1,30 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Deferred, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
+import { afterEach, vi } from "vitest"
 import { CourseId } from "@tutor/domain"
 import { AppRoute } from "../src/routes.ts"
+import { SIGNED_IN_KEY } from "../src/services/signedInBefore.ts"
 import { BOOKMARK_HEADER } from "@tutor/client/bookmark"
 import { BOOKMARK, button, goTo, heading, inPage, link, morning, open, openApp } from "./support/app.ts"
 
 const alert = HtmlLocator.role("alert")
 const nav = HtmlLocator.role("navigation", { name: "Main" })
 const inNav = (name: string) => Locator.inside(nav, link(name))
+
+/** A browser that noted at its last visit whether someone was signed in. The second visit is the one being tested. */
+const browserThatKept = (note: "yes" | "no" | undefined) => {
+  const kept = new Map<string, string>(note === undefined ? [] : [[SIGNED_IN_KEY, note]])
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value)
+  })
+  return kept
+}
+
+afterEach(() => void vi.unstubAllGlobals())
 
 describe("App", () => {
   it.effect("opens on today's reviews, and moves to the course that was asked for", () => {
@@ -110,6 +124,30 @@ describe("App", () => {
       yield* play.expect(nav).toBeAbsent()
       yield* play.expect(alert).toHaveText("Sign in to see your courses.")
     }).pipe(Effect.provide(open("/welcome", { email: null }).layer))
+  )
+
+  it.effect.each([
+    { before: undefined, email: null, waiting: "no nav", after: "no" },
+    { before: "no", email: null, waiting: "no nav", after: "no" },
+    { before: undefined, email: "ada@example.com", waiting: "no nav", after: "yes" },
+    { before: "yes", email: "ada@example.com", waiting: "the nav", after: "yes" },
+    { before: "yes", email: null, waiting: "the nav", after: "no" }
+  ] as const)(
+    "waits with $waiting for the server to say who this is, when the last visit noted $before",
+    ({ after, before, email, waiting }) =>
+      Effect.gen(function* () {
+        const kept = browserThatKept(before)
+        const said = yield* Deferred.make<Response>()
+        const { layer } = open("/", { email, answers: { "/api/me": () => Deferred.await(said) } })
+        yield* Effect.gen(function* () {
+          const play = yield* openApp
+          const frame = play.expect(nav)
+          yield* waiting === "the nav" ? frame.toExist() : frame.toBeAbsent()
+          yield* Deferred.succeed(said, Response.json({ email }))
+          yield* email === null ? play.expect(nav).toBeAbsent() : play.expect(nav).toExist()
+          expect(kept.get(SIGNED_IN_KEY)).toBe(after)
+        }).pipe(Effect.provide(layer))
+      })
   )
 
   it.effect("shows who is signed in, with their account's menu", () =>

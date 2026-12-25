@@ -1667,7 +1667,12 @@
         "label": "Offline",
         "description": "The page stays, with a notice, and Try again beside Offline."
       },
-      { "id": "signed-out", "label": "Signed out", "description": "No nav: there's nowhere to go but in." }
+      { "id": "signed-out", "label": "Signed out", "description": "No nav: there's nowhere to go but in." },
+      {
+        "id": "unknown",
+        "label": "Not known yet",
+        "description": "The signed-out frame without its link, until the server says who this is."
+      }
     ],
     "surfaces": ["web-desktop", "web-phone", "ios"],
     "defaultViewport": "desktop"

@@ -20,7 +20,9 @@ const shell = (ctx: Ctx): AppShellOptions<Sync> => ({
       ? { _tag: "SignedOut", signIn: { label: "Sign in", href: "#sign-in" } }
       : ctx.state === "offline"
         ? { _tag: "Offline" }
-        : { _tag: "SignedIn" },
+        : ctx.state === "unknown"
+          ? { _tag: "Unknown" }
+          : { _tag: "SignedIn" },
   nav: { label: "Main", items: navItems("today", 3, () => ctx.to(ctx.state)) }
 })
 
@@ -46,7 +48,8 @@ export const appShellExhibit = defineExhibit({
   states: {
     "signed-in": ["Signed in", "The nav down the side, or a tab bar at the foot of a phone."],
     offline: ["Offline", "The page stays, with a notice, and Try again beside Offline."],
-    "signed-out": ["Signed out", "No nav: there's nowhere to go but in."]
+    "signed-out": ["Signed out", "No nav: there's nowhere to go but in."],
+    unknown: ["Not known yet", "The signed-out frame without its link, until the server says who this is."]
   },
   mcp: false,
   defaultViewport: "desktop",

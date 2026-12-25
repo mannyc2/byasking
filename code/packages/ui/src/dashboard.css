@@ -17,7 +17,7 @@
   flex-direction: column;
   min-height: 100%;
 }
-.c-shell[data-layout="web"]:not([data-signed-out]) {
+.c-shell[data-layout="web"]:not([data-plain]) {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
   align-items: start;

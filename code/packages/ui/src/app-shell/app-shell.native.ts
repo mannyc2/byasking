@@ -27,7 +27,7 @@ export const AppShell = <M, R = never>(h: Native.Tags<M>, o: AppShellOptions<M>,
     .style({ flexGrow: 1, flexShrink: 1, padding: o.layout === "session" ? 0 : space[4] })
     .children(parts.offline && Notice(h, { text: OFFLINE_WORDS, detail: OFFLINE_DETAIL }), slots.main)
   const top =
-    (parts.signIn !== undefined || (tabs && parts.status)) &&
+    (parts.plain || (tabs && parts.status)) &&
     Row(h, { gap: 3, justify: "between", wrap: true })
       .style({
         paddingHorizontal: space[4],
@@ -36,8 +36,9 @@ export const AppShell = <M, R = never>(h: Native.Tags<M>, o: AppShellOptions<M>,
         borderBottomColor: color.line
       })
       .children(
-        parts.signIn === undefined ? slots.status : Span(h, { role: "label" }).children(BRAND),
-        parts.signIn === undefined ? slots.account : NavLink(h, { ...parts.signIn, emphasis: "primary", size: "small" })
+        parts.plain ? Span(h, { role: "label" }).children(BRAND) : slots.status,
+        !parts.plain && slots.account,
+        parts.signIn !== undefined && NavLink(h, { ...parts.signIn, emphasis: "primary", size: "small" })
       )
   if (parts.nav && !tabs) {
     return Row(h, { align: "start" })

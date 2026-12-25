@@ -34,7 +34,7 @@ export const AppShell = <M>(h: Html.H<M>, o: AppShellOptions<M>, slots: AppShell
   const nav = parts.nav && Nav(h, { ...o.nav, orientation: parts.orientation })
   return h.div
     .class("c-shell")
-    .attrs({ "data-layout": o.layout, "data-signed-out": parts.signIn === undefined ? undefined : "" })
+    .attrs({ "data-layout": o.layout, "data-plain": parts.plain ? "" : undefined })
     .children(
       parts.skip && NavLink(h, { label: SKIP_WORDS, href: `#${MAIN_ID}` }).class("c-shell-skip"),
       parts.nav &&
@@ -52,16 +52,15 @@ export const AppShell = <M>(h: Html.H<M>, o: AppShellOptions<M>, slots: AppShell
             parts.status && slots.status,
             slots.account
           ),
-      (parts.signIn !== undefined || (tabs && parts.status)) &&
+      (parts.plain || (tabs && parts.status)) &&
         Row(h, { gap: 3, justify: "between" })
           .class("c-shell-top")
           .children(
             Brand(h),
             Row(h, { gap: 3 }).children(
-              parts.signIn === undefined && slots.status,
-              parts.signIn === undefined
-                ? slots.account
-                : NavLink(h, { ...parts.signIn, emphasis: "primary", size: "small" })
+              !parts.plain && slots.status,
+              !parts.plain && slots.account,
+              parts.signIn !== undefined && NavLink(h, { ...parts.signIn, emphasis: "primary", size: "small" })
             )
           ),
       stack(h.main.class("c-shell-main"), { gap: 6 })

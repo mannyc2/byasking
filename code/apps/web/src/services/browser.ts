@@ -7,16 +7,24 @@ export const PHONE_WIDTH = "(max-width: 640px)"
 /** A window with room for the nav down the side, and not for a second column of links beside it. */
 const TIGHT_WIDTH = "(max-width: 1023px)"
 
-/** Whether the window fits `width` now, and each time that changes. Nothing where there's no window. */
-const windowFits = (width: string): Stream.Stream<boolean> =>
-  Stream.suspend(() => {
-    if (typeof globalThis.matchMedia !== "function") return Stream.empty
-    const query = globalThis.matchMedia(width)
-    return Stream.concat(
-      Stream.succeed(query.matches),
-      Stream.map(Stream.fromEventListener<MediaQueryListEvent>(query, "change"), (event) => event.matches)
-    )
-  })
+/**
+ * Whether the window fits `width`: `now`, so a page's first paint is already in its layout, and `changes`, which
+ * starts with the same answer. False and nothing where there's no window.
+ */
+const windowFits = (width: string) => {
+  const query = () => (typeof globalThis.matchMedia === "function" ? globalThis.matchMedia(width) : undefined)
+  return {
+    now: () => query()?.matches ?? false,
+    changes: Stream.suspend(() => {
+      const list = query()
+      if (list === undefined) return Stream.empty
+      return Stream.concat(
+        Stream.succeed(list.matches),
+        Stream.map(Stream.fromEventListener<MediaQueryListEvent>(list, "change"), (event) => event.matches)
+      )
+    })
+  }
+}
 
 /** Whether the window is a phone's width. */
 export const narrowWindow = windowFits(PHONE_WIDTH)

@@ -61,6 +61,13 @@ describe("AppShell", () => {
     expect(out).toMatchObject({ nav: false, skip: false, signIn: { label: "Sign in" } })
     expect(parts("web", { _tag: "Offline" })).toMatchObject({ nav: true, offline: true })
   })
+
+  it("draws a signed-out visitor's frame until the server says who this is, with no link in yet", () => {
+    const unknown = parts("web", { _tag: "Unknown" })
+    expect(unknown).toMatchObject({ plain: true, nav: false, status: false, skip: false, signIn: undefined })
+    expect(parts("web", { _tag: "SignedOut", signIn: { label: "Sign in", href: "/sign-in" } }).plain).toBe(true)
+    expect(parts("web", signedIn).plain).toBe(false)
+  })
 })
 
 describe("AccountMenu", () => {

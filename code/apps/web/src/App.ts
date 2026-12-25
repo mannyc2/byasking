@@ -14,6 +14,7 @@ import { Today } from "./pages/Today.ts"
 import { AppRoute, signInHref } from "./routes.ts"
 import { SignOut } from "./services/SignOut.ts"
 import { LeaveFor, narrowWindow, online } from "./services/browser.ts"
+import { keepSignedIn, signedInBefore } from "./services/signedInBefore.ts"
 import { GetMe, GetDueReviews, ListCourses } from "@tutor/client/reads"
 import { ReadsLive } from "./services/live.ts"
 
@@ -48,6 +49,8 @@ const AppModel = Schema.Struct({
   /** A phone's width: the nav is a tab bar at the foot. */
   narrow: Schema.Boolean,
   online: Schema.Boolean,
+  /** Someone was signed in here last time, so the app opens in their frame before the server has said who this is. */
+  signedInBefore: Schema.Boolean,
   accountOpen: Schema.Boolean
 })
 
@@ -97,7 +100,14 @@ export const App = Html.component({
   }
 })
   .make({
-    init: ($) => ({ route: $.props.route, now: null, narrow: false, online: true, accountOpen: false }),
+    init: ($) => ({
+      route: $.props.route,
+      now: null,
+      narrow: narrowWindow.now(),
+      online: true,
+      signedInBefore: signedInBefore(),
+      accountOpen: false
+    }),
     update: {
       // Sign-in is the API Worker's page, so going there leaves the app.
       ChangedRoute: ($, { route }) =>
@@ -118,18 +128,22 @@ export const App = Html.component({
             ),
       SignedOut: ($) => $.run(LeaveFor.make({ to: AppRoute.Today.href() }))
     },
-    subscriptions: ({ model }) => [
+    subscriptions: ({ model, queries: { me } }) => [
       Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
       // Here and not in the pages, so a page the learner comes back to knows the time as it opens.
       Subscription.make("now", eachMinute),
       Subscription.make(
         "narrow",
-        Stream.map(narrowWindow, (narrow) => AppMessage.Resized({ narrow }))
+        Stream.map(narrowWindow.changes, (narrow) => AppMessage.Resized({ narrow }))
       ),
       Subscription.make(
         "online",
         Stream.map(online, (on) => AppMessage.WentOnline({ online: on }))
-      )
+      ),
+      AsyncResult.isSuccess(me) &&
+        Subscription.make("signedIn", me.value.email !== null, (signedIn) =>
+          Stream.fromEffectDrain(keepSignedIn(signedIn))
+        )
     ],
     head: () => [Head.titleTemplate((title) => `${title} in Socratic tutor`), HtmlHead.lang("en")],
     view: (h, model) => {
@@ -140,7 +154,9 @@ export const App = Html.component({
         ? { _tag: "Offline" }
         : email === null
           ? { _tag: "SignedOut", signIn: { label: "Sign in", href: signInHref(AppRoute.printPath(route)) } }
-          : { _tag: "SignedIn" }
+          : AsyncResult.isInitial(me) && !model.signedInBefore
+            ? { _tag: "Unknown" }
+            : { _tag: "SignedIn" }
       const layout: ShellLayout = route._tag === "Session" ? "session" : narrow ? "phone" : "web"
       const fallback = loadingPage(h)
       const key = AppRoute.printPath(route)

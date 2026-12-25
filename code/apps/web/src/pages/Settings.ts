@@ -45,11 +45,11 @@ export const Settings = Html.component({
   model: Schema.Struct({ tight: Schema.Boolean }),
   message: SettingsMessage
 }).make({
-  init: () => ({ tight: false }),
+  init: () => ({ tight: tightWindow.now() }),
   subscriptions: () => [
     Subscription.make(
       "tight",
-      Stream.map(tightWindow, (tight) => SettingsMessage.Resized({ tight }))
+      Stream.map(tightWindow.changes, (tight) => SettingsMessage.Resized({ tight }))
     )
   ],
   update: {
