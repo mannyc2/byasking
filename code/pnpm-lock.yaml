@@ -606,6 +606,9 @@ importers:
       '@effect/sql-sqlite-do':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
+      '@tutor/capability':
+        specifier: workspace:*
+        version: link:../capability
       '@tutor/core':
         specifier: workspace:*
         version: link:../core

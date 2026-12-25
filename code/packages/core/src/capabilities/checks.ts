@@ -102,7 +102,7 @@ export const Checks = Layer.mergeAll(
         Effect.gen(function* () {
           const store = yield* LearnerStore
           const grade = yield* grader.grade({ ...input, confidence: input.confidence ?? null })
-          return yield* store.recordCheck(input, grade)
+          return yield* store.recordCheck({ ...input, grade })
         }).pipe(Effect.unwrapReason("WriteRefused"))
     )
   ),

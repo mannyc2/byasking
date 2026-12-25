@@ -132,7 +132,14 @@ export const ByoKeysLive = Layer.effect(
 /** Where a hosted turn draws: the caller's own stage and diagrams, over their object, which their page shows live. */
 export const HostedStoresLive = Layer.effect(
   HostedStores,
-  Effect.map(Learners, (learners) => HostedStores.of({ of: (caller) => learnerPorts(learners.object(caller), caller) }))
+  Effect.map(Learners, (learners) =>
+    HostedStores.of({
+      of: (caller) => {
+        const { own } = learnerPorts(learners.object(caller), caller)
+        return { diagrams: own, stage: own }
+      }
+    })
+  )
 )
 
 /**

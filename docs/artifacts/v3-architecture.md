@@ -108,12 +108,13 @@ The pure core (domain, scheduler, capability, core) imports no adapters: no `nod
   - `McpGate = GateVisibility.combine(SurfaceMiddleware)`.
 - **Ports (`ports/`),** narrow `Context.Service`s that adapters implement:
   - `ClientInteraction`: `askForm` and `askUrl`, returning `Effect<ElicitOutcome<A>, McpSchema.InputRequired | ElicitationUnsupported>`. `ElicitOutcome<A>` is a generic `Data.TaggedEnum`: `Accepted { value } | Declined | Cancelled`.
-  - `JobRunner`: `start`, `get`, `list`, `cancel` and `submitInput` over `JobView`.
+  - `JobRunner`: `startJob`, `getJob`, `listJobs`, `cancelJob` and `submitJobInput` over `JobView`.
   - `TranscriptStore`: `appendTurns` and `listTurns`.
   - `ReviewDue`: the job a reminder is sent from. It says how many reviews wait and never which.
   - `AnalyticsSink`: `writeFacts(facts: ReadonlyArray<AnalyticsFact>)`.
   - `Grader`: `grade(check)`, with `Grader.reported` as the default layer.
   - `LearnerStore` and `LearnerTx`: the typed store and its atomic boundary.
+  - The ports over one learner's object (`LearnerStore`, `StageStore`, `DiagramStore`, `JobRunner`, `SettingsStore`, `GradeBook`, `SkillMapEditor`) take their types from the tables in `learner/calls.ts`: each call's input, answer and failures, once. The object's wire, its client and its handlers are read from the same tables. `CallerCalls` cross with who is calling; `OwnCalls` come out the same whoever asks.
 - **Capabilities (`capabilities/`),** one small file per capability or coherent group:
   - Read: `whoami`, `list_courses`, `get_course`, `get_due_reviews`, `get_skill_history`, `get_job`.
   - Write: `create_course`, `start_session`, `record_check`, `request_level_change`, `end_session`, `cancel_job`. `record_check` carries `misconceptions` and `resolvedMisconceptions` and has a terse `toModelOutput`, with no `question` or `answerSummary`. `end_session` takes an optional `focusNext` and an optional `nextStep` of at most 120 characters.

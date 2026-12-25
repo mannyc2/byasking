@@ -108,9 +108,9 @@ const MemoryJobs = Layer.effect(
         (job) => new InvalidJobState({ jobId, status: job.status })
       )
     return {
-      get,
-      list: Ref.get(jobs),
-      start: ({ _tag, eventId }) =>
+      getJob: ({ jobId }) => get(jobId),
+      listJobs: Ref.get(jobs),
+      startJob: ({ _tag, eventId }) =>
         Effect.gen(function* () {
           const now = yield* DateTime.now
           const job: JobView = {
@@ -128,13 +128,13 @@ const MemoryJobs = Layer.effect(
           yield* Ref.update(jobs, (all) => [job, ...all])
           return job
         }),
-      cancel: (jobId) =>
+      cancelJob: ({ jobId }) =>
         Effect.gen(function* () {
           const cancelled: JobView = { ...(yield* working(jobId)), status: "cancelled" }
           yield* Ref.update(jobs, (all) => all.map((job) => (job.jobId === jobId ? cancelled : job)))
           return cancelled
         }),
-      submitInput: working
+      submitJobInput: ({ jobId }) => working(jobId)
     }
   })
 )
@@ -169,8 +169,8 @@ const MemorySettings = Layer.effect(
   SettingsStore,
   Effect.map(Ref.make(startingPreferences), (stored) =>
     SettingsStore.of({
-      get: Ref.get(stored),
-      update: (patch) => Ref.updateAndGet(stored, (s) => patchPreferences(s, patch))
+      preferences: Ref.get(stored),
+      updatePreferences: (patch) => Ref.updateAndGet(stored, (s) => patchPreferences(s, patch))
     })
   )
 )
@@ -178,7 +178,7 @@ const MemorySettings = Layer.effect(
 /** No skill map edits here: learner-store's editor is the real one, and its own tests cover it. */
 const NoSkillMapEdits = Layer.succeed(
   SkillMapEditor,
-  SkillMapEditor.of({ edit: () => Effect.die("this world doesn't edit skill maps") })
+  SkillMapEditor.of({ editSkillMap: () => Effect.die("this world doesn't edit skill maps") })
 )
 
 /**

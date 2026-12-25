@@ -1,7 +1,8 @@
-import { Context, type Effect, Layer, Schema } from "effect"
-import { defineContract, modelText, NoInput } from "@tutor/capability"
-import { Name, type TextRejected } from "@tutor/domain"
+import { Context, Layer, Schema } from "effect"
+import { defineContract, modelText, NoInput, type PortOf } from "@tutor/capability"
+import { Name } from "@tutor/domain"
 import { Declared } from "../declared.ts"
+import type { SettingsCalls } from "../learner/calls.ts"
 
 export const ThemeChoice = Schema.Literals(["light", "dark", "system"])
 export const MotionChoice = Schema.Literals(["device", "reduce", "full"])
@@ -58,13 +59,9 @@ export type UpdateSettings = typeof UpdateSettings.Type
  * The learner's settings, where their data is: reading them costs no other database. A time zone that isn't one is
  * refused rather than stored, since every local day is counted in it.
  */
-export class SettingsStore extends Context.Service<
-  SettingsStore,
-  {
-    readonly get: Effect.Effect<LearnerPreferences>
-    readonly update: (patch: UpdateSettings) => Effect.Effect<LearnerPreferences, TextRejected>
-  }
->()("@tutor/core/capabilities/settings/SettingsStore") {}
+export class SettingsStore extends Context.Service<SettingsStore, PortOf<typeof SettingsCalls>>()(
+  "@tutor/core/capabilities/settings/SettingsStore"
+) {}
 
 /** What the learner changed, laid over what they had. */
 export const patchPreferences = (current: LearnerPreferences, patch: UpdateSettings): LearnerPreferences => {
@@ -114,6 +111,6 @@ export const updateSettings = defineContract("update_settings", {
 })
 
 export const Settings = Layer.mergeAll(
-  getSettings.layer(() => SettingsStore.use((store) => store.get)),
-  updateSettings.layer((patch) => SettingsStore.use((store) => store.update(patch)))
+  getSettings.layer(() => SettingsStore.use((store) => store.preferences)),
+  updateSettings.layer((patch) => SettingsStore.use((store) => store.updatePreferences(patch)))
 )

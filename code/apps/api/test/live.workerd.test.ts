@@ -40,7 +40,7 @@ let w: Running
 let sessionId: SessionHandle
 
 /** The agent's own store, over the same calls the Worker makes. */
-const { store, transcripts } = learnerPorts(
+const { own: store, transcripts } = learnerPorts(
   learnerClient((method, wire) =>
     Effect.promise(async () => {
       const res = await fetch(`${w.http}/test/call`, {
@@ -56,19 +56,17 @@ const { store, transcripts } = learnerPorts(
 
 /** A change the page shows: the agent records a check in the open session. */
 const recordCheck = Effect.suspend(() =>
-  store.recordCheck(
-    {
-      eventId: eventId(),
-      sessionId,
-      skillId,
-      kind: "practice",
-      outcome: "correct",
-      prompted: false,
-      hintCount: HintCount.make(0),
-      targetLevel: Level.make(1)
-    },
-    { outcome: "correct", grader: { _tag: "Agent" } }
-  )
+  store.recordCheck({
+    eventId: eventId(),
+    sessionId,
+    skillId,
+    kind: "practice",
+    outcome: "correct",
+    prompted: false,
+    hintCount: HintCount.make(0),
+    targetLevel: Level.make(1),
+    grade: { outcome: "correct", grader: { _tag: "Agent" } }
+  })
 )
 
 /** A page's socket, with the messages it got so far and a way to wait for the next one. */

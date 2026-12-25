@@ -1,5 +1,5 @@
 import { Context, Effect, Option, Result, Schema } from "effect"
-import { defineContract } from "@tutor/capability"
+import { defineContract, type PortOf } from "@tutor/capability"
 import {
   checkHistory,
   EventId,
@@ -7,11 +7,11 @@ import {
   Outcome,
   type TextRejected,
   type TutorEvent,
-  UnknownCheck,
-  type WriteRefused
+  UnknownCheck
 } from "@tutor/domain"
 import { CorrectionReason, decideCorrectGrade, type GradeCorrection } from "@tutor/domain/deciders/correctGrade"
 import { Declared, writeRefusals } from "../declared.ts"
+import type { GradeCalls } from "../learner/calls.ts"
 import { latest, standing } from "../learner/read.ts"
 import type { LearnerSnapshot } from "../ports/LearnerStore.ts"
 import { SkillStanding } from "../views.ts"
@@ -35,14 +35,9 @@ export const GradeCorrected = Schema.Struct({
 export type GradeCorrected = typeof GradeCorrected.Type
 
 /** Where the learner's corrections of their grades are kept, beside their checks. */
-export class GradeBook extends Context.Service<
-  GradeBook,
-  {
-    readonly correctGrade: (
-      input: CorrectGrade
-    ) => Effect.Effect<GradeCorrected, UnknownCheck | TextRejected | WriteRefused>
-  }
->()("@tutor/core/capabilities/grades/GradeBook") {}
+export class GradeBook extends Context.Service<GradeBook, PortOf<typeof GradeCalls>>()(
+  "@tutor/core/capabilities/grades/GradeBook"
+) {}
 
 /** What a correction appends, the audit record it leaves, and its answer once it's in. */
 export interface CorrectionWrite {

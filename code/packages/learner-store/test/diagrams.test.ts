@@ -49,7 +49,7 @@ const tutoring = Effect.gen(function* () {
 
 const showing = (n: number, session: ShowDiagramInput["sessionId"], over: Partial<ShowDiagramInput> = {}) =>
   DiagramsRepo.use((repo) =>
-    repo.storeFor(principal).show({
+    repo.writesFor(principal, Effect.void).showDiagram({
       eventId: key(n),
       sessionId: session,
       courseId: ALGEBRA,
@@ -120,13 +120,13 @@ describe("DiagramsRepo.patch", () => {
     const patch = (n: number, expectedRevision: number, title: string) =>
       DiagramsRepo.use((repo) =>
         repo
-          .storeFor(principal)
-          .patch({ eventId: key(n), sessionId: session, diagramId, expectedRevision, body: body(title) })
+          .writesFor(principal, Effect.void)
+          .patchDiagram({ eventId: key(n), sessionId: session, diagramId, expectedRevision, body: body(title) })
       )
     const patched = yield* patch(11, 1, "Solving 2x = 6")
     expect(patched).toMatchObject({ diagramId, revision: 2, body: { title: "Solving 2x = 6" } })
     expect(DateTime.toEpochMillis(patched.updatedAt)).toBe(5000)
-    const stored = yield* DiagramsRepo.use((repo) => repo.get(diagramId))
+    const stored = yield* DiagramsRepo.use((repo) => repo.reads.getDiagram({ diagramId }))
     expect(Option.getOrThrow(stored)).toEqual(patched)
 
     const stale = yield* Effect.flip(patch(12, 1, "Too late"))
@@ -136,7 +136,7 @@ describe("DiagramsRepo.patch", () => {
 
     const unknown = yield* Effect.flip(
       DiagramsRepo.use((repo) =>
-        repo.storeFor(principal).patch({
+        repo.writesFor(principal, Effect.void).patchDiagram({
           eventId: key(13),
           sessionId: session,
           diagramId: DiagramId.make("dgm_none"),
@@ -155,7 +155,9 @@ describe("DiagramsRepo.recordAction", () => {
     const { diagramId } = yield* showing(10, session)
     const record = (n: number, revision: number, picked: ReadonlyArray<string>) =>
       DiagramsRepo.use((repo) =>
-        repo.storeFor(principal).recordAction({ eventId: key(n), sessionId: session, diagramId, revision, picked })
+        repo
+          .writesFor(principal, Effect.void)
+          .recordBoardAction({ eventId: key(n), sessionId: session, diagramId, revision, picked })
       )
     const recorded = yield* record(11, 1, [" nodes/a", "nodes/a", "edges/a->b"])
     expect(recorded).toMatchObject({ eventId: key(11), diagramId, revision: 1, picked: ["nodes/a", "edges/a->b"] })
@@ -174,7 +176,7 @@ describe("DiagramsRepo.listForCourse", () => {
     const second = yield* showing(11, session, { skillId: EQS })
     yield* TestClock.adjust(Duration.seconds(1))
     yield* DiagramsRepo.use((repo) =>
-      repo.storeFor(principal).patch({
+      repo.writesFor(principal, Effect.void).patchDiagram({
         eventId: key(12),
         sessionId: session,
         diagramId: first.diagramId,
@@ -183,27 +185,31 @@ describe("DiagramsRepo.listForCourse", () => {
       })
     )
     const ids = (skillId?: SkillId) =>
-      DiagramsRepo.use((repo) => repo.listForCourse(ALGEBRA, skillId)).pipe(
+      DiagramsRepo.use((repo) => repo.reads.listDiagrams({ courseId: ALGEBRA, skillId })).pipe(
         Effect.map((all) => all.map((d) => d.diagramId))
       )
     expect(yield* ids()).toEqual([first.diagramId, second.diagramId])
     expect(yield* ids(EQS)).toEqual([second.diagramId])
-    expect(yield* DiagramsRepo.use((repo) => repo.listForCourse(CourseId.make("geometry")))).toEqual([])
+    expect(yield* DiagramsRepo.use((repo) => repo.reads.listDiagrams({ courseId: CourseId.make("geometry") }))).toEqual(
+      []
+    )
   })
 })
 
-describe("DiagramsRepo.storeFor", () => {
+describe("DiagramsRepo", () => {
   test("is the caller's DiagramStore", function* () {
     const session = yield* tutoring
-    const store = yield* DiagramsRepo.use((repo) => Effect.succeed(repo.storeFor(principal)))
-    const shown = yield* store.show({
+    const store = yield* DiagramsRepo.use((repo) =>
+      Effect.succeed({ ...repo.writesFor(principal, Effect.void), ...repo.reads })
+    )
+    const shown = yield* store.showDiagram({
       eventId: key(10),
       sessionId: session,
       courseId: ALGEBRA,
       skillId: VARS,
       body: body()
     })
-    expect(Option.getOrThrow(yield* store.get(shown.diagramId)).revision).toBe(1)
-    expect(Option.isNone(yield* store.get(DiagramId.make("dgm_none")))).toBe(true)
+    expect(Option.getOrThrow(yield* store.getDiagram({ diagramId: shown.diagramId })).revision).toBe(1)
+    expect(Option.isNone(yield* store.getDiagram({ diagramId: DiagramId.make("dgm_none") }))).toBe(true)
   })
 })

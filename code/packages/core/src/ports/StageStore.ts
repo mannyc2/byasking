@@ -1,26 +1,15 @@
+import type { PortOf } from "@tutor/capability"
 import { Context, DateTime, Effect, Option, type Result, Schema } from "effect"
-import {
-  CourseId,
-  EventId,
-  type IdempotencyConflict,
-  SessionClosed,
-  SessionHandle,
-  type UnknownSkill
-} from "@tutor/domain"
+import { CourseId, EventId, SessionClosed, SessionHandle } from "@tutor/domain"
 import {
   AnswerContent,
   BeatId,
-  type BeatNotCurrent,
-  type BeatRejected,
   LearnerAnswer,
   NodeId,
   OwnNode,
   StageBeat,
-  type StageFull,
   StageSteer,
-  SteerSignal,
-  type UnknownBeat,
-  type UnknownNode
+  SteerSignal
 } from "@tutor/domain/beat"
 import {
   decideRemoveOwnNode,
@@ -30,7 +19,7 @@ import {
   decideUpdateStage,
   type StageState
 } from "@tutor/domain/deciders/stage"
-import type { ShowBeat, StageUpdated, UpdateStage } from "../capabilities/stage.ts"
+import type { StageCalls } from "../learner/calls.ts"
 
 // What a page sends and reads. The calls only a tutor makes are in capabilities/stage.ts, with their contracts.
 
@@ -89,40 +78,10 @@ export const StageExport = Schema.Struct({
 })
 export type StageExport = typeof StageExport.Type
 
-type Call<I, A, E = never> = (input: I) => Effect.Effect<A, E>
-
 /** One learner's stage, bound to the caller: no call names a learner. A course or session not theirs reads as empty. */
-export class StageStore extends Context.Service<
-  StageStore,
-  {
-    readonly showBeat: Call<
-      ShowBeat,
-      StageBeat,
-      SessionClosed | UnknownSkill | IdempotencyConflict | BeatRejected | StageFull
-    >
-    readonly updateStage: Call<
-      UpdateStage,
-      StageUpdated,
-      SessionClosed | UnknownBeat | BeatNotCurrent | UnknownNode | StageFull
-    >
-    /** A session's beats in the order they were shown, whether or not it's still open. */
-    readonly listBeats: Call<InSession, ReadonlyArray<StageBeat>>
-    readonly submitAnswer: Call<
-      SubmitAnswer,
-      AnswerSubmitted,
-      SessionClosed | UnknownBeat | UnknownNode | BeatRejected | StageFull | IdempotencyConflict
-    >
-    /** Fails once the session is closed, so nobody waits for an answer that can't come. */
-    readonly readAnswer: Call<InSession, LatestAnswer, SessionClosed>
-    readonly steerSession: Call<SteerSession, StageSteer, SessionClosed>
-    /** A course's own nodes, oldest first. */
-    readonly listOwnNodes: Call<{ readonly courseId: CourseId }, ReadonlyArray<OwnNode>>
-    readonly removeOwnNode: Call<RemoveOwnNode, OwnNode, SessionClosed | UnknownNode>
-    /** The stage of the course's open session, the one seen last if there are more. */
-    readonly courseStage: Call<{ readonly courseId: CourseId }, CourseStage>
-    readonly exportStage: Effect.Effect<StageExport>
-  }
->()("@tutor/core/ports/StageStore") {
+export class StageStore extends Context.Service<StageStore, PortOf<typeof StageCalls>>()(
+  "@tutor/core/ports/StageStore"
+) {
   /** A stage over wherever its rows are kept. `changed` hears which beat is up after each write that went through. */
   static readonly over = (rows: StageRows, changed: (current: StageBeat) => Effect.Effect<void> = () => Effect.void) =>
     StageStore.of(storeOver(rows, changed))

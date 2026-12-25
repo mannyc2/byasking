@@ -23,18 +23,18 @@ import { Learners } from "../services.ts"
 export const learnerServices = Effect.gen(function* () {
   const learners = yield* Learners
   return (caller: Principal) => {
-    const ports = learnerPorts(learners.object(caller), caller)
+    const { own, transcripts, vault } = learnerPorts(learners.object(caller), caller)
     return Context.make(CurrentPrincipal, caller).pipe(
-      Context.add(CurrentReader, { reader: { learnerId: caller.learnerId, courses: ports.store } }),
-      Context.add(LearnerStore, ports.store),
-      Context.add(JobRunner, ports.jobs),
-      Context.add(TranscriptStore, ports.transcripts),
-      Context.add(StageStore, ports.stage),
-      Context.add(DiagramStore, ports.diagrams),
-      Context.add(SkillMapEditor, ports.skillMaps),
-      Context.add(SettingsStore, ports.settings),
-      Context.add(KeyVault, ports.vault),
-      Context.add(GradeBook, ports.grades)
+      Context.add(CurrentReader, { reader: { learnerId: caller.learnerId, courses: own } }),
+      Context.add(LearnerStore, own),
+      Context.add(JobRunner, own),
+      Context.add(StageStore, own),
+      Context.add(DiagramStore, own),
+      Context.add(SkillMapEditor, own),
+      Context.add(SettingsStore, own),
+      Context.add(GradeBook, own),
+      Context.add(TranscriptStore, transcripts),
+      Context.add(KeyVault, vault)
     )
   }
 })

@@ -1,23 +1,9 @@
-import { Context, type Effect, type Option, Schema } from "effect"
-import {
-  CourseId,
-  DiagramId,
-  DiagramRevision,
-  EventId,
-  type SessionClosed,
-  SessionHandle,
-  SkillId,
-  type UnknownCourse,
-  type UnknownSkill,
-  type WriteRefused
-} from "@tutor/domain"
-import {
-  DiagramRecordSummary,
-  type InvalidBoardAction,
-  type StaleDiagramRevision,
-  type UnknownDiagram
-} from "@tutor/domain/diagram"
+import type { PortOf } from "@tutor/capability"
+import { Context, Schema } from "effect"
+import { CourseId, DiagramId, DiagramRevision, EventId, SessionHandle, SkillId } from "@tutor/domain"
+import { DiagramRecordSummary } from "@tutor/domain/diagram"
 import { DiagramBody } from "@tutor/diagram/types"
+import type { DiagramCalls } from "../learner/calls.ts"
 
 /** A diagram as a store keeps it: its metadata and its latest revision's body. */
 export const StoredDiagram = Schema.Struct({ ...DiagramRecordSummary.fields, body: DiagramBody })
@@ -62,23 +48,11 @@ export const RecordActionInput = Schema.Struct({
 })
 export type RecordActionInput = typeof RecordActionInput.Type
 
-export type ShowRefusal = UnknownCourse | UnknownSkill | SessionClosed | WriteRefused
-export type PatchRefusal = UnknownDiagram | SessionClosed | StaleDiagramRevision | WriteRefused
-export type ActionRefusal = UnknownDiagram | SessionClosed | InvalidBoardAction | WriteRefused
-
 /**
  * One learner's diagrams, bound to the caller like `LearnerStore`. Each write decides on the learner's projection,
  * appends its event (`DiagramShown`, `DiagramPatched`, `BoardActionRecorded`) and stores the body in one atomic step,
  * idempotently by `eventId`. A patch lands only on the revision it was made against.
  */
-export class DiagramStore extends Context.Service<
-  DiagramStore,
-  {
-    readonly show: (input: ShowDiagramInput) => Effect.Effect<StoredDiagram, ShowRefusal>
-    readonly patch: (input: PatchDiagramInput) => Effect.Effect<StoredDiagram, PatchRefusal>
-    readonly recordAction: (input: RecordActionInput) => Effect.Effect<RecordedAction, ActionRefusal>
-    readonly get: (diagramId: DiagramId) => Effect.Effect<Option.Option<StoredDiagram>>
-    /** A course's diagrams, newest first, or one skill's. */
-    readonly listForCourse: (courseId: CourseId, skillId?: SkillId) => Effect.Effect<ReadonlyArray<StoredDiagram>>
-  }
->()("@tutor/core/ports/DiagramStore") {}
+export class DiagramStore extends Context.Service<DiagramStore, PortOf<typeof DiagramCalls>>()(
+  "@tutor/core/ports/DiagramStore"
+) {}

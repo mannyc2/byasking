@@ -51,8 +51,8 @@ const MemorySettings = Layer.effect(
   SettingsStore,
   Effect.map(Ref.make(start), (stored) =>
     SettingsStore.of({
-      get: Ref.get(stored),
-      update: (patch) =>
+      preferences: Ref.get(stored),
+      updatePreferences: (patch) =>
         patch.timeZone === "Mars/Olympus"
           ? Effect.fail(new TextRejected({ field: "timeZone", reason: "it isn't an IANA time zone" }))
           : Ref.updateAndGet(stored, (s) => patchPreferences(s, patch))
@@ -136,13 +136,12 @@ const withWrongCheck = Effect.gen(function* () {
     prompted: false,
     hintCount: 0
   } as const
-  yield* store.recordCheck(
-    { ...check, outcome: "wrong", targetLevel: Level.make(1) },
-    {
-      outcome: "wrong",
-      grader: { _tag: "Agent" }
-    }
-  )
+  yield* store.recordCheck({
+    ...check,
+    outcome: "wrong",
+    targetLevel: Level.make(1),
+    grade: { outcome: "wrong", grader: { _tag: "Agent" } }
+  })
 })
 
 const historyOf = Effect.flatMap(LearnerStore, (store) => store.getSkillHistory({ courseId: course, skillId: tables }))
@@ -227,7 +226,7 @@ describe("edit_skill_map", () => {
   const FakeEditor = Layer.succeed(
     SkillMapEditor,
     SkillMapEditor.of({
-      edit: (input) =>
+      editSkillMap: (input) =>
         input.expectedVersion !== v1
           ? Effect.fail(new VersionConflict({ courseId: input.courseId, currentVersion: v1 }))
           : input.eventId === uuid(41)

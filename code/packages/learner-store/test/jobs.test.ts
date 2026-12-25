@@ -61,7 +61,7 @@ describe("jobs", () => {
       _tag: "UnknownJob",
       jobId: job.jobId
     })
-    expect((yield* client.listJobs({ limit: 10 })).map((j) => j.jobId)).toEqual([kept.jobId])
+    expect((yield* client.listJobs({})).map((j) => j.jobId)).toEqual([kept.jobId])
     const unknown = yield* Effect.flip(client.updateJob({ jobId: JobId.make("job_nope"), status: "completed" }))
     expect(unknown._tag).toBe("UnknownJob")
   })
@@ -70,9 +70,9 @@ describe("jobs", () => {
     yield* enroll(1)
     const socket = fakeSocket({ learnerId: LEARNER, tokenId: "tok_a", courseId: null })
     yield* Recorded.use((r) => Ref.set(r.sockets, [socket]))
-    const job = yield* client.startImportJob({
+    const job = yield* client.startJob({
       principal,
-      request: StartJobRequest.cases.ImportSession.make({
+      input: StartJobRequest.cases.ImportSession.make({
         eventId: key(2),
         courseId: ALGEBRA,
         externalSessionId: "conv-1"

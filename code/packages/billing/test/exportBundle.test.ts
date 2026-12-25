@@ -37,8 +37,8 @@ const preferences = {
   appearance: defaultAppearance
 }
 const Settings = Layer.succeed(SettingsStore, {
-  get: Effect.succeed(preferences),
-  update: () => Effect.succeed(preferences)
+  preferences: Effect.succeed(preferences),
+  updatePreferences: () => Effect.succeed(preferences)
 })
 const Learner = Layer.merge(LearnerStoreLive, MemoryDiagrams).pipe(Layer.provide(MemoryTx(caller)))
 const Export = ExportBundler.layer.pipe(
@@ -66,24 +66,22 @@ const taught = Effect.gen(function* () {
   yield* store.createCourse(yield* Schema.decodeEffect(CreateCourse)(newCourse))
   const { sessionId } = yield* store.startSession({ eventId: uuid(2), courseId: course })
   for (const n of [3, 4]) {
-    yield* store.recordCheck(
-      {
-        eventId: uuid(n),
-        sessionId,
-        skillId: tables,
-        kind: "practice",
-        outcome: "correct",
-        prompted: false,
-        hintCount: 0,
-        targetLevel: Level.make(1),
-        misconceptions: [],
-        resolvedMisconceptions: []
-      },
-      { outcome: "correct", grader: { _tag: "Agent" } }
-    )
+    yield* store.recordCheck({
+      eventId: uuid(n),
+      sessionId,
+      skillId: tables,
+      kind: "practice",
+      outcome: "correct",
+      prompted: false,
+      hintCount: 0,
+      targetLevel: Level.make(1),
+      misconceptions: [],
+      resolvedMisconceptions: [],
+      grade: { outcome: "correct", grader: { _tag: "Agent" } }
+    })
   }
   const diagrams = yield* DiagramStore
-  yield* diagrams.show({
+  yield* diagrams.showDiagram({
     eventId: uuid(5),
     sessionId,
     courseId: course,

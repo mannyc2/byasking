@@ -95,7 +95,7 @@ describe("outbox", () => {
 
   test("schedules no reminders while nudges are off", function* () {
     // Off is how a learner starts.
-    expect(yield* client.settings({})).toEqual({ timeZone: "UTC", nudgesEnabled: false })
+    expect(yield* client.settings({ principal, input: {} })).toEqual({ timeZone: "UTC", nudgesEnabled: false })
     yield* enroll(1)
     yield* check(3, yield* openSession(2))
     expect(yield* reminders).toEqual([])

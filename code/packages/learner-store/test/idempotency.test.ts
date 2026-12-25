@@ -54,9 +54,9 @@ describe("the arguments hash", () => {
         targetLevel: Level.make(1),
         confidence: "high",
         timeZone: "Europe/Paris",
-        misconceptions: ["sign_error"]
-      },
-      grade: { outcome: "wrong", grader: { _tag: "Agent" } }
+        misconceptions: ["sign_error"],
+        grade: { outcome: "wrong", grader: { _tag: "Agent" } }
+      }
     })
     yield* client.correctGrade({
       principal,
@@ -88,9 +88,9 @@ describe("the arguments hash", () => {
         edit: { _tag: "RenameSkill", skillId: VARS, name: "Unknowns" }
       }
     })
-    yield* client.startImportJob({
+    yield* client.startJob({
       principal,
-      request: { _tag: "ImportSession", eventId: key(11), courseId: ALGEBRA, externalSessionId: "conv-1" }
+      input: { _tag: "ImportSession", eventId: key(11), courseId: ALGEBRA, externalSessionId: "conv-1" }
     })
     yield* client.endSession({
       principal,

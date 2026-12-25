@@ -165,9 +165,9 @@ export const check = (n: number, sessionId: SessionHandle, fields: Partial<Recor
       prompted: false,
       hintCount: HintCount.make(0),
       targetLevel: Level.make(1),
-      ...fields
-    },
-    grade: { outcome: fields.outcome ?? "correct", grader: { _tag: "Agent" } }
+      ...fields,
+      grade: { outcome: fields.outcome ?? "correct", grader: { _tag: "Agent" } }
+    }
   })
 
 export const endSession = (

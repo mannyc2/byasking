@@ -33,7 +33,7 @@ export const MemoryDiagrams = Layer.effect(
         return decision
       })
     return DiagramStore.of({
-      show: (value) =>
+      showDiagram: (value) =>
         tx.write({
           operation: "show_diagram",
           input: ShowDiagramInput,
@@ -53,7 +53,7 @@ export const MemoryDiagrams = Layer.effect(
             })
           }
         }),
-      patch: (value) =>
+      patchDiagram: (value) =>
         tx.write({
           operation: "patch_diagram",
           input: PatchDiagramInput,
@@ -66,7 +66,7 @@ export const MemoryDiagrams = Layer.effect(
               return keeping(decidePatchDiagram(projection, before, { session, expectedRevision }), next)
             })
         }),
-      recordAction: (value) =>
+      recordBoardAction: (value) =>
         tx.write({
           operation: "record_board_action",
           input: RecordActionInput,
@@ -79,9 +79,9 @@ export const MemoryDiagrams = Layer.effect(
               return answering(events, { eventId, diagramId, revision, picked, recordedAt: now })
             })
         }),
-      get: (diagramId) => Effect.sync(() => Option.fromUndefinedOr(kept.get(diagramId))),
+      getDiagram: ({ diagramId }) => Effect.sync(() => Option.fromUndefinedOr(kept.get(diagramId))),
       // Newest first, then by id, so a listing is stable.
-      listForCourse: (courseId, skillId) =>
+      listDiagrams: ({ courseId, skillId }) =>
         Effect.sync(() =>
           all()
             .filter((diagram) => diagram.courseId === courseId && (skillId ?? diagram.skillId) === diagram.skillId)

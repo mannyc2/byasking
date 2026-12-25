@@ -68,19 +68,21 @@ const tutoring = Effect.gen(function* () {
 describe("a retried write", () => {
   test("gets its first answer and changes nothing", function* () {
     const { store } = yield* tutoring
-    const first = yield* store.recordCheck(check(3), agentSaid)
-    yield* store.recordCheck(check(4), agentSaid)
-    expect(yield* store.recordCheck(check(3), agentSaid)).toEqual(first)
+    const first = yield* store.recordCheck({ ...check(3), grade: agentSaid })
+    yield* store.recordCheck({ ...check(4), grade: agentSaid })
+    expect(yield* store.recordCheck({ ...check(3), grade: agentSaid })).toEqual(first)
     expect((yield* store.exportMyData({})).events).toHaveLength(4)
   })
 
   test("is refused when the same eventId carries something else", function* () {
     const { store } = yield* tutoring
-    yield* store.recordCheck(check(3), agentSaid)
-    expect(yield* Effect.flip(store.recordCheck(check(3, { skillId: proofs }), agentSaid))).toMatchObject({
-      _tag: "WriteRefused",
-      reason: { _tag: "IdempotencyConflict", key: uuid(3) }
-    })
+    yield* store.recordCheck({ ...check(3), grade: agentSaid })
+    expect(yield* Effect.flip(store.recordCheck({ ...check(3, { skillId: proofs }), grade: agentSaid }))).toMatchObject(
+      {
+        _tag: "WriteRefused",
+        reason: { _tag: "IdempotencyConflict", key: uuid(3) }
+      }
+    )
     expect(yield* Effect.flip(store.voidCheck({ eventId: uuid(3), checkId: uuid(3) }))).toMatchObject({
       _tag: "WriteRefused"
     })
@@ -104,7 +106,7 @@ describe("starting a session", () => {
 
   test("opens on what the last session chose, with its open misconceptions", function* () {
     const { store } = yield* tutoring
-    yield* store.recordCheck(check(3, { misconceptions: ["mixes_up_or"] }), agentSaid)
+    yield* store.recordCheck({ ...check(3, { misconceptions: ["mixes_up_or"] }), grade: agentSaid })
     yield* store.endSession({ eventId: uuid(4), sessionId, focusNext: proofs, nextStep: "Try a proof" })
     expect(yield* store.startSession({ eventId: uuid(5), courseId: course })).toMatchObject({
       focus: { skillId: proofs },
@@ -118,7 +120,7 @@ describe("due reviews", () => {
   test("splits what is due from what comes later the same day", function* () {
     yield* TestClock.adjust("6 hours")
     const { store } = yield* tutoring
-    const { dueAt } = yield* store.recordCheck(check(3), agentSaid)
+    const { dueAt } = yield* store.recordCheck({ ...check(3), grade: agentSaid })
     const due = dueAt ?? (yield* Effect.die("no review was planned"))
     expect(yield* store.getDueReviews({})).toEqual({ dueNow: [], dueLaterToday: [], nextDueAt: due })
     yield* TestClock.setTime(DateTime.toEpochMillis(due) - 60_000)
@@ -134,9 +136,10 @@ describe("due reviews", () => {
 
   test("names the next review still to come while others are due now", function* () {
     const { store } = yield* tutoring
-    const first = (yield* store.recordCheck(check(3), agentSaid)).dueAt ?? (yield* Effect.die("no review"))
+    const first =
+      (yield* store.recordCheck({ ...check(3), grade: agentSaid })).dueAt ?? (yield* Effect.die("no review"))
     yield* TestClock.setTime(DateTime.toEpochMillis(first) + 60_000)
-    const { dueAt } = yield* store.recordCheck(check(4, { skillId: proofs }), agentSaid)
+    const { dueAt } = yield* store.recordCheck({ ...check(4, { skillId: proofs }), grade: agentSaid })
     const next = dueAt ?? (yield* Effect.die("no review"))
     expect(yield* store.getDueReviews({})).toMatchObject({ dueNow: [{ skillId: tables }], nextDueAt: next })
     expect(DateTime.isGreaterThan(next, first)).toBe(true)
@@ -163,7 +166,7 @@ describe("the list of courses", () => {
       { activeAgent: "claude_code", courseId: course, started: false }
     ])
     // One check begins a course, though it leaves every level where it was.
-    yield* store.recordCheck(check(3), agentSaid)
+    yield* store.recordCheck({ ...check(3), grade: agentSaid })
     yield* TestClock.adjust("11 minutes")
     expect(yield* listed).toEqual([
       { activeAgent: null, courseId: course, started: true },
@@ -202,8 +205,11 @@ describe("levels", () => {
         to: Level.make(from + 1)
       })
     expect(yield* Effect.flip(raise(10, 0))).toBeInstanceOf(LevelChangeNotEarned)
-    yield* store.recordCheck(check(3), agentSaid)
-    expect(yield* store.recordCheck(check(4), agentSaid)).toMatchObject({ raiseEligible: true, missing: [] })
+    yield* store.recordCheck({ ...check(3), grade: agentSaid })
+    expect(yield* store.recordCheck({ ...check(4), grade: agentSaid })).toMatchObject({
+      raiseEligible: true,
+      missing: []
+    })
     expect(yield* raise(11, 0)).toMatchObject({ level: 1 })
     expect(yield* Effect.flip(raise(12, 0))).toBeInstanceOf(StaleLevel)
   })
@@ -212,7 +218,7 @@ describe("levels", () => {
     const { store } = yield* tutoring
     const lenient = { readyLevel: Level.make(1), raises: [{ correct: 1, unprompted: 0, otherDay: false, kinds: [] }] }
     expect(
-      yield* store.recordCheck(check(3), agentSaid).pipe(Effect.provideService(MasteryPolicy, lenient))
+      yield* store.recordCheck({ ...check(3), grade: agentSaid }).pipe(Effect.provideService(MasteryPolicy, lenient))
     ).toMatchObject({ raiseEligible: true })
     // A course counts a skill as learned from the level the policy calls ready to build on.
     const learned = Effect.map(store.listCourses, ({ courses }) => courses.map((each) => each.learned))
@@ -233,7 +239,7 @@ describe("levels", () => {
 describe("undoing a check", () => {
   test("takes back what it did to the skill, once, and keeps it in the history", function* () {
     const { store } = yield* tutoring
-    yield* store.recordCheck(check(3, { misconceptions: ["mixes_up_or"] }), agentSaid)
+    yield* store.recordCheck({ ...check(3, { misconceptions: ["mixes_up_or"] }), grade: agentSaid })
     expect(yield* store.voidCheck({ eventId: uuid(4), checkId: uuid(3) })).toEqual({
       skillId: tables,
       level: 0,
@@ -249,7 +255,7 @@ describe("undoing a check", () => {
 describe("paging", () => {
   test("walks a skill's history newest first, without gaps or repeats", function* () {
     const { store } = yield* tutoring
-    yield* Effect.forEach([3, 4, 5], (n) => store.recordCheck(check(n), agentSaid))
+    yield* Effect.forEach([3, 4, 5], (n) => store.recordCheck({ ...check(n), grade: agentSaid }))
     const about = { courseId: course, skillId: tables, limit: 2 }
     const first = yield* store.getSkillHistory(about)
     expect(first.checks.map((c) => c.checkId)).toEqual([uuid(5), uuid(4)])
@@ -262,7 +268,7 @@ describe("paging", () => {
 
   test("walks the export oldest first", function* () {
     const { store } = yield* tutoring
-    yield* store.recordCheck(check(3), agentSaid)
+    yield* store.recordCheck({ ...check(3), grade: agentSaid })
     const first = yield* store.exportMyData({ limit: 2 })
     expect(first.events.map(({ event }) => event._tag)).toEqual(["Enrolled", "SessionStarted"])
     const afterSeq = first.nextAfterSeq ?? (yield* Effect.die("there is a second page"))
@@ -276,7 +282,7 @@ describe("paging", () => {
 describe("deleting a course", () => {
   test("leaves nothing of it behind", function* () {
     const { store } = yield* tutoring
-    yield* store.recordCheck(check(3), agentSaid)
+    yield* store.recordCheck({ ...check(3), grade: agentSaid })
     yield* store.deleteCourse({ eventId: uuid(4), courseId: course })
     expect(yield* store.exportMyData({})).toEqual({ events: [], nextAfterSeq: null })
     expect(yield* Effect.flip(store.getCourse({ courseId: course }))).toBeInstanceOf(UnknownCourse)

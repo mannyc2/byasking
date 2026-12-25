@@ -1,7 +1,18 @@
+import type { PortOf } from "@tutor/capability"
 import { DateTime, Effect, HashMap, Option, Schema } from "effect"
 import { UnknownCourse } from "@tutor/domain"
 import { GradeCorrection } from "@tutor/domain/deciders/correctGrade"
-import { JobView, LearnerChange, learnerStoreOver, type LiveChange, type Principal, StartJobRequest } from "@tutor/core"
+import { decideEditSkillMap } from "@tutor/domain/deciders/skillMapEdit"
+import {
+  type CallerCalls,
+  JobView,
+  LearnerChange,
+  learnerStoreOver,
+  type LiveChange,
+  type OwnCalls,
+  type Principal,
+  StartJobRequest
+} from "@tutor/core"
 import { CorrectGrade, correctionWrite, GradeCorrected } from "@tutor/core/capabilities/grades"
 import {
   Appearance,
@@ -10,18 +21,19 @@ import {
   patchPreferences,
   type UpdateSettings
 } from "@tutor/core/capabilities/settings"
-import { dieOnDbError, LearnerDb } from "./db/client.ts"
+import { EditSkillMap, SkillMapView } from "@tutor/core/capabilities/skillMap"
+import { type DbError, dieOnDbError, LearnerDb } from "./db/client.ts"
 import { gradeCorrections, learner } from "./db/schema.ts"
+import { Reminders } from "./reminders.ts"
+import { BeatsRepo, stageOver } from "./repos/beats.ts"
+import { DiagramsRepo } from "./repos/diagrams.ts"
 import { EventJournal } from "./repos/events.ts"
 import { JobRepo } from "./repos/jobs.ts"
 import { LearnerSettingsRepo } from "./repos/learnerSettings.ts"
-import { Reminders } from "./reminders.ts"
-import type { LearnerMethods } from "./rpc.ts"
 import { LearnerTx, type LogRead, type WriteResult } from "./tx.ts"
-import type { HandlersOf } from "./wire.ts"
 
 /** A write's answer, once the live pages have heard which courses it changed. */
-export const announcing =
+const announcing =
   (onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>) =>
   <A, E>(write: Effect.Effect<WriteResult<A>, E>): Effect.Effect<A, E> =>
     write.pipe(
@@ -33,20 +45,32 @@ export const announcing =
       Effect.map(({ output }) => output)
     )
 
+const encodeCorrection = Schema.encodeSync(GradeCorrection)
+const encodeAppearance = Schema.encodeSync(Appearance)
+const decodeAppearance = Schema.decodeUnknownOption(Appearance)
+
 /** The longest page `export_my_data` gives. */
 const MAX_EXPORT_PAGE = 500
+const DEFAULT_LIST_LIMIT = 50
 
 /**
- * Serves `@tutor/core`'s `LearnerStore` and `JobRunner` methods inside the Learner object, sharing the object's
- * atomic `LearnerTx` boundary and live notifications.
+ * Everything of the learner's own, as each caller has it, inside the Learner object: every port over its one atomic
+ * `LearnerTx`. `onChanged` tells the live pages and sets the alarm again; `arm` only sets the alarm, for a write that
+ * tells the pages itself.
  */
-export const makeStoreMethods = Effect.fnUntraced(function* (
+export const makeOwnPorts = Effect.fnUntraced(function* (
   onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>,
-  afterJob: (job: JobView) => Effect.Effect<JobView>
+  afterJob: (job: JobView) => Effect.Effect<JobView>,
+  arm: Effect.Effect<void>
 ) {
   const tx = yield* LearnerTx
   const journal = yield* EventJournal
   const jobs = yield* JobRepo
+  const diagrams = yield* DiagramsRepo
+  const stage = stageOver(yield* BeatsRepo, onChanged)
+  const { db, transaction } = yield* LearnerDb
+  const settings = yield* LearnerSettingsRepo
+  const reminders = yield* Reminders
 
   /**
    * The caller's `LearnerStore`, over the object's atomic `LearnerTx`. `log` fetches the events its read needs: history
@@ -76,46 +100,6 @@ export const makeStoreMethods = Effect.fnUntraced(function* (
     return replayed ? output : yield* afterJob(output)
   })
 
-  return {
-    listCourses: ({ principal }) => storeFor(principal).listCourses,
-    getCourse: ({ input, principal }) => storeFor(principal).getCourse(input),
-    getDueReviews: ({ input, principal }) => storeFor(principal).getDueReviews(input),
-    getSkillHistory: ({ input, principal }) =>
-      storeFor(principal, journal.readBySkill(input.courseId, input.skillId)).getSkillHistory(input),
-    exportMyData: ({ input, principal }) => {
-      // One more than a page holds, which is how the store knows there is a next one.
-      const page = journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
-      return storeFor(principal, page).exportMyData(input)
-    },
-    createCourse: ({ input, principal }) => storeFor(principal).createCourse(input),
-    deleteCourse: ({ input, principal }) => storeFor(principal).deleteCourse(input),
-    startSession: ({ input, principal }) => storeFor(principal).startSession(input),
-    endSession: ({ input, principal }) => storeFor(principal).endSession(input),
-    recordCheck: ({ grade, input, principal }) => storeFor(principal).recordCheck(input, grade),
-    voidCheck: ({ input, principal }) => storeFor(principal).voidCheck(input),
-    requestLevelChange: ({ input, principal }) => storeFor(principal).requestLevelChange(input),
-    startImportJob: ({ principal, request }) => startImportJob(principal, request),
-    submitJobInput: ({ input, jobId }) => jobs.submitInput(jobId, input).pipe(Effect.flatMap(afterJob))
-  } satisfies Partial<HandlersOf<typeof LearnerMethods>>
-})
-
-const encodeCorrection = Schema.encodeSync(GradeCorrection)
-const encodeAppearance = Schema.encodeSync(Appearance)
-const decodeAppearance = Schema.decodeUnknownOption(Appearance)
-
-/**
- * Serves the account's preferences and grade corrections inside the Learner object. `rearm` sets the object's alarm
- * again once a change to when reminders go out has committed.
- */
-export const makeAccountStoreMethods = Effect.fnUntraced(function* (
-  onChanged: (changes: ReadonlyArray<LiveChange>) => Effect.Effect<void>,
-  rearm: Effect.Effect<void>
-) {
-  const tx = yield* LearnerTx
-  const { db, transaction } = yield* LearnerDb
-  const settings = yield* LearnerSettingsRepo
-  const reminders = yield* Reminders
-
   const preferences = Effect.gen(function* () {
     const { nudgesEnabled, timeZone } = yield* settings.getSettings
     const [row] = yield* db
@@ -143,7 +127,7 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
       const { appearance, name, nudgeTime } = patchPreferences(current, patch)
       yield* db.update(learner).set({ name, nudgeTime, appearance: encodeAppearance(appearance) })
       yield* reminders.reschedule
-    }).pipe(transaction, Effect.andThen(rearm), Effect.andThen(preferences))
+    }).pipe(transaction, Effect.andThen(arm), Effect.andThen(preferences))
 
   const correctGrade = (principal: Principal, input: CorrectGrade) =>
     tx
@@ -166,9 +150,42 @@ export const makeAccountStoreMethods = Effect.fnUntraced(function* (
       )
       .pipe(announcing(onChanged))
 
-  return {
-    preferences: () => preferences,
-    updatePreferences: updatePreferences,
-    correctGrade: ({ input, principal }) => correctGrade(principal, input)
-  } satisfies Partial<HandlersOf<typeof LearnerMethods>>
+  const editSkillMap = (principal: Principal, value: EditSkillMap) =>
+    tx
+      .write(
+        { principal, operation: "edit_skill_map", input: EditSkillMap, output: SkillMapView, value },
+        ({ projection }) =>
+          Effect.map(Effect.fromResult(decideEditSkillMap(projection, value)), ({ events, skills, version }) => ({
+            change: LearnerChange.Append({ events }),
+            reply: () => ({ courseId: value.courseId, version, skills })
+          }))
+      )
+      .pipe(announcing(onChanged))
+
+  const forCaller = (principal: Principal): PortOf<typeof CallerCalls, DbError> => ({
+    ...storeFor(principal),
+    getSkillHistory: (input) =>
+      storeFor(principal, journal.readBySkill(input.courseId, input.skillId)).getSkillHistory(input),
+    exportMyData: (input) => {
+      // One more than a page holds, which is how the store knows there is a next one.
+      const page = journal.readAfter(input.afterSeq ?? 0, (input.limit ?? MAX_EXPORT_PAGE) + 1)
+      return storeFor(principal, page).exportMyData(input)
+    },
+    ...diagrams.writesFor(principal, arm),
+    startJob: (request) => startImportJob(principal, request),
+    correctGrade: (input) => correctGrade(principal, input),
+    editSkillMap: (input) => editSkillMap(principal, input)
+  })
+
+  const forAnyone: PortOf<typeof OwnCalls, DbError> = {
+    ...stage,
+    ...diagrams.reads,
+    getJob: ({ jobId }) => jobs.get(jobId),
+    listJobs: jobs.list(DEFAULT_LIST_LIMIT),
+    cancelJob: ({ jobId }) => Effect.flatMap(jobs.cancel(jobId), afterJob),
+    submitJobInput: ({ input, jobId }) => Effect.flatMap(jobs.submitInput(jobId, input), afterJob),
+    preferences,
+    updatePreferences
+  }
+  return { forCaller, forAnyone }
 })

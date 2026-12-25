@@ -75,15 +75,13 @@ export const RecordAnswerLive = recordAnswer.layer(
             openMisconceptions: skill.misconceptions
           })
           const { question: _question, ...check } = input
-          return yield* store.recordCheck(
-            {
-              ...check,
-              outcome: decision.outcome,
-              misconceptions: decision.misconceptions,
-              resolvedMisconceptions: decision.resolvedMisconceptions
-            },
-            toGrade(decision, grader.model)
-          )
+          return yield* store.recordCheck({
+            ...check,
+            outcome: decision.outcome,
+            misconceptions: decision.misconceptions,
+            resolvedMisconceptions: decision.resolvedMisconceptions,
+            grade: toGrade(decision, grader.model)
+          })
         }).pipe(Effect.unwrapReason("WriteRefused"))
   )
 )

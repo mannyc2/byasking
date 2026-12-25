@@ -1,18 +1,9 @@
 import { Context, Effect, Schema } from "effect"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
-import { defineContract, modelText } from "@tutor/capability"
-import {
-  CourseId,
-  CourseVersion,
-  EventId,
-  Name,
-  SkillId,
-  SkillSeed,
-  VersionConflict,
-  type WriteRefused
-} from "@tutor/domain"
-import type { EditSkillMapError } from "@tutor/domain/deciders/skillMapEdit"
+import { defineContract, modelText, type PortOf } from "@tutor/capability"
+import { CourseId, CourseVersion, EventId, Name, SkillId, SkillSeed, VersionConflict } from "@tutor/domain"
 import { Declared, writeRefusals } from "../declared.ts"
+import type { SkillMapCalls } from "../learner/calls.ts"
 
 /** A new skill's id: short, lowercase, as `create_course` takes them. */
 const NewSkillId = SkillId.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,63}$/u))
@@ -51,12 +42,9 @@ export const SkillMapView = Schema.Struct({
 export type SkillMapView = typeof SkillMapView.Type
 
 /** The learner's own copy of their courses' maps. Each edit moves the map to its next version. */
-export class SkillMapEditor extends Context.Service<
-  SkillMapEditor,
-  {
-    readonly edit: (input: EditSkillMap) => Effect.Effect<SkillMapView, EditSkillMapError | WriteRefused>
-  }
->()("@tutor/core/capabilities/skillMap/SkillMapEditor") {}
+export class SkillMapEditor extends Context.Service<SkillMapEditor, PortOf<typeof SkillMapCalls>>()(
+  "@tutor/core/capabilities/skillMap/SkillMapEditor"
+) {}
 
 export const editSkillMap = defineContract("edit_skill_map", {
   description:
@@ -84,5 +72,5 @@ export const editSkillMap = defineContract("edit_skill_map", {
 })
 
 export const SkillMaps = editSkillMap.layer((input) =>
-  SkillMapEditor.use((editor) => editor.edit(input)).pipe(Effect.unwrapReason("WriteRefused"))
+  SkillMapEditor.use((editor) => editor.editSkillMap(input)).pipe(Effect.unwrapReason("WriteRefused"))
 )

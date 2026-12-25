@@ -201,7 +201,7 @@ describe("a tutoring session", () => {
   test("follows and cancels a job already started", function* () {
     const { call, services } = yield* tutoring
     const request = { _tag: "ImportSession", eventId: uuid(7), courseId: course, externalSessionId: "chat-1" } as const
-    const { jobId } = yield* JobRunner.use((jobs) => jobs.start(request)).pipe(Effect.provideContext(services))
+    const { jobId } = yield* JobRunner.use((jobs) => jobs.startJob(request)).pipe(Effect.provideContext(services))
     expect((yield* call("get_job", { jobId })).structuredContent).toMatchObject({ jobId, status: "working" })
     expect(text(yield* call("cancel_job", { jobId }))).toBe(`Job ${jobId} is cancelled.`)
     expect(tagOf(yield* call("cancel_job", { jobId }))).toEqual({ kind: "failure", tag: "InvalidJobState" })

@@ -61,7 +61,7 @@ export const makeWorkbench = Effect.gen(function* () {
             )
         )
       ),
-    diagram: (id) => Effect.flatMap(mine, ({ diagrams }) => diagrams.get(id))
+    diagram: (id) => Effect.flatMap(mine, ({ diagrams }) => diagrams.getDiagram({ diagramId: id }))
   }
   return bench
 })

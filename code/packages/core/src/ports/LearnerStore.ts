@@ -1,30 +1,7 @@
+import type { PortOf } from "@tutor/capability"
 import { Context, Data, type Effect, type Result, Schema } from "effect"
-import type {
-  Actor,
-  CourseId,
-  EventId,
-  EventRecord,
-  InvalidSkillMap,
-  CoursePinned,
-  LearnerProjection,
-  LevelChangeNotEarned,
-  SessionClosed,
-  StaleLevel,
-  TextRejected,
-  TutorEvent,
-  UnknownCheck,
-  UnknownCourse,
-  UnknownSkill,
-  WriteRefused
-} from "@tutor/domain"
-import type { CheckRecordedView, RecordCheck, VoidCheck } from "../capabilities/checks.ts"
-import type { CourseCreated, CourseList, CreateCourse, DeleteCourse, GetCourse } from "../capabilities/courses.ts"
-import type { DataPage, ExportMyData } from "../capabilities/data.ts"
-import type { LevelView, RequestLevelChange } from "../capabilities/levels.ts"
-import type { GetDueReviews, GetSkillHistory } from "../capabilities/reviews.ts"
-import type { EndSession, SessionEndedView, SessionStartedView, StartSession } from "../capabilities/sessions.ts"
-import type { CourseView, DueReviews, SkillHistory, SkillStanding } from "../views.ts"
-import type { Grade } from "./Grader.ts"
+import type { Actor, CourseId, EventId, EventRecord, LearnerProjection, TutorEvent, WriteRefused } from "@tutor/domain"
+import type { LearnerCalls } from "../learner/calls.ts"
 
 /** What the learner set about themselves. Kept in their own store, so no call reads another database for it. */
 export const LearnerSettings = Schema.Struct({
@@ -34,37 +11,13 @@ export const LearnerSettings = Schema.Struct({
 })
 export type LearnerSettings = typeof LearnerSettings.Type
 
-type Write<I, A, E = never> = (input: I) => Effect.Effect<A, E | WriteRefused>
-
 /**
  * One learner's courses, bound to the caller: no call names a learner. Inputs and outputs are the contracts' own, so
  * an adapter can carry every call to where the learner's data is.
  */
-export class LearnerStore extends Context.Service<
-  LearnerStore,
-  {
-    readonly settings: Effect.Effect<LearnerSettings>
-    readonly listCourses: Effect.Effect<CourseList>
-    readonly getCourse: (input: GetCourse) => Effect.Effect<CourseView, UnknownCourse>
-    readonly getDueReviews: (input: GetDueReviews) => Effect.Effect<DueReviews, UnknownCourse>
-    readonly getSkillHistory: (input: GetSkillHistory) => Effect.Effect<SkillHistory, UnknownCourse | UnknownSkill>
-    readonly exportMyData: (input: ExportMyData) => Effect.Effect<DataPage>
-    readonly createCourse: Write<CreateCourse, CourseCreated, InvalidSkillMap | CoursePinned>
-    readonly deleteCourse: Write<DeleteCourse, void, UnknownCourse>
-    readonly startSession: Write<StartSession, SessionStartedView, UnknownCourse>
-    readonly endSession: Write<EndSession, SessionEndedView, SessionClosed | UnknownSkill>
-    readonly recordCheck: (
-      input: RecordCheck,
-      grade: Grade
-    ) => Effect.Effect<CheckRecordedView, SessionClosed | UnknownSkill | TextRejected | WriteRefused>
-    readonly voidCheck: Write<VoidCheck, SkillStanding, UnknownCheck>
-    readonly requestLevelChange: Write<
-      RequestLevelChange,
-      LevelView,
-      SessionClosed | UnknownSkill | StaleLevel | LevelChangeNotEarned
-    >
-  }
->()("@tutor/core/ports/LearnerStore") {}
+export class LearnerStore extends Context.Service<LearnerStore, PortOf<typeof LearnerCalls>>()(
+  "@tutor/core/ports/LearnerStore"
+) {}
 
 /** The learner's data at one moment, as the caller may see it. */
 export interface LearnerSnapshot {

@@ -6,7 +6,7 @@ import { diagramIdFor, StaleDiagramRevision, UnknownDiagram } from "@tutor/domai
 import { DiagramBody } from "@tutor/diagram/types"
 import { LearnerChange, type Principal } from "@tutor/core"
 import {
-  DiagramStore,
+  type DiagramStore,
   PatchDiagramInput,
   RecordActionInput,
   RecordedAction,
@@ -55,10 +55,12 @@ const appending = <A>(events: ReadonlyArray<TutorEvent>, answer: A) => ({
 export class DiagramsRepo extends Context.Service<
   DiagramsRepo,
   {
-    /** The diagrams as one caller has them. */
-    readonly storeFor: (principal: Principal) => DiagramStore["Service"]
-    readonly get: DiagramStore["Service"]["get"]
-    readonly listForCourse: DiagramStore["Service"]["listForCourse"]
+    /** One caller's writes, with what follows each once it's in. */
+    readonly writesFor: (
+      principal: Principal,
+      after: Effect.Effect<void>
+    ) => Pick<DiagramStore["Service"], "showDiagram" | "patchDiagram" | "recordBoardAction">
+    readonly reads: Pick<DiagramStore["Service"], "getDiagram" | "listDiagrams">
   }
 >()("@tutor/learner-store/repos/diagrams/DiagramsRepo") {
   static readonly layer = Layer.effect(
@@ -166,16 +168,15 @@ export class DiagramsRepo extends Context.Service<
       })
 
       return DiagramsRepo.of({
-        storeFor: (principal) =>
-          DiagramStore.of({
-            show: (input) => show(principal, input),
-            patch: (input) => patch(principal, input),
-            recordAction: (input) => recordAction(principal, input),
-            get,
-            listForCourse
-          }),
-        get,
-        listForCourse
+        writesFor: (principal, after) => ({
+          showDiagram: (input) => Effect.tap(show(principal, input), () => after),
+          patchDiagram: (input) => Effect.tap(patch(principal, input), () => after),
+          recordBoardAction: (input) => Effect.tap(recordAction(principal, input), () => after)
+        }),
+        reads: {
+          getDiagram: ({ diagramId }) => get(diagramId),
+          listDiagrams: ({ courseId, skillId }) => listForCourse(courseId, skillId)
+        }
       })
     })
   )

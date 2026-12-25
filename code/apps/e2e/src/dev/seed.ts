@@ -128,34 +128,32 @@ export const seed = ({ app, clock, now, objects }: SeedParts) =>
       agent: "claude_code",
       scopes: ["tutor:read", "tutor:write"]
     }
-    const { stage, store } = learnerPorts(objects.object(learner.learnerId), claudeCode)
+    const { own } = learnerPorts(objects.object(learner.learnerId), claudeCode)
 
     /** One sitting with Claude Code, however long ago: each answer checked, and each level asked for once it's earned. */
     const sitting = Effect.fnUntraced(function* (courseId: CourseId, ago: number, answers: ReadonlyArray<Answered>) {
       yield* clock.runBehind(ago)
-      const { sessionId } = yield* store.startSession({ eventId: yield* eventId, courseId })
+      const { sessionId } = yield* own.startSession({ eventId: yield* eventId, courseId })
       for (const [n, answer] of answers.entries()) {
         yield* clock.runBehind(ago - (n + 1) * 240_000)
         const skillId = SkillId.make(answer.skill)
         const outcome = answer.outcome ?? "correct"
-        const { level, raiseEligible } = yield* store.recordCheck(
-          {
-            eventId: yield* eventId,
-            sessionId,
-            skillId,
-            kind: answer.kind ?? "practice",
-            outcome,
-            prompted: answer.prompted ?? false,
-            hintCount: HintCount.make(answer.hints ?? 0),
-            targetLevel: Level.make(1),
-            confidence: answer.confidence,
-            misconceptions: answer.misconceptions,
-            resolvedMisconceptions: answer.resolved
-          },
-          { outcome, grader: { _tag: "Agent" } }
-        )
+        const { level, raiseEligible } = yield* own.recordCheck({
+          eventId: yield* eventId,
+          sessionId,
+          skillId,
+          kind: answer.kind ?? "practice",
+          outcome,
+          prompted: answer.prompted ?? false,
+          hintCount: HintCount.make(answer.hints ?? 0),
+          targetLevel: Level.make(1),
+          confidence: answer.confidence,
+          misconceptions: answer.misconceptions,
+          resolvedMisconceptions: answer.resolved,
+          grade: { outcome, grader: { _tag: "Agent" } }
+        })
         if (raiseEligible) {
-          yield* store.requestLevelChange({
+          yield* own.requestLevelChange({
             eventId: yield* eventId,
             sessionId,
             skillId,
@@ -164,7 +162,7 @@ export const seed = ({ app, clock, now, objects }: SeedParts) =>
           })
         }
       }
-      yield* store.endSession({ eventId: yield* eventId, sessionId })
+      yield* own.endSession({ eventId: yield* eventId, sessionId })
     })
 
     yield* page.write.copy_course({ params: { courseId: MENO }, payload: { eventId: yield* eventId } })
@@ -241,26 +239,26 @@ export const seed = ({ app, clock, now, objects }: SeedParts) =>
       menoBeats.find(({ skillId }) => skillId === SkillId.make(id))
     )
     yield* clock.runBehind(1_500_000)
-    const { sessionId } = yield* store.startSession({ eventId: yield* eventId, courseId: MENO })
+    const { sessionId } = yield* own.startSession({ eventId: yield* eventId, courseId: MENO })
     if (paradox !== undefined) {
-      const { beatId } = yield* stage.showBeat({
+      const { beatId } = yield* own.showBeat({
         eventId: yield* eventId,
         sessionId,
         ...(yield* decodeDraft(draftOf(paradox)))
       })
       yield* clock.runBehind(900_000)
-      yield* stage.submitAnswer({
+      yield* own.submitAnswer({
         eventId: yield* eventId,
         sessionId,
         beatId,
         text: AnswerText.make("You can half know a thing, enough to recognise it."),
         confidence: "medium"
       })
-      yield* stage.readAnswer({ sessionId })
+      yield* own.readAnswer({ sessionId })
     }
     if (recollection !== undefined) {
       yield* clock.runBehind(300_000)
-      yield* stage.showBeat({ eventId: yield* eventId, sessionId, ...(yield* decodeDraft(draftOf(recollection))) })
+      yield* own.showBeat({ eventId: yield* eventId, sessionId, ...(yield* decodeDraft(draftOf(recollection))) })
     }
     yield* clock.runBehind(0)
     return { token: laptop.token }

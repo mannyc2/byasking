@@ -1,9 +1,8 @@
 import { Context, DateTime, Duration, Effect, Layer, Option, Record } from "effect"
-import { serveAll, type WireResult } from "./wire.ts"
+import { answeredBy, perCaller, serveAll, type WireResult } from "./wire.ts"
 import { sql } from "drizzle-orm"
 import type { LearnerId } from "@tutor/domain"
-import type { JobView, LiveChange } from "@tutor/core"
-import { makeBoardMethods } from "./boardHandlers.ts"
+import { CallerCalls, type JobView, type LiveChange, OwnCalls } from "@tutor/core"
 import { dieOnDbError, LearnerDb } from "./db/client.ts"
 import { OutboxDispatcher } from "./dispatch.ts"
 import { LiveHub } from "./live.ts"
@@ -18,7 +17,7 @@ import { SecretsRepo } from "./repos/secrets.ts"
 import { SessionRepo } from "./repos/sessions.ts"
 import { TranscriptRepo } from "./repos/transcripts.ts"
 import { LearnerMethods, type NextAlarm } from "./rpc.ts"
-import { makeAccountStoreMethods, makeStoreMethods } from "./storeAdapter.ts"
+import { makeOwnPorts } from "./storeAdapter.ts"
 import { makeAppendTurns } from "./transcriptUploads.ts"
 import { LearnerTx } from "./tx.ts"
 
@@ -125,12 +124,10 @@ export class LearnerObject extends Context.Service<
           return { tables, sockets: yield* sockets.closeAll(4410, "account deleted") }
         })
 
+        const own = yield* makeOwnPorts(changed, afterJob, dieOnDbError(arm))
         const served = serveAll(LearnerMethods, {
-          ...(yield* makeStoreMethods(changed, afterJob)),
-          ...(yield* makeAccountStoreMethods(changed, dieOnDbError(arm))),
-          ...(yield* makeBoardMethods(changed, dieOnDbError(arm))),
-          settings: () =>
-            Effect.map(settings.getSettings, (s) => ({ timeZone: s.timeZone, nudgesEnabled: s.nudgesEnabled })),
+          ...perCaller(CallerCalls, (caller) => answeredBy(CallerCalls, own.forCaller(caller))),
+          ...answeredBy(OwnCalls, own.forAnyone),
           mintCredential: ({ expiresInDays, ...input }) =>
             credentials.mint({
               ...input,
@@ -139,10 +136,7 @@ export class LearnerObject extends Context.Service<
           authenticate: ({ token }) => credentials.authenticate(token),
           listCredentials: () => credentials.list,
           revokeCredential: ({ tokenId }) => credentials.revoke(tokenId),
-          getJob: ({ jobId }) => jobs.get(jobId),
-          listJobs: ({ limit }) => jobs.list(limit),
           updateJob: ({ jobId, ...patch }) => jobs.update(jobId, patch).pipe(Effect.flatMap(afterJob)),
-          cancelJob: ({ jobId }) => jobs.cancel(jobId).pipe(Effect.flatMap(afterJob)),
           appendTurns: ({ principal, turns }) => appendTurns(principal, turns),
           listTurns: ({ after, externalSessionId, limit }) =>
             transcripts.listTurns({ externalSessionId, limit, ...(after === null ? {} : { after }) }),

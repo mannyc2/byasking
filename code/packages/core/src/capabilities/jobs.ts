@@ -67,12 +67,12 @@ export const submitImport = defineContract("submit_import", {
 })
 
 const startImport = (request: Omit<Extract<StartJobRequest, { readonly _tag: "ImportSession" }>, "_tag">) =>
-  JobRunner.use((jobs) => jobs.start(StartJobRequest.cases.ImportSession.make(request)))
+  JobRunner.use((jobs) => jobs.startJob(StartJobRequest.cases.ImportSession.make(request)))
 
 /** Following and stopping jobs, on every surface. */
 export const FollowJobs = Layer.mergeAll(
-  getJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.get(jobId))),
-  cancelJob.layer(({ jobId }) => JobRunner.use((jobs) => jobs.cancel(jobId)))
+  getJob.layer((input) => JobRunner.use((jobs) => jobs.getJob(input))),
+  cancelJob.layer((input) => JobRunner.use((jobs) => jobs.cancelJob(input)))
 )
 
 /**

@@ -71,13 +71,13 @@ const loaded = Effect.map(
   plain
 )
 const replayed = Effect.gen(function* () {
-  const { timeZone } = yield* client.settings({})
+  const { timeZone } = yield* client.settings({ principal, input: {} })
   const { next } = yield* ReviewScheduler
   return plain(project(yield* EventJournal.use((j) => j.readAll), { schedule: next, defaultTimeZone: timeZone }))
 })
 
 const reads = Effect.all({
-  courses: client.listCourses({ principal }),
+  courses: client.listCourses({ principal, input: {} }),
   algebra: client.getCourse({ principal, input: { courseId: ALGEBRA } }),
   due: client.getDueReviews({ principal, input: {} })
 })
@@ -124,7 +124,7 @@ describe("the saved projection", () => {
     )
     yield* spoil
     // A read heals it.
-    yield* client.listCourses({ principal })
+    yield* client.listCourses({ principal, input: {} })
     expect(yield* loaded).toEqual(right)
     // So does waking, before any method or alarm has run.
     yield* spoil

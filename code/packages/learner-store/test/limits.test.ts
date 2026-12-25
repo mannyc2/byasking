@@ -7,7 +7,7 @@ import { testOver } from "../../domain/test/effectTest.ts"
 
 const [GEOMETRY, CALCULUS, LOGIC] = [CourseId.make("geometry"), CourseId.make("calculus"), CourseId.make("logic")]
 const other = { ...principal, tokenId: TokenId.make("tok_b") }
-const courses = Effect.map(client.listCourses({ principal }), (listed) => listed.courses)
+const courses = Effect.map(client.listCourses({ principal, input: {} }), (listed) => listed.courses)
 
 const test = testOver(TestLearner)
 

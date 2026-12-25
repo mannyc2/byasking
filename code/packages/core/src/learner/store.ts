@@ -1,11 +1,8 @@
-import { Effect, Layer, Result, Schema } from "effect"
+import { Effect, Layer, Result, type Schema } from "effect"
 import { type EventId, MasteryPolicy, type MasteryRules } from "@tutor/domain"
-import { CheckRecordedView, RecordCheck, VoidCheck } from "../capabilities/checks.ts"
-import { CourseCreated, CreateCourse, DeleteCourse } from "../capabilities/courses.ts"
-import { LevelView, RequestLevelChange } from "../capabilities/levels.ts"
-import { EndSession, SessionEndedView, SessionStartedView, StartSession } from "../capabilities/sessions.ts"
+import { RecordCheck } from "../capabilities/checks.ts"
 import { type LearnerSnapshot, LearnerStore, LearnerTx, type LearnerWrite } from "../ports/LearnerStore.ts"
-import { SkillStanding } from "../views.ts"
+import { LearnerCalls } from "./calls.ts"
 import * as Read from "./read.ts"
 import * as Write from "./write.ts"
 
@@ -15,22 +12,17 @@ export const learnerStoreOver = (tx: LearnerTx["Service"]): LearnerStore["Servic
   const read = <A, E>(view: (snapshot: LearnerSnapshot, rules: MasteryRules) => Result.Result<A, E>) =>
     Effect.flatMap(Effect.zip(tx.read, MasteryPolicy), ([snapshot, rules]) => Effect.fromResult(view(snapshot, rules)))
 
-  /** A write under its operation's name. */
+  /** A write under its operation's name, which a retry has to repeat, so it stays as it is once anything has used it. */
   const write =
-    <I extends { readonly eventId: EventId }, A>(
+    <I extends { readonly eventId: EventId }, A, E>(
       operation: string,
-      input: Schema.Codec<I, unknown>,
-      output: Schema.Codec<A, unknown>
+      call: { readonly input: Schema.Codec<I, unknown>; readonly success: Schema.Codec<A, unknown> },
+      decide: (value: I, rules: MasteryRules) => LearnerWrite<I, A, E>["decide"]
     ) =>
-    <E>(value: I, decide: (rules: MasteryRules) => LearnerWrite<I, A, E>["decide"]) =>
-      Effect.flatMap(MasteryPolicy, (rules) => tx.write({ operation, input, output, value, decide: decide(rules) }))
-  const create = write("create_course", CreateCourse, CourseCreated)
-  const remove = write("delete_course", DeleteCourse, Schema.Void)
-  const start = write("start_session", StartSession, SessionStartedView)
-  const end = write("end_session", EndSession, SessionEndedView)
-  const record = write("record_check", RecordCheck, CheckRecordedView)
-  const withdraw = write("void_check", VoidCheck, SkillStanding)
-  const change = write("request_level_change", RequestLevelChange, LevelView)
+    (value: I) =>
+      Effect.flatMap(MasteryPolicy, (rules) =>
+        tx.write({ operation, input: call.input, output: call.success, value, decide: decide(value, rules) })
+      )
 
   return LearnerStore.of({
     settings: Effect.map(tx.read, ({ settings }) => settings),
@@ -42,13 +34,17 @@ export const learnerStoreOver = (tx: LearnerTx["Service"]): LearnerStore["Servic
     getDueReviews: (input) => read((snapshot) => Read.dueReviews(snapshot, input)),
     getSkillHistory: (input) => read((snapshot) => Read.skillHistory(snapshot, input)),
     exportMyData: (input) => Effect.map(tx.read, (snapshot) => Read.dataPage(snapshot, input)),
-    createCourse: (input) => create(input, (rules) => Write.createCourse(input, rules)),
-    deleteCourse: (input) => remove(input, () => Write.deleteCourse(input)),
-    startSession: (input) => start(input, (rules) => Write.startSession(input, rules)),
-    endSession: (input) => end(input, () => Write.endSession(input)),
-    recordCheck: (input, grade) => record(input, (rules) => Write.recordCheck(input, grade, rules)),
-    voidCheck: (input) => withdraw(input, () => Write.voidCheck(input)),
-    requestLevelChange: (input) => change(input, (rules) => Write.requestLevelChange(input, rules))
+    createCourse: write("create_course", LearnerCalls.createCourse, Write.createCourse),
+    deleteCourse: write("delete_course", LearnerCalls.deleteCourse, Write.deleteCourse),
+    startSession: write("start_session", LearnerCalls.startSession, Write.startSession),
+    endSession: write("end_session", LearnerCalls.endSession, Write.endSession),
+    // A retry is told by what was asked, not by how it was graded: grading the same answer again can come out otherwise.
+    recordCheck: ({ grade, ...input }) =>
+      write("record_check", { ...LearnerCalls.recordCheck, input: RecordCheck }, (check: RecordCheck, rules) =>
+        Write.recordCheck(check, grade, rules)
+      )(input),
+    voidCheck: write("void_check", LearnerCalls.voidCheck, Write.voidCheck),
+    requestLevelChange: write("request_level_change", LearnerCalls.requestLevelChange, Write.requestLevelChange)
   })
 }
 

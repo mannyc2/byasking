@@ -9,7 +9,7 @@ export const eventId = (n: number) => `00000000-0000-4000-8000-${String(n).padSt
 export const startStudio = async (options: TestAppOptions = {}) => {
   const app = appForTest(options)
   const ada = await app.learnerFor("ada")
-  const { store } = learnerPorts(app.objectOf(ada.learnerId), {
+  const { own: store } = learnerPorts(app.objectOf(ada.learnerId), {
     learnerId: ada.learnerId,
     tokenId: TokenId.make("web:test"),
     client: "web",

@@ -20,7 +20,7 @@ describe("the Learner object's call boundary", () => {
     const course = yield* LearnerObject.use((o) => o.call("getCourse", { principal, input: { courseId: ALGEBRA } }))
     expect(course).toMatchObject({ _tag: "Success", value: { title: "Algebra", version: 1 } })
     const request = { _tag: "ImportSession", eventId: key(2), courseId: ALGEBRA, externalSessionId: "conv-1" }
-    const started = yield* LearnerObject.use((o) => o.call("startImportJob", { principal, request }))
+    const started = yield* LearnerObject.use((o) => o.call("startJob", { principal, input: request }))
     expect(started).toMatchObject({
       _tag: "Success",
       value: { createdAt: "1970-01-01T00:00:00.000Z", status: "working" }

@@ -24,7 +24,7 @@ export * from "./diagramContracts.ts"
 export * from "./diagramViews.ts"
 
 const stored = (diagramId: StoredDiagram["diagramId"]) =>
-  DiagramStore.use((store) => store.get(diagramId)).pipe(
+  DiagramStore.use((store) => store.getDiagram({ diagramId })).pipe(
     Effect.flatMap(Effect.fromOption(() => new UnknownDiagram({ diagramId })))
   )
 
@@ -34,7 +34,7 @@ const Show = showDiagram.layer(
       const { body, report } = yield* engine.check(source, title)
       if (Result.isFailure(body)) return yield* body.failure
       const shown = yield* DiagramStore.use((store) =>
-        store.show({ eventId, sessionId, courseId, skillId, body: body.success })
+        store.showDiagram({ eventId, sessionId, courseId, skillId, body: body.success })
       ).pipe(Effect.unwrapReason("WriteRefused"))
       const { outline, type } = shown.body
       return {
@@ -59,7 +59,7 @@ const Patch = patchDiagram.layer(
       }
       const revised = yield* engine.revise(existing.body, patch)
       const next = yield* DiagramStore.use((store) =>
-        store.patch({ eventId, sessionId, diagramId, expectedRevision, body: revised.body })
+        store.patchDiagram({ eventId, sessionId, diagramId, expectedRevision, body: revised.body })
       ).pipe(Effect.unwrapReason("WriteRefused"))
       return {
         diagramId,
@@ -94,7 +94,7 @@ const Record = recordBoardAction.layer(
         }
       }
       const recorded = yield* DiagramStore.use((store) =>
-        store.recordAction({ eventId, sessionId, diagramId, revision, picked })
+        store.recordBoardAction({ eventId, sessionId, diagramId, revision, picked })
       ).pipe(Effect.unwrapReason("WriteRefused"))
       return { eventId: recorded.eventId, diagramId, revision: recorded.revision, picked: recorded.picked }
     })
@@ -112,7 +112,7 @@ const Get = getDiagram.layer(
 )
 
 const List = listDiagrams.layer((asked: ListDiagrams) =>
-  DiagramStore.use((store) => store.listForCourse(asked.courseId, asked.skillId)).pipe(
+  DiagramStore.use((store) => store.listDiagrams(asked)).pipe(
     Effect.map((all) => ({
       diagrams: all.map(({ body, courseId, diagramId, revision, skillId, updatedAt }) => ({
         diagramId,

@@ -166,11 +166,11 @@ export class ExportBundler extends Context.Service<
                 misconceptions
               }))
             ),
-            preferences: yield* SettingsStore.use((settings) => settings.get),
+            preferences: yield* SettingsStore.use((settings) => settings.preferences),
             stage: yield* StageStore.use((stage) => stage.exportStage),
             diagrams: (yield* Effect.forEach(
               courses,
-              ({ courseId }) => diagrams.listForCourse(courseId),
+              ({ courseId }) => diagrams.listDiagrams({ courseId }),
               eachOf
             )).flat(),
             billing: {

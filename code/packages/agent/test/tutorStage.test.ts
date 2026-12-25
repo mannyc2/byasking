@@ -58,7 +58,7 @@ describe("TutorAgent on the stage", () => {
     expect(tags(events)).toEqual(["ToolCall", "ToolResult", "DiagramReady", "TextDelta", "Done"])
 
     const shown = events.find((event) => event._tag === "DiagramReady")
-    const [stored] = yield* DiagramStore.use((store) => store.listForCourse(course))
+    const [stored] = yield* DiagramStore.use((store) => store.listDiagrams({ courseId: course }))
     expect(shown).toEqual({
       _tag: "DiagramReady",
       diagramId: stored?.diagramId,

@@ -34,9 +34,9 @@ const newCourse = CreateCourse.make({
 })
 
 const importOf = (n: number, externalSessionId = "conv-1") =>
-  client.startImportJob({
+  client.startJob({
     principal,
-    request: StartJobRequest.cases.ImportSession.make({ eventId: key(n), courseId: ALGEBRA, externalSessionId })
+    input: StartJobRequest.cases.ImportSession.make({ eventId: key(n), courseId: ALGEBRA, externalSessionId })
   })
 
 const test = testOver(TestLearner)
@@ -64,7 +64,7 @@ describe("the store's writes, through the object", () => {
       _tag: "WriteRefused",
       reason: { _tag: "IdempotencyConflict" }
     })
-    expect((yield* client.listCourses({ principal })).courses).toHaveLength(1)
+    expect((yield* client.listCourses({ principal, input: {} })).courses).toHaveLength(1)
   })
 
   test("note a check's misconceptions, and drop the ones a later check resolves", function* () {
@@ -103,7 +103,7 @@ describe("the store's writes, through the object", () => {
     yield* client.createCourse({ principal, input: newCourse })
     const remove = client.deleteCourse({ principal, input: { eventId: key(2), courseId: ALGEBRA } })
     yield* remove
-    expect(yield* client.listCourses({ principal })).toMatchObject({ courses: [] })
+    expect(yield* client.listCourses({ principal, input: {} })).toMatchObject({ courses: [] })
     yield* remove
     const again = client.deleteCourse({ principal, input: { eventId: key(3), courseId: ALGEBRA } })
     expect(yield* Effect.flip(again)).toMatchObject({ _tag: "UnknownCourse" })
@@ -131,14 +131,14 @@ describe("an import job", () => {
     expect(yield* importOf(2)).toEqual(job)
     // The retry moved nothing, so the open pages hear of the job once.
     expect(receivedBy(page)).toEqual([{ _tag: "JobChanged", jobId: job.jobId, status: "working" }])
-    expect(yield* client.listJobs({ limit: 10 })).toHaveLength(1)
+    expect(yield* client.listJobs({})).toHaveLength(1)
     expect(yield* Effect.flip(importOf(2, "conv-2"))).toMatchObject({ _tag: "WriteRefused" })
     expect(yield* Effect.flip(importOf(1))).toMatchObject({ _tag: "WriteRefused" })
   })
 
   test("needs a course the learner has", function* () {
     expect(yield* Effect.flip(importOf(1))).toMatchObject({ _tag: "UnknownCourse", courseId: ALGEBRA })
-    expect(yield* client.listJobs({ limit: 10 })).toEqual([])
+    expect(yield* client.listJobs({})).toEqual([])
   })
 
   test("takes input only while it's waiting for some", function* () {

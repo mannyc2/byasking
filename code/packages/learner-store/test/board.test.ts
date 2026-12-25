@@ -30,7 +30,8 @@ const ports = Effect.map(LearnerObject, (object) => {
   const board = learnerClient((method, wire) =>
     Effect.map(object.call(method, throughJson(wire)), (result): WireResult => JSON.parse(JSON.stringify(result)))
   )
-  return learnerPorts(board, principal)
+  const { own } = learnerPorts(board, principal)
+  return { stage: own, diagrams: own, skillMaps: own }
 })
 
 const part = (id: string) => ({ id, text: `Text of ${id}`, madeBy: "source" })
@@ -95,7 +96,7 @@ describe("the board, over the learner's object", () => {
 
   test("shows and patches diagrams, re-arming after each write", function* () {
     const { diagrams, recorded, session } = yield* tutoring
-    const shown = yield* diagrams.show({
+    const shown = yield* diagrams.showDiagram({
       eventId: key(3),
       sessionId: session,
       courseId: ALGEBRA,
@@ -105,7 +106,7 @@ describe("the board, over the learner's object", () => {
     expect(shown).toMatchObject({ courseId: ALGEBRA, skillId: VARS, revision: 1 })
     expect(Option.isSome(yield* Ref.get(recorded.alarm))).toBe(true)
     yield* Ref.set(recorded.alarm, Option.none())
-    const patched = yield* diagrams.patch({
+    const patched = yield* diagrams.patchDiagram({
       eventId: key(4),
       sessionId: session,
       diagramId: shown.diagramId,
@@ -114,9 +115,9 @@ describe("the board, over the learner's object", () => {
     })
     expect(patched.revision).toBe(2)
     expect(Option.isSome(yield* Ref.get(recorded.alarm))).toBe(true)
-    expect(yield* diagrams.get(shown.diagramId)).toEqual(Option.some(patched))
-    expect(yield* diagrams.listForCourse(ALGEBRA)).toEqual([patched])
-    expect(yield* diagrams.listForCourse(ALGEBRA, EQS)).toEqual([])
+    expect(yield* diagrams.getDiagram({ diagramId: shown.diagramId })).toEqual(Option.some(patched))
+    expect(yield* diagrams.listDiagrams({ courseId: ALGEBRA })).toEqual([patched])
+    expect(yield* diagrams.listDiagrams({ courseId: ALGEBRA, skillId: EQS })).toEqual([])
   })
 
   test("exports every beat, answer, own node and steer, of closed sessions too", function* () {
@@ -149,7 +150,7 @@ describe("the board, over the learner's object", () => {
       beatId: shown.beatId,
       text: "I grant it."
     })
-    yield* diagrams.show({ eventId: key(5), sessionId: session, courseId: ALGEBRA, skillId: VARS, body })
+    yield* diagrams.showDiagram({ eventId: key(5), sessionId: session, courseId: ALGEBRA, skillId: VARS, body })
     const tables = ["stage_beats", "stage_answers", "stage_steers", "diagrams"]
     expect(yield* Effect.forEach(tables, rowsIn)).toEqual([1, 1, 1, 1])
     yield* client.deleteCourse({ principal, input: { eventId: key(6), courseId: ALGEBRA } })
@@ -182,7 +183,7 @@ describe("edit_skill_map, over the learner's object", () => {
       }
     })
     const v1 = CourseVersion.make(1)
-    const renamed = yield* maps.edit({
+    const renamed = yield* maps.editSkillMap({
       eventId: key(2),
       courseId: ALGEBRA,
       expectedVersion: v1,
@@ -190,7 +191,7 @@ describe("edit_skill_map, over the learner's object", () => {
     })
     expect(renamed.version).toBe(2)
     const [linear, quadratic] = [SkillId.make("linear"), SkillId.make("quadratic")]
-    const split = yield* maps.edit({
+    const split = yield* maps.editSkillMap({
       eventId: key(3),
       courseId: ALGEBRA,
       expectedVersion: renamed.version,
@@ -228,12 +229,12 @@ describe("edit_skill_map, over the learner's object", () => {
       expectedVersion: CourseVersion.make(1),
       edit: { _tag: "RenameSkill", skillId: VARS, name: "Unknowns" }
     } as const
-    const first = yield* maps.edit(edit)
-    expect(yield* maps.edit(edit)).toEqual(first)
-    const stale = yield* Effect.flip(maps.edit({ ...edit, eventId: key(3), edit: { ...edit.edit, name: "X" } }))
+    const first = yield* maps.editSkillMap(edit)
+    expect(yield* maps.editSkillMap(edit)).toEqual(first)
+    const stale = yield* Effect.flip(maps.editSkillMap({ ...edit, eventId: key(3), edit: { ...edit.edit, name: "X" } }))
     expect(stale).toMatchObject({ _tag: "VersionConflict", currentVersion: 2 })
     const unknown = yield* Effect.flip(
-      maps.edit({
+      maps.editSkillMap({
         ...edit,
         eventId: key(4),
         expectedVersion: first.version,
