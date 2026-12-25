@@ -47,8 +47,8 @@ export default Alchemy.Stack(
             "Turnstile Sites Write",
             "Email Sending Write",
             "Notifications Write",
-            // The key to Alchemy's state store is kept here.
-            "Secrets Store Read"
+            // Alchemy's state store keeps its key here, and reading it takes a Worker bound to it, which reading alone can't make.
+            "Secrets Store Write"
           ],
           resources: { [account]: "*" }
         },
