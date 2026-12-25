@@ -73,8 +73,8 @@ Sending to learners' addresses needs the Workers Paid plan; on the Free plan onl
 
 A push to `main` deploys `dev` through `.github/workflows/deploy.yml`, which reads the repo's settings on GitHub instead of `.env` and a profile:
 
-- Secrets it needs: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-- Variables it needs: `TUTOR_DOMAIN` and `ALERT_EMAIL`.
+- Secrets it needs: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ALERT_EMAIL`. The address is a secret because the logs of a public repo show its variables.
+- The variable it needs: `TUTOR_DOMAIN`.
 - For lessons and drafted courses on our own key: the secret `ANTHROPIC_API_KEY`. Without it the hosted tutor runs only on learners' own keys.
 - For the paid plan: the secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and the variable `STRIPE_PRO_PRICE_ID`.
 - With defaults: the variables `SCHEDULER`, `AGENT_MODEL`, `BILLING_FREE_CENTS`, `BILLING_FREE_MONTH_CENTS` and `BILLING_PRO_CAP_CENTS`.
