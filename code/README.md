@@ -79,4 +79,10 @@ A push to `main` deploys `dev` through `.github/workflows/deploy.yml`, which rea
 - For the paid plan: the secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and the variable `STRIPE_PRO_PRICE_ID`.
 - With defaults: the variables `SCHEDULER`, `AGENT_MODEL`, `BILLING_FREE_CENTS`, `BILLING_FREE_MONTH_CENTS` and `BILLING_PRO_CAP_CENTS`.
 
-Set one with `gh secret set NAME` or `gh variable set NAME`, then run the Deploy workflow again.
+The Cloudflare token and account id come from a stack of their own, `apps/infra/deployToken.run.ts`. Signed in to Cloudflare and to `gh`, run this once, and again after changing what the token may do:
+
+```
+cd apps/infra && TUTOR_DOMAIN=example.com pnpm alchemy deploy deployToken.run.ts --stage ci
+```
+
+Set the others with `gh secret set NAME` or `gh variable set NAME`, then run the Deploy workflow again.

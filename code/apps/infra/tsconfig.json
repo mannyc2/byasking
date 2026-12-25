@@ -1,1 +1,1 @@
-{ "extends": "../../tsconfig.base.json", "include": ["alchemy.run.ts", "src", "test"] }
+{ "extends": "../../tsconfig.base.json", "include": ["alchemy.run.ts", "deployToken.run.ts", "src", "test"] }

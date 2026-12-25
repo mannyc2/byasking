@@ -8,7 +8,7 @@ The tutor has been rebuilt as v3. `code/` is a pnpm and Turborepo monorepo of tw
 
 Waves 1 to 4 are merged on `v3-rebuild`, and waves 5 and 6 on `wave6/atlas-v2-step`. Wave 7 is on `wave7/consumer-components`: the consumer redesign (decision 35), the single API contract, sign-in for the phone, and the gaps listed under [Wave 7](#wave-7). Wave 8, a refactor, was on `wave8/effect-refactor` and is listed under [Wave 8](#wave-8), and so is [a new learner's first lesson](#a-new-learners-first-lesson). All of it has been on `main` since 2026-12-24.
 
-v3 was first deployed to the `dev` stage on 2026-12-24, over v2. Its pages, sign-in form and MCP address answer there, but nobody has signed in or taken a lesson on it yet. Each person gets a new learner id, so what they did in v2 is still stored but isn't shown, and an agent connected to v2 has to connect again. That deploy was made by hand: the Deploy workflow still stops, because the repo has no deploy settings ([the README](../../code/README.md#deploy) lists them). Everything below is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
+v3 was first deployed to the `dev` stage on 2026-12-24, over v2. Its pages, sign-in form and MCP address answer there, but nobody has signed in or taken a lesson on it yet. Each person gets a new learner id, so what they did in v2 is still stored but isn't shown, and an agent connected to v2 has to connect again. A push to `main` deploys `dev` by itself. Everything below is checked by the test suites, by the end-to-end suite over in-memory databases, and by hand in a browser against the dev server.
 
 ## What is built
 
@@ -84,7 +84,7 @@ The review of decisions 35 and 36 kept the look and found that someone new, with
 
 ## Next
 
-1. Add the repo's deploy settings ([the README](../../code/README.md#deploy) lists them), so a push to `main` deploys `dev`, and the model key, without which `dev` gives no free lesson and drafts no course.
+1. Add the model key to the repo's secrets (`ANTHROPIC_API_KEY`). Without it `dev` gives no free lesson and drafts no course.
 2. Check on `dev` what a stand-in can't show: what a hosted lesson costs, and whether the drafted skill maps are any good. Then check the first milestone end to end: a course started in Claude Code resumes two days later with its reviews due, and a claude.ai connector, the terminal and the iPhone carry it on.
 3. Run the iOS app in a simulator and on a phone. Its date, time and slider fields need Swift modules, which take a Mac to build.
 4. Move a stage to FSRS-6 (`SCHEDULER=fsrs6`) once it has a few months of real reviews to compare the two on. Until then it stays on the ladder.
